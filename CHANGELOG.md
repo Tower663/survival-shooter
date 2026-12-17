@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.3.0
+
+### New: Ascension orbs
+- A white **ascension orb** can drop from a boss fight, very rarely (5% of fights). Picking it up raises one random stat at its root for the rest of the run, so the level-up cards you take afterwards multiply it:
+  - Health +30% of your total
+  - Damage (Staff: Power) +50% of your weapon's starting value, added flat to its base (Gun +2.5, Railgun +25)
+  - Fire rate +40% of your weapon's starting value, added flat to its base (Gun +2/s; never the Staff)
+  - Move speed +15% of your total
+  - +1 Projectile
+  - +1 Pierce
+- It only picks stats your weapon has. Ascensions can repeat and they add up. The creative lab can spawn one.
+
+### Boss drops
+- Drops now land evenly around the spot where the last boss falls: the level-up orb in the middle, the gear on the right, the spell book on the left, the life orb above and the ascension orb below.
+- The green orb is now the **life orb**: a plain green orb with no cross. It drops in **every** boss fight, not only team-ups.
+
+### Gears
+- **Aim Assist:** enemies spawn beyond both the normal view and Aim Assist's wider one. The creative lab's zoom no longer pushes spawns further out, so zooming out in creative or AI mode lets you watch them spawn.
+- **Overpower:** new icon, a golden pyramid with a charged violet capstone. The bar by the boss bars is gone. Stacks now show in a tag over the enemy itself: every boss with stacks, the enemy you're shooting, and any other enemy at +10% or more. Each tag shows the stack count, the extra damage and a bar.
+
+### Super Spells
+- **Infinite Chaos** now burns on a fuse: it starts with 3s, can hold up to 6s, and the ring around the ball shows what's left. The ball remembers the last 10 enemies it hit and heads for new ones; each hit adds 0.6s. Each hit on an enemy it remembers cuts what every later hit adds by 30%, permanently. A horde keeps it going, but bouncing between the bosses of a team-up burns it out in a few seconds.
+
 ## 1.2.0
 
 ### Fixes

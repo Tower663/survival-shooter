@@ -1,6 +1,6 @@
 # Survival Shooter
 
-**Version 1.2.0**
+**Version 1.3.0**
 
 An arcade survival shooter for phones that runs as a web app. Add it to your iPhone or iPad Home Screen and it opens full screen, like a normal app. It works with no internet connection and never sends data anywhere.
 

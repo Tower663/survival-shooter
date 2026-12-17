@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.2.0">
+<meta name="application-version" content="1.3.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -228,7 +228,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.2.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.3.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -1007,7 +1007,7 @@ function newPlayer(weapon, perm) {
   const p = {
     x: MAP / 2, y: MAP / 2, vx: 0, vy: 0, r: PR, aim: -Math.PI / 2, weapon, perm,
     bonus: { damage: 0, power: 0, fireRate: 0, projectile: 0, pierce: 0, range: 0, moveSpeed: 0, reach: 0, lifeSteal: 0, steering: 0, health: 0 },
-    override: {}, gears: [], gearIds: new Set(), level: 1, xp: 0, hp: 100, maxHp: 100,
+    override: {}, asc: { health: 0, damage: 0, fireRate: 0, moveSpeed: 0, projectile: 0, pierce: 0 }, gears: [], gearIds: new Set(), level: 1, xp: 0, hp: 100, maxHp: 100,
     cd: 0, target: null, aimPt: null, retarget: 0, flash: 0, muzzle: 0, charge: 0,
     slowT: 0, slowDur: 3, slowAmt: 0, pullT: 0, pullVx: 0, pullVy: 0,
     invuln: 0, reviveCd: 0, ctt: 0, bh: { state: 'idle', t: 10 }, chainCd: 0, bombCd: 1,
@@ -1022,20 +1022,26 @@ function newPlayer(weapon, perm) {
 const gear = id => G.player.gears.find(g => g.id === id);
 const hasGear = id => G.player.gearIds.has(id);
 
+const ASC0 = { health: 0, damage: 0, fireRate: 0, moveSpeed: 0, projectile: 0, pierce: 0 };
 function computeStats(p, b) {
   const pm = p.perm, ids = p.gearIds, ex = ids.has('excalibur') && p.gears.find(g => g.id === 'excalibur');
   let base = WEAPONS[p.weapon].stats;
   if (ex) { const k = ex.mult; base = Object.assign({}, base, { damage: base.damage * k, fireRate: base.fireRate * k, range: base.range * k }); }   // Excalibur reforges the sword's base stats
+  const asc = p.asc || ASC0;
+  if (asc.damage || asc.fireRate) { const o = WEAPONS[p.weapon].stats; base = Object.assign({}, base);   // Ascension: flat, onto the base
+    if (base.damage !== undefined) base.damage += o.damage * ASC.damage * asc.damage;
+    if (base.power !== undefined) base.power += o.power * ASC.damage * asc.damage;
+    if (!weaponFixed(p.weapon, 'fireRate')) base.fireRate += o.fireRate * ASC.fireRate * asc.fireRate; }
   const st = {};
   let dmgPct = b.damage + pm.dmg * 2, frPct = b.fireRate + pm.fr * 2, dmgMul = 1, frMul = 1;
   let range = base.range + b.range;
   if (ids.has('boxing')) { const lost = Math.max(0, range - 50), k = 1 + lost * BOXING_K; dmgMul *= k; frMul *= k; range = 50; }   // (a multiplier: level-ups don't water it down)
-  let pierce = base.pierce !== undefined ? base.pierce + b.pierce : undefined;
+  let pierce = base.pierce !== undefined ? base.pierce + b.pierce + asc.pierce : undefined;
   if (pierce !== undefined && ids.has('obliterate')) { dmgPct += pierce * 4; pierce = Infinity; }
   // conversions are weaker than the pure stat (80%)
   if (ids.has('tickle')) { frPct += dmgPct * CONVERT; dmgPct = 0; frMul *= 1.1; }
   if (ids.has('bigshot')) { dmgPct += frPct * CONVERT; frPct = 0; dmgMul *= 1.1; }
-  st.health = 100 + b.health + pm.hp * 5;
+  st.health = (100 + b.health + pm.hp * 5) * (1 + ASC.health * asc.health);
   st.damage = base.damage * (1 + dmgPct / 100) * dmgMul;
   if (base.power !== undefined) { st.power = base.power * (1 + (b.power + pm.dmg * 2) / 100) * dmgMul;
     st.soulPower = soulPower(p); st.power += st.soulPower;   // (Soul Stealer: its own Power, added after the cards and multipliers)
@@ -1043,16 +1049,47 @@ function computeStats(p, b) {
   st.fireRate = base.fireRate * (1 + frPct / 100) * frMul;
   st.frFactor = (1 + frPct / 100) * frMul;
   if (weaponFixed(p.weapon, 'fireRate')) { st.fireRate = base.fireRate; st.frFactor = 1; }   // the Staff: one cast every 1/0.6s, always
-  if (base.projectile !== undefined) st.projectile = base.projectile + b.projectile;
+  if (base.projectile !== undefined) st.projectile = base.projectile + b.projectile + asc.projectile;
   if (pierce !== undefined) st.pierce = pierce;
   if (base.spread !== undefined) st.spread = base.spread;   // (fixed: not upgradable)
   st.range = range;
-  st.moveSpeed = base.moveSpeed + b.moveSpeed + pm.ms * 3;
+  st.moveSpeed = (base.moveSpeed + b.moveSpeed + pm.ms * 3) * (1 + ASC.moveSpeed * asc.moveSpeed);
   st.reach = base.reach + b.reach + pm.reach * 5;
   if (base.lifeSteal !== undefined) st.lifeSteal = base.lifeSteal + b.lifeSteal;
   st.steering = base.steering + b.steering;
   for (const k in p.override) if (st[k] !== undefined) st[k] = p.override[k];
   return st;
+}
+// Ascension orbs (very rare boss drops): one random stat, raised at its root for the rest of the run, so your level-up
+// cards build on top of it. Health and Move speed: a share of the total. Damage (Power) and Fire rate: a flat amount
+// added to the weapon's base, worth a share of its starting value, which every % card then multiplies
+const ASC = { health: 0.3, damage: 0.5, fireRate: 0.4, moveSpeed: 0.15 }, ASC_CHANCE = 0.05, ASC_ORDER = ['health', 'damage', 'fireRate', 'moveSpeed', 'projectile', 'pierce'];
+const ascZero = () => ({ health: 0, damage: 0, fireRate: 0, moveSpeed: 0, projectile: 0, pierce: 0 });
+function ascStats(p) {   // the ones that would do something for this weapon
+  const ws = WEAPONS[p.weapon].stats;
+  return ASC_ORDER.filter(s => s === 'fireRate' ? !weaponFixed(p.weapon, 'fireRate') : (s === 'projectile' || s === 'pierce') ? ws[s] !== undefined && !(s === 'pierce' && p.st && p.st.pierce === Infinity) : true);
+}
+function ascText(p, s) {
+  const ws = WEAPONS[p.weapon].stats, isPow = ws.damage === undefined;
+  switch (s) {
+    case 'health': return `+${ASC.health * 100}% Health`;
+    case 'damage': return `+${wn(ASC.damage * (isPow ? ws.power : ws.damage), 2)} base ${isPow ? 'Power' : 'Damage'}`;
+    case 'fireRate': return `+${wn(ASC.fireRate * ws.fireRate, 2)}/s base Fire rate`;
+    case 'moveSpeed': return `+${ASC.moveSpeed * 100}% Move speed`;
+    case 'projectile': return '+1 Projectile';
+    case 'pierce': return '+1 Pierce';
+  }
+  return '';
+}
+function ascend(p, s) {
+  s = s || pick(ascStats(p)); if (!p.asc) p.asc = ascZero();
+  const oldMax = p.maxHp; p.asc[s]++; refreshStats(p);
+  if (p.maxHp > oldMax) p.hp = Math.min(p.maxHp, p.hp + (p.maxHp - oldMax));
+  (G.ascLog = G.ascLog || []).push(s);
+  banner('Ascension! ' + ascText(p, s), null, 2.2); sfx('level'); sfx('gift', 0.8);
+  addFx({ kind: 'ring', x: p.x, y: p.y, r: 90, color: '#ffffff', dur: 0.7 }); addFx({ kind: 'ring', x: p.x, y: p.y, r: 50, color: '#e1f5fe', dur: 0.5 });
+  burst(p.x, p.y, 26, '#ffffff', 200, 0.7, 3); addText(p.x, p.y - 30, ascText(p, s), '#ffffff', 12, 1.6);
+  return s;
 }
 function refreshStats(p) {
   const oldMax = p.maxHp;
@@ -1215,8 +1252,8 @@ function updatePlayer(p) {
     if (p.regenFx >= 1) { p.regenFx -= 1; if (p.regenHealed) { p.regenPulse = 0.35; G.parts.push({ x: p.x + rand(-8, 8), y: p.y - 6, vx: 0, vy: -26, life: 0.8, max: 0.8, r: 3, c: '#69f0ae', plus: true }); } p.regenHealed = false; }
   }
   if (p.regenPulse > 0) p.regenPulse -= DT;
-  // the team-up's green orb: your whole max health back over TEAM_ORB_T seconds
-  if (p.orbHealT > 0) { const dt = Math.min(DT, p.orbHealT); p.orbHealT -= DT; heal(p.maxHp / TEAM_ORB_T * dt, true);
+  // a boss fight's life orb: your whole max health back over LIFE_ORB_T seconds
+  if (p.orbHealT > 0) { const dt = Math.min(DT, p.orbHealT); p.orbHealT -= DT; heal(p.maxHp / LIFE_ORB_T * dt, true);
     if (G.tick % 8 === 0) { p.regenPulse = 0.35; G.parts.push({ x: p.x + rand(-9, 9), y: p.y - 6, vx: 0, vy: -30, life: 0.8, max: 0.8, r: 3, c: '#69f0ae', plus: true }); } }
   // Bullet Hell state machine (Gun)
   if (hasGear('bulletHell')) {
@@ -1585,7 +1622,7 @@ function drawWater(c, list = G.water, shadow) {
 const SPELL_MAX = 6, CORRUPT_PCT = 0.002, BARRIER_R = 32;
 const SPELL_START = ['fireball', 'strike', 'icicle', 'missiles', 'stars', 'spellblade'];
 // Super Spell numbers the spell texts use (the rest are with the Super Spells, below)
-const CHAOS_DMG = 0.3, CHAOS_SPD = 160, CHAOS_VMAX = 1400, CHAOS_ACC = 0.1, CHAOS_STEP = 6, CHAOS_HOP = 300, CHAOS_MAX = 4, CHAOS_BOSS_K = 0.35,   /* (one ball a cast: a horde-killer; bosses take 35%) */ SHEAL_T = 10, SOUL_POWER = 0.006, SOUL_BOSS = 0.6;
+const CHAOS_DMG = 0.3, CHAOS_SPD = 160, CHAOS_VMAX = 1400, CHAOS_ACC = 0.1, CHAOS_STEP = 6, CHAOS_HOP = 300, CHAOS_MAX = 4, CHAOS_BOSS_K = 0.35, CHAOS_LIFE = 3, CHAOS_LIFE_MAX = 6, CHAOS_GAIN = 0.6, CHAOS_WEAR = 0.7, CHAOS_MEM = 10,   /* (one ball a cast: a horde-killer; bosses take 35%) */ SHEAL_T = 10, SOUL_POWER = 0.006, SOUL_BOSS = 0.6;
 const SPELLS = {
   fireball: { name: 'Fireball', type: 'off', color: '#ff7043',
     desc: 'Bursts on the first enemy it hits: 220% Power to it and it burns for 5s; the blast does half that to those around and burns them 2.5s.',
@@ -1670,7 +1707,7 @@ const SPELLS = {
     desc: 'Super Spell. Marks the thickest crowd in range (radius 130); 1.5s later a laser strikes down from the sky on it: 2000% Power to everything inside, ordinary enemies stunned 2.5s, bosses slowed 75% for 2s.',
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt ? 1.5 : 0, cast: castSuper },
   chaos: { name: 'Infinite Chaos', type: 'off', super: true, color: '#ff4081',
-    desc: `Super Spell. Shoots a slow, weak ball of chaos (${CHAOS_SPD} px/s, ${CHAOS_DMG * 100}% Power a hit) that bounces from enemy to enemy, never straight back to the one it just hit. Every hit speeds it up ${CHAOS_ACC * 100}% (up to ${CHAOS_VMAX} px/s) and it hits harder the faster it goes (up to about ×3), so in a horde it can go on almost for ever. Bosses take ${CHAOS_BOSS_K * 100}%. With no enemy to bounce on to within ${CHAOS_HOP}, it's gone.`,
+    desc: `Super Spell. Shoots a slow, weak ball of chaos (${CHAOS_SPD} px/s, ${CHAOS_DMG * 100}% Power a hit) that bounces from enemy to enemy, never straight back to the one it just hit. Every hit speeds it up ${CHAOS_ACC * 100}% (up to ${CHAOS_VMAX} px/s) and it hits harder the faster it goes (up to about ×3). Bosses take ${CHAOS_BOSS_K * 100}%. It burns on a fuse (${CHAOS_LIFE}s, up to ${CHAOS_LIFE_MAX}s): it remembers the last ${CHAOS_MEM} enemies it hit and goes for new ones, and each new one adds ${CHAOS_GAIN}s. Hitting one it remembers wears it out: from then on every hit adds ${Math.round((1 - CHAOS_WEAR) * 100)}% less, so bouncing between the same few (bosses in a team-up) burns it out, while a horde keeps it going. With no enemy to bounce on to within ${CHAOS_HOP}, it's gone.`,
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt ? 1.5 : 0, cast: castSuper },
   superheal: { name: 'Super Heal', type: 'def', super: true, color: '#00e676',
     desc: `Super Spell. Goes when Heal would (never at full health; 25% likelier below half): heals <b>100%</b> of your max health at once, and another <b>100%</b> over the next ${SHEAL_T}s.`,
@@ -2069,16 +2106,19 @@ function updateSuper(p) {
 // ---------- Infinite Chaos: one ball of chaos that bounces from enemy to enemy, never straight back to the one it just
 // hit, faster with every hit (CHAOS_ACC, up to CHAOS_VMAX) and harder the faster it goes (by the square root of its
 // speed-up, so it can't run away with itself). With no enemy to bounce on to within CHAOS_HOP, it's gone. It moves
-// in steps of CHAOS_STEP at most, testing for a hit at each, so even at full speed it can't skip over an enemy ----------
+// in steps of CHAOS_STEP at most, testing for a hit at each, so even at full speed it can't skip over an enemy.
+// Its fuse: CHAOS_LIFE seconds, up to CHAOS_LIFE_MAX. It remembers the last CHAOS_MEM enemies it hit and goes for
+// ones it doesn't remember; each hit adds CHAOS_GAIN × its wear, and every hit on one it remembers wears it
+// (× CHAOS_WEAR, for good). A horde keeps feeding it; ping-ponging between a team-up's bosses burns it out ----------
 const _qC = [];
 function chaosBall(x, y, a, dmg, tgt) {
   if (G.chaos.length >= CHAOS_MAX) G.chaos.shift().fade = 0;
-  const b = { x, y, spd: CHAOS_SPD, vx: Math.cos(a) * CHAOS_SPD, vy: Math.sin(a) * CHAOS_SPD, dmg, tgt: tgt || null, last: null, recent: [], hits: 0, dying: false, fade: 1, spin: rand(0, TAU), trail: [] };
+  const b = { x, y, spd: CHAOS_SPD, vx: Math.cos(a) * CHAOS_SPD, vy: Math.sin(a) * CHAOS_SPD, dmg, tgt: tgt || null, last: null, recent: [], hits: 0, life: CHAOS_LIFE, wear: 1, dying: false, fade: 1, spin: rand(0, TAU), trail: [] };
   G.chaos.push(b); return b;
 }
 const chaosOk = e => !e.dead && !e.air && !e.untouchable;
 const chaosMay = (b, e) => chaosOk(e) && e !== b.last;   // (never the one it just hit)
-function chaosNext(b, R) {   // the nearest enemy within R that it may hit, one of its last 3 only if there's nothing else (so it spreads, not ping-pongs)
+function chaosNext(b, R) {   // the nearest enemy within R that it may hit, one it remembers only if there's nothing else (so it spreads, not ping-pongs)
   let best = null, bd = R * R, old = null, od = R * R;
   for (const e of gridQuery(b.x, b.y, R + 60, _qC)) { if (!chaosMay(b, e)) continue; const d = d2(e.x, e.y, b.x, b.y); if (b.recent.includes(e)) { if (d < od) { od = d; old = e; } } else if (d < bd) { bd = d; best = e; } }
   return best || old;
@@ -2088,6 +2128,7 @@ function updateChaos() {
   for (let i = G.chaos.length - 1; i >= 0; i--) {
     const b = G.chaos[i]; b.spin += DT * (6 + b.spd / 60);
     if (b.dying) { b.fade -= DT * 4; if (b.fade <= 0) { burst(b.x, b.y, 8, '#ff80ab', 90, 0.35, 2); G.chaos.splice(i, 1); } continue; }
+    b.life -= DT; if (b.life <= 0) { b.dying = true; sfx('whoosh', 0.3); continue; }   // (its fuse burnt out)
     if (!b.tgt || !chaosMay(b, b.tgt)) b.tgt = chaosNext(b, b.hits ? CHAOS_HOP : 700);
     if (!b.tgt) { b.dying = true; continue; }   // nothing to bounce on to: gone
     // in small steps, straight at its enemy, hitting anything it may hit on the way
@@ -2101,7 +2142,9 @@ function updateChaos() {
     if (!hitE) continue;
     const e = hitE; hitEnemy(e, b.dmg * chaosDmgK(b) * (e.isBoss ? CHAOS_BOSS_K : 1), { fx: b.x - b.vx * 0.02, fy: b.y - b.vy * 0.02 });
     burst(b.x, b.y, 3, pick(['#ff4081', '#40c4ff', '#ffd740']), 110 + b.spd * 0.2, 0.3, 2); sfx('zap', 0.2);
-    b.last = e; b.recent.push(e); if (b.recent.length > 3) b.recent.shift(); b.hits++; b.spd = Math.min(CHAOS_VMAX, b.spd * (1 + CHAOS_ACC));
+    const ri = b.recent.indexOf(e); if (ri >= 0) { b.recent.splice(ri, 1); b.wear *= CHAOS_WEAR; }   // (one it remembers: wears it out)
+    b.life = Math.min(CHAOS_LIFE_MAX, b.life + CHAOS_GAIN * b.wear);
+    b.last = e; b.recent.push(e); if (b.recent.length > CHAOS_MEM) b.recent.shift(); b.hits++; b.spd = Math.min(CHAOS_VMAX, b.spd * (1 + CHAOS_ACC));
     b.tgt = chaosNext(b, CHAOS_HOP); if (!b.tgt) b.dying = true;   // the bounce, or gone
   }
 }
@@ -2113,6 +2156,9 @@ function drawChaos(c) {
     circle(c, b.x, b.y, 11, `rgba(255,64,129,${0.16 * a})`); circle(c, b.x, b.y, 7, `rgba(26,0,38,${0.95 * a})`);
     ['#ff4081', '#40c4ff', '#ffd740'].forEach((col, k) => { const u = b.spin * (k % 2 ? -1.3 : 1) + k * TAU / 3; c.beginPath(); c.arc(b.x, b.y, 7, u, u + 1.6); c.strokeStyle = rgba(col, 0.95 * a); c.lineWidth = 2; c.stroke(); });
     circle(c, b.x + Math.cos(b.spin * 2) * 2, b.y + Math.sin(b.spin * 3) * 2, 1.8, `rgba(255,255,255,${0.9 * a})`);
+    if (b.life !== undefined && !b.dying) {   // its fuse: a ring that drains, flickering in its last second; it dulls as it wears
+      const k = clamp(b.life / CHAOS_LIFE_MAX, 0, 1), fl = b.life < 1 ? 0.45 + 0.55 * (Math.sin(G.time * 30) > 0) : 1;
+      c.beginPath(); c.arc(b.x, b.y, 13, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = `rgba(255,255,255,${(0.3 + 0.5 * b.wear) * fl * a})`; c.lineWidth = 1.5; c.stroke(); }
   }
 }
 // ---------- Soul Stealer: every kill's soul flies into you, for Power of its own ----------
@@ -3578,6 +3624,16 @@ function bossOnHit(e, dmg, o) {
     while (bs.dmgAcc >= step && bs.pool > 0) { bs.dmgAcc -= step; monsterTakePool(e, 1, Math.atan2(G.player.y - e.y, G.player.x - e.x)); }
   }
 }
+// a boss fight's drops, evenly round where its last boss fell: the level-up orb in the middle, the gear on the right,
+// the Staff's spell book on the left, a life orb above (regenerate to full over LIFE_ORB_T) and, very rarely
+// (ASC_CHANCE), an ascension orb below
+function bossDrops(x, y) {
+  G.orbs.push({ x, y, tier: 3, v: 0, lvl: true, mag: false, bob: 0 });
+  G.pickups.push({ x: x + 36, y, kind: 'gear', t: 0 });
+  if (G.player.weapon === 'staff') G.pickups.push({ x: x - 36, y, kind: 'book', t: 0 });
+  G.orbs.push({ x, y: y - 36, tier: 3, v: 0, heal: true, mag: false, bob: 0 });
+  if (Math.random() < ASC_CHANCE) G.orbs.push({ x, y: y + 36, tier: 3, v: 0, asc: true, mag: false, bob: 0 });
+}
 function bossDie(e) {
   const bs = e.bs, p = G.player;
   if (e.boss === 'titan' && bs.tgt) bs.tgt.held = false;
@@ -3586,9 +3642,7 @@ function bossDie(e) {
   // one level-up orb and one gear per boss fight, however many bosses are in it: they drop where the last one falls
   // (a boss outside a boss fight, e.g. spawned in the lab, drops its own)
   const fightOver = !(G.phase === 'boss' && G.phaseBosses.includes(e)) || G.phaseBosses.every(b => b.dead);
-  if (fightOver) { G.orbs.push({ x: e.x, y: e.y, tier: 3, v: 0, lvl: true, mag: false, bob: 0 }); G.pickups.push({ x: e.x + 30, y: e.y, kind: 'gear', t: 0 });
-    if (G.player.weapon === 'staff') G.pickups.push({ x: e.x - 30, y: e.y, kind: 'book', t: 0 });   // (Staff: a spell book too, one per fight)
-    if (G.phase === 'boss' && G.phaseBosses.length > 1) G.orbs.push({ x: e.x, y: e.y + 34, tier: 3, v: 0, heal: true, mag: false, bob: 0 }); }   // (a team-up: a green orb, regenerate to full over 3s)
+  if (fightOver) bossDrops(e.x, e.y);
   if (e.boss === 'shade') G.player.corrupt = 0;   // (You's Corruption lifts when it dies)
   if (e.boss === 'storm') { G.whiteFlash = 0.25; addFx({ kind: 'ring', x: p.x, y: p.y, r: 300, color: '#ffcdd2', dur: 0.8 }); bossBanner(e, BOSS.storm.banner); }
   else { burst(e.x, e.y, 40, BOSS[e.boss].ring, 260, 0.9, 4); addFx({ kind: 'ring', x: e.x, y: e.y, r: e.r * 3, color: '#ffd54f', dur: 0.7 }); sfx('boom'); G.shake = 0.4; }
@@ -3601,7 +3655,7 @@ function bossDie(e) {
 // ===================== XP, LEVEL-UPS, GIFTS, GEARS =====================
 function dropOrb(e) { G.orbs.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v * (e.xpMul || 1), lvl: false, mag: false, bob: Math.random() * 6 }); }   // (xpMul: the round's XP evening-out)
 function updateOrbs() {
-  if (SET.noXp && G.orbs.some(o => !o.heal)) G.orbs = G.orbs.filter(o => o.heal);   // creative: XP off, and any XP orbs on the map are deleted
+  if (SET.noXp && G.orbs.some(o => !o.heal && !o.asc)) G.orbs = G.orbs.filter(o => o.heal || o.asc);   // creative: XP off, and any XP orbs on the map are deleted (life and ascension orbs stay)
   const p = G.player; const reach = p.st.reach + PR;
   for (let i = G.orbs.length - 1; i >= 0; i--) {
     const o = G.orbs[i]; o.bob += DT * 3;
@@ -3612,7 +3666,8 @@ function updateOrbs() {
     }
     if (dd < PR + 5) {
       if (o.lvl) { G.pendingLevels++; p.level++; sfx('level'); addFx({ kind: 'ring', x: p.x, y: p.y, r: 60, color: '#ffd54f', dur: 0.5 }); }
-      else if (o.heal) { p.orbHealT = TEAM_ORB_T; sfx('gift'); addFx({ kind: 'ring', x: p.x, y: p.y, r: 60, color: '#69f0ae', dur: 0.5 }); addText(p.x, p.y - 26, 'Regenerating!', '#69f0ae', 11, 1); }
+      else if (o.heal) { p.orbHealT = LIFE_ORB_T; sfx('gift'); addFx({ kind: 'ring', x: p.x, y: p.y, r: 60, color: '#69f0ae', dur: 0.5 }); addText(p.x, p.y - 26, 'Regenerating!', '#69f0ae', 11, 1); }
+      else if (o.asc) ascend(p);
       else gainXp(o.v);
       G.orbs[i] = G.orbs[G.orbs.length - 1]; G.orbs.pop();
     }
@@ -3965,7 +4020,7 @@ function playerDeath() {
 function refreshBosses() { G.bosses = G.enemies.filter(e => e.isBoss && !e.dead); G.boss = G.bosses[0] || null; }
 const bossAlive = type => (G.bosses || []).find(b => b.boss === type && !b.dead) || null;
 const teamName = n => n >= 6 ? 'ALL SIX: ' : n === 5 ? 'FIVE: ' : n === 4 ? 'FOUR: ' : n === 3 ? 'TRIO: ' : 'TEAM UP: ';
-const TEAM_HP = 0.8, TEAM_ORB_T = 3;   // (Normal team-up bosses' health share; the green orb's regeneration time)
+const TEAM_HP = 0.8, LIFE_ORB_T = 3;   // (Normal team-up bosses' health share; the life orb's regeneration time)
 function startBossPhase(forceTypes) {
   if (G.phase === 'boss') return;
   G.phase = 'boss'; G.bossPhaseId++;
@@ -4124,9 +4179,11 @@ function aimZoomTick(dt) { if (!G) return; const want = hasGear('aim') && !UI.vi
 const camZoom = () => CAM.zoom * (G && G.aimZ ? G.aimZ : 1);
 function screenToWorld(sx, sy) { const z = camZoom(); return { x: CAM.x + (sx - VW / 2) / z, y: CAM.y + (sy - VH / 2) / z }; }
 function worldToScreen(x, y) { const z = camZoom(); return { x: VW / 2 + (x - CAM.x) * z, y: VH / 2 + (y - CAM.y) * z }; }
-// where new enemies appear: SPAWN_DIST from you, or further when the screen shows more than that (a wide view from
-// Aim Assist or the lab's zoom, a tall screen), so they always come in from beyond the edge of what you can see
-const spawnDist = () => Math.max(SPAWN_DIST, Math.hypot(VW / 2, VH / 2) / camZoom() + 60);
+// where new enemies appear: SPAWN_DIST from you, or further when your sight shows more than that (Aim Assist, a tall
+// screen), so they always come in from beyond the edge of both the normal view and Aim Assist's wider one. The lab's
+// zoom (creative, AI mode) is left out on purpose: zoom out there and you watch them spawn in around you
+const sightZoom = () => Math.min(1, G && G.aimZ ? G.aimZ : 1, G && hasGear('aim') ? AIM_ZOOM : 1);
+const spawnDist = () => Math.max(SPAWN_DIST, Math.hypot(VW / 2, VH / 2) / sightZoom() + 60);
 const _rgb = {};
 function rgb(hex) { let c = _rgb[hex]; if (c) return c; if (hex[0] === 'r') return (_rgb[hex] = hex.match(/[\d.]+/g).slice(0, 3).map(Number));   // (an rgb() string from mix)
   const n = parseInt(hex.slice(1), 16); c = _rgb[hex] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; return c; }
@@ -4182,6 +4239,7 @@ function render(dtReal) {
   for (const e of G.enemies) if (!e.dead && e.isBoss) drawBoss(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && (e.wet > 0 || e.freezeT > 0 || e.corrupt > 0) && inView(e.x, e.y, e.r + 20)) drawStatus(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && e.type !== 'dummy' && inView(e.x, e.y, e.r + 20)) drawStatusPips(c, e.x, e.y - (e.z || 0) + e.r + 7, statusList(e));
+  drawOverpowerTags(c);
   drawMinions(c);
   drawBombs(c);
   drawPlayer(c, p);
@@ -4273,11 +4331,19 @@ function drawOrbs(c) {
     if (!inView(o.x, o.y, 10)) continue;
     const by = Math.sin(o.bob) * 1.5;
     if (o.lvl) { const pr = 1 + 0.15 * Math.sin(G.time * 5); circle(c, o.x, o.y + by, 16 * pr, 'rgba(255,213,79,0.18)'); circle(c, o.x, o.y + by, 8, '#ffd54f'); circle(c, o.x, o.y + by, 4, '#fff8e1'); continue; }
-    if (o.heal) { const pr = 1 + 0.15 * Math.sin(G.time * 5 + 1); circle(c, o.x, o.y + by, 16 * pr, 'rgba(105,240,174,0.2)'); circle(c, o.x, o.y + by, 8, '#00c853'); c.fillStyle = '#e8f5e9'; c.fillRect(o.x - 1.2, o.y + by - 4.5, 2.4, 9); c.fillRect(o.x - 4.5, o.y + by - 1.2, 9, 2.4); continue; }   // the team-up's green orb
+    if (o.heal) { const pr = 1 + 0.15 * Math.sin(G.time * 5 + 1); circle(c, o.x, o.y + by, 16 * pr, 'rgba(105,240,174,0.2)'); circle(c, o.x, o.y + by, 8, '#00c853'); circle(c, o.x, o.y + by, 5.5, '#00e676'); circle(c, o.x - 2.4, o.y + by - 2.6, 2, 'rgba(232,245,233,0.85)'); continue; }   // a life orb: just a green orb
+    if (o.asc) { drawAscOrb(c, o.x, o.y + by); continue; }
     const T = XP_TIER[o.tier];
     if (o.trail && o.mag) line(c, o.x, o.y, o.x - (G.player.x - o.x) * 0.06, o.y - (G.player.y - o.y) * 0.06, rgba(T.c, 0.4), T.r);
     circle(c, o.x, o.y + by, T.r * 1.9, rgba(T.c, 0.18)); circle(c, o.x, o.y + by, T.r, T.c);
   }
+}
+function drawAscOrb(c, x, y) {   // an ascension orb: white, with a slow halo and four glints turning round it
+  const t = G ? G.time : 0, pr = 1 + 0.12 * Math.sin(t * 3);
+  circle(c, x, y, 22 * pr, 'rgba(255,255,255,0.1)'); circle(c, x, y, 14 * pr, 'rgba(255,255,255,0.2)');
+  for (let i = 0; i < 4; i++) { const a = t * 1.2 + i * TAU / 4, rx = x + Math.cos(a) * 13, ry = y + Math.sin(a) * 13; drawStar(c, rx, ry, 2.2 + 0.8 * Math.sin(t * 5 + i), '#ffffff'); }
+  circle(c, x, y, 8.5, '#ffffff'); circle(c, x, y, 8.5, 'rgba(225,245,254,0.5)'); circle(c, x + 2, y + 2, 4.5, 'rgba(207,216,220,0.45)'); circle(c, x - 2.4, y - 2.6, 2.2, '#ffffff');
+  ring(c, x, y, 8.5, 'rgba(176,190,197,0.9)', 1);
 }
 function drawGiftsWorld(c) {
   const pr = 1 + 0.15 * Math.sin(G.time * 4);
@@ -4324,6 +4390,37 @@ function drawStatus(c, e) {
 // status timers: a row of small pips under an enemy (or you), each ring draining like the Staff's spell ring:
 // burning (orange), soaked (blue: how wet, out of 10s), frozen (white), Frost Nova's slow (teal), Corruption (purple: forever, so a full ring)
 // (You's shadow fire on you: an inky pip with a flickering violet heart, its ring violet)
+// Overpower: a tag over the enemy itself (never down by the boss bars) for every boss with stacks, the enemy you're
+// shooting, and any other that has built up +10% or more (the 12 most charged): a pyramid, a bar and the numbers.
+// The bar fills toward +100%; each further +100% it starts over in a brighter colour (the one before behind it)
+const OVP_COLS = ['#b388ff', '#e040fb', '#ff4081', '#ffd54f'], _ovp = [];
+function drawOverpowerTags(c) {
+  const og = gear('overload'), p = G.player; if (!og) return; const per = overloadPct(og, p); _ovp.length = 0;
+  for (const e of G.enemies) { if (e.dead || e.ghost || !(e.ovl >= 1) || e.type === 'phantom' || !inView(e.x, e.y, e.r + 40)) continue;
+    if (e.isBoss || e === p.target || e.ovl * per >= 10) _ovp.push(e); }
+  if (_ovp.length > 12) { _ovp.sort((a, b) => (b.isBoss - a.isBoss) || ((b === p.target) - (a === p.target)) || b.ovl - a.ovl); _ovp.length = 12; }
+  for (const e of _ovp) {
+    const pct = e.ovl * per, lap = Math.floor(pct / 100), k = (pct % 100) / 100, col = OVP_COLS[Math.min(lap, 3)], under = lap ? OVP_COLS[Math.min(lap - 1, 3)] : null;
+    const w = e.isBoss ? 40 : 30, h = 3.2, x0 = e.x - w / 2 + 4, y = e.y - (e.z || 0) - (e.isBoss ? e.r * 1.25 + 16 : e.r + 13);
+    c.fillStyle = 'rgba(10,6,16,0.72)'; rrect(c, x0 - 10, y - 9, w + 12, 14.5, 4); c.fill();
+    c.save(); c.translate(x0 - 4.5, y - 1.8); c.scale(0.42, 0.42); drawOverpowerGlyph(c); c.restore();
+    c.fillStyle = under || 'rgba(255,255,255,0.1)'; rrect(c, x0, y + 0.8, w, h, 1.6); c.fill();
+    c.fillStyle = col; rrect(c, x0, y + 0.8, Math.max(0.01, w * k), h, 1.6); c.fill();
+    textOut(c, `${Math.floor(e.ovl)} · +${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`, x0 + w / 2, y - 3.6, 5.6, col === '#b388ff' ? '#e1bee7' : col, 'center', '800');
+  }
+}
+function drawOverpowerGlyph(c) {   // (at the origin, about 20 across: the gear's icon, and the tags over enemies)
+  const f = 0.6 + 0.4 * Math.sin((typeof G !== 'undefined' && G ? G.time : 0) * 4);
+  c.beginPath(); c.arc(0, -6, 7, 0, TAU); c.fillStyle = `rgba(224,64,251,${0.18 + 0.12 * f})`; c.fill();
+  for (const a of [-0.5, 0, 0.5]) { c.beginPath(); c.moveTo(Math.sin(a) * 4, -9 - Math.cos(a) * 1); c.lineTo(Math.sin(a) * 7.5, -9 - Math.cos(a) * 4.5); c.strokeStyle = 'rgba(255,245,157,0.9)'; c.lineWidth = 1.2; c.stroke(); }
+  c.beginPath(); c.moveTo(0, -5); c.lineTo(-10.5, 9); c.lineTo(0, 9); c.closePath(); c.fillStyle = '#ffca28'; c.fill();   // (lit face)
+  c.beginPath(); c.moveTo(0, -5); c.lineTo(10.5, 9); c.lineTo(0, 9); c.closePath(); c.fillStyle = '#e65100'; c.fill();   // (shaded face)
+  c.strokeStyle = 'rgba(93,64,55,0.65)'; c.lineWidth = 0.9;
+  for (const yy of [0.5, 5]) { const hw = (yy + 5) / 14 * 10.5; c.beginPath(); c.moveTo(-hw, yy); c.lineTo(hw, yy); c.stroke(); }   // (courses of stone)
+  c.beginPath(); c.moveTo(0, -11); c.lineTo(-4.5, -4); c.lineTo(4.5, -4); c.closePath(); c.fillStyle = '#e040fb'; c.fill();   // the capstone
+  c.beginPath(); c.moveTo(0, -11); c.lineTo(-4.5, -4); c.lineTo(0, -4); c.closePath(); c.fillStyle = '#f8bbd0'; c.fill();
+  c.beginPath(); c.arc(0, -11, 1.8 + 0.6 * f, 0, TAU); c.fillStyle = '#ffffff'; c.fill();
+}
 function drawStatusPips(c, x, y, list) {
   if (!list.length) return; const gap = 10, x0 = x - (list.length - 1) * gap / 2;
   list.forEach(([col, k, look], i) => { const px = x0 + i * gap; circle(c, px, y, 4.8, 'rgba(10,7,16,0.7)');
@@ -5057,7 +5154,7 @@ function drawHUD(c) {
   // boss bar
   // boss bars: one big bar for a single boss; a compact grid when several are alive; tap the bars for a mini strip
   const bl = (G.bosses || []).filter(b => !b.dead);
-  drawBossBars(c, bl); drawOverpowerBar(c);
+  drawBossBars(c, bl);
   for (const b of bl) {   // off-screen boss pointer
     const s = worldToScreen(b.x, b.y);
     if (b.boss !== 'storm' && (s.x < -b.r || s.x > VW + b.r || s.y < -b.r || s.y > VH + b.r)) {
@@ -5079,25 +5176,6 @@ const hpTxt = (b, short) => b.haunt ? (short ? 'haunts' : 'Haunting until the ot
 function bossSubBar(c, b, x, y, w, h) {   // the Robot's analysis strip
   if (b.boss === 'robot') { const k = Math.min(1, b.bs.analysis / robotAnalysisMax(b)); c.fillStyle = 'rgba(0,0,0,0.6)'; rrect(c, x, y, w, h, h / 2); c.fill(); c.fillStyle = b.bs.done ? '#ffd600' : '#00e5ff'; rrect(c, x, y, Math.max(0.01, w * k), h, h / 2); c.fill(); return true; }
   return false;
-}
-// Overpower: a bar for the enemy you're shooting (or, if it has none, the most charged boss) with its stacks and the
-// extra damage they give you right now. It fills toward +100%; each further +100% it starts over in a brighter colour
-// (the one before stays as the bar's background). Above the boss bars, or at the bottom of the screen
-function drawOverpowerBar(c) {
-  const og = gear('overload'), p = G.player; if (!og) return;
-  let e = p.target && !p.target.dead && p.target.ovl >= 1 ? p.target : null;
-  if (!e) for (const b of G.bosses || []) if (!b.dead && b.ovl >= 1 && (!e || b.ovl > e.ovl)) e = b;
-  if (!e) return;
-  const pct = e.ovl * overloadPct(og, p), lap = Math.floor(pct / 100), k = (pct % 100) / 100;
-  const COLS = ['#b388ff', '#e040fb', '#ff4081', '#ffd54f'], col = COLS[Math.min(lap, 3)], under = lap ? COLS[Math.min(lap - 1, 3)] : null;
-  const w = VW * 0.62, h = 9, x0 = (VW - w) / 2 + 9, base = VH - 30 - PADB - (G.ai ? 84 : 0);
-  const y0 = HUD.bossBox ? HUD.bossBox.y - 19 : base - 4;
-  c.fillStyle = 'rgba(10,6,16,0.72)'; rrect(c, x0 - 24, y0 - 5, w + 29, h + 10, 7); c.fill();
-  drawIcon(c, 'g_overload', x0 - 12, y0 + h / 2, 13);
-  c.fillStyle = under || 'rgba(255,255,255,0.08)'; rrect(c, x0, y0, w, h, 4.5); c.fill();
-  c.fillStyle = col; rrect(c, x0, y0, Math.max(0.01, w * k), h, 4.5); c.fill();
-  const nm = e.isBoss ? BOSS[e.boss].name : (ENEMY[e.type] || {}).name || '';
-  textOut(c, `${nm ? nm + ' · ' : ''}${Math.floor(e.ovl)} stacks · +${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% damage`, x0 + w / 2, y0 + h / 2 + 0.5, 7, '#ffffff', 'center', '800');
 }
 function drawBossBars(c, bl) {
   HUD.bossBox = null; const n = bl.length; if (!n) return;
@@ -5235,14 +5313,7 @@ function drawIcon(c, id, x, y, s) {
     case 'g_adrenaline': { c.fillStyle = '#ff3d00'; c.beginPath(); c.moveTo(0, 8); c.bezierCurveTo(-12, 0, -7, -10, 0, -4); c.bezierCurveTo(7, -10, 12, 0, 0, 8); c.fill();
       c.fillStyle = '#fff59d'; c.beginPath(); c.moveTo(1.5, -6); c.lineTo(-3, 1); c.lineTo(0, 1); c.lineTo(-1.5, 6.5); c.lineTo(3.5, -1); c.lineTo(0.5, -1); c.closePath(); c.fill(); break; }
     case 'g_painless': { c.fillStyle = '#ffffff'; c.save(); c.rotate(-0.6); rrect(c, -9, -4, 18, 8, 4); c.fill(); c.fillStyle = '#4fc3f7'; rrect(c, -9, -4, 9, 8, 4); c.fill(); c.fillRect(-2, -4, 2, 8); c.strokeStyle = '#263238'; c.lineWidth = 1; rrect(c, -9, -4, 18, 8, 4); c.stroke(); c.restore(); break; }   // (a capsule)
-    case 'g_overload': {   // Overpower: a pyramid charged with power, its layers the stacks, light at its tip
-      circle(c, 0, -8.5, 4.5, 'rgba(224,64,251,0.35)');
-      c.beginPath(); c.moveTo(0, -9); c.lineTo(-10, 8); c.lineTo(0, 8); c.closePath(); c.fillStyle = '#8e24aa'; c.fill();
-      c.beginPath(); c.moveTo(0, -9); c.lineTo(10, 8); c.lineTo(0, 8); c.closePath(); c.fillStyle = '#4a148c'; c.fill();
-      for (const yy of [-3.3, 2.3]) { const w = (yy + 9) / 17 * 10; L(-w, yy, w, yy, 'rgba(234,128,252,0.8)', 0.9); }
-      L(0, -9, 0, 8, 'rgba(234,128,252,0.55)', 0.8);
-      c.beginPath(); c.moveTo(0, -9); c.lineTo(-10, 8); c.lineTo(10, 8); c.closePath(); c.strokeStyle = '#e040fb'; c.lineWidth = 1.2; c.stroke();
-      drawStar(c, 0, -9.5, 2.8, '#fff59d'); break; }
+    case 'g_overload': drawOverpowerGlyph(c); break;   // Overpower: a golden pyramid, its capstone charged with power
     case 'g_block': drawBlockAt(c, 0, 0, 8.5, 1); break;
     case 'g_rejuv': c.fillStyle = '#69f0ae'; c.fillRect(-2, -7, 4, 14); c.fillRect(-7, -2, 14, 4); break;
     case 'g_boxing': circle(c, -3, 1, 6, '#ef5350'); circle(c, 4, -2, 4, '#ef5350'); break;
@@ -5432,7 +5503,7 @@ function aiGiftValue(g, p, nearCount) {
   const left = 20 - g.t, hurry = left < 7, miss = 1 - clamp(p.hp / p.maxHp, 0, 1), boss = G.phase === 'boss';
   switch (g.id) {
     case 'medkit': return miss < 0.12 ? (hurry ? 3 + 40 * miss : -4) : 70 * Math.pow(miss, 1.1) + (hurry ? 6 : 0);
-    case 'magnet': { let xp = 0; for (const o of G.orbs) xp += o.lvl ? 140 : o.heal ? 0 : o.v; const need = Math.max(1, xpNeed(p.level) - p.xp), f = xp / need;
+    case 'magnet': { let xp = 0; for (const o of G.orbs) xp += o.lvl ? 140 : o.heal || o.asc ? 0 : o.v; const need = Math.max(1, xpNeed(p.level) - p.xp), f = xp / need;
       return f < 0.1 && !hurry ? -2 : 3 + 30 * Math.min(1.5, f) + (hurry ? 15 : 0); }
     case 'hourglass': { const calm = nearCount < 5 && !boss && miss < 0.3; return calm && !hurry ? -4 : 4 + 1.6 * Math.min(18, nearCount) + (boss ? 14 : 0) + 25 * Math.max(0, miss - 0.4) + (hurry ? 22 : 0); }
     case 'nuke': { let n = 0; for (const e of G.enemies) if (!e.dead && e.type !== 'dummy' && d2(e.x, e.y, p.x, p.y) < 600 * 600) n++;
@@ -5536,7 +5607,7 @@ function aiThink() {
   const lvlNeed = Math.max(1, xpNeed(p.level) - p.xp);
   let fxv = 0, fyv = 0;   // pull toward XP lying further away (fights drift; nothing gets left behind)
   for (const o of G.orbs) {
-    if (o.lvl || o.heal) continue;   // boss level-up orbs (and a team-up's green orb) are handled as vital drops below
+    if (o.lvl || o.heal || o.asc) continue;   // boss level-up orbs (and life and ascension orbs) are handled as vital drops below
     const d = Math.sqrt(d2(o.x, o.y, p.x, p.y)), v = o.v * (1.2 + 1.2 * Math.min(1, o.v * 8 / lvlNeed));
     if (d < 620) loot.push({ x: o.x, y: o.y, v, rr: reach, xp: true });
     else { const w = v / (1 + d / 400); fxv += (o.x - p.x) / d * w; fyv += (o.y - p.y) / d * w; }
@@ -5550,7 +5621,7 @@ function aiThink() {
     for (const l of gifts) if (l.v > 0 && l !== goal) l.v *= 0.35; }
   // boss drops (level-up orb, gear) are vital: big uncapped value, felt from anywhere on the map
   const drops = [];
-  for (const o of G.orbs) if (o.lvl || o.heal) drops.push({ x: o.x, y: o.y, v: o.heal ? 60 + 60 * (1 - p.hp / p.maxHp) : 90, rr: reach, key: o });
+  for (const o of G.orbs) if (o.lvl || o.heal || o.asc) drops.push({ x: o.x, y: o.y, v: o.asc ? 140 : o.heal ? 60 + 60 * (1 - p.hp / p.maxHp) : 90, rr: reach, key: o });
   for (const k of G.pickups) drops.push({ x: k.x, y: k.y, v: 90, rr: PR + 14, key: k });
   // commit to one drop at a time; it keeps its pick until it's collected, unless another is a lot closer
   let dropGoal = null;
@@ -5799,7 +5870,7 @@ function aiSpellModel(spells, P, maxHp, fr, arc) {
 }
 function aiUtility(p, bonus, gears, spells) {
   spells = spells || p.spells || [];
-  const fake = { weapon: p.weapon, perm: p.perm, override: p.override || {}, gearIds: new Set(gears.map(g => g.id)), gears };
+  const fake = { weapon: p.weapon, perm: p.perm, asc: p.asc, override: p.override || {}, gearIds: new Set(gears.map(g => g.id)), gears };
   const st = computeStats(fake, bonus); const has = id => fake.gearIds.has(id), g = id => gears.find(x => x.id === id);
   const w = p.weapon, base = WEAPONS[w].stats;
   const dmg = st.damage, fr = Math.max(0.01, st.fireRate), proj = Math.max(1, st.projectile || 1), prc = st.pierce === undefined ? 1 : Math.min(st.pierce, 30);
@@ -6419,7 +6490,7 @@ function labWeapon(b) {
   lsec(b, 'Level'); const r2 = lrow(b, 'Level ' + p.level);
   lbtn(r2, 'Level up (cards)', () => { G.pendingLevels++; }, 'gold');
   const lv = lnum(r2, p.level, v => { p.level = Math.max(1, Math.round(v)); p.xp = 0; renderLab(); }, 1, '60px');
-  lbtn(r2, 'Reset stats', () => { for (const k in p.bonus) p.bonus[k] = 0; p.override = {}; refreshStats(p); p.hp = p.maxHp; renderLab(); });
+  lbtn(r2, 'Reset stats', () => { for (const k in p.bonus) p.bonus[k] = 0; p.override = {}; p.asc = ascZero(); refreshStats(p); p.hp = p.maxHp; renderLab(); });
   lsec(b, 'Level-up bonuses (what level-ups have added)');
   b.appendChild(el('div', 'hint', 'Damage and fire rate are % of the weapon\'s base value; the rest are flat additions. Gears and conversions still apply on top.'));
   for (const s of cardStats(p)) {
@@ -6521,7 +6592,8 @@ function labSpawn(b) {
   for (const k of GIFT_ORDER) lbtn(rg, GIFTS[k].name, () => spawnGift(k, p.x + rand(-50, 50), p.y - 60));
   lbtn(rg, 'Gear pickup', () => G.pickups.push({ x: p.x, y: p.y - 70, kind: 'gear', t: 0 }));
   lbtn(rg, 'Level-up orb', () => G.orbs.push({ x: p.x + 40, y: p.y - 40, tier: 3, v: 0, lvl: true, mag: false, bob: 0 }));
-  lbtn(rg, 'Green orb', () => G.orbs.push({ x: p.x - 40, y: p.y - 40, tier: 3, v: 0, heal: true, mag: false, bob: 0 }));   // (a team-up's: regenerate to full over 3s)
+  lbtn(rg, 'Life orb', () => G.orbs.push({ x: p.x - 40, y: p.y - 40, tier: 3, v: 0, heal: true, mag: false, bob: 0 }));   // (a boss fight's: regenerate to full over 3s)
+  lbtn(rg, 'Ascension orb', () => G.orbs.push({ x: p.x + 40, y: p.y - 40, tier: 3, v: 0, asc: true, mag: false, bob: 0 }));   // (a random base stat for the run)
 }
 function labRound(b) {
   const r1 = lrow(b, 'Round'); lnum(r1, G.round, v => { G.round = Math.max(1, Math.round(v)); G.target = scoreTarget(G.round); setRoster(buildRoster(G.round)); renderLab(); }, 1, '60px');
@@ -6608,7 +6680,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, ascend, ascStats, bossDrops, computeStats } };
 }
 boot();
 
@@ -6679,7 +6751,7 @@ const WIKI_WEAPON = {
 const WIKI_SPELL = {
   infinity: ['<b>When</b>: off cooldown and a target in range (weight 1.5). The beam is 640 long and 44 wide, from your staff\'s tip, and turns with your aim (at half your steering). Ordinary enemies are shoved along it at 170 px/s (less for heavy ones). The Titan\'s shield blocks it from the front like any hit.'],
   shattered: ['<b>When</b>: off cooldown and a target in range (weight 1.5). 84 missiles over 4s: 28 volleys of 3, each volley fanning out up to 70° from your aim (its 3 missiles 16° apart), each missile homing on one of the 4 nearest enemies (turning 420°/s, up to 520 px/s).'],
-  chaos: [`<b>When</b>: off cooldown and a target in range (weight 1.5). It doesn\'t hold the cast: your other spells go on while it bounces. It heads straight for the nearest enemy within ${CHAOS_HOP} other than the one it just hit, and hits whatever it may hit on the way. Damage: its ${CHAOS_DMG * 100}% Power × √(its speed ÷ ${CHAOS_SPD}). It reaches full speed after about 23 hits. It moves in steps of ${CHAOS_STEP} at most, so even at full speed it can\'t pass through an enemy without hitting it. Up to ${CHAOS_MAX} balls at once (a new cast past that ends the oldest). The Titan\'s shield blocks it from the front like any hit.`],
+  chaos: [`<b>When</b>: off cooldown and a target in range (weight 1.5). It doesn\'t hold the cast: your other spells go on while it bounces. It heads straight for the nearest enemy within ${CHAOS_HOP} other than the one it just hit, and hits whatever it may hit on the way. Damage: its ${CHAOS_DMG * 100}% Power × √(its speed ÷ ${CHAOS_SPD}). It reaches full speed after about 23 hits. It moves in steps of ${CHAOS_STEP} at most, so even at full speed it can\'t pass through an enemy without hitting it. Its fuse: ${CHAOS_LIFE}s to start, up to ${CHAOS_LIFE_MAX}s, +${CHAOS_GAIN}s × its wear a hit; it remembers its last ${CHAOS_MEM} enemies, heads for the nearest one it doesn\'t remember (one it does only if there\'s nothing else in range), and every hit on one it remembers leaves its wear ×${CHAOS_WEAR} for good. The ring around it is the fuse. Up to ${CHAOS_MAX} balls at once (a new cast past that ends the oldest). The Titan\'s shield blocks it from the front like any hit.`],
   superheal: [`<b>When</b>: off cooldown and you're hurt (weight 1.2; 1.5 below half health; never at full health). It doesn't hold the cast. The second 100% comes in smoothly over ${SHEAL_T}s (a green pip under you counts it down), on top of anything else healing you.`],
   soul: [`Passive: it never takes a cast, so it never holds your other spells. Every kill of an enemy that gives XP counts, however it dies, bosses included. XP-less enemies (a boss fight's, the Monster's, Ghost clones) have no soul to steal. Only while you have it: souls from before you took it aren't counted. Arcane Mastery's upgrades for it: +25% Power from souls (all of it, past and future); it has no cooldown to cut. Your Inspect tab shows your souls and the Power they give.`],
   obliteration: ['<b>When</b>: off cooldown and a target in range (weight 1.5). It picks the spot covering the most enemies (bosses count 3×). From the sky, so no shield stops it. You keep moving while it charges, but cast nothing else.'],
@@ -6731,7 +6803,7 @@ const WIKI_GEAR = {
     'Upgrades: +10 damage; +1 bomb per throw (up to 4, at the next nearest enemies); 0.4s faster (down to 1.3s).'],
   boomerang: () => ['When ready, throws a boomerang at an enemy within 260 (curving in from the side). It deals 15 damage, then bounces to the nearest new enemy within 150, 3 more times, then flies back to you; 0.5s after it\'s back, it can be thrown again. It gives up and returns after 6s.', 'Each hit knocks the enemy back (light enemies much further).', 'Upgrades: +15 damage, +3 bounces, +1 boomerang.'],
   adrenaline: () => ['All weapons. Every bit of health you lose gives a burst of <b>+Damage, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost (upgrades: +1% each, up to 6%), fading evenly to nothing over <b>1s</b> (upgrades: +0.5s each, up to 2.5s).', 'Bursts <b>stack</b>: hits close together add up (two quick 10% hits: +60% at once, fading). Burning counts too, a little at a time. With Painless, the health draining away keeps a steady, smaller burst going instead of a spike.', 'Damage: everything you deal while it lasts (your weapon, spells, gears). The bars show it with ▲, and a red flush round you.'],
-  overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overpower stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks), and the <b>Overpower bar</b> at the bottom of the screen shows the enemy you\'re shooting (or the most charged boss): its stacks, and the extra damage they give you right now. The bar fills toward +100%, then starts over in a brighter colour for each further +100%.'],
+  overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overpower stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks), and an <b>Overpower tag</b> over the enemy itself shows its stacks and the extra damage they give you right now: on every boss with stacks, the enemy you\'re shooting, and any other that has built up +10% or more. Its bar fills toward +100%, then starts over in a brighter colour for each further +100%.'],
   painless: () => ['All weapons. <b>All damage you take</b> (hits, burning, everything) is dealt to you <b>evenly over 3s</b> instead of at once (upgrades: +1s each, up to 6s; or 10% of it never lands, up to 30%).', 'The hit still counts as a hit (its number is amber; Cactus still bursts), but the health drains away over the next seconds: shown in <b>amber</b> at the end of your health bar, and as an amber pip. Healing in that time still counts, so regeneration, Life Steal and pickups can outpace it.', 'It still kills: if what\'s draining takes you to 0, you die (Revive brings you back with nothing left to drain).'],
   block: () => ['<b>Creative lab only</b>: it\'s never offered in a run\'s gear pulls. Give it from the lab\'s Gears tab (or a gear pull in the lab). All weapons. Gives you <b>3 metal blocks</b> (upgrades: +2 each, up to 9), 32 across. <b>Indestructible</b>.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap the map where you want it and a ghost block shows there, <b>green</b> if it fits (on the map, clear of other blocks and of you), <b>red</b> if not. Then tap <b>Place ✓</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the block. Once placed it\'s there <b>for good</b>: no picking it back up.', 'They\'re <b>solid</b>: you, enemies and bosses can\'t walk through them (the Ghost and its clones can; flyers go over), and enemies steer round them.', 'They <b>stop every shot</b> that hits them, yours and the enemies\': bullets, Railgun slugs, flames, water, the Robot\'s beam and bolts, You\'s shots and its Railgun. And your <b>auto-aim can\'t see through them</b>: it won\'t pick an enemy behind one.', '<b>Thrown things go over them</b>: your bombs and boomerangs, and the enemies the Titan throws (one landing on a block is pushed off it). Spells, Chain Lightning and blows from above aren\'t shots: they get past too.', 'The AI (which doesn\'t need the pause) puts them between itself and whatever\'s shooting at it, a few seconds apart.'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
@@ -6966,9 +7038,10 @@ const WIKI_RULES = () => [
   ['Boss order', [`Each run shuffles the ${BOSS_ORDER.length} bosses into an order. Each new boss fights <b>alone twice</b>, then <b>every boss met so far teams up</b>: A, A, B, B, A+B, C, C, A+B+C, D, D, A+B+C+D, and so on. Once all of them are in, every fight is the full team.`,
     `During a boss fight, ${xplessCount(WK.round, false)} basic enemies with no XP spawn over time this round (20 + 5 per round, at most 60; <b>Hard</b>: +3 a round after round 9, up to ${HARD_XPLESS_MAX}, so ${xplessCount(WK.round, true)} this round).`,
     'In <b>Normal</b>, the bosses of a team-up come with <b>80% of their health</b> (a team-up is a lot to take on at once; the Storm\'s time is unchanged). Hard keeps them at full health.',
-    'A <b>team-up</b> fight also drops a <b>green orb</b>: pick it up and you regenerate to full health over 3 seconds.',
+    'Every boss fight also drops a <b>life orb</b> (green): pick it up and you regenerate to full health over 3 seconds.',
+    `Very rarely (${ASC_CHANCE * 100}% of boss fights) it drops an <b>ascension orb</b> (white) too. Pick it up and one random stat ascends for the rest of the run, at its root, so every level-up card you take builds on it: <b>+${ASC.health * 100}% Health</b>, <b>Damage</b> (the Staff: Power) <b>+${ASC.damage * 100}% of your weapon\'s starting value</b>, added flat to its base, <b>Fire rate +${ASC.fireRate * 100}% of its starting value</b>, the same way (not the Staff), <b>+${ASC.moveSpeed * 100}% Move speed</b>, <b>+1 Projectile</b> or <b>+1 Pierce</b> (only stats your weapon has). It can come up more than once, and they add up.`,
     'Bosses are the same every time they come (no more Enhanced or Super). <b>Hard mode</b> changes each boss (see Bosses), and keeps its own records.',
-    'Every boss fight drops one level-up orb (an instant level) and one gear pickup, where its last boss falls: a team-up of three still drops just one of each.']],
+    'Every boss fight drops one level-up orb (an instant level) and one gear pickup, where its last boss falls: a team-up of three still drops just one of each. They land evenly round that spot: the level-up orb in the middle, the gear on the right, the Staff\'s spell book on the left, the life orb above and an ascension orb below.']],
   ['Scaling', [`Every enemy's and boss's health and damage grow +10% a round (nothing in round 1).`,
     `<b>Normal</b>: +100% by round 11; after that, +5% a round. Damage stops growing at +100%. This round: health ×${wn(hpScale(WK.round, false))}, damage ×${wn(dmgScale(WK.round, false))}.`,
     `<b>Hard</b>: +10% a round for good, health and damage alike, and from round ${HARD_WALL_FROM + 1} both also multiply ×${HARD_WALL} every round: a wall at the end of the run (round 25: ×${wn(hardScale(25))}, round 30: ×${wn(hardScale(30))}). This round: ×${wn(hardScale(WK.round))}.`]],
