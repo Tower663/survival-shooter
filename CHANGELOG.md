@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.2.0
+
+### Fixes
+- **Gear cooldown timers:** Chain Lightning's and Bomb's timers vanished at about 0.3s and seemed to lag behind. They now count right down and reach 0.1 the moment the gear fires. Waiting for an enemy to come into reach no longer counts as a cooldown.
+
+### Gears
+- **Ricochet** removed from the game.
+- **Second Wind:** its icon in the gear row glows red and pulses while it's active.
+- **Cactus:** new icon, a saguaro in flower firing off thorns.
+- **Overkill:** new icon and a new in-game look. The red lightning is gone: the slain enemy's body is now hurled in an arc onto the next enemy, X-eyed and tumbling, with a glow, a short trail and a shadow, and the leftover damage lands with it. If that enemy dies first, it lands on whoever is nearest.
+- **Drone Support:** the drones fire in step, taking turns round the ring in one evenly spaced stream. The total fire rate is unchanged.
+- **Aim Assist:** also widens your sight. The camera pulls back so you see 25% further (a set amount, never upgraded). Enemies always spawn beyond the edge of what you can see, with Aim Assist, the lab zoom or a tall screen.
+- **Salt Water:** now gives the Hose its knockback from the first drop, with no fire-rate requirement (12 at 12/s, +4 for each 1/s faster, up to 40). Without Salt Water, the Hose no longer pushes enemies.
+- **Overload is now Overpower,** with a pyramid icon and the same stats. A new Overpower bar at the bottom of the screen (above the boss bars) shows the enemy you're shooting, or the most charged boss: its stacks and the extra damage they give you. It fills toward +100%, then starts again in a brighter colour for each further +100%.
+
+### Super Spells
+- **Obliteration Beam:** new icon, a column of light slamming down onto a target ring.
+
+### Bosses
+- **Robot:** its drones also fire in step, one evenly spaced stream round the ring. The bolts per second are unchanged, and they no longer bunch up after a pause.
+
+### Creative lab
+- A **Green orb** button in the Spawn tab's Gifts row drops a team-up healing orb.
+
 ## 1.1.0
 
 ### Gears

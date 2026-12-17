@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.1.0">
+<meta name="application-version" content="1.2.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -228,7 +228,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.1.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.2.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -492,8 +492,6 @@ const GEARS = {
               ups: g => { const o = [{ t: '+10 base damage', f: g => g.dmg += 10 }]; if (g.r < 220) o.push({ t: '+30 ring size', f: g => g.r += 30 }); if (g.cd > 3) o.push({ t: '1s faster', f: g => g.cd-- }); return o; } },
   secondWind:{ name: 'Second Wind', desc: 'Below 30% health you get +30% move speed and fire rate.', init: g => { g.thr = 30; g.bonus = 30; },
               ups: g => { const o = []; if (g.thr < 50) o.push({ t: 'Kicks in below 10% more health', f: g => g.thr += 10 }); if (g.bonus < 75) o.push({ t: '+15% move speed and fire rate', f: g => g.bonus += 15 }); return o; } },
-  ricochet: { name: 'Ricochet', desc: '+2 Pierce. A shot coming out the far side of an enemy it pierced turns to the nearest enemy it hasn\'t hit (within 300).', weapons: ['gun', 'railgun'], init: g => { g.pierce = 2; g.range = 300; },
-              ups: g => { const o = []; if (g.pierce < 4) o.push({ t: '+1 Pierce', f: g => g.pierce++ }); if (g.range < 500) o.push({ t: '+100 turn range', f: g => g.range += 100 }); return o; } },
   cactus:   { name: 'Cactus', desc: 'Every hit you take bursts a ring of thorns out from you: 6 thorns, +1 per 5 damage taken, 6 damage each.', init: g => { g.base = 6; g.dmg = 6; g.pierce = 1; g.bank = 0; g.dot = 0; g.cd = 0; g.ready = false; },
               ups: g => { const o = [{ t: '+3 thorn damage', f: g => g.dmg += 3 }]; if (g.base < 15) o.push({ t: '+3 thorns per burst', f: g => g.base += 3 }); if (g.pierce < 4) o.push({ t: 'Thorns pierce +1', f: g => g.pierce++ }); return o; } },
   soul:     { name: 'Soul Sucker', desc: 'A small aura around you: enemies in it take 3 damage/s, and you heal 5% of all the damage they take.', init: g => { g.r = 60; g.pct = 5; g.acc = 0; g.t = 0; },
@@ -513,13 +511,13 @@ const GEARS = {
               ups: g => { const o = [{ t: '+15% crit damage', f: g => g.bonus += 15 }]; if (g.chance < 100) o.push({ t: '+15% crit chance', f: g => g.chance = Math.min(100, g.chance + 15) }); return o; } },
   drones:   { name: 'Drone Support', desc: 'An orbiting drone fires laser bullets with 25% of your damage and fire rate.', init: g => { g.count = 1; },
               ups: g => g.count < 8 ? [{ t: '+1 drone', f: g => g.count++ }] : [] },
-  aim:      { name: 'Aim Assist', desc: 'Leads moving targets and sticks to one target.', weapons: ['gun', 'flamethrower', 'hose'] },   // (the Railgun is instant and the Sword is point-blank: leading does nothing for them)
+  aim:      { name: 'Aim Assist', desc: 'Leads moving targets and sticks to one target. Widens your sight: you see 25% further.', weapons: ['gun', 'flamethrower', 'hose'] },   // (the Railgun is instant and the Sword is point-blank: leading does nothing for them)
   bulletHell:{ name: 'Bullet Hell', desc: 'Every 10s: 15% chance (25% in boss fights), +1% per nearby enemy (up to +25%), of +5.0/s fire rate for 6s.', weapons: ['gun'] },
   obliterate:{ name: 'Obliterate', desc: 'Pierces everything, bosses too. Pierce converts to +4% damage each.', weapons: ['railgun'] },
   primordial:{ name: 'Primordial Fire', desc: 'Ignited enemies burn forever.', weapons: ['flamethrower'] },
   mirror:   { name: 'Mirror Plate', desc: 'Every 6s, the next enemy projectile that would hit you bounces back instead, at 3x its damage.', init: g => { g.cd = 6; g.mult = 3; g.t = 0; },
               ups: g => { const o = []; if (g.cd > 4) o.push({ t: '1s faster recharge', f: g => g.cd-- }); if (g.mult < 6) o.push({ t: '+1x reflected damage', f: g => g.mult++ }); return o; } },
-  overkill: { name: 'Overkill', desc: 'Damage beyond what kills an enemy jumps to the nearest enemy within 150, bosses included.', init: g => { g.range = 150; g.chains = 0; },
+  overkill: { name: 'Overkill', desc: 'Damage beyond what kills an enemy goes with it: its body is hurled onto the nearest enemy within 150 (bosses included) and lands the rest of the hit.', init: g => { g.range = 150; g.chains = 0; },
               ups: g => { const o = []; if (g.range < 400) o.push({ t: '+50 jump range', f: g => g.range += 50 }); if (g.chains < 4) o.push({ t: 'The jump can chain again at half power', f: g => g.chains++ }); return o; } },
   // Excalibur: every pull is a gamble on the sword itself. 25%: its base Damage, Fire rate and Attack range ×1.5.
   // Otherwise ×0.9. Taking it pulls once; each upgrade pulls again
@@ -546,14 +544,14 @@ GEARS.painless = { name: 'Painless', desc: 'All damage you take is dealt to you 
 // stacks that are each worth a lot, a light, fast one many small ones: the Gun (5 damage) +0.1% a stack, the Railgun
 // (50) +1% (×1.5 since: +0.15% and +1.5%). Burning ticks add none. Stacks stay till it dies
 const overloadPct = (g, p) => g.per * Math.max(0, p.st.damage || 0);   // (% more damage per stack, right now)
-GEARS.overload = { name: 'Overload', desc: 'Every hit charges what it hits with an Overload stack: the higher your fire rate, the faster they build. Each stack makes it take +0.03% more damage from you for every point of your weapon\'s Damage (Gun: +0.15% a stack, Railgun: +1.5%).',
+GEARS.overload = { name: 'Overpower', desc: 'Every hit charges what it hits with an Overpower stack: the higher your fire rate, the faster they build. Each stack makes it take +0.03% more damage from you for every point of your weapon\'s Damage (Gun: +0.15% a stack, Railgun: +1.5%).',
   init: g => { g.per = 0.03; g.rate = 1; }, ups: g => { const o = []; if (g.per < 0.09) o.push({ t: '+50% damage per stack', f: g => g.per = +(g.per + 0.015).toFixed(3) }); if (g.rate < 2.5) o.push({ t: '+0.5 stacks per hit', f: g => g.rate += 0.5 }); return o; } };
 function overloadCharge(e) { const og = gear('overload'); if (og) e.ovl = (e.ovl || 0) + og.rate; }   // (a hit's charge; a flame's touch too)
 // Block: metal blocks you place (the Block button by the bottom-right corner, or B). See the Blocks section.
 // Creative only: it's never rolled in a run's gear pulls (the creative lab can give it, and its pulls can offer it)
 GEARS.block = { name: 'Block', creative: true, desc: 'Gives you 3 metal blocks. The Block button stops the game for 5s: tap where one goes, then Place. Indestructible and for good: they stop you, enemies and every shot (thrown things go over), and auto-aim can\'t see through them.',
   init: g => { g.count = 3; }, ups: g => g.count < 9 ? [{ t: '+2 blocks', f: g => g.count += 2 }] : [] };
-GEARS.salt = { name: 'Salt Water', desc: 'Ordinary enemies take double damage from your water, and bosses take its full slow (up to 50%).', weapons: ['hose'] };
+GEARS.salt = { name: 'Salt Water', desc: 'Ordinary enemies take double damage from your water and are knocked back by it, and bosses take its full slow (up to 50%).', weapons: ['hose'] };
 // the Staff: its fire rate is fixed and nothing it casts travels like a shot, so these do nothing for it
 for (const id of ['tickle', 'bigshot', 'drones', 'fromAfar']) GEARS[id].no = (GEARS[id].no || []).concat('staff');
 GEARS.fromAfar.no.push('hose');
@@ -1033,7 +1031,6 @@ function computeStats(p, b) {
   let range = base.range + b.range;
   if (ids.has('boxing')) { const lost = Math.max(0, range - 50), k = 1 + lost * BOXING_K; dmgMul *= k; frMul *= k; range = 50; }   // (a multiplier: level-ups don't water it down)
   let pierce = base.pierce !== undefined ? base.pierce + b.pierce : undefined;
-  if (pierce !== undefined && ids.has('ricochet')) pierce += p.gears.find(g => g.id === 'ricochet').pierce;   // (Ricochet's own Pierce: its turns need some)
   if (pierce !== undefined && ids.has('obliterate')) { dmgPct += pierce * 4; pierce = Infinity; }
   // conversions are weaker than the pure stat (80%)
   if (ids.has('tickle')) { frPct += dmgPct * CONVERT; dmgPct = 0; frMul *= 1.1; }
@@ -1142,13 +1139,6 @@ function nearestNew(x, y, range, hitIds) {
   let best = null, bd = Infinity;
   for (const e of gridQuery(x, y, range + 70, [])) { if (e.dead || e.air || e.untouchable || hitIds.includes(e.id)) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d <= range && d < bd) { bd = d; best = e; } }
   return best;
-}
-function ricochetTurn(b) {   // (a Gun bullet, the tick it's out of the enemy it pierced)
-  const g = gear('ricochet'); b.rico = null; if (!g) return;
-  const t = nearestNew(b.x, b.y, g.range, b.hit); if (!t) return;
-  const a = Math.atan2(t.y - b.y, t.x - b.x), sp = Math.hypot(b.vx, b.vy), d = Math.hypot(t.x - b.x, t.y - b.y);
-  b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.range = Math.max(b.range, b.trav + d + 60); b.color = '#80deea'; b.turns = (b.turns || 0) + 1;
-  addFx({ kind: 'spark', x: b.x, y: b.y, x2: b.x + Math.cos(a) * 14, y2: b.y + Math.sin(a) * 14, dur: 0.15 });
 }
 function gear0(p, id) { return p.gears.find(g => g.id === id); }
 function cttMult(p) { const g = gear0(p, 'ctt'); return g ? 1 + (g.max / 100) * Math.min(1, p.ctt / 60) : 1; }
@@ -1309,7 +1299,6 @@ function fireRail(p, st) {
     const ax = p.x + Math.cos(a) * 18, ay = p.y + Math.sin(a) * 18;
     if (G.blocks.length) { const t = lineBlockT(ax, ay, ax + Math.cos(a) * len, ay + Math.sin(a) * len, 2); if (t >= 0) { len *= t; blockSpark(ax + Math.cos(a) * len, ay + Math.sin(a) * len); } }   // (a block stops the slug, Obliterate's too)
     const bx = ax + Math.cos(a) * len, by = ay + Math.sin(a) * len;
-    const rg = gear('ricochet'); if (rg && !obl) { railRicochet(p, st, a, ax, ay, len, rg); continue; }
     const hits = enemiesOnSegment(ax, ay, bx, by, 4);
     let budget = st.pierce, endT = 1, stopE = null; const done = new Set();
     for (const h of hits) {
@@ -1322,26 +1311,6 @@ function fireRail(p, st) {
     addFx({ kind: 'rail', x: ax, y: ay, x2: lerp(ax, bx, endT), y2: lerp(ay, by, endT), dur: 0.2, red: obl });
   }
   p.charge = 0; sfx('rail');
-}
-// the Railgun with Ricochet: the slug goes straight to its first enemy; if it pierces it, it bends as it comes out the
-// far side toward the nearest enemy it hasn't hit, and so on, until its pierce or its length runs out
-function railRicochet(p, st, a, x, y, len, rg) {
-  let budget = st.pierce, left = len, first = true; const done = new Set(), hitIds = [];
-  while (left > 1) {
-    let ex = x + Math.cos(a) * left, ey = y + Math.sin(a) * left;
-    const bt = G.blocks.length ? lineBlockT(x, y, ex, ey, 2) : -1; if (bt >= 0) { left *= bt; ex = x + Math.cos(a) * left; ey = y + Math.sin(a) * left; }   // (a block ends it there)
-    const h = enemiesOnSegment(x, y, ex, ey, 4).find(q => !done.has(q.e));
-    if (!h) { addFx({ kind: 'rail', x, y, x2: ex, y2: ey, dur: 0.2, ric: !first }); if (bt >= 0) blockSpark(ex, ey); break; }
-    const e = h.e, hx = x + Math.cos(a) * left * h.t, hy = y + Math.sin(a) * left * h.t; done.add(e); hitIds.push(e.id);
-    const cost = pierceCost(e, x, y); hitEnemy(e, st.damage, { far: len - left + h.t * left, fx: x, fy: y });
-    if (!e.dead && !e.isBoss) { const kb = 260 / knockRoot(e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; e.speedLines = 0.3; e.slAng = a; }
-    if ((e.isBoss && !e.noPierce) || e.stopAll) budget = 0; else budget -= cost;
-    if (budget <= 0) { addFx({ kind: 'rail', x, y, x2: hx, y2: hy, dur: 0.2, ric: !first }); break; }
-    // out the far side of it, then the turn
-    const along = (e.x - x) * Math.cos(a) + (e.y - y) * Math.sin(a) + e.r, ox = x + Math.cos(a) * along, oy = y + Math.sin(a) * along;
-    addFx({ kind: 'rail', x, y, x2: ox, y2: oy, dur: 0.2, ric: !first }); left -= along; x = ox; y = oy; first = false;
-    const t = nearestNew(x, y, rg.range, hitIds); if (t) a = Math.atan2(t.y - y, t.x - x);
-  }
 }
 function fireFlame(p, st) {
   const n = st.projectile;
@@ -1497,7 +1466,6 @@ function updateBullets() {
       if (b.home) a = turnTo(a, Math.atan2(b.home.y - b.y, b.home.x - b.x), b.turn * DT);
       b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
     }
-    if (b.rico && (b.rico.dead || Math.hypot(b.x - b.rico.x, b.y - b.rico.y) > b.rico.r + b.r + 1)) ricochetTurn(b);   // (out of the enemy it pierced)
     b.x += b.vx * DT; b.y += b.vy * DT; const step = Math.hypot(b.vx, b.vy) * DT; b.trav += step;
     let dead = b.trav >= b.range || b.x < 0 || b.y < 0 || b.x > MAP || b.y > MAP;
     const bt = G.blocks.length ? lineBlockT(px, py, b.x, b.y, b.r) : -1;   // (a block in its way this tick: it gets that far and stops)
@@ -1515,7 +1483,6 @@ function updateBullets() {
         if (b.keepOnKill && e.dead) b.home = null;   // (Shattered Missiles: a kill doesn't stop it; it finds another)
         else if ((e.isBoss && !e.noPierce) || e.stopAll) b.pierce = 0; else b.pierce -= cost;
         if (b.pierce <= 0) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); dead = true; break; }
-        if (b.kind === 'gun' && hasGear('ricochet')) b.rico = e;   // (pierced it: Ricochet turns it once it's out the far side)
       }
       if (!dead && bt >= 0) { b.x = lerp(px, b.x, bt); b.y = lerp(py, b.y, bt); blockSpark(b.x, b.y); dead = true; }
     }
@@ -1528,11 +1495,12 @@ function updateBullets() {
 // what it hits for half the damage and half the soaking. Its numbers are tuned to its base 12 shots a second:
 // 5s of steady spraying soaks an enemy to the full 10s, so each hit adds 10 / (5 × 12) = 1/6s of wet (a splash 1/12s).
 const WET_MAX = 10, WET_BASE = 0.1, WET_PER_S = 0.06;   // Hose: wet up to 10s; 10% slow, +6% per second of wet (70% at 10s)
-const HOSE_FR = 12, HOSE_WET_HIT = WET_MAX / (5 * HOSE_FR), HOSE_SPLASH_R = 26, HOSE_SPEED = 340, HOSE_SPEED_CAP = 900, HOSE_PUSH_FROM = 15;
+const HOSE_FR = 12, HOSE_WET_HIT = WET_MAX / (5 * HOSE_FR), HOSE_SPLASH_R = 26, HOSE_SPEED = 340, HOSE_SPEED_CAP = 900;
 // fire rate above 12/s pays off: +10% splash size and stream speed by 15/s (+3.33% per 1/s more), speed capped at
 // 900 px/s (splash at double). From 15/s on, each hit also pushes ordinary enemies back, more the faster it sprays
 const hoseBonus = fr => Math.max(0, (fr - HOSE_FR) / 3 * 0.1);
-const hosePush = fr => Math.min(40, Math.max(0, fr - HOSE_PUSH_FROM) * 4);
+// knockback: only with Salt Water, from the first drop (no fire rate needed), harder the faster you spray
+const hosePush = fr => hasGear('salt') ? Math.min(40, 12 + Math.max(0, fr - HOSE_FR) * 4) : 0;
 const _qW1 = [], _qW2 = [];
 function fireHose(p, st, fr) {
   const k = 1 + hoseBonus(fr), sp = Math.min(HOSE_SPEED_CAP, HOSE_SPEED * k);
@@ -2350,7 +2318,17 @@ function drawSpellIcon(c, id, x, y, s) {   // s: size in px
       for (const [sx, sy, k] of [[-8, -7, 1], [1, -10, 0.85], [8, -5, 0.95]]) { c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx * 0.25 + 1, sy * 0.35, 0, 2); c.strokeStyle = `rgba(178,235,242,${0.55 * k})`; c.lineWidth = 2.2; c.stroke(); circle(c, sx, sy, 2.2 * k, '#e0f7fa'); }
       circle(c, 0, 4, 2, '#b2ebf2'); break; }
     case 'shattered': { c.beginPath(); const P2 = [[0, -9], [3, -3], [1, 0], [4, 4], [0, 2], [1, 9], [-2, 3], [-4, 4], [-1, -1], [-3, -5]]; P2.forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath(); c.fillStyle = '#1a0630'; c.fill(); c.strokeStyle = '#ea80fc'; c.lineWidth = 1.3; c.stroke(); for (const [a, b] of [[7, -6], [8, 3], [-7, 6]]) circle(c, a, b, 1.6, '#ffffff'); break; }
-    case 'obliteration': ring(c, 0, 6, 8, 'rgba(255,138,128,0.9)', 1.5); circle(c, 0, 6, 4, 'rgba(255,82,82,0.5)'); line(c, 0, -10, 0, 6, 'rgba(255,205,210,0.6)', 5); line(c, 0, -10, 0, 6, '#ffffff', 1.8); break;
+    case 'obliteration': {   // a column of light from the sky slamming down onto a target ring on the ground
+      c.save(); c.translate(0, 6.5); c.scale(1, 0.42);
+      circle(c, 0, 0, 10.5, 'rgba(255,82,82,0.3)'); ring(c, 0, 0, 10.5, '#ff8a80', 2.2); ring(c, 0, 0, 6, 'rgba(255,205,210,0.9)', 1.6);
+      for (let i = 0; i < 4; i++) { const u = i * Math.PI / 2 + Math.PI / 4; line(c, Math.cos(u) * 7.5, Math.sin(u) * 7.5, Math.cos(u) * 12.5, Math.sin(u) * 12.5, '#ff5252', 2); }
+      c.restore();
+      { const gr = c.createLinearGradient(0, -11, 0, 6.5); gr.addColorStop(0, 'rgba(255,138,128,0.05)'); gr.addColorStop(1, 'rgba(255,82,82,0.85)');
+        c.beginPath(); c.moveTo(-3, -11); c.lineTo(3, -11); c.lineTo(5, 6.5); c.lineTo(-5, 6.5); c.closePath(); c.fillStyle = gr; c.fill();
+        const g2 = c.createLinearGradient(0, -11, 0, 6.5); g2.addColorStop(0, 'rgba(255,255,255,0.15)'); g2.addColorStop(1, '#ffffff'); c.fillStyle = g2; c.fillRect(-1.1, -11, 2.2, 17.5); }
+      circle(c, 0, 6.5, 3, 'rgba(255,255,255,0.95)');
+      for (const [px, py] of [[-6, 2], [6.5, 1], [4.5, -2.5], [-5, -1.5]]) circle(c, px, py, 0.8, '#ffcdd2');
+      break; }
     case 'gust': for (const r of [4, 7.5, 11]) { c.beginPath(); c.arc(-6, 0, r, -0.8, 0.8); c.strokeStyle = 'rgba(224,247,250,0.9)'; c.lineWidth = 1.6; c.stroke(); } break;
     case 'decoy': circle(c, 2, 1, 6.5, 'rgba(214,236,255,0.35)'); ring(c, 2, 1, 6.5, 'rgba(214,236,255,0.8)', 1); circle(c, -3, -1, 6.5, '#d6ecff'); break;
     default: circle(c, 0, 0, 7, col);
@@ -2395,17 +2373,21 @@ function drawTeleport(c, p) {
 function updateGearsActive(p) {
   if (SET.noAttack || p.hp <= 0) return;
   const st = p.st;
-  // Drone Support
+  // Drone Support: the drones orbit evenly and fire in step, taking turns round the ring. Each fires at 25% of your
+  // fire rate, so n drones put out n times that, as one evenly spaced stream: one shot every (1 / that) / n seconds,
+  // from the next drone in turn that has an enemy in reach
   if (p.drones.length) {
-    const n = p.drones.length;
-    for (let i = 0; i < n; i++) {
-      const d = p.drones[i]; d.ang = G.time * 2.2 + i * TAU / n; d.x = p.x + Math.cos(d.ang) * 30; d.y = p.y + Math.sin(d.ang) * 30;
-      if (d.flash > 0) d.flash -= DT; d.cd -= DT;
-      if (d.cd <= 0) {
-        const e = nearestEnemy(d.x, d.y, 320);
-        if (e) { const a = Math.atan2(e.y - d.y, e.x - d.x); G.bullets.push({ x: d.x, y: d.y, vx: Math.cos(a) * 600, vy: Math.sin(a) * 600, r: 2, dmg: st.damage * 0.25, pierce: 1, range: 340, trav: 0, kind: 'drone', hit: [], color: '#00e5ff' }); d.flash = 0.06; d.cd = 1 / Math.max(0.05, st.fireRate * 0.25); }
-        else d.cd = 0.1;
+    const n = p.drones.length, per = 1 / Math.max(0.05, st.fireRate * 0.25);
+    for (let i = 0; i < n; i++) { const d = p.drones[i]; d.ang = G.time * 2.2 + i * TAU / n; d.x = p.x + Math.cos(d.ang) * 30; d.y = p.y + Math.sin(d.ang) * 30; if (d.flash > 0) d.flash -= DT; }
+    p.droneCd = (p.droneCd || 0) - DT; if (!(p.droneTurn < n)) p.droneTurn = 0;
+    if (p.droneCd <= 0) {
+      let fired = false;
+      for (let k = 0; k < n && !fired; k++) {
+        const i = (p.droneTurn + k) % n, d = p.drones[i], e = nearestEnemy(d.x, d.y, 320); if (!e) continue;
+        const a = Math.atan2(e.y - d.y, e.x - d.x); G.bullets.push({ x: d.x, y: d.y, vx: Math.cos(a) * 600, vy: Math.sin(a) * 600, r: 2, dmg: st.damage * 0.25, pierce: 1, range: 340, trav: 0, kind: 'drone', hit: [], color: '#00e5ff' });
+        d.flash = 0.06; p.droneTurn = (i + 1) % n; fired = true;
       }
+      p.droneCd = fired ? Math.max(p.droneCd + per / n, DT) : 0.1;   // (keeps the beat; nothing in reach: look again soon)
     }
   }
   // Chain Lightning: fixed stats (its own damage, jumps and timer, not yours)
@@ -2415,19 +2397,19 @@ function updateGearsActive(p) {
     if (p.chainCd <= 0) {
       const e = nearestEnemy(p.x, p.y, 280);
       if (e) {
-        p.chainCd = cg.cd;
+        p.chainCd = p.chainMax = cg.cd;   // (chainMax: a real cooldown, for its timer)
         let dmg = cg.dmg; const pts = [{ x: p.x, y: p.y }]; const hit = new Set(); let cur = e;
         for (let n = 0; cur && n <= cg.jumps; n++) {
           const from = pts[pts.length - 1]; pts.push({ x: cur.x, y: cur.y }); hit.add(cur); hitEnemy(cur, dmg, { chain: true, fx: from.x, fy: from.y });
           dmg *= 0.85; cur = nearestEnemy(cur.x, cur.y, 130, hit);
         }
         addFx({ kind: 'chain', pts, dur: 0.15 }); sfx('zap', 0.5);
-      } else p.chainCd = 0.1;
+      } else { p.chainCd = 0.1; p.chainMax = 0; }   // (no one in reach: look again soon; not a cooldown)
     }
   }
   // Bomb gear
   const bmg = gear('bomb');
-  if (bmg) { p.bombCd -= DT; if (p.bombCd <= 0) p.bombCd = throwGearBombs(p, bmg) ? bmg.cd : 0.2; }
+  if (bmg) { p.bombCd -= DT; if (p.bombCd <= 0) { const ok = throwGearBombs(p, bmg); p.bombCd = ok ? bmg.cd : 0.2; p.bombMax = ok ? bmg.cd : 0; } }   // (bombMax: a real cooldown, for its timer)
   // Boomerang
   const bg = gear('boomerang');
   if (bg) for (const b of p.booms) {
@@ -2537,7 +2519,7 @@ function planDir(e, plan) {
   return gl < 24 ? str : [gx / gl, gy / gl];
 }
 function spawnGroup(type, o = {}) {
-  const p = G.player; const sp = spawnPointAround(p.x, p.y, SPAWN_DIST);
+  const p = G.player; const sp = spawnPointAround(p.x, p.y, spawnDist());
   let n = groupSize(type);
   if (o.max !== undefined) n = Math.min(n, o.max);
   const out = [];
@@ -2701,7 +2683,7 @@ function updateEnemies(frozen) {
     // contact damage
     if (targ && e.dmg > 0 && e.atkCd <= 0 && dp < e.r + PR + 1.5) { hurtPlayer(e.dmg, e); e.atkCd = 1 / e.atk; }
     // keep the fight near the player: relocate stragglers
-    if (dp > 1400 && !e.held) { const sp2 = spawnPointAround(p.x, p.y, SPAWN_DIST + 40); e.x = sp2.x; e.y = sp2.y; e.heading = e.look = Math.atan2(p.y - e.y, p.x - e.x); }
+    if (dp > 1400 && !e.held) { const sp2 = spawnPointAround(p.x, p.y, spawnDist() + 40); e.x = sp2.x; e.y = sp2.y; e.heading = e.look = Math.atan2(p.y - e.y, p.x - e.x); }
   }
 }
 // knockback resistance: heavier enemies fly less far. Tanks get shoved like a Walker so a hit visibly pushes
@@ -2922,7 +2904,7 @@ function updateEnemyBullets() {
     let dead;
     if (b.shade || b.refl) dead = b.life <= 0 || b.x < -50 || b.y < -50 || b.x > MAP + 50 || b.y > MAP + 50;   // You's shots (and reflected ones) end after their travel
     else {   // every other enemy shot flies on until it's left your screen (one that started off it: once it's been on it, or if it's flying away)
-      const hw = VW / 2 / CAM.zoom + 40, hh = VH / 2 / CAM.zoom + 40, rx = b.x - p.x, ry = b.y - p.y, on = Math.abs(rx) < hw && Math.abs(ry) < hh;
+      const hw = VW / 2 / camZoom() + 40, hh = VH / 2 / camZoom() + 40, rx = b.x - p.x, ry = b.y - p.y, on = Math.abs(rx) < hw && Math.abs(ry) < hh;
       if (on) b.seen = true;
       dead = !on && (b.seen || rx * b.vx + ry * b.vy > 0) || b.t > 30;
     }
@@ -3229,8 +3211,17 @@ function updateRobot(e, targ) {
     if (d.flash > 0) d.flash -= DT;
     if (bs.done) { const tt = dist(d.x, d.y, p.x, p.y) / 190; const L = clamp(psp * tt, 50, 150); const a = base + OFFS[i % OFFS.length] * DEG; d.aimX = p.x + Math.cos(a) * L; d.aimY = p.y + Math.sin(a) * L; }
     else { d.aimX = p.x; d.aimY = p.y; }
-    d.cd -= DT;
-    if (d.cd <= 0 && targ) { d.cd = 1 / DRONE_BOLT_RATE; const a = Math.atan2(d.aimY - d.y, d.aimX - d.x); spawnEB({ kind: 'dbolt', robot: true, x: d.x, y: d.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, r: 4, dmg: bdmg(e, BOSS.robot.drone), life: 4 }); d.flash = 0.08; }
+  }
+  // its drones fire in step, like Drone Support: one even stream round the ring, each drone in turn, every
+  // (1 / DRONE_BOLT_RATE) / n seconds, so the same bolts a second as before but never bunched up. The beat waits
+  // while it has no target. (Each drone's cd: when its own turn comes, for the AI to read)
+  if (n) {
+    const gap = 1 / DRONE_BOLT_RATE / n; if (bs.droneCd === undefined) { bs.droneCd = 1; bs.droneTurn = 0; }
+    if (targ) { bs.droneCd -= DT;
+      if (bs.droneCd <= 0) { const d = bs.drones[bs.droneTurn % n], a = Math.atan2(d.aimY - d.y, d.aimX - d.x);
+        spawnEB({ kind: 'dbolt', robot: true, x: d.x, y: d.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, r: 4, dmg: bdmg(e, BOSS.robot.drone), life: 4 }); d.flash = 0.08;
+        bs.droneTurn = (bs.droneTurn + 1) % n; bs.droneCd = Math.max(bs.droneCd + gap, DT); } }
+    for (let k = 0; k < n; k++) bs.drones[(bs.droneTurn + k) % n].cd = bs.droneCd + k * gap;
   }
   if (!targ) { bossWander(e, 0.4); return; }
   switch (bs.state) {
@@ -3766,7 +3757,7 @@ function newRun(weapon, creative, seqOverride, ai, hard) {
   G = {
     mode: creative ? 'creative' : 'play', time: 0, tick: 0, eid: 0, player: newPlayer(weapon, perm), hard: hard !== undefined ? !!hard : !!SAVE.hard,
     enemies: [], bullets: [], flames: [], blocks: [], patches: [], bombs: [], eb: [], smoke: [], orbs: [], gifts: [], pickups: [], fx: [], parts: [], texts: [],
-    water: [], minions: [], stars: [], warns: [], decoy: null, vortex: [], chaos: [], soulFx: [], blades: [], pendingSuper: false,
+    water: [], leaps: [], minions: [], stars: [], warns: [], decoy: null, vortex: [], chaos: [], soulFx: [], blades: [], pendingSuper: false,
     round: 1, phase: 'normal', score: 0, totalScore: 0, target: scoreTarget(1), bossSpawns: {},
     seq: seqOverride || shuffle(BOSS_ORDER.slice()),   // the run's boss order (see bossFight)
     boss: null, bossEntity: null, bossPhaseId: 0, xplessTotal: 0, xplessSpawned: 0, freeze: 0, rainSlow: false,
@@ -3776,7 +3767,7 @@ function newRun(weapon, creative, seqOverride, ai, hard) {
   };
   AI.vx = AI.vy = 0; AI.prevA = null;
   setRoster(buildRoster(1));
-  CAM.x = G.player.x; CAM.y = G.player.y; CAM.zoom = 1;
+  CAM.x = G.player.x; CAM.y = G.player.y; CAM.zoom = 1; G.aimZ = undefined;
   if (creative) { spawnDummy('stationary', G.player.x, G.player.y - 140); G.intro = 0; }
   banner('Round 1', null, 1.5);
 }
@@ -3843,13 +3834,41 @@ function hitEnemy(e, amt, o = {}) {
   return dealt;
 }
 // Overkill: what's left of a killing hit jumps to the nearest enemy (bosses too). Each chain upgrade lets a jump that
-// kills jump again, at half the leftover
+// kills jump again, at half the leftover. You see it: the slain enemy's body is hurled in an arc onto the next one
+// (OK_LEAP: a quick hop, longer for a further one) and the leftover damage lands with it. If that one dies first,
+// it lands on whoever is nearest where it comes down
+const OK_LEAP = { min: 0.16, max: 0.34, per: 1 / 480 };
 function overkillJump(from, excess, depth) {
   const g = gear('overkill'); if (!g || depth > g.chains) return;
   const amt = depth > 0 ? excess * 0.5 : excess; if (amt < 0.5) return;
   const t = nearestEnemy(from.x, from.y, g.range, new Set([from])); if (!t) return;
-  addFx({ kind: 'chain', pts: [{ x: from.x, y: from.y }, { x: t.x, y: t.y }], dur: 0.18, color: '#ff5252' }); sfx('zap', 0.35);
-  hitEnemy(t, amt, { raw: true, overkill: depth + 1, fx: from.x, fy: from.y });
+  const d = dist(from.x, from.y, t.x, t.y), look = from.isBoss ? { r: 16, col: BOSS[from.boss].ring || '#ffd54f' } : { r: Math.min(16, from.r || 10), col: from.color || (ENEMY[from.type] || {}).color || '#8e2bb5' };
+  (G.leaps || (G.leaps = [])).push({ x0: from.x, y0: from.y, tgt: t, tx: t.x, ty: t.y, t: 0, dur: clamp(d * OK_LEAP.per, OK_LEAP.min, OK_LEAP.max), peak: 22 + d * 0.15, amt, depth: depth + 1, range: g.range, r: look.r, col: look.col });
+  sfx('toss', 0.3);
+}
+function updateLeaps() {
+  const L = G.leaps; if (!L || !L.length) return;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const q = L[i]; q.t += DT; if (q.tgt && !q.tgt.dead) { q.tx = q.tgt.x; q.ty = q.tgt.y; }
+    if (q.t < q.dur) continue;
+    L.splice(i, 1);
+    const t = q.tgt && !q.tgt.dead ? q.tgt : nearestEnemy(q.tx, q.ty, q.range);
+    addFx({ kind: 'ring', x: q.tx, y: q.ty, r: q.r + 16, color: '#ff6e40', dur: 0.28 }); burst(q.tx, q.ty, 8, '#ff8a65', 150, 0.35, 2); sfx('thud', 0.35);
+    if (t) hitEnemy(t, q.amt, { raw: true, overkill: q.depth, fx: q.x0, fy: q.y0 });
+  }
+}
+function drawLeaps(c) {   // the hurled body: X-eyed and tumbling, an orange glow, a short ghost trail and its shadow on the ground
+  for (const q of G.leaps || []) {
+    const k = clamp(q.t / q.dur, 0, 1), at = u => ({ x: lerp(q.x0, q.tx, u), y: lerp(q.y0, q.ty, u) - Math.sin(Math.PI * u) * q.peak });
+    const g0 = { x: lerp(q.x0, q.tx, k), y: lerp(q.y0, q.ty, k) }; if (!inView(g0.x, g0.y, q.peak + 30)) continue;
+    const hz = Math.sin(Math.PI * k); c.fillStyle = `rgba(0,0,0,${0.35 - 0.15 * hz})`; c.beginPath(); c.ellipse(g0.x, g0.y, q.r * (1 - 0.35 * hz), q.r * 0.42 * (1 - 0.35 * hz), 0, 0, TAU); c.fill();
+    for (let j = 3; j >= 1; j--) { const u = Math.max(0, k - j * 0.09), b = at(u); circle(c, b.x, b.y, q.r * (1 - j * 0.12), rgba('#ff7043', 0.16 - j * 0.03)); }
+    const b = at(k), r = q.r * (1 + 0.12 * hz), spin = k * Math.PI * 1.5 * (q.tx >= q.x0 ? 1 : -1);
+    circle(c, b.x, b.y, r + 5, 'rgba(255,87,34,0.3)'); circle(c, b.x, b.y, r, q.col); ring(c, b.x, b.y, r, '#ff5722', 2);
+    c.save(); c.translate(b.x, b.y); c.rotate(spin); const s2 = r * 0.36, ex = r * 0.38;
+    for (const sx of [-ex, ex]) { line(c, sx - s2 * 0.6, -r * 0.18 - s2 * 0.6, sx + s2 * 0.6, -r * 0.18 + s2 * 0.6, '#ffffff', 1.6); line(c, sx + s2 * 0.6, -r * 0.18 - s2 * 0.6, sx - s2 * 0.6, -r * 0.18 + s2 * 0.6, '#ffffff', 1.6); }
+    c.restore();
+  }
 }
 function killEnemy(e, reward) {
   if (e.dead) return;
@@ -4015,7 +4034,7 @@ function buildRoster(round) {
 function setRoster(R) { G.roster = R; G.theme = R.theme || null; G.xpMul = R.xpMul || 1; }
 function rosterLeft() { let n = 0; for (const g of G.roster) n += g.members.length; return n; }
 function spawnRosterGroup(grp) {
-  const p = G.player; const sp = spawnPointAround(p.x, p.y, SPAWN_DIST); const n = grp.members.length;
+  const p = G.player; const sp = spawnPointAround(p.x, p.y, spawnDist()); const n = grp.members.length;
   return grp.members.map(tier => { const e = spawnEnemy(grp.type, sp.x + (n > 1 ? rand(-26, 26) : 0), sp.y + (n > 1 ? rand(-26, 26) : 0), { budget: true, tier, round: G.round }); e.xpMul = G.xpMul || 1; return e; });
 }
 // Soft-lock guard: a roster enemy that disappears without scoring (erased, etc.) goes back in the roster
@@ -4079,7 +4098,7 @@ function tick() {
   if (!frozen) { updateEnemyBullets(); updateWarns(); }
   updatePlayerBurn();
   updateOrbs(); updateGifts(); updateBlocks();
-  updateRound(frozen); updateFX();
+  updateRound(frozen); updateLeaps(); updateFX();
   if (G.tick % 30 === 0) { refundRoster(); G.enemies = G.enemies.filter(e => !e.dead); }
   if (G.intro > 0) G.intro -= DT;
   if (G.pendingLevels > 0 && !G.modal && !G.over) openLevelUp();
@@ -4098,8 +4117,16 @@ function gameOver() {
 }
 // ===================== RENDER: world, entities, HUD, icons =====================
 const CAM = { x: MAP / 2, y: MAP / 2, zoom: 1 };
-function screenToWorld(sx, sy) { return { x: CAM.x + (sx - VW / 2) / CAM.zoom, y: CAM.y + (sy - VH / 2) / CAM.zoom }; }
-function worldToScreen(x, y) { return { x: VW / 2 + (x - CAM.x) * CAM.zoom, y: VH / 2 + (y - CAM.y) * CAM.zoom }; }
+// Aim Assist widens your sight: the camera pulls back to AIM_ZOOM (you see 25% further each way), easing in and out
+// as the gear comes and goes. A set value, never upgraded. CAM.zoom stays the lab's own zoom; camZoom() is both
+const AIM_ZOOM = 0.8;
+function aimZoomTick(dt) { if (!G) return; const want = hasGear('aim') && !UI.viewer ? AIM_ZOOM : 1; G.aimZ = G.aimZ === undefined ? want : G.aimZ + (want - G.aimZ) * Math.min(1, dt * 3); }
+const camZoom = () => CAM.zoom * (G && G.aimZ ? G.aimZ : 1);
+function screenToWorld(sx, sy) { const z = camZoom(); return { x: CAM.x + (sx - VW / 2) / z, y: CAM.y + (sy - VH / 2) / z }; }
+function worldToScreen(x, y) { const z = camZoom(); return { x: VW / 2 + (x - CAM.x) * z, y: VH / 2 + (y - CAM.y) * z }; }
+// where new enemies appear: SPAWN_DIST from you, or further when the screen shows more than that (a wide view from
+// Aim Assist or the lab's zoom, a tall screen), so they always come in from beyond the edge of what you can see
+const spawnDist = () => Math.max(SPAWN_DIST, Math.hypot(VW / 2, VH / 2) / camZoom() + 60);
 const _rgb = {};
 function rgb(hex) { let c = _rgb[hex]; if (c) return c; if (hex[0] === 'r') return (_rgb[hex] = hex.match(/[\d.]+/g).slice(0, 3).map(Number));   // (an rgb() string from mix)
   const n = parseInt(hex.slice(1), 16); c = _rgb[hex] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; return c; }
@@ -4134,7 +4161,7 @@ function render(dtReal) {
   if (!G || UI.bench) { drawMenuBackdrop(c); return; }
   const p = G.player; const t = G.time;
   if (UI.viewer) vwCam();
-  const z = CAM.zoom;
+  aimZoomTick(Math.min(dtReal || 0, 0.1)); const z = camZoom();
   if (UI.freeCam) {   // free camera: the joystick pans; it's not tied to the character
     const iv = rawInput(), cs = 520 / z * Math.min(dtReal, 0.1); CAM.x = clamp(CAM.x + iv.x * cs, 0, MAP); CAM.y = clamp(CAM.y + iv.y * cs, 0, MAP);
   } else if (UI.viewer) { /* (framed above) */ } else { CAM.x = p.x; CAM.y = p.y + (UI.labOpen ? VH * 0.2 / z : 0); }
@@ -4164,6 +4191,7 @@ function render(dtReal) {
   drawForesight(c);   // (under the shots)
   drawEnemyBullets(c);
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss) drawEnemy(c, e);
+  drawLeaps(c);   // (Overkill: bodies in the air)
   drawSplashes(c);   // (all the Hose's splashes as one merged shape)
   for (const f of G.fx) drawFx(c, f);
   drawParticles(c);
@@ -4307,7 +4335,7 @@ function statusList(o) {
   const L = [];
   if (o.adrenP > 1) L.push(['#ff3d00', Math.min(1, o.adrenP / 50)]);   // (Adrenaline Rush)
   if (o.painL > 0.05) L.push(['#ffb74d', Math.min(1, o.painL / (o.maxHp * 0.3))]);   // (Painless: health still to drain)
-  if (o.ovl >= 1) L.push(['#b388ff', Math.min(1, o.ovl / 200)]);   // (Overload stacks on an enemy)
+  if (o.ovl >= 1) L.push(['#b388ff', Math.min(1, o.ovl / 200)]);   // (Overpower stacks on an enemy)
   if (o.burn) L.push(o.shadowBurn ? ['#b388ff', o.burn.t / (o.burn.max || o.burn.t), 'shadowFire'] : ['#ff7043', o.burn.t === Infinity ? 1 : o.burn.t / (o.burn.max || o.burn.t)]);   // (you only ever burn in You's shadow fire)
   if (o.wet > 0) L.push([o.shadowWet ? '#7c4dff' : '#4fc3f7', o.wet / WET_MAX]);   // (soaked by You: shadow water)
   if (o.freezeT > 0) L.push(['#e1f5fe', o.freezeT / (o.freezeMax || o.freezeT)]);
@@ -4933,14 +4961,15 @@ function drawBannerTop(c) {
   c.globalAlpha = clamp(a, 0, 1); const sz = bn.text.length > 22 ? 20 : 28; textOut(c, bn.text, VW / 2, UI.viewer ? Math.max(VH * 0.3, (UI.viewer.topH || 170) + 30) : VH * 0.3, sz, '#ffd54f', 'center', '900'); c.globalAlpha = 1;
 }
 // Gear cooldowns, for the gear row of the stats panel: { left, total } while a gear recharges, { left, total, on }
-// while it runs (Bullet Hell's burst, a Super Spell being cast), null when it's ready or has no timer. Retries of
-// half a second or less (no enemy in reach yet) count as ready
+// while it runs (Bullet Hell's burst, a Super Spell being cast), null when it's ready or has no timer. Chain
+// Lightning and Bomb look again every moment while no enemy is in reach: that wait isn't a cooldown (chainMax and
+// bombMax are only set when one really fires), so their timers run right down to the moment they fire
 function gearTimer(g, p) {
-  const T = (left, total, on, min = 0.05) => left > min && total > 0 ? { left, total, on: !!on } : null;
+  const T = (left, total, on) => left > 0 && total > 0 ? { left: Math.min(left, total), total, on: !!on } : null;
   switch (g.id) {
-    case 'chain': return T(p.chainCd, g.cd, false, 0.25);
+    case 'chain': return p.chainMax ? T(p.chainCd, p.chainMax) : null;
     case 'frost': return T(p.frostCd === undefined ? 1 : p.frostCd, g.cd);
-    case 'bomb': return T(p.bombCd, g.cd, false, 0.25);
+    case 'bomb': return p.bombMax ? T(p.bombCd, p.bombMax) : null;
     case 'boomerang': { let m = Infinity; for (const b of p.booms || []) if (b.state === 'ready') m = Math.min(m, b.cd); return m < Infinity ? T(m, 0.5) : null; }
     case 'revive': return T(p.reviveCd, g.cd);
     case 'mirror': return T(g.t, g.cd);
@@ -4955,7 +4984,7 @@ function drawGearTimer(c, tm, x, y) {   // a dark sweep over the icon for what's
   if (!tm) return; const k = clamp(tm.left / tm.total, 0, 1), top = -Math.PI / 2;
   if (!tm.on) { c.beginPath(); c.moveTo(x, y); c.arc(x, y, 9, top, top + TAU * k); c.closePath(); c.fillStyle = 'rgba(10,6,16,0.66)'; c.fill(); }
   c.beginPath(); c.arc(x, y, 10.5, top, top + TAU * (tm.on ? k : 1 - k)); c.strokeStyle = tm.on ? '#69f0ae' : '#ffd54f'; c.lineWidth = 2; c.stroke();
-  textOut(c, tm.left >= 10 ? String(Math.ceil(tm.left)) : tm.left.toFixed(1), x, y + 0.5, tm.left >= 100 ? 7 : 8, tm.on ? '#b9f6ca' : '#ffffff', 'center', '900');
+  textOut(c, tm.left >= 10 ? String(Math.ceil(tm.left)) : (Math.ceil(tm.left * 10) / 10).toFixed(1), x, y + 0.5, tm.left >= 100 ? 7 : 8, tm.on ? '#b9f6ca' : '#ffffff', 'center', '900');
 }
 function drawHUD(c) {
   if (UI.viewer) { HUD.bottom = UI.viewer.topH || 170; drawBossBars(c, (G.bosses || []).filter(b => !b.dead)); drawBannerTop(c); return; }   // the ability viewer: just the boss bars and banners
@@ -4980,12 +5009,14 @@ function drawHUD(c) {
     if (p.gears.length) {
       const gy = py + 10 + rows * rowH + 10;
       p.gears.forEach((g, i) => {
-        const gx = px + 16 + i * 100; circle(c, gx, gy, 9, '#3a2c52'); drawIcon(c, 'g_' + g.id, gx, gy, 13);
+        const gx = px + 16 + i * 100, glow = g.id === 'secondWind' && secondWindK(p) > 1;   // (Second Wind: glows while it's on)
+        if (glow) { const q = 0.5 + 0.5 * Math.sin(G.time * 8); circle(c, gx, gy, 14 + 2.5 * q, `rgba(255,82,82,${0.18 + 0.2 * q})`); circle(c, gx, gy, 11, `rgba(255,138,128,${0.35 + 0.25 * q})`); }
+        circle(c, gx, gy, 9, glow ? '#5c1f2e' : '#3a2c52'); drawIcon(c, 'g_' + g.id, gx, gy, 13); if (glow) ring(c, gx, gy, 10, '#ff8a80', 1.5);
         drawGearTimer(c, gearTimer(g, p), gx, gy);
         { let nm = GEARS[g.id].name + (g.ulv ? ' +' + g.ulv : ''); c.font = '600 8px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';   // (a long name is cut to its slot with …; same font as txt)
           const room = (i < p.gears.length - 1 ? 100 - 13 : pw - (gx - px) - 2) - 13;   // (clear of the next gear's ring)
           if (c.measureText(nm).width > room) { while (nm.length > 3 && c.measureText(nm + '…').width > room) nm = nm.slice(0, -1); nm = nm.trimEnd() + '…'; }
-          txt(c, nm, gx + 13, gy, 8, '#d8cfee', 'left', '600'); }
+          txt(c, nm, gx + 13, gy, 8, glow ? '#ff8a80' : '#d8cfee', 'left', glow ? '800' : '600'); }
       });
     }
     txt(c, '▴', px + pw - 12, py + 10, 10, '#a99cc4', 'center');
@@ -5026,7 +5057,7 @@ function drawHUD(c) {
   // boss bar
   // boss bars: one big bar for a single boss; a compact grid when several are alive; tap the bars for a mini strip
   const bl = (G.bosses || []).filter(b => !b.dead);
-  drawBossBars(c, bl);
+  drawBossBars(c, bl); drawOverpowerBar(c);
   for (const b of bl) {   // off-screen boss pointer
     const s = worldToScreen(b.x, b.y);
     if (b.boss !== 'storm' && (s.x < -b.r || s.x > VW + b.r || s.y < -b.r || s.y > VH + b.r)) {
@@ -5048,6 +5079,25 @@ const hpTxt = (b, short) => b.haunt ? (short ? 'haunts' : 'Haunting until the ot
 function bossSubBar(c, b, x, y, w, h) {   // the Robot's analysis strip
   if (b.boss === 'robot') { const k = Math.min(1, b.bs.analysis / robotAnalysisMax(b)); c.fillStyle = 'rgba(0,0,0,0.6)'; rrect(c, x, y, w, h, h / 2); c.fill(); c.fillStyle = b.bs.done ? '#ffd600' : '#00e5ff'; rrect(c, x, y, Math.max(0.01, w * k), h, h / 2); c.fill(); return true; }
   return false;
+}
+// Overpower: a bar for the enemy you're shooting (or, if it has none, the most charged boss) with its stacks and the
+// extra damage they give you right now. It fills toward +100%; each further +100% it starts over in a brighter colour
+// (the one before stays as the bar's background). Above the boss bars, or at the bottom of the screen
+function drawOverpowerBar(c) {
+  const og = gear('overload'), p = G.player; if (!og) return;
+  let e = p.target && !p.target.dead && p.target.ovl >= 1 ? p.target : null;
+  if (!e) for (const b of G.bosses || []) if (!b.dead && b.ovl >= 1 && (!e || b.ovl > e.ovl)) e = b;
+  if (!e) return;
+  const pct = e.ovl * overloadPct(og, p), lap = Math.floor(pct / 100), k = (pct % 100) / 100;
+  const COLS = ['#b388ff', '#e040fb', '#ff4081', '#ffd54f'], col = COLS[Math.min(lap, 3)], under = lap ? COLS[Math.min(lap - 1, 3)] : null;
+  const w = VW * 0.62, h = 9, x0 = (VW - w) / 2 + 9, base = VH - 30 - PADB - (G.ai ? 84 : 0);
+  const y0 = HUD.bossBox ? HUD.bossBox.y - 19 : base - 4;
+  c.fillStyle = 'rgba(10,6,16,0.72)'; rrect(c, x0 - 24, y0 - 5, w + 29, h + 10, 7); c.fill();
+  drawIcon(c, 'g_overload', x0 - 12, y0 + h / 2, 13);
+  c.fillStyle = under || 'rgba(255,255,255,0.08)'; rrect(c, x0, y0, w, h, 4.5); c.fill();
+  c.fillStyle = col; rrect(c, x0, y0, Math.max(0.01, w * k), h, 4.5); c.fill();
+  const nm = e.isBoss ? BOSS[e.boss].name : (ENEMY[e.type] || {}).name || '';
+  textOut(c, `${nm ? nm + ' · ' : ''}${Math.floor(e.ovl)} stacks · +${pct < 10 ? pct.toFixed(1) : Math.round(pct)}% damage`, x0 + w / 2, y0 + h / 2 + 0.5, 7, '#ffffff', 'center', '800');
 }
 function drawBossBars(c, bl) {
   HUD.bossBox = null; const n = bl.length; if (!n) return;
@@ -5098,7 +5148,7 @@ function drawDebug(c) {
   let xl = 0, bud = 0; for (const e of en) { const k = e.isBoss ? 'boss' : e.type; cnt[k] = (cnt[k] || 0) + 1; if (e.xpless) xl++; if (e.budget) bud++; }
   const b = G.boss && !G.boss.dead ? G.boss : null;
   const lines = [
-    `${FPS.toFixed(0)} fps · tick ${PERF.tick.toFixed(2)}ms ×${PERF.steps} · draw ${PERF.render.toFixed(2)}ms · speed ${SET.speed}x · zoom ${CAM.zoom.toFixed(2)}`,
+    `${FPS.toFixed(0)} fps · tick ${PERF.tick.toFixed(2)}ms ×${PERF.steps} · draw ${PERF.render.toFixed(2)}ms · speed ${SET.speed}x · zoom ${camZoom().toFixed(2)}`,
     `enemies ${en.length} (W${cnt.walker || 0} R${cnt.runner || 0} T${cnt.tank || 0} Sh${cnt.shooter || 0} Sp${cnt.spiker || 0} D${cnt.dummy || 0} B${cnt.boss || 0}) · xp-less ${xl}`,
     `roster: ${bud} alive, ${rosterLeft()} waiting · phase ${G.phase} · score ${G.score}/${G.target} · XP-less ${G.xplessSpawned}/${G.xplessTotal}`,
     `proj: mine ${G.bullets.length} flame ${G.flames.length} bomb ${G.bombs.length} · enemy ${G.eb.length} · patches ${G.patches.length}`,
@@ -5185,8 +5235,14 @@ function drawIcon(c, id, x, y, s) {
     case 'g_adrenaline': { c.fillStyle = '#ff3d00'; c.beginPath(); c.moveTo(0, 8); c.bezierCurveTo(-12, 0, -7, -10, 0, -4); c.bezierCurveTo(7, -10, 12, 0, 0, 8); c.fill();
       c.fillStyle = '#fff59d'; c.beginPath(); c.moveTo(1.5, -6); c.lineTo(-3, 1); c.lineTo(0, 1); c.lineTo(-1.5, 6.5); c.lineTo(3.5, -1); c.lineTo(0.5, -1); c.closePath(); c.fill(); break; }
     case 'g_painless': { c.fillStyle = '#ffffff'; c.save(); c.rotate(-0.6); rrect(c, -9, -4, 18, 8, 4); c.fill(); c.fillStyle = '#4fc3f7'; rrect(c, -9, -4, 9, 8, 4); c.fill(); c.fillRect(-2, -4, 2, 8); c.strokeStyle = '#263238'; c.lineWidth = 1; rrect(c, -9, -4, 18, 8, 4); c.stroke(); c.restore(); break; }   // (a capsule)
-    case 'g_overload': { c.fillStyle = '#37474f'; c.fillRect(-8, -5, 14, 11); c.fillStyle = '#90a4ae'; c.fillRect(6, -2, 2.5, 5); c.fillStyle = '#ffb74d'; c.fillRect(-6.5, -3.5, 4, 8); c.fillRect(-2, -3.5, 3, 8);
-      c.fillStyle = '#fff176'; c.beginPath(); c.moveTo(2, -8); c.lineTo(-2, 0.5); c.lineTo(1, 0.5); c.lineTo(-1, 8); c.lineTo(5, -1); c.lineTo(2, -1); c.closePath(); c.fill(); break; }
+    case 'g_overload': {   // Overpower: a pyramid charged with power, its layers the stacks, light at its tip
+      circle(c, 0, -8.5, 4.5, 'rgba(224,64,251,0.35)');
+      c.beginPath(); c.moveTo(0, -9); c.lineTo(-10, 8); c.lineTo(0, 8); c.closePath(); c.fillStyle = '#8e24aa'; c.fill();
+      c.beginPath(); c.moveTo(0, -9); c.lineTo(10, 8); c.lineTo(0, 8); c.closePath(); c.fillStyle = '#4a148c'; c.fill();
+      for (const yy of [-3.3, 2.3]) { const w = (yy + 9) / 17 * 10; L(-w, yy, w, yy, 'rgba(234,128,252,0.8)', 0.9); }
+      L(0, -9, 0, 8, 'rgba(234,128,252,0.55)', 0.8);
+      c.beginPath(); c.moveTo(0, -9); c.lineTo(-10, 8); c.lineTo(10, 8); c.closePath(); c.strokeStyle = '#e040fb'; c.lineWidth = 1.2; c.stroke();
+      drawStar(c, 0, -9.5, 2.8, '#fff59d'); break; }
     case 'g_block': drawBlockAt(c, 0, 0, 8.5, 1); break;
     case 'g_rejuv': c.fillStyle = '#69f0ae'; c.fillRect(-2, -7, 4, 14); c.fillRect(-7, -2, 14, 4); break;
     case 'g_boxing': circle(c, -3, 1, 6, '#ef5350'); circle(c, 4, -2, 4, '#ef5350'); break;
@@ -5198,8 +5254,15 @@ function drawIcon(c, id, x, y, s) {
     case 'g_bomb': drawBombShape(c, 'sticky', -5, 4, 0.85, 0); drawBombShape(c, 'grenade', 0, -1, 0.95, 0); drawBombShape(c, 'dynamite', 6, 3, 0.8, 0.05); break;   // all three kinds
     case 'g_frost': { for (let i = 0; i < 6; i++) { const q = i * TAU / 6; L(0, 0, Math.cos(q) * 8, Math.sin(q) * 8, '#b3e5fc', 2); L(Math.cos(q) * 5, Math.sin(q) * 5, Math.cos(q + 0.5) * 7, Math.sin(q + 0.5) * 7, '#e1f5fe', 1.2); } ring(c, 0, 0, 9, 'rgba(129,212,250,0.6)', 1.2); break; }
     case 'g_secondWind': { c.beginPath(); c.moveTo(-8, 3); c.quadraticCurveTo(-2, -6, 6, -2); c.strokeStyle = '#80cbc4'; c.lineWidth = 2.2; c.stroke(); c.beginPath(); c.moveTo(-8, 7); c.quadraticCurveTo(0, 0, 8, 4); c.stroke(); c.fillStyle = '#ef5350'; c.beginPath(); c.moveTo(4, -8); c.bezierCurveTo(-1, -12, -2, -5, 4, -2); c.bezierCurveTo(10, -5, 9, -12, 4, -8); c.fill(); break; }
-    case 'g_ricochet': { c.beginPath(); c.moveTo(-9, 7); c.lineTo(-1, -6); c.lineTo(8, 5); c.strokeStyle = '#80deea'; c.lineWidth = 2; c.setLineDash([3, 2]); c.stroke(); c.setLineDash([]); circle(c, -1, -6, 2.6, '#fff59d'); circle(c, 8, 5, 2.2, '#80deea'); break; }
-    case 'g_cactus': { rrect(c, -3, -8, 6, 16, 3); c.fillStyle = '#7cb342'; c.fill(); rrect(c, -9, -3, 6, 4, 2); c.fill(); rrect(c, -9, -7, 3, 7, 1.5); c.fill(); rrect(c, 3, -1, 6, 4, 2); c.fill(); rrect(c, 6, -5, 3, 7, 1.5); c.fill(); for (const [px, py] of [[-1, -4], [1, 1], [-1, 5], [-7, -5], [7, -3]]) L(px, py, px + 1.5, py - 1.5, '#f1f8e9', 0.8); break; }
+    case 'g_cactus': {   // a saguaro in flower on a patch of sand, a few thorns flying off it
+      c.fillStyle = 'rgba(141,110,99,0.5)'; c.beginPath(); c.ellipse(0, 9, 8.5, 2, 0, 0, TAU); c.fill();
+      c.fillStyle = '#558b2f'; rrect(c, -9, -1, 7, 4, 2); c.fill(); rrect(c, -9, -7, 4, 9, 2); c.fill(); rrect(c, 2, 2, 7, 4, 2); c.fill(); rrect(c, 5, -4, 4, 10, 2); c.fill();   // arms
+      rrect(c, -3.5, -9, 7, 18, 3.5); c.fill();   // trunk
+      L(-1.1, -7, -1.1, 8, '#33691e', 0.7); L(1.4, -7, 1.4, 8, '#33691e', 0.7); L(-2.4, -6.5, -2.4, 6, '#9ccc65', 0.9); L(-7.6, -5.5, -7.6, 1, '#9ccc65', 0.8); L(6.4, -2.5, 6.4, 4, '#9ccc65', 0.8);   // ribs, light
+      for (const [px, py, dx] of [[-3.5, -4, -1], [-3.5, 2, -1], [3.5, -2, 1], [3.5, 5, 1], [-9, -4.5, -1], [9, -1, 1]]) L(px, py, px + dx * 1.7, py - 0.9, '#f1f8e9', 0.7);   // spines
+      for (let i = 0; i < 5; i++) { const u = i * TAU / 5 - Math.PI / 2; circle(c, Math.cos(u) * 1.8, -9.6 + Math.sin(u) * 1.8, 1.4, '#f48fb1'); } circle(c, 0, -9.6, 1, '#ffeb3b');   // flower
+      for (const [px, py, u] of [[-10, -9, -2.3], [10.5, -8, -0.7], [11, 6.5, 0.45]]) { c.save(); c.translate(px, py); c.rotate(u); c.beginPath(); c.moveTo(2.6, 0); c.lineTo(-2, -1.1); c.lineTo(-2, 1.1); c.closePath(); c.fillStyle = '#dcedc8'; c.fill(); c.restore(); }   // thorns
+      break; }
     case 'g_soul': { circle(c, 0, 0, 9, 'rgba(136,14,79,0.4)'); ring(c, 0, 0, 9, '#f48fb1', 1); circle(c, 0, 0, 3.2, '#ff5252'); for (let i = 0; i < 4; i++) { const q = i * TAU / 4 + 0.6; circle(c, Math.cos(q) * 6, Math.sin(q) * 6, 1.4, '#ff80ab'); } break; }
     case 'g_excalibur': { c.save(); c.rotate(-Math.PI / 2); drawSwordShape(c, 0, 0, 0, -6, 18, 1, 1.5); c.restore(); L(-7, 6, 7, 6, '#8d6e63', 3); break; }   // in its stone
     case 'g_aim': ring(c, 0, 0, 7, '#fff', 1.5); L(-10, 0, -4, 0, '#fff', 1.5); L(4, 0, 10, 0, '#fff', 1.5); L(0, -10, 0, -4, '#fff', 1.5); L(0, 4, 0, 10, '#fff', 1.5); break;
@@ -5208,10 +5271,14 @@ function drawIcon(c, id, x, y, s) {
     case 'g_mirror': { c.beginPath(); for (let i = 0; i < 6; i++) { const q = i * TAU / 6 + Math.PI / 6; c.lineTo(Math.cos(q) * 9, Math.sin(q) * 9); } c.closePath(); c.fillStyle = '#b0bec5'; c.fill(); c.strokeStyle = '#e0f7fa'; c.lineWidth = 1.5; c.stroke();
       L(-4, 4, 4, -4, '#ffffff', 2); L(-1, 6, 6, -1, 'rgba(255,255,255,0.6)', 1); break; }
     case 'g_primordial': c.beginPath(); c.moveTo(0, -9); c.quadraticCurveTo(8, 0, 0, 8); c.quadraticCurveTo(-8, 0, 0, -9); c.fillStyle = '#b71c1c'; c.fill(); circle(c, 0, 3, 2.5, '#ff7043'); break;
-    case 'g_overkill': {   // a struck-down enemy, and what's left of the hit leaping on to the next
-      circle(c, -4.5, 3.5, 4.5, '#5d4037'); L(-6.5, 1.5, -2.5, 5.5, '#ff5252', 1.6); L(-2.5, 1.5, -6.5, 5.5, '#ff5252', 1.6);
-      circle(c, 6, -1, 3.5, '#8e2bb5'); c.beginPath(); c.moveTo(-3, -1.5); c.quadraticCurveTo(0, -10, 4.5, -5); c.strokeStyle = '#ff5252'; c.lineWidth = 2; c.stroke();
-      c.beginPath(); c.moveTo(5.5, -3.5); c.lineTo(2.5, -6.5); c.lineTo(6.5, -7); c.closePath(); c.fillStyle = '#ff5252'; c.fill(); drawStar(c, 7, -6, 2.6, '#ffd54f'); break; }
+    case 'g_overkill': {   // a slain enemy hurled in an arc onto the next one: its path, the body mid-leap (X eyes), a burst where it lands
+      c.save(); c.setLineDash([1.6, 2]); c.beginPath(); c.moveTo(-7, 7); c.quadraticCurveTo(-4, -13, 6, 2); c.strokeStyle = 'rgba(255,138,101,0.9)'; c.lineWidth = 1.4; c.stroke(); c.restore();
+      c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(-7, 8, 4, 1.4, 0, 0, TAU); c.fill();
+      circle(c, 7, 5, 4.2, '#8e2bb5'); circle(c, 5.8, 4.2, 0.9, '#ffffff'); circle(c, 8.3, 4.2, 0.9, '#ffffff');   // the next one
+      drawStar(c, 6.5, 0.8, 3.4, '#ffd54f');
+      circle(c, -1.5, -4.5, 6.3, 'rgba(255,87,34,0.35)'); circle(c, -1.5, -4.5, 4.6, '#8e2bb5'); ring(c, -1.5, -4.5, 4.6, '#ff5722', 1.3);
+      for (const ex of [-3.1, 0.1]) { L(ex - 0.9, -5.6, ex + 0.9, -3.8, '#ffffff', 0.9); L(ex + 0.9, -5.6, ex - 0.9, -3.8, '#ffffff', 0.9); }
+      break; }
     // weapons (for menus)
     case 'w_gun': case 'w_railgun': case 'w_flamethrower': case 'w_sword': case 'w_hose': case 'w_staff': drawWeaponIcon(c, id.slice(2)); break;
     case 'g_arcane': {   // Arcane Mastery: a glowing arcane circle with rune marks, a hexagram inside, a gold star at its heart
@@ -5752,7 +5819,6 @@ function aiUtility(p, bonus, gears, spells) {
   const ch = g('chain'); if (ch) dps += ch.dmg * (1 + 0.85 * Math.min(ch.jumps, 4) * 0.6) / ch.cd;
   const bm = g('bomb'); if (bm) dps += bm.count * bm.dmg * 1.6 / bm.cd;
   const fz = g('frost'); if (fz) dps += (fz.dmg + 0.2 * dmg) * 3 / fz.cd;
-  const rc = g('ricochet'); if (rc) dps *= 1 + 0.15 * rc.pierce + 0.0004 * (rc.range - 300);   // (+Pierce that keeps finding enemies)
   const ca = g('cactus'); if (ca) dps += (ca.base + 3) * ca.dmg * (0.4 + 0.2 * ca.pierce) * 0.35;   // (about one hit a second when it matters; a few thorns of each burst land)
   const dg = g('drones'); if (dg) dps += dg.count * 0.25 * dmg * 0.25 * fr;
   const bg = g('boomerang'); if (bg) dps += bg.count * bg.dmg * (1 + bg.bounces * 0.7) / 1.4;
@@ -6455,6 +6521,7 @@ function labSpawn(b) {
   for (const k of GIFT_ORDER) lbtn(rg, GIFTS[k].name, () => spawnGift(k, p.x + rand(-50, 50), p.y - 60));
   lbtn(rg, 'Gear pickup', () => G.pickups.push({ x: p.x, y: p.y - 70, kind: 'gear', t: 0 }));
   lbtn(rg, 'Level-up orb', () => G.orbs.push({ x: p.x + 40, y: p.y - 40, tier: 3, v: 0, lvl: true, mag: false, bob: 0 }));
+  lbtn(rg, 'Green orb', () => G.orbs.push({ x: p.x - 40, y: p.y - 40, tier: 3, v: 0, heal: true, mag: false, bob: 0 }));   // (a team-up's: regenerate to full over 3s)
 }
 function labRound(b) {
   const r1 = lrow(b, 'Round'); lnum(r1, G.round, v => { G.round = Math.max(1, Math.round(v)); G.target = scoreTarget(G.round); setRoster(buildRoster(G.round)); renderLab(); }, 1, '60px');
@@ -6541,7 +6608,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss } };
 }
 boot();
 
@@ -6593,7 +6660,7 @@ const WIKI_WEAPON = {
     `Sprays a seamless stream of water: ${HOSE_FR} drops a second at ${HOSE_SPEED} px/s, each flying its <b>Attack range</b>. Its aim wanders smoothly within its <b>Spread</b> (a fixed, hidden ${WEAPONS.hose.stats.spread}°), so the stream snakes. No pierce: a drop stops at the first enemy. It keeps spraying while it turns.`,
     `Every hit <b>soaks</b>: +${HOSE_WET_HIT.toFixed(3)}s of wet (5s of steady spraying soaks to the full ${WET_MAX}s), and wet dries 1s a second. A soaked enemy is slowed ${WET_BASE * 100}%, +${WET_PER_S * 100}% per second of wet: 70% at ${WET_MAX}s. Bosses take half (35% at most). Slows stack by multiplying.`,
     `Each hit <b>splashes</b> the enemies within ${HOSE_SPLASH_R} of it for half its damage and half its soaking.`,
-    `Fire rate above ${HOSE_FR}/s pays off: splash size and stream speed +10% by 15/s (+3.33% for every 1/s more), speed capped at ${HOSE_SPEED_CAP} px/s. From ${HOSE_PUSH_FROM}/s on, each hit also pushes ordinary enemies back, more the faster it sprays.`,
+    `Fire rate above ${HOSE_FR}/s pays off: splash size and stream speed +10% by 15/s (+3.33% for every 1/s more), speed capped at ${HOSE_SPEED_CAP} px/s. It doesn't push enemies back on its own: <b>Salt Water</b> adds that.`,
     'Its many small hits show as gathered numbers, like damage over time. Hose-only gear: <b>Salt Water</b>. It can also take <b>Aim Assist</b>.'],
   staff: () => [
     `Casts one spell every ${(1 / WEAPONS.staff.stats.fireRate).toFixed(2)}s (${WEAPONS.staff.stats.fireRate}/s, fixed: no Fire rate cards). It has <b>Power</b> instead of Damage: spells deal a share of it.`,
@@ -6648,14 +6715,13 @@ const WIKI_STAT = {
 };
 const WIKI_GEAR = {
   arcane: () => ['Staff only. A 7th spell slot that holds one <b>Super Spell</b>: when you take it, pick 1 of 3, drawn at random from the 6 (Arcane Ray, Shattered Missiles, Obliteration Beam, Infinite Chaos, Super Heal, Soul Stealer). See Spells.', `Each has a ${SUPER_CD}s cooldown, except Soul Stealer (passive). Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls; none for Super Heal); −3s cooldown (down to ${SUPER_CD - 12}s; none for Soul Stealer).`],
-  salt: () => ['Hose only. Ordinary enemies take <b>double damage</b> from your water (hits and splashes).', 'Bosses take its <b>full slow</b> instead of half, up to 50%.'],
+  salt: () => ['Hose only. Ordinary enemies take <b>double damage</b> from your water (hits and splashes).', 'Each hit <b>knocks ordinary enemies back</b>, from your very first drop (no fire rate needed): 12 at the Hose\'s base 12/s, +4 for every 1/s faster, up to 40. Heavier enemies fly less far. Without Salt Water, the Hose doesn\'t push.', 'Bosses take its <b>full slow</b> instead of half, up to 50%.'],
   tickle: () => [`All your Damage bonus % is moved into Fire rate at ${CONVERT * 100}%, and your total fire rate gets ×1.1. Can't be taken with Big Shot.`],
   bigshot: () => [`All your Fire rate bonus % is moved into Damage at ${CONVERT * 100}%, and your total damage gets ×1.1. Can't be taken with Tickle Monster.`],
   stinky: () => [`You leave a trail of green smoke behind you: a puff (radius 36) every 0.1s as you move. Each puff lasts ${SMOKE_FULL}s, then shrinks away to nothing over ${SMOKE_SHRINK}s. The puffs run together into one seamless cloud.`,
     'Anything in the smoke takes 10 damage per second plus 1% of its missing health per second, once however many puffs it\'s in.', 'Upgrade (once): 20 per second plus 2%, and puffs half as big again (radius 54).'],
   frost: () => ['Every 6s a ring of frost bursts out around you (radius 130): <b>10 + 20% of your Damage</b> to every enemy in it, and they\'re slowed 40% for 2s. Bosses are only slowed 20%.', 'Upgrades: +10 base damage; +30 ring size (up to 220); 1s faster (down to 3s).'],
   secondWind: () => ['Below 30% of your max health you get <b>+30% move speed and fire rate</b>, for as long as you stay that low (the stats panel shows it live, ▲).', 'Upgrades: kicks in below 10% more health (up to 50%); +15% to the bonus (up to +75%).'],
-  ricochet: () => ['Gun and Railgun. <b>+2 Pierce</b> (upgrades: +1 each, up to +4), enough for a Gun bullet to pierce a Walker (Pierce 2).', 'A shot that <b>pierces</b> an enemy turns as it comes out the far side, toward the nearest enemy it hasn\'t hit yet, within <b>300</b> (upgrades: +100 each, up to 500). It never turns back to one it already hit; with none in reach it flies on straight. It keeps its full damage, and turns again after every enemy it pierces until its pierce runs out.', 'Gun bullets turn in flight (and get the range to reach their new enemy); a Railgun slug\'s line bends at each enemy it passes through. Not with Obliterate (that line goes straight through everything).'],
   cactus: () => ['Every hit you take bursts a <b>ring of thorns</b> out from you, spread evenly all round: <b>6 thorns</b>, plus 1 for every 5 damage that hit did (up to 36). Each does <b>6 damage</b>, flies 420 px/s for 240, pierce 1.', 'Bursts come at most every 0.3s: hits in between are saved up into the next, bigger burst. Burning and other damage over time is saved up too, and bursts once 15 of it has built up.', 'Upgrades: +3 thorn damage; +3 thorns per burst (up to 15 before the damage bonus); thorns pierce +1 (up to 4).'],
   soul: () => ['A small aura around you (radius 60). Enemies in it take only <b>3 damage per second</b>, but you <b>heal 5% of all the damage they take</b> while they\'re in it, from anything (your weapon, gears, burning). Red wisps fly to you as it feeds.', 'Upgrades: +20 aura size (up to 140); +3% healing (up to 20%).'],
   excalibur: () => ['Sword only. Taking it pulls the sword once: a <b>25%</b> chance it becomes <b>Excalibur</b>, its base Damage, Fire rate and Attack range up <b>50%</b> (×1.5); otherwise it\'s a <b>dull blade</b>, those down <b>10%</b> (×0.9). Level-ups and other gears work from the new base.', 'Excalibur is final: the gear can\'t be upgraded again. A dull blade\'s upgrade is another pull for Excalibur. No stacking: fail again and it simply stays a dull blade at ×0.9. The blade glows gold as Excalibur, dull grey while dull.'],
@@ -6665,7 +6731,7 @@ const WIKI_GEAR = {
     'Upgrades: +10 damage; +1 bomb per throw (up to 4, at the next nearest enemies); 0.4s faster (down to 1.3s).'],
   boomerang: () => ['When ready, throws a boomerang at an enemy within 260 (curving in from the side). It deals 15 damage, then bounces to the nearest new enemy within 150, 3 more times, then flies back to you; 0.5s after it\'s back, it can be thrown again. It gives up and returns after 6s.', 'Each hit knocks the enemy back (light enemies much further).', 'Upgrades: +15 damage, +3 bounces, +1 boomerang.'],
   adrenaline: () => ['All weapons. Every bit of health you lose gives a burst of <b>+Damage, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost (upgrades: +1% each, up to 6%), fading evenly to nothing over <b>1s</b> (upgrades: +0.5s each, up to 2.5s).', 'Bursts <b>stack</b>: hits close together add up (two quick 10% hits: +60% at once, fading). Burning counts too, a little at a time. With Painless, the health draining away keeps a steady, smaller burst going instead of a spike.', 'Damage: everything you deal while it lasts (your weapon, spells, gears). The bars show it with ▲, and a red flush round you.'],
-  overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overload stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks).'],
+  overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overpower stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks), and the <b>Overpower bar</b> at the bottom of the screen shows the enemy you\'re shooting (or the most charged boss): its stacks, and the extra damage they give you right now. The bar fills toward +100%, then starts over in a brighter colour for each further +100%.'],
   painless: () => ['All weapons. <b>All damage you take</b> (hits, burning, everything) is dealt to you <b>evenly over 3s</b> instead of at once (upgrades: +1s each, up to 6s; or 10% of it never lands, up to 30%).', 'The hit still counts as a hit (its number is amber; Cactus still bursts), but the health drains away over the next seconds: shown in <b>amber</b> at the end of your health bar, and as an amber pip. Healing in that time still counts, so regeneration, Life Steal and pickups can outpace it.', 'It still kills: if what\'s draining takes you to 0, you die (Revive brings you back with nothing left to drain).'],
   block: () => ['<b>Creative lab only</b>: it\'s never offered in a run\'s gear pulls. Give it from the lab\'s Gears tab (or a gear pull in the lab). All weapons. Gives you <b>3 metal blocks</b> (upgrades: +2 each, up to 9), 32 across. <b>Indestructible</b>.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap the map where you want it and a ghost block shows there, <b>green</b> if it fits (on the map, clear of other blocks and of you), <b>red</b> if not. Then tap <b>Place ✓</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the block. Once placed it\'s there <b>for good</b>: no picking it back up.', 'They\'re <b>solid</b>: you, enemies and bosses can\'t walk through them (the Ghost and its clones can; flyers go over), and enemies steer round them.', 'They <b>stop every shot</b> that hits them, yours and the enemies\': bullets, Railgun slugs, flames, water, the Robot\'s beam and bolts, You\'s shots and its Railgun. And your <b>auto-aim can\'t see through them</b>: it won\'t pick an enemy behind one.', '<b>Thrown things go over them</b>: your bombs and boomerangs, and the enemies the Titan throws (one landing on a block is pushed off it). Spells, Chain Lightning and blows from above aren\'t shots: they get past too.', 'The AI (which doesn\'t need the pause) puts them between itself and whatever\'s shooting at it, a few seconds apart.'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
@@ -6676,12 +6742,12 @@ const WIKI_GEAR = {
   ctt: () => ['Builds up to +50% damage over 60s. Taking any damage (even burning) resets it to 0.', 'Upgrade (no limit): +12.5% to the maximum.'],
   crit: () => ['Each hit (not damage over time) has a 30% chance to deal 30% more.', 'Upgrades: +15% crit damage; +15% crit chance (up to 100%).'],
   drones: () => ['A drone orbits you (radius 30) and fires at the nearest enemy within 320: bullets at 600 px/s that deal 25% of your Damage, at 25% of your Fire rate, pierce 1, 340 range.', 'Upgrade: +1 drone (up to 8).'],
-  aim: () => ['Gun, Flamethrower and Hose only (the Railgun\'s slug is instant, the Sword is point-blank and the Staff\'s spells find their own way, so leading does nothing for them). Leads moving targets (aims where they\'ll be when the shot arrives) and sticks to one target: it only switches to an enemy less than half as far away.'],
+  aim: () => ['Gun, Flamethrower and Hose only (the Railgun\'s slug is instant, the Sword is point-blank and the Staff\'s spells find their own way, so leading does nothing for them). Leads moving targets (aims where they\'ll be when the shot arrives) and sticks to one target: it only switches to an enemy less than half as far away.', 'It also <b>widens your sight</b>: the camera pulls back so you see <b>25% further</b> every way (a set amount, never upgraded). Enemies still come in from beyond the edge of what you can see.'],
   bulletHell: () => ['Every 10s it rolls: 15% chance (25% in boss fights), +1% for every enemy within 250 (up to +25%). On success: +5 fire rate (multiplied by your fire-rate bonuses) for 6s, then a 10s cooldown before rolling again.'],
   obliterate: () => ['The Railgun pierces everything, bosses too, and its line is at least 1100 long. Every point of Pierce is converted into +4% damage.'],
   primordial: () => ['Anything you ignite burns forever.'],
   mirror: () => ['Every 6s, the next enemy projectile that would hit you bounces back instead: it turns around and becomes yours, dealing 3× its damage to the first enemy it touches (it then flies only a short way).', 'Doesn\'t catch beams, thunder, or You\'s flames.', 'Upgrades: 1s faster recharge (down to 4s); +1× reflected damage (up to 6×).'],
-  overkill: () => ['When a hit kills, the damage beyond what killed it jumps to the nearest enemy within 150, bosses included. Kills by damage over time don\'t jump.', 'Upgrades: +50 jump range (up to 400); the jump can chain again at half power (up to 4 times).'],
+  overkill: () => ['When a hit kills, the damage beyond what killed it jumps to the nearest enemy within 150, bosses included: the slain enemy\'s body is <b>hurled in an arc</b> onto it (a fraction of a second, longer the further it goes) and the damage lands with it. If that enemy dies first, it lands on whoever is nearest where it comes down. Kills by damage over time don\'t jump.', 'Upgrades: +50 jump range (up to 400); the jump can chain again at half power (up to 4 times).'],
 };
 const footTxt = f => `${Math.round(f * 100)}% (bends its path at ${Math.round(ENEMY_STEER * f)}°/s)`;
 const WIKI_ENEMY = {
