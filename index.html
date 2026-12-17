@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.3.0">
+<meta name="application-version" content="1.3.1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -228,7 +228,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.3.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.3.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -1060,11 +1060,13 @@ function computeStats(p, b) {
   for (const k in p.override) if (st[k] !== undefined) st[k] = p.override[k];
   return st;
 }
-// Ascension orbs (very rare boss drops): one random stat, raised at its root for the rest of the run, so your level-up
-// cards build on top of it. Health and Move speed: a share of the total. Damage (Power) and Fire rate: a flat amount
-// added to the weapon's base, worth a share of its starting value, which every % card then multiplies
+// Ascension orbs (very rare boss drops, Hard mode only): their own layer of stats, apart from level-ups, raised at the
+// root for the rest of the run so everything else builds on them. Health and Move speed multiply the total, so every
+// later Health or Move speed card gives that much more too. Damage (Power) and Fire rate add a flat amount to the
+// weapon's base, worth a share of its starting value, before any % card: every % card then multiplies it
 const ASC = { health: 0.3, damage: 0.5, fireRate: 0.4, moveSpeed: 0.15 }, ASC_CHANCE = 0.05, ASC_ORDER = ['health', 'damage', 'fireRate', 'moveSpeed', 'projectile', 'pierce'];
 const ascZero = () => ({ health: 0, damage: 0, fireRate: 0, moveSpeed: 0, projectile: 0, pierce: 0 });
+const ascOf = (p, s) => { const a = p.asc; if (!a) return 0; return s === 'power' ? a.damage : a[s] || 0; };   // (the Staff's Power is its Damage ascension)
 function ascStats(p) {   // the ones that would do something for this weapon
   const ws = WEAPONS[p.weapon].stats;
   return ASC_ORDER.filter(s => s === 'fireRate' ? !weaponFixed(p.weapon, 'fireRate') : (s === 'projectile' || s === 'pierce') ? ws[s] !== undefined && !(s === 'pierce' && p.st && p.st.pierce === Infinity) : true);
@@ -1169,13 +1171,6 @@ function soulFeed(e, dealt) {
   const g = gear('soul'), p = G.player; if (!g || p.hp <= 0 || d2(e.x, e.y, p.x, p.y) > (g.r + e.r) ** 2) return;
   const h = Math.min(p.maxHp - p.hp, dealt * g.pct / 100); if (h <= 0) return; p.hp += h; g.acc += h;
   if (Math.random() < 0.15) G.parts.push({ x: e.x, y: e.y, vx: (p.x - e.x) * 2.2, vy: (p.y - e.y) * 2.2, life: 0.4, max: 0.4, r: 2.5, c: '#ff5252' });
-}
-// Ricochet: a shot that pierces an enemy turns, as it comes out of it, to the nearest enemy it hasn't hit (within the
-// gear's range); never back to one it already hit. With none there, it flies on straight
-function nearestNew(x, y, range, hitIds) {
-  let best = null, bd = Infinity;
-  for (const e of gridQuery(x, y, range + 70, [])) { if (e.dead || e.air || e.untouchable || hitIds.includes(e.id)) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d <= range && d < bd) { bd = d; best = e; } }
-  return best;
 }
 function gear0(p, id) { return p.gears.find(g => g.id === id); }
 function cttMult(p) { const g = gear0(p, 'ctt'); return g ? 1 + (g.max / 100) * Math.min(1, p.ctt / 60) : 1; }
@@ -3625,14 +3620,14 @@ function bossOnHit(e, dmg, o) {
   }
 }
 // a boss fight's drops, evenly round where its last boss fell: the level-up orb in the middle, the gear on the right,
-// the Staff's spell book on the left, a life orb above (regenerate to full over LIFE_ORB_T) and, very rarely
-// (ASC_CHANCE), an ascension orb below
+// the Staff's spell book on the left, a life orb above (regenerate to full over LIFE_ORB_T) and, in Hard mode only and
+// very rarely (ASC_CHANCE), an ascension orb below
 function bossDrops(x, y) {
   G.orbs.push({ x, y, tier: 3, v: 0, lvl: true, mag: false, bob: 0 });
   G.pickups.push({ x: x + 36, y, kind: 'gear', t: 0 });
   if (G.player.weapon === 'staff') G.pickups.push({ x: x - 36, y, kind: 'book', t: 0 });
   G.orbs.push({ x, y: y - 36, tier: 3, v: 0, heal: true, mag: false, bob: 0 });
-  if (Math.random() < ASC_CHANCE) G.orbs.push({ x, y: y + 36, tier: 3, v: 0, asc: true, mag: false, bob: 0 });
+  if (isHard() && Math.random() < ASC_CHANCE) G.orbs.push({ x, y: y + 36, tier: 3, v: 0, asc: true, mag: false, bob: 0 });   // (Hard mode only)
 }
 function bossDie(e) {
   const bs = e.bs, p = G.player;
@@ -3698,8 +3693,8 @@ function makeLevelCards() {
   return cards;
 }
 function applyStatCard(c) {
-  const p = G.player; p.bonus[c.stat] += c.gain; refreshStats(p);
-  if (c.stat === 'health') p.hp = Math.min(p.maxHp, p.hp + c.gain);
+  const p = G.player, oldMax = p.maxHp; p.bonus[c.stat] += c.gain; refreshStats(p);
+  if (c.stat === 'health') p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - oldMax));   // (what it really adds: more with a Health ascension)
   sfx('ui');
 }
 // ---------- gear pull ----------
@@ -3912,10 +3907,10 @@ function updateLeaps() {
     if (t) hitEnemy(t, q.amt, { raw: true, overkill: q.depth, fx: q.x0, fy: q.y0 });
   }
 }
-function drawLeaps(c) {   // the hurled body: X-eyed and tumbling, an orange glow, a short ghost trail and its shadow on the ground
-  for (const q of G.leaps || []) {
+function drawLeaps(c, list) {   // the hurled body: X-eyed and tumbling, an orange glow, a short ghost trail and its shadow on the ground
+  for (const q of list || G.leaps || []) {
     const k = clamp(q.t / q.dur, 0, 1), at = u => ({ x: lerp(q.x0, q.tx, u), y: lerp(q.y0, q.ty, u) - Math.sin(Math.PI * u) * q.peak });
-    const g0 = { x: lerp(q.x0, q.tx, k), y: lerp(q.y0, q.ty, k) }; if (!inView(g0.x, g0.y, q.peak + 30)) continue;
+    const g0 = { x: lerp(q.x0, q.tx, k), y: lerp(q.y0, q.ty, k) }; if (!list && !inView(g0.x, g0.y, q.peak + 30)) continue;   // (a list: the wiki's picture)
     const hz = Math.sin(Math.PI * k); c.fillStyle = `rgba(0,0,0,${0.35 - 0.15 * hz})`; c.beginPath(); c.ellipse(g0.x, g0.y, q.r * (1 - 0.35 * hz), q.r * 0.42 * (1 - 0.35 * hz), 0, 0, TAU); c.fill();
     for (let j = 3; j >= 1; j--) { const u = Math.max(0, k - j * 0.09), b = at(u); circle(c, b.x, b.y, q.r * (1 - j * 0.12), rgba('#ff7043', 0.16 - j * 0.03)); }
     const b = at(k), r = q.r * (1 + 0.12 * hz), spin = k * Math.PI * 1.5 * (q.tx >= q.x0 ? 1 : -1);
@@ -4391,35 +4386,29 @@ function drawStatus(c, e) {
 // burning (orange), soaked (blue: how wet, out of 10s), frozen (white), Frost Nova's slow (teal), Corruption (purple: forever, so a full ring)
 // (You's shadow fire on you: an inky pip with a flickering violet heart, its ring violet)
 // Overpower: a tag over the enemy itself (never down by the boss bars) for every boss with stacks, the enemy you're
-// shooting, and any other that has built up +10% or more (the 12 most charged): a pyramid, a bar and the numbers.
-// The bar fills toward +100%; each further +100% it starts over in a brighter colour (the one before behind it)
-const OVP_COLS = ['#b388ff', '#e040fb', '#ff4081', '#ffd54f'], _ovp = [];
+// shooting, and any other that has built up +10% or more (the 12 most charged): a small pyramid, its stacks and the
+// extra damage they give you. The text brightens for each +100% (violet, magenta, pink, gold)
+const OVP_COLS = ['#e1bee7', '#ea80fc', '#ff80ab', '#ffd54f'], _ovp = [];
 function drawOverpowerTags(c) {
   const og = gear('overload'), p = G.player; if (!og) return; const per = overloadPct(og, p); _ovp.length = 0;
   for (const e of G.enemies) { if (e.dead || e.ghost || !(e.ovl >= 1) || e.type === 'phantom' || !inView(e.x, e.y, e.r + 40)) continue;
     if (e.isBoss || e === p.target || e.ovl * per >= 10) _ovp.push(e); }
   if (_ovp.length > 12) { _ovp.sort((a, b) => (b.isBoss - a.isBoss) || ((b === p.target) - (a === p.target)) || b.ovl - a.ovl); _ovp.length = 12; }
   for (const e of _ovp) {
-    const pct = e.ovl * per, lap = Math.floor(pct / 100), k = (pct % 100) / 100, col = OVP_COLS[Math.min(lap, 3)], under = lap ? OVP_COLS[Math.min(lap - 1, 3)] : null;
-    const w = e.isBoss ? 40 : 30, h = 3.2, x0 = e.x - w / 2 + 4, y = e.y - (e.z || 0) - (e.isBoss ? e.r * 1.25 + 16 : e.r + 13);
-    c.fillStyle = 'rgba(10,6,16,0.72)'; rrect(c, x0 - 10, y - 9, w + 12, 14.5, 4); c.fill();
-    c.save(); c.translate(x0 - 4.5, y - 1.8); c.scale(0.42, 0.42); drawOverpowerGlyph(c); c.restore();
-    c.fillStyle = under || 'rgba(255,255,255,0.1)'; rrect(c, x0, y + 0.8, w, h, 1.6); c.fill();
-    c.fillStyle = col; rrect(c, x0, y + 0.8, Math.max(0.01, w * k), h, 1.6); c.fill();
-    textOut(c, `${Math.floor(e.ovl)} · +${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`, x0 + w / 2, y - 3.6, 5.6, col === '#b388ff' ? '#e1bee7' : col, 'center', '800');
+    const pct = e.ovl * per, col = OVP_COLS[Math.min(Math.floor(pct / 100), 3)];
+    const str = `${Math.floor(e.ovl)} · +${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`, tw = str.length * 3.3 + 15;
+    const y = e.y - (e.z || 0) - (e.isBoss ? e.r * 1.25 + 13 : e.r + 11), x0 = e.x - tw / 2;
+    c.fillStyle = 'rgba(10,6,16,0.72)'; rrect(c, x0, y - 5.5, tw, 11, 5.5); c.fill();
+    c.save(); c.translate(x0 + 6.5, y); c.scale(0.38, 0.38); drawOverpowerGlyph(c); c.restore();
+    textOut(c, str, x0 + 11.5 + (tw - 13) / 2, y + 0.4, 6, col, 'center', '800');
   }
 }
-function drawOverpowerGlyph(c) {   // (at the origin, about 20 across: the gear's icon, and the tags over enemies)
-  const f = 0.6 + 0.4 * Math.sin((typeof G !== 'undefined' && G ? G.time : 0) * 4);
-  c.beginPath(); c.arc(0, -6, 7, 0, TAU); c.fillStyle = `rgba(224,64,251,${0.18 + 0.12 * f})`; c.fill();
-  for (const a of [-0.5, 0, 0.5]) { c.beginPath(); c.moveTo(Math.sin(a) * 4, -9 - Math.cos(a) * 1); c.lineTo(Math.sin(a) * 7.5, -9 - Math.cos(a) * 4.5); c.strokeStyle = 'rgba(255,245,157,0.9)'; c.lineWidth = 1.2; c.stroke(); }
-  c.beginPath(); c.moveTo(0, -5); c.lineTo(-10.5, 9); c.lineTo(0, 9); c.closePath(); c.fillStyle = '#ffca28'; c.fill();   // (lit face)
-  c.beginPath(); c.moveTo(0, -5); c.lineTo(10.5, 9); c.lineTo(0, 9); c.closePath(); c.fillStyle = '#e65100'; c.fill();   // (shaded face)
-  c.strokeStyle = 'rgba(93,64,55,0.65)'; c.lineWidth = 0.9;
-  for (const yy of [0.5, 5]) { const hw = (yy + 5) / 14 * 10.5; c.beginPath(); c.moveTo(-hw, yy); c.lineTo(hw, yy); c.stroke(); }   // (courses of stone)
-  c.beginPath(); c.moveTo(0, -11); c.lineTo(-4.5, -4); c.lineTo(4.5, -4); c.closePath(); c.fillStyle = '#e040fb'; c.fill();   // the capstone
-  c.beginPath(); c.moveTo(0, -11); c.lineTo(-4.5, -4); c.lineTo(0, -4); c.closePath(); c.fillStyle = '#f8bbd0'; c.fill();
-  c.beginPath(); c.arc(0, -11, 1.8 + 0.6 * f, 0, TAU); c.fillStyle = '#ffffff'; c.fill();
+function drawOverpowerGlyph(c) {   // a plain purple pyramid, lit on its left face (inside ±10, rounded joins so the tip never clips)
+  c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(0, -8); c.lineTo(-9.5, 7.5); c.lineTo(0, 7.5); c.closePath(); c.fillStyle = '#ba68c8'; c.fill();
+  c.beginPath(); c.moveTo(0, -8); c.lineTo(9.5, 7.5); c.lineTo(0, 7.5); c.closePath(); c.fillStyle = '#6a1b9a'; c.fill();
+  c.beginPath(); c.moveTo(0, -8); c.lineTo(-9.5, 7.5); c.lineTo(9.5, 7.5); c.closePath(); c.strokeStyle = '#e1bee7'; c.lineWidth = 1.1; c.stroke();
+  c.lineJoin = 'miter';
 }
 function drawStatusPips(c, x, y, list) {
   if (!list.length) return; const gap = 10, x0 = x - (list.length - 1) * gap / 2;
@@ -5039,15 +5028,16 @@ function drawOverlays(c) {
 const HUD = { collapsed: false, panelH: 0, bossMini: false, bossBox: null };
 function hudStats(p) {
   const out = []; const st = p.st;
-  out.push({ s: 'health', v: Math.ceil(p.hp) + '/' + Math.round(p.maxHp) });
+  out.push({ s: 'health', v: Math.ceil(p.hp) + '/' + Math.round(p.maxHp), asc: ascOf(p, 'health') });
   for (const s of STAT_ORDER) {
     if (s === 'health' || st[s] === undefined || STATS[s].hidden || !weaponUses(p.weapon, s)) continue;   // (the Staff: Power, in Damage's place)
+    const an = ascOf(p, s);
     let v = fmt(st[s], STATS[s].dec) + (STATS[s].unit && st[s] !== Infinity ? STATS[s].unit : '');
     let slowed = false;
     if (s === 'moveSpeed') { const k = p.stunT > 0 ? 0 : playerSpeedK(p); if (k < 0.995) { v = fmt(st[s] * k, 0) + '▼'; slowed = true; } else if (k > 1.005) { v = fmt(st[s] * k, 0) + '▲'; slowed = 'up'; } }   // the whole speed chain, live
     const sw = secondWindK(p) * adrenK(p); if (sw > 1.005 && s === 'fireRate') { v = fmt(st[s] * sw, STATS[s].dec) + '▲'; slowed = 'up'; }   // Second Wind, Adrenaline Rush
     const ak = adrenK(p); if (ak > 1.005 && (s === 'damage' || s === 'power')) { v = fmt(st[s] * ak, STATS[s].dec) + '▲'; slowed = 'up'; }   // Adrenaline Rush
-    out.push({ s, v, slowed, conv: (s === 'damage' && hasGear('tickle')) || (s === 'fireRate' && hasGear('bigshot')), inf: st[s] === Infinity });
+    out.push({ s, v, slowed, conv: (s === 'damage' && hasGear('tickle')) || (s === 'fireRate' && hasGear('bigshot')), inf: st[s] === Infinity, asc: an });
   }
   return out;
 }
@@ -5098,6 +5088,7 @@ function drawHUD(c) {
     c.fillStyle = 'rgba(20,14,30,0.86)'; rrect(c, px, py, pw, HUD.panelH, 10); c.fill(); c.strokeStyle = 'rgba(169,156,196,0.55)'; c.lineWidth = 1.2; c.stroke();
     items.forEach((i, n) => {
       const cx = px + 8 + (n % cols) * ((pw - 16) / cols), cy = py + 13 + Math.floor(n / cols) * rowH;
+      if (i.asc) { ring(c, cx + 5, cy, 7, 'rgba(255,255,255,0.9)', 1.2); if (i.asc > 1) textOut(c, String(i.asc), cx + 10.5, cy - 6.5, 6, '#ffffff', 'center', '900'); }   // (ascended)
       drawIcon(c, statIcon(p.weapon, i.s), cx + 5, cy, 11);
       txt(c, SHORT[i.s], cx + 13, cy, SHORT[i.s].length > 4 ? 7 : 8, '#a99cc4', 'left', '700');
       if (i.conv) { txt(c, i.v, cx + 44, cy, 10, '#77708a', 'left', '700'); const w = c.measureText(i.v).width; line(c, cx + 43, cy, cx + 45 + w, cy, '#ef5350', 1); txt(c, '→', cx + 48 + w, cy, 9, '#ffd54f'); }
@@ -6499,6 +6490,14 @@ function labWeapon(b) {
     lnum(rr, +p.bonus[s].toFixed(2), val => { const d = val - p.bonus[s]; p.bonus[s] = val; refreshStats(p); if (s === 'health') p.hp = clamp(p.hp + d, 1, p.maxHp); renderLab(); }, 'any', '80px');
     rr.appendChild(el('span', 'hint', (pct ? '% of base' : '+ flat') + ' → ' + fmt(p.st[s], STATS[s].dec) + (STATS[s].unit || '')));
   }
+  lsec(b, 'Ascensions (their own stats)');
+  b.appendChild(el('div', 'hint', `Hard mode's white orbs, kept apart from level-ups. Health and Move speed multiply the total (+${ASC.health * 100}% / +${ASC.moveSpeed * 100}% each), so later cards give more; Damage and Fire rate add a flat amount to the weapon's base before any % card. A white ring marks an ascended stat in the stats panel.`));
+  for (const s of ascStats(p)) {
+    const rr = lrow(b, statLabel(p.weapon, s === 'damage' && WEAPONS[p.weapon].stats.damage === undefined ? 'power' : s));
+    lnum(rr, p.asc[s] || 0, val => { const oldMax = p.maxHp; p.asc[s] = Math.max(0, Math.round(val)); refreshStats(p); if (p.maxHp > oldMax) p.hp = Math.min(p.maxHp, p.hp + p.maxHp - oldMax); renderLab(); }, '1', '60px');
+    rr.appendChild(el('span', 'hint', '× (' + ascText(p, s) + ' each)'));
+  }
+  const ra = lrow(b, ''); lbtn(ra, 'Random ascension', () => { ascend(p); renderLab(); }, 'gold'); lbtn(ra, 'Clear', () => { p.asc = ascZero(); refreshStats(p); renderLab(); });
   lsec(b, 'Override final value (ignores level-ups and gears)');
   for (const s of cardStats(p).concat(p.weapon === 'staff' && !cardStats(p).includes('fireRate') ? ['fireRate'] : [])) {   // (the Staff's cast rate too)
     const rr = lrow(b, statLabel(p.weapon, s)); const v = p.st[s];
@@ -6714,13 +6713,13 @@ const WIKI_WEAPON = {
     `Fires bullets at <b>${WEAPONS.gun.speed}</b> px/s (radius 3). A bullet flies until it has travelled its <b>Attack range</b>, or until its pierce runs out.`,
     `Each attack fires one bullet per <b>Projectile</b>, fanned 6° apart. <b>Spread</b> (a fixed, hidden ${WEAPONS.gun.stats.spread}°): each bullet strays somewhere inside a cone that wide around its line. It keeps firing while its aim turns onto a new target (in a crowd a shot fired mid-turn still finds something); your aim prefers targets close to where it already points.`,
     'Pierce: each enemy a bullet passes costs that enemy\'s pierce value; a boss stops it outright (except the Ghost and You, which cost nothing).',
-    'Gun-only gear: <b>Bullet Hell</b>. Gun and Railgun: <b>Ricochet</b>.'],
+    'Gun-only gear: <b>Bullet Hell</b>.'],
   railgun: () => [
     'Fires an instant slug: a straight line from the barrel as long as its <b>Attack range</b> (8 px wide). Everything on the line is hit at once, in order, for full damage.',
     'The line stops when its pierce budget runs out (each enemy costs its pierce value) or at the first boss (except the Ghost and You).',
     'Every enemy it hits (not bosses) is knocked back (260, less for heavy enemies).',
     'Extra Projectiles fire extra slugs 5° apart. Unlike the Gun and Flamethrower it waits to line up: it only fires once aimed within 5°; the barrel glows as the next shot charges. No Spread: always dead straight.',
-    'Railgun-only gear: <b>Obliterate</b> (pierces everything, bosses too, and the line is at least 1100 long). Gun and Railgun: <b>Ricochet</b>.'],
+    'Railgun-only gear: <b>Obliterate</b> (pierces everything, bosses too, and the line is at least 1100 long).'],
   flamethrower: () => [
     `Sprays flame bullets at 260 px/s (×0.85 to ×1.1, randomly) somewhere inside its <b>Spread</b> (a fixed, hidden ${WEAPONS.flamethrower.stats.spread}°); extra Projectiles add more flames 10° apart. A flame lives until it has gone its <b>Attack range</b>. It keeps spraying while its aim turns onto a new target.`,
     'Flames do no damage on touch: they <b>ignite</b>. A burning enemy takes your <b>Damage</b> per second for 3s (a new hit refreshes it; the strongest burn wins). Each flame can ignite as many enemies as its <b>Pierce</b>.',
@@ -6803,7 +6802,7 @@ const WIKI_GEAR = {
     'Upgrades: +10 damage; +1 bomb per throw (up to 4, at the next nearest enemies); 0.4s faster (down to 1.3s).'],
   boomerang: () => ['When ready, throws a boomerang at an enemy within 260 (curving in from the side). It deals 15 damage, then bounces to the nearest new enemy within 150, 3 more times, then flies back to you; 0.5s after it\'s back, it can be thrown again. It gives up and returns after 6s.', 'Each hit knocks the enemy back (light enemies much further).', 'Upgrades: +15 damage, +3 bounces, +1 boomerang.'],
   adrenaline: () => ['All weapons. Every bit of health you lose gives a burst of <b>+Damage, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost (upgrades: +1% each, up to 6%), fading evenly to nothing over <b>1s</b> (upgrades: +0.5s each, up to 2.5s).', 'Bursts <b>stack</b>: hits close together add up (two quick 10% hits: +60% at once, fading). Burning counts too, a little at a time. With Painless, the health draining away keeps a steady, smaller burst going instead of a spike.', 'Damage: everything you deal while it lasts (your weapon, spells, gears). The bars show it with ▲, and a red flush round you.'],
-  overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overpower stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks), and an <b>Overpower tag</b> over the enemy itself shows its stacks and the extra damage they give you right now: on every boss with stacks, the enemy you\'re shooting, and any other that has built up +10% or more. Its bar fills toward +100%, then starts over in a brighter colour for each further +100%.'],
+  overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overpower stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks), and an <b>Overpower tag</b> over the enemy itself shows its stacks and the extra damage they give you right now: on every boss with stacks, the enemy you\'re shooting, and any other that has built up +10% or more. Its numbers turn a brighter colour for each +100%.'],
   painless: () => ['All weapons. <b>All damage you take</b> (hits, burning, everything) is dealt to you <b>evenly over 3s</b> instead of at once (upgrades: +1s each, up to 6s; or 10% of it never lands, up to 30%).', 'The hit still counts as a hit (its number is amber; Cactus still bursts), but the health drains away over the next seconds: shown in <b>amber</b> at the end of your health bar, and as an amber pip. Healing in that time still counts, so regeneration, Life Steal and pickups can outpace it.', 'It still kills: if what\'s draining takes you to 0, you die (Revive brings you back with nothing left to drain).'],
   block: () => ['<b>Creative lab only</b>: it\'s never offered in a run\'s gear pulls. Give it from the lab\'s Gears tab (or a gear pull in the lab). All weapons. Gives you <b>3 metal blocks</b> (upgrades: +2 each, up to 9), 32 across. <b>Indestructible</b>.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap the map where you want it and a ghost block shows there, <b>green</b> if it fits (on the map, clear of other blocks and of you), <b>red</b> if not. Then tap <b>Place ✓</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the block. Once placed it\'s there <b>for good</b>: no picking it back up.', 'They\'re <b>solid</b>: you, enemies and bosses can\'t walk through them (the Ghost and its clones can; flyers go over), and enemies steer round them.', 'They <b>stop every shot</b> that hits them, yours and the enemies\': bullets, Railgun slugs, flames, water, the Robot\'s beam and bolts, You\'s shots and its Railgun. And your <b>auto-aim can\'t see through them</b>: it won\'t pick an enemy behind one.', '<b>Thrown things go over them</b>: your bombs and boomerangs, and the enemies the Titan throws (one landing on a block is pushed off it). Spells, Chain Lightning and blows from above aren\'t shots: they get past too.', 'The AI (which doesn\'t need the pause) puts them between itself and whatever\'s shooting at it, a few seconds apart.'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
@@ -6813,7 +6812,7 @@ const WIKI_GEAR = {
   fromAfar: () => ['+0.25% damage for every 1 px a shot has travelled when it hits (Gun bullets, Railgun along its line).', 'Never offered with the Flamethrower, Sword, Hose or Staff.'],
   ctt: () => ['Builds up to +50% damage over 60s. Taking any damage (even burning) resets it to 0.', 'Upgrade (no limit): +12.5% to the maximum.'],
   crit: () => ['Each hit (not damage over time) has a 30% chance to deal 30% more.', 'Upgrades: +15% crit damage; +15% crit chance (up to 100%).'],
-  drones: () => ['A drone orbits you (radius 30) and fires at the nearest enemy within 320: bullets at 600 px/s that deal 25% of your Damage, at 25% of your Fire rate, pierce 1, 340 range.', 'Upgrade: +1 drone (up to 8).'],
+  drones: () => ['A drone orbits you (radius 30) and fires at the nearest enemy within 320: bullets at 600 px/s that deal 25% of your Damage, at 25% of your Fire rate, pierce 1, 340 range.', 'With more than one, they take turns round the ring: one evenly spaced stream, each drone still firing at 25% of your Fire rate (3 drones: a shot every third of a drone\'s gap).', 'Upgrade: +1 drone (up to 8).'],
   aim: () => ['Gun, Flamethrower and Hose only (the Railgun\'s slug is instant, the Sword is point-blank and the Staff\'s spells find their own way, so leading does nothing for them). Leads moving targets (aims where they\'ll be when the shot arrives) and sticks to one target: it only switches to an enemy less than half as far away.', 'It also <b>widens your sight</b>: the camera pulls back so you see <b>25% further</b> every way (a set amount, never upgraded). Enemies still come in from beyond the edge of what you can see.'],
   bulletHell: () => ['Every 10s it rolls: 15% chance (25% in boss fights), +1% for every enemy within 250 (up to +25%). On success: +5 fire rate (multiplied by your fire-rate bonuses) for 6s, then a 10s cooldown before rolling again.'],
   obliterate: () => ['The Railgun pierces everything, bosses too, and its line is at least 1100 long. Every point of Pierce is converted into +4% damage.'],
@@ -6851,7 +6850,7 @@ function wikiBoss(k) {
     case 'robot': return [
       `It doesn't chase you: it <b>strafes</b> round you at about 300 (${d.spd} px/s), switching direction every 2.5 to 4.5s and turning back when a wall is ahead. Contact: <b>${dm(d.dmg)}</b>.`,
       `Its own <b>laser bolts</b>: ${wn(ROBOT_BOLT_RATE, 2)} a second, fired straight at where you are (320 px/s, <b>${dm(d.bolt)}</b>), much harder hitting than its drones'.`,
-      `<b>Drones</b>: one for each time it has spawned this game, counting this one (1 the first time, 2 the second…), at most 6${spawnLine('robot', n => robotDrones(n, H))}. Each fires a bolt at you ${wn(DRONE_BOLT_RATE, 2)} times a second (190 px/s, <b>${dm(d.drone)}</b>).`,
+      `<b>Drones</b>: one for each time it has spawned this game, counting this one (1 the first time, 2 the second…), at most 6${spawnLine('robot', n => robotDrones(n, H))}. They take turns round the ring, one evenly spaced stream: ${wn(DRONE_BOLT_RATE, 2)} bolts a second for each drone (190 px/s, <b>${dm(d.drone)}</b>), never all at once.`,
       `<b>Analysis</b>: after ${robotAnalysisMax({ hard: false })}s its drones start predicting your dodges and aim where you're going. Every hit it lands on you takes 1s off.`,
       `Every 5s, a 25% chance of a <b>beam</b>: a 1.5s charge, then a 0.9s beam 1000 long and 26 wide, hitting once for <b>${dm(d.beam)}</b>.`,
       hard(`analysis takes ${robotAnalysisMax({ hard: true })}s, it can have up to 12 drones, and its laser beam steers toward you while it fires (${Math.round(ROBOT_BEAM_STEER / DEG)}°/s).`)];
@@ -6913,7 +6912,7 @@ function wikiProjectiles() {
       ['Chain lightning', 'Chain Lightning gear', '12 (+6 per upgrade), ×0.85 per jump', 'Instant', '—', '280, then 130 per jump', '4 jumps (+2 per upgrade), every 0.9s.'],
       ['Boomerang', 'Boomerang gear', '15 (+15 per upgrade)', '420–500 px/s', '8', 'Throws within 260', 'Bounces, knocks back.'],
       ['Reflected shot', 'Mirror Plate gear', '3× the shot\'s damage (+1× per upgrade)', 'Its own speed, reversed', 'Its own', 'Its own', 'Hits the first enemy it touches.'],
-      ['Overkill jump', 'Overkill gear', 'Leftover damage (half per extra chain)', 'Instant', '—', '150 (+50 per upgrade)', 'Bosses too.'],
+      ['Overkill jump', 'Overkill gear', 'Leftover damage (half per extra chain)', 'Hurled in an arc, 0.16–0.34s', '—', '150 (+50 per upgrade)', 'Bosses too.'],
       ['Frost ring', 'Frost Nova gear', '10 + 20% of your Damage (+10 per upgrade)', 'Bursts out', '130 (+30 per upgrade)', 'Every 6s', 'Slows 40% for 2s (bosses 20%).'],
       ['Thorn', 'Cactus gear', '6 (+3 per upgrade)', '420 px/s', '2.5', '240', 'A ring of 6 (+3 per upgrade) +1 per 5 damage, every hit you take (0.3s apart at most); pierce 1.'],
       ['Water', 'Hose', 'Your Damage (a splash: half)', `${HOSE_SPEED} px/s (faster above ${HOSE_FR}/s, up to ${HOSE_SPEED_CAP})`, '4', 'Attack range of travel', `No pierce; soaks (slows); splashes within ${HOSE_SPLASH_R}.`],
@@ -6927,9 +6926,8 @@ function wikiProjectiles() {
       ['Vortex', 'Staff: Vortex', '25% Power a second inside', 'Pulls 90 px/s at its edge', '100 (up to 175)', 'On the thickest crowd in range', '2.5s; drags ordinary enemies in, slows bosses 30%.'],
       ['Arcane Ray', 'Super Spell', '500% Power a second', 'Beam', '44 wide', '640 long', 'Charges 1.5s, fires 4s; pushes ordinary enemies, slows bosses 75%.'],
       ['Shattered missile', 'Super Spell', '45% Power each', '180 → 520 px/s', '3', '900', '84 over 4s, 3 at a time; homing; keeps going after a kill.'],
-      ['Chaos ball', 'Super Spell: Infinite Chaos', `${CHAOS_DMG * 100}% Power a hit, up to ×3 with speed (bosses ${CHAOS_BOSS_K * 100}%)`, `${CHAOS_SPD} → ${CHAOS_VMAX} px/s (+${CHAOS_ACC * 100}% a hit)`, '7', `Hops to an enemy within ${CHAOS_HOP} (never the last one)`, 'Bounces till there\'s nothing to bounce on to.'],
+      ['Chaos ball', 'Super Spell: Infinite Chaos', `${CHAOS_DMG * 100}% Power a hit, up to ×3 with speed (bosses ${CHAOS_BOSS_K * 100}%)`, `${CHAOS_SPD} → ${CHAOS_VMAX} px/s (+${CHAOS_ACC * 100}% a hit)`, '7', `Hops to an enemy within ${CHAOS_HOP} (never the last one; new ones first)`, `A ${CHAOS_LIFE}s fuse (up to ${CHAOS_LIFE_MAX}s): +${CHAOS_GAIN}s a hit, less each time it hits one of its last ${CHAOS_MEM} again. Also gone with nothing to bounce on to.`],
       ['Obliteration Beam', 'Super Spell', '2000% Power', 'From the sky after 1.5s', '130', 'On the thickest crowd in range', 'Stuns ordinary enemies 2.5s; slows bosses 75% for 2s.'],
-      ['Ricochet', 'Ricochet gear', 'The shot\'s own', 'The shot\'s own (+2 from the gear)', 'The shot\'s own', 'Turns to an enemy within 300', 'Each time a shot comes out of an enemy it pierced.'],
       ['Smoke', 'Stinky gear', '10/s + 1% missing health/s (20 + 2% upgraded)', 'Left behind you', '36 (54)', `${SMOKE_FULL}s, then shrinks over ${SMOKE_SHRINK}s`, 'Overlapping puffs only count once.'],
       ['Soul aura', 'Soul Sucker gear', '3/s, and you heal 5% of all damage taken inside', 'Aura', '60 (+20 per upgrade)', '—', 'Damage over time.'],
       ['Nuke', 'Nuke gift', `${NUKE_DMG} to every enemy and boss`, 'Instant', 'Whole map', '—', 'Stuns survivors 1s.']]],
@@ -6941,7 +6939,7 @@ function wikiProjectiles() {
       ['Trample', 'Titan', S(BOSS.titan.trample) + ' every 0.6s (Hard ×1.4)', `${Math.round(BOSS.titan.spd * TRAMPLE_MUL)} px/s (Hard ${Math.round(BOSS.titan.spd * TRAMPLE_HARD_MUL)})`, 'Its body', '3–5s (Hard 3.5–5.5s)', 'Sidestep late: it still overshoots, less so in Hard.'],
       ['Thrown enemy', 'Titan (Hard)', 'The thrown enemy\'s damage', '0.9s arc', 'Its size + 8', 'To where you\'ll be in 0.35s', 'Lands and thuds.'],
       ['Laser bolt', 'Robot', S(BOSS.robot.bolt), '320 px/s', '5', 'Until it leaves your screen', `${wn(ROBOT_BOLT_RATE, 2)} a second, at where you are.`],
-      ['Drone bolt', 'Robot\'s drones', S(BOSS.robot.drone), '190 px/s', '4', 'Until it leaves your screen', `${wn(DRONE_BOLT_RATE, 2)} a second per drone.`],
+      ['Drone bolt', 'Robot\'s drones', S(BOSS.robot.drone), '190 px/s', '4', 'Until it leaves your screen', `${wn(DRONE_BOLT_RATE, 2)} a second per drone, the drones taking turns.`],
       ['Robot beam', 'Robot', S(BOSS.robot.beam), 'Instant', '26 wide', '1000', '1.5s charge; hits once.'],
       ['Storm spike', 'Storm', S(BOSS.storm.spike), `${STORM_SP} px/s`, '5', `From ${STORM_R} out, across you, until it leaves your screen`, `${stormSpikes(WK.round)} a wave this round, every ${STORM_EVERY}s.`],
       ['Thunder', 'Storm (Hard)', S(BOSS.storm.thunder) + ' and a 1s stun', 'Strikes', `${STORM_BOLT_R}`, 'Near you', `${STORM_BOLT_CHARGE}s warning.`],
@@ -6973,10 +6971,12 @@ const SHOT_ICON = {
   'Chain lightning': c => drawFx(c, { kind: 'chain', pts: [{ x: -15, y: 8 }, { x: -2, y: -8 }, { x: 14, y: 6 }], t: 0.02, dur: 0.15 }),
   'Boomerang': c => drawBoomerang(c, 0, 0, -0.6, 1),
   'Reflected shot': c => drawEnemyBullets(c, [{ kind: 'lbolt', refl: true, x: 6, y: 0, vx: 190, vy: 0, r: 4 }]),
-  'Overkill jump': c => drawFx(c, { kind: 'chain', pts: [{ x: -14, y: 6 }, { x: 14, y: -6 }], t: 0.02, dur: 0.18, color: '#ff5252' }),
+  'Overkill jump': c => {   // the slain body mid-leap: its dotted arc, and the next enemy waiting where it lands
+    for (let i = 0; i <= 10; i++) { const u = i / 10; circle(c, lerp(-17, 13, u), 11 - Math.sin(Math.PI * u) * 19, 0.9, 'rgba(255,171,145,0.6)'); }
+    circle(c, 13, 11, 6, '#5d4a73'); ring(c, 13, 11, 6, '#ff7043', 1.2);
+    drawLeaps(c, [{ x0: -17, y0: 11, tx: 13, ty: 11, t: 0.4, dur: 1, peak: 19, r: 6, col: '#8e2bb5' }]); },
   'Frost ring': c => drawFx(c, { kind: 'nova', x: 0, y: 0, r: 15, t: 0.12, dur: 0.45 }),
   'Thorn': c => { c.scale(2, 2); drawBullets(c, [{ x: 0, y: 0, vx: 420, vy: 0, r: 2.5, kind: 'thorn', trav: 0 }]); },
-  'Ricochet': c => { drawFx(c, { kind: 'spark', x: -6, y: 6, x2: 0, y2: 0, t: 0.07, dur: 0.15 }); drawBullets(c, [{ x: 5, y: -4, vx: 460, vy: -460, r: 3, color: '#80deea', trav: 0 }]); },
   'Water': c => drawWater(c, [{ x: -16, y: 5, seq: 1 }, { x: -6, y: 1, seq: 2 }, { x: 4, y: -2, seq: 3 }, { x: 14, y: -1, seq: 4 }]),
   'Fireball': c => drawBullets(c, [{ x: 5, y: 0, vx: 300, vy: 0, r: 6, kind: 'fireball' }]),
   'Strike': c => drawSpellIcon(c, 'strike', 0, 0, 34),
@@ -7014,7 +7014,7 @@ const SHOT_ICON = {
   'Rain': c => { circle(c, 0, 0, 17, 'rgba(120,160,230,0.25)'); for (let i = 0; i < 7; i++) { const x = -11 + i * 3.7, y = -9 + (i * 7) % 14; line(c, x, y, x - 2, y + 7, 'rgba(200,225,255,0.8)', 1.2); } },
   'Contact': c => { circle(c, 0, 0, 10, '#8e2bb5'); drawEyes(c, 0, 0, 10, 0); },
 };
-const SHOT_BIG = ['Bullet', 'Drone bullet', 'Shooter bullet', 'Ricochet', 'Shadow bullet', 'Drone bolt', 'Spiker spike', 'Storm spike', 'Flame'];   // (tiny in the arena: shown bigger)
+const SHOT_BIG = ['Bullet', 'Drone bullet', 'Shooter bullet', 'Shadow bullet', 'Drone bolt', 'Spiker spike', 'Storm spike', 'Flame'];   // (tiny in the arena: shown bigger)
 function wikiShotIcon(name, size = 40) {
   const fn = SHOT_ICON[name]; if (!fn) return null;
   const cv2 = document.createElement('canvas'), d = Math.min(3, window.devicePixelRatio || 1) * SCALE; cv2.width = size * d; cv2.height = size * d; cv2.style.width = size + 'px'; cv2.style.height = size + 'px';
@@ -7039,9 +7039,9 @@ const WIKI_RULES = () => [
     `During a boss fight, ${xplessCount(WK.round, false)} basic enemies with no XP spawn over time this round (20 + 5 per round, at most 60; <b>Hard</b>: +3 a round after round 9, up to ${HARD_XPLESS_MAX}, so ${xplessCount(WK.round, true)} this round).`,
     'In <b>Normal</b>, the bosses of a team-up come with <b>80% of their health</b> (a team-up is a lot to take on at once; the Storm\'s time is unchanged). Hard keeps them at full health.',
     'Every boss fight also drops a <b>life orb</b> (green): pick it up and you regenerate to full health over 3 seconds.',
-    `Very rarely (${ASC_CHANCE * 100}% of boss fights) it drops an <b>ascension orb</b> (white) too. Pick it up and one random stat ascends for the rest of the run, at its root, so every level-up card you take builds on it: <b>+${ASC.health * 100}% Health</b>, <b>Damage</b> (the Staff: Power) <b>+${ASC.damage * 100}% of your weapon\'s starting value</b>, added flat to its base, <b>Fire rate +${ASC.fireRate * 100}% of its starting value</b>, the same way (not the Staff), <b>+${ASC.moveSpeed * 100}% Move speed</b>, <b>+1 Projectile</b> or <b>+1 Pierce</b> (only stats your weapon has). It can come up more than once, and they add up.`,
+    `In <b>Hard mode only</b>, very rarely (${ASC_CHANCE * 100}% of boss fights), it drops an <b>ascension orb</b> (white) too. Pick it up and one random stat ascends for the rest of the run. Ascensions are their own stats, apart from level-ups, and work at the root, so everything you take after builds on them (a white ring marks an ascended stat in the stats panel): <b>+${ASC.health * 100}% Health</b>, <b>Damage</b> (the Staff: Power) <b>+${ASC.damage * 100}% of your weapon\'s starting value</b>, added flat to its base, <b>Fire rate +${ASC.fireRate * 100}% of its starting value</b>, the same way (not the Staff), <b>+${ASC.moveSpeed * 100}% Move speed</b>, <b>+1 Projectile</b> or <b>+1 Pierce</b> (only stats your weapon has). Health and Move speed multiply the total, so every later Health card gives more too. It can come up more than once, and they add up. The creative lab can set them.`,
     'Bosses are the same every time they come (no more Enhanced or Super). <b>Hard mode</b> changes each boss (see Bosses), and keeps its own records.',
-    'Every boss fight drops one level-up orb (an instant level) and one gear pickup, where its last boss falls: a team-up of three still drops just one of each. They land evenly round that spot: the level-up orb in the middle, the gear on the right, the Staff\'s spell book on the left, the life orb above and an ascension orb below.']],
+    'Every boss fight drops one level-up orb (an instant level) and one gear pickup, where its last boss falls: a team-up of three still drops just one of each. They land evenly round that spot: the level-up orb in the middle, the gear on the right, the Staff\'s spell book on the left, the life orb above and (Hard mode) an ascension orb below.']],
   ['Scaling', [`Every enemy's and boss's health and damage grow +10% a round (nothing in round 1).`,
     `<b>Normal</b>: +100% by round 11; after that, +5% a round. Damage stops growing at +100%. This round: health ×${wn(hpScale(WK.round, false))}, damage ×${wn(dmgScale(WK.round, false))}.`,
     `<b>Hard</b>: +10% a round for good, health and damage alike, and from round ${HARD_WALL_FROM + 1} both also multiply ×${HARD_WALL} every round: a wall at the end of the run (round 25: ×${wn(hardScale(25))}, round 30: ×${wn(hardScale(30))}). This round: ×${wn(hardScale(WK.round))}.`]],
@@ -7060,7 +7060,7 @@ const WIKI_RULES = () => [
     'Enemies hurt you by touching you, then wait their attack time before they can again. Stragglers more than 1400 away are moved back near you.']],
   ['Slows and damage over time', ['<b>Slows stack by multiplying</b>, for enemies and for you alike: a 20% slow leaves 80% speed, and a 50% slow on top leaves 40%. Stacked slows never quite stop anything; only a freeze does.',
     'Speed boosts are in the same chain: your speed is your Move speed stat × every boost × every slow (100 with Second Wind ×1.3 and a 20% slow: 100 → 130 → 104). Move speed cards raise the stat the chain starts from.',
-    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal) and Corruption (purple, full: it never ends).',
+    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal) Corruption (purple, full: it never ends) and Overpower stacks (violet, full at 200).',
     'Damage over time (burning, smoke, auras, Corruption) and healing over time are spread smoothly over every frame: 60 damage over 1 second is exactly 1 per frame at 60 frames a second. Health is kept in decimals and only rounded for display, so small effects never get lost or lumped.']],
 ];
 // ---------- UI ----------
@@ -7194,7 +7194,7 @@ VW_SPEC.monster = [
 VW_SPEC.robot = [
   { n: 'Laser bolt', dur: 6, d: () => `It strafes round you rather than chasing, and fires its own laser bolt straight at where you are ${wn(ROBOT_BOLT_RATE, 2)} times a second (320 px/s, ${vwDmg(BOSS.robot.bolt)}): far harder hitting than its drones'.`,
     round: 1, setup() { const b = V.boss('robot', false, 0, -260); b.bs.rollT = 99; for (const d of b.bs.drones) d.cd = 99; }, step(t) { V.strafe(t); } },
-  { n: 'Drones', dur: 7, round: 4, d: () => `One drone circles it for each time it has spawned this game, at most 6 (here, its 4th time). Each fires at you ${wn(DRONE_BOLT_RATE, 2)} times a second (190 px/s, ${vwDmg(BOSS.robot.drone)}).`,
+  { n: 'Drones', dur: 7, round: 4, d: () => `One drone circles it for each time it has spawned this game, at most 6 (here, its 4th time). They take turns firing at you, one evenly spaced stream of ${wn(DRONE_BOLT_RATE, 2)} bolts a second for each drone (190 px/s, ${vwDmg(BOSS.robot.drone)}).`,
     setup() { const b = V.boss('robot', false, 0, -240); b.bs.rollT = 99; b.bs.boltT = 99; }, step(t) { V.strafe(t); } },
   { n: 'Analysis', dur: 9, round: 4, d: () => `Every second it fights, and every hit it lands, fills its analysis (to ${robotAnalysisMax({ hard: false })}s). Complete, its drones fire where you're going, each to its own side.`,
     setup() { const b = V.boss('robot', false, 0, -240); b.bs.rollT = 99; b.bs.analysis = robotAnalysisMax(b) - 1.5; }, step(t) { V.circle(t, 6); } },

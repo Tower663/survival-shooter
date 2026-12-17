@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.3.1
+
+### Ascension
+- Ascension orbs now drop in **Hard mode only** (still 5% of boss fights).
+- Ascensions are their own set of stats, kept apart from level-ups. A white ring around a stat's icon in the stats panel shows it has ascended, with a small number if it has more than once.
+- The creative lab's Stats tab has its own **Ascensions** section. It lets you set how many times each stat has ascended, with Random ascension and Clear buttons.
+- Health and Move speed ascensions multiply the total, so every later Health or Move speed card gives more. A Health card now heals you by what it really adds, ascension included. Damage and Fire rate ascensions still add to the weapon's base before any % card.
+
+### Gears
+- **Overpower:** the icon is now a simple purple pyramid that no longer clips at the top. The tag over an enemy is just its stacks and the extra damage, without the bar. The numbers turn a brighter colour for each +100%.
+- **Overkill:** its wiki picture is now the hurled body, not the old red lightning.
+
+### Wiki
+- Removed leftover Ricochet mentions on the Gun and Railgun pages and in the Projectiles list.
+- Drone Support, the Robot's drones and the Drone bolt entry now say the drones take turns in one evenly spaced stream.
+- The Overkill jump entry now says the body is hurled in an arc (0.16–0.34s) instead of "Instant".
+- The Chaos ball entry now describes its fuse.
+- The status-pip guide now lists the Overpower pip.
+
 ## 1.3.0
 
 ### New: Ascension orbs
