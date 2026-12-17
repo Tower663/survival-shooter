@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.0.1">
+<meta name="application-version" content="1.1.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -228,7 +228,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.0.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.1.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -256,13 +256,25 @@ function segDist2(ax, ay, bx, by, px, py) {
   const cx = ax + vx * t, cy = ay + vy * t; return { d2: d2(cx, cy, px, py), t };
 }
 const fmt = (v, dec) => v === Infinity ? '∞' : (dec ? v.toFixed(dec) : String(Math.round(v)));
-// Round scaling for every enemy and boss: +10% health and damage per round (nothing in round 1). Past round 11
-// (+100%) it grows at half the rate, +5% a round, and damage stops growing at +100%
+// Round scaling for every enemy and boss: +10% health and damage per round (nothing in round 1).
+//  Normal: past round 11 (+100%) it grows at half the rate, +5% a round, and damage stops growing at +100%.
+//  Hard:   +10% a round for good, health and damage alike (no slowdown, no cap), and from round HARD_WALL_FROM on both
+//          also compound ×HARD_WALL a round: the end of a Hard run is a wall
+const HARD_WALL_FROM = 20, HARD_WALL = 1.12;
+const isHard = () => !!(typeof G !== 'undefined' && G && G.hard);
 const roundGrow = r => r <= 11 ? 0.1 * (Math.max(1, r) - 1) : 1 + 0.05 * (r - 11);
-const hpScale = r => 1 + roundGrow(r);                          // health
-const dmgScale = r => 1 + Math.min(1, roundGrow(r));            // damage (caps at ×2)
+const hardScale = r => { r = Math.max(1, r); return r <= HARD_WALL_FROM ? 1 + 0.1 * (r - 1) : (1 + 0.1 * (HARD_WALL_FROM - 1)) * Math.pow(HARD_WALL, r - HARD_WALL_FROM); };
+const hpScale = (r, hard = isHard()) => hard ? hardScale(r) : 1 + roundGrow(r);                   // health
+const dmgScale = (r, hard = isHard()) => hard ? hardScale(r) : 1 + Math.min(1, roundGrow(r));    // damage (Normal caps at ×2)
 const scoreTarget = r => 5000 + 1250 * (r - 1);
-const xplessCount = r => Math.min(60, 20 + 5 * (r - 1));
+// how many enemies at once. Normal stops growing at round 9 (70 out at once, 60 in a boss fight); Hard keeps climbing
+// a little each round after that, to HARD_ALIVE_MAX. On a device that starts to lag, Hard eases its extra back
+// down (G.crowdK, see crowdTick) so the frame rate holds
+const HARD_ALIVE_MAX = 100, HARD_XPLESS_MAX = 90, HARD_XPLESS_ALIVE_MAX = 55;
+const crowdExtra = (extra, hard) => hard ? Math.round(extra * (typeof G !== 'undefined' && G && G.crowdK !== undefined ? G.crowdK : 1)) : 0;
+const roundAlive = (r, hard = isHard()) => Math.min(70, 16 + 6 * r) + crowdExtra(Math.min(HARD_ALIVE_MAX - 70, Math.max(0, 3 * (r - 9))), hard);
+const xplessCount = (r, hard = isHard()) => Math.min(60, 20 + 5 * (r - 1)) + (hard ? Math.min(HARD_XPLESS_MAX - 60, Math.max(0, 3 * (r - 9))) : 0);
+const xplessAlive = (r, hard = isHard()) => 40 + crowdExtra(Math.min(HARD_XPLESS_ALIVE_MAX - 40, Math.max(0, 2 * (r - 9))), hard);
 const xpNeed = lvl => 140 + 12 * (lvl - 1);
 const CONVERT = 0.8;   // Tickle Monster / Big Shot move bonuses across at 80%
 
@@ -532,10 +544,10 @@ GEARS.painless = { name: 'Painless', desc: 'All damage you take is dealt to you 
 // fire, the faster they build. Each stack makes it take more damage from you (everything you deal): per% for every
 // point of your weapon's Damage (the Staff's Power), worked out live at each hit. So a heavy, slow weapon builds few
 // stacks that are each worth a lot, a light, fast one many small ones: the Gun (5 damage) +0.1% a stack, the Railgun
-// (50) +1%. Burning ticks add none. Stacks stay till it dies
+// (50) +1% (×1.5 since: +0.15% and +1.5%). Burning ticks add none. Stacks stay till it dies
 const overloadPct = (g, p) => g.per * Math.max(0, p.st.damage || 0);   // (% more damage per stack, right now)
-GEARS.overload = { name: 'Overload', desc: 'Every hit charges what it hits with an Overload stack: the higher your fire rate, the faster they build. Each stack makes it take +0.02% more damage from you for every point of your weapon\'s Damage (Gun: +0.1% a stack, Railgun: +1%).',
-  init: g => { g.per = 0.02; g.rate = 1; }, ups: g => { const o = []; if (g.per < 0.06) o.push({ t: '+50% damage per stack', f: g => g.per = +(g.per + 0.01).toFixed(3) }); if (g.rate < 2.5) o.push({ t: '+0.5 stacks per hit', f: g => g.rate += 0.5 }); return o; } };
+GEARS.overload = { name: 'Overload', desc: 'Every hit charges what it hits with an Overload stack: the higher your fire rate, the faster they build. Each stack makes it take +0.03% more damage from you for every point of your weapon\'s Damage (Gun: +0.15% a stack, Railgun: +1.5%).',
+  init: g => { g.per = 0.03; g.rate = 1; }, ups: g => { const o = []; if (g.per < 0.09) o.push({ t: '+50% damage per stack', f: g => g.per = +(g.per + 0.015).toFixed(3) }); if (g.rate < 2.5) o.push({ t: '+0.5 stacks per hit', f: g => g.rate += 0.5 }); return o; } };
 function overloadCharge(e) { const og = gear('overload'); if (og) e.ovl = (e.ovl || 0) + og.rate; }   // (a hit's charge; a flame's touch too)
 // Block: metal blocks you place (the Block button by the bottom-right corner, or B). See the Blocks section.
 // Creative only: it's never rolled in a run's gear pulls (the creative lab can give it, and its pulls can offer it)
@@ -756,6 +768,7 @@ const SFX2 = {
   gwhoosh: (t, v) => { sNoise(t, 0.45, 0.14 * v, 260, 2200, 'bandpass', 3, 0.15); sTone(t, 600, 300, 0.45, 'sine', 0.03 * v, { atk: 0.15, vib: [7, 60] }); },
   wail: (t, v) => { sTone(t, 420, 700, 0.6, 'sine', 0.06 * v, { atk: 0.2, vib: [6, 40] }); sTone(t + 0.55, 700, 330, 0.8, 'sine', 0.06 * v, { vib: [6, 40] }); sTone(t, 425, 705, 0.6, 'triangle', 0.015 * v, { atk: 0.2 }); },
   shatter: (t, v) => { sNoise(t, 0.2, 0.12 * v, 5200, 2600, 'highpass'); for (let k = 0; k < 4; k++) sTone(t + k * 0.022, 2300 + Math.random() * 1600, 1500, 0.09, 'triangle', 0.03 * v); },   // ice or glass breaking
+  wsplash: (t, v) => { sNoise(t, 0.12, 0.1 * v, 1700, 480, 'bandpass', 1.2); sTone(t + 0.008, 1250 + Math.random() * 600, 620, 0.07, 'sine', 0.03 * v); },   // water slapping into something, and a drip
   poof: (t, v) => { sNoise(t, 0.25, 0.16 * v, 1600, 380); sTone(t, 640, 300, 0.12, 'sine', 0.05 * v); },
   // the Shade: your weapon's sounds, lower and duller, with a breathy edge
   sshoot: (t, v) => { sTone(t, 520, 260, 0.05, 'square', 0.035 * v); sNoise(t, 0.04, 0.05 * v, 900, 500); },
@@ -1212,6 +1225,9 @@ function updatePlayer(p) {
     if (p.regenFx >= 1) { p.regenFx -= 1; if (p.regenHealed) { p.regenPulse = 0.35; G.parts.push({ x: p.x + rand(-8, 8), y: p.y - 6, vx: 0, vy: -26, life: 0.8, max: 0.8, r: 3, c: '#69f0ae', plus: true }); } p.regenHealed = false; }
   }
   if (p.regenPulse > 0) p.regenPulse -= DT;
+  // the team-up's green orb: your whole max health back over TEAM_ORB_T seconds
+  if (p.orbHealT > 0) { const dt = Math.min(DT, p.orbHealT); p.orbHealT -= DT; heal(p.maxHp / TEAM_ORB_T * dt, true);
+    if (G.tick % 8 === 0) { p.regenPulse = 0.35; G.parts.push({ x: p.x + rand(-9, 9), y: p.y - 6, vx: 0, vy: -30, life: 0.8, max: 0.8, r: 3, c: '#69f0ae', plus: true }); } }
   // Bullet Hell state machine (Gun)
   if (hasGear('bulletHell')) {
     const b = p.bh; b.t -= DT;
@@ -1522,14 +1538,37 @@ function fireHose(p, st, fr) {
   const k = 1 + hoseBonus(fr), sp = Math.min(HOSE_SPEED_CAP, HOSE_SPEED * k);
   // its aim wanders smoothly within its Spread, so the stream snakes rather than jitters
   const wob = (Math.sin(G.time * 5.1) * 0.6 + Math.sin(G.time * 8.3 + 1.7) * 0.4) * (st.spread || 0) / 2 * DEG, a = p.aim + wob;
-  p.hoseSeq = (p.hoseSeq || 0) + 1;
+  p.hoseSeq = (p.hoseSeq || 0) + 1; p.hoseLast = G.time;   // (keeps its spray sound going)
   G.water.push({ x: p.x + Math.cos(a) * 18, y: p.y + Math.sin(a) * 18, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, trav: 0, range: st.range, dmg: st.damage, seq: p.hoseSeq, splash: HOSE_SPLASH_R * Math.min(2, k), push: hosePush(fr) });
-  if (G.tick % 5 === 0) sfx('water', 0.5);
+}
+// the Hose's sound: a steady spray of water held for as long as it sprays (filtered noise with a little flutter, its
+// pitch wandering with the stream), and a splash on what it hits. You's shadow hose has its own lower, darker spray
+const HOSE_SND = {};
+function hoseLoop(key, f0, q, vol) {
+  if (HOSE_SND[key]) return HOSE_SND[key]; if (!AU.ctx || !AU.noise || !AU.sfxGain) return null;
+  const ctx = AU.ctx, s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), fl = ctx.createGain(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+  s.buffer = AU.noise; s.loop = true; bp.type = 'bandpass'; bp.frequency.value = f0; bp.Q.value = q; hp.type = 'highpass'; hp.frequency.value = 350;
+  fl.gain.value = 1; lfo.frequency.value = 11; lg.gain.value = 0.22; lfo.connect(lg); lg.connect(fl.gain);   // (the flutter of a jet of water)
+  g.gain.value = 0; s.connect(bp); bp.connect(hp); hp.connect(fl); fl.connect(g); g.connect(AU.sfxGain); s.start(); lfo.start();
+  return (HOSE_SND[key] = { g, bp, f0, vol, on: false });
+}
+function hoseSoundTick() {   // (every frame: on while a hose sprays, off the moment it stops, the game pauses or a menu opens)
+  if (!AU.ctx || !AU.noise) return;
+  const live = !!(G && !G.over && !G.modal && !SET.paused && !UI.bench && AU.sfxOn && SAVE.sfxVol > 0), p = live ? G.player : null;
+  const mine = !!(p && p.weapon === 'hose' && p.hoseLast !== undefined && G.time - p.hoseLast < 0.12);
+  const shade = !!(live && (G.bosses || []).some(b => b.boss === 'shade' && !b.dead && b.bs.weapon === 'hose' && b.bs.hoseLast !== undefined && G.time - b.bs.hoseLast < 0.15));
+  const t = AU.ctx.currentTime;
+  for (const [key, want, f0, q, vol] of [['mine', mine, 2500, 0.9, 0.011], ['shade', shade, 950, 1.3, 0.009]]) {
+    const L = want ? hoseLoop(key, f0, q, vol) : HOSE_SND[key]; if (!L) continue;
+    if (want !== L.on) { L.on = want; L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(want ? L.vol : 0, t, want ? 0.025 : 0.07); }
+    if (want) L.bp.frequency.setTargetAtTime(L.f0 * (1 + 0.12 * Math.sin(G.time * 5.1) + 0.06 * Math.sin(G.time * 8.3 + 1.7)), t, 0.05);
+  }
 }
 const waterDmg = (e, d) => e.isBoss ? d : d * (hasGear('salt') ? 2 : 1);   // Salt Water: ordinary enemies take double
 function soak(e, s) { if (!e.untouchable && !e.dead) e.wet = Math.min(WET_MAX, (e.wet || 0) + s); }
 function waterHit(w, e, fx, fy) {
   hitEnemy(e, waterDmg(e, w.dmg), { fx, fy, batch: true }); soak(e, HOSE_WET_HIT);
+  if (!(G.time - (G.splashSnd || -9) < 0.11)) { G.splashSnd = G.time; sfx('wsplash', 0.45); }   // (a splash a few times a second, not every drop)
   if (w.push > 0 && !e.isBoss && !e.dead && e.type !== 'dummy') { const sp = Math.hypot(w.vx, w.vy) || 1, kb = w.push / knockRoot(e); e.kx += w.vx / sp * kb; e.ky += w.vy / sp * kb; }
   for (const o of gridQuery(w.x, w.y, w.splash + 70, _qW2)) {
     if (o === e || o.dead || o.air || o.untouchable || d2(o.x, o.y, w.x, w.y) > (w.splash + o.r) ** 2) continue;
@@ -2905,7 +2944,7 @@ function updateEnemyBullets() {
       const hit = hurtPlayer(b.dmg, b);
       if (hit && b.robot && bossAlive('robot')) robotHitPlayer(bossAlive('robot'));
       if (hit) {   // You's shadow water and shadow spells
-        if (b.wet) { p.wet = Math.min(WET_MAX, (p.wet || 0) + b.wet); addFx({ kind: 'splash', x: b.x, y: b.y, r: HOSE_SPLASH_R, dur: 0.3, seed: Math.random() * TAU, dark: true }); }
+        if (b.wet) { if (!(G.time - (G.splashSndP || -9) < 0.12)) { G.splashSndP = G.time; sfx('wsplash', 0.45); } p.wet = Math.min(WET_MAX, (p.wet || 0) + b.wet); addFx({ kind: 'splash', x: b.x, y: b.y, r: HOSE_SPLASH_R, dur: 0.3, seed: Math.random() * TAU, dark: true }); }
         if (b.burnP) ignitePlayer(b.burnP, 3);
         if (b.slowP) { p.slowAmt = b.slowP; p.slowT = p.slowDur = 1; }
         if (b.corruptP) { p.corrupt = (p.corrupt || 0) + 1; addText(p.x, p.y - 30, 'CORRUPTED ×' + p.corrupt, '#ce93d8', 10, 0.9); }
@@ -3508,7 +3547,7 @@ function updateShade(e, targ) {
       break;
     case 'hose':   // a shadow stream at where you were: it soaks you (half a boss's slow) as it hits
       if (bs.cd <= 0 && aligned(30) && dP < S.range + PR + 40) { bs.cd = 1 / fr; const wob = Math.sin(G.time * 5.1) * S.spread / 2 * DEG, a = bs.aim + wob, m = shadeMuzzle(e, a);
-        spawnEB({ kind: 'swater', shade: true, x: m.x, y: m.y, vx: Math.cos(a) * HOSE_SPEED, vy: Math.sin(a) * HOSE_SPEED, r: 4, dmg: S.dmg, wet: HOSE_WET_HIT, life: S.range / HOSE_SPEED, seq: bs.wseq = (bs.wseq || 0) + 1 }); if (G.tick % 5 === 0) sfx('water', 0.4); }
+        spawnEB({ kind: 'swater', shade: true, x: m.x, y: m.y, vx: Math.cos(a) * HOSE_SPEED, vy: Math.sin(a) * HOSE_SPEED, r: 4, dmg: S.dmg, wet: HOSE_WET_HIT, life: S.range / HOSE_SPEED, seq: bs.wseq = (bs.wseq || 0) + 1 }); bs.hoseLast = G.time; }   // (its darker spray sound: see hoseSoundTick)
       break;
     case 'staff':   // shadow versions of your offensive spells, one at a time (never the same twice running)
       if (bs.cd <= 0 && aligned(25) && dP < S.range + 40) { bs.cd = 1 / fr; shadeCast(e, S); }
@@ -3557,7 +3596,8 @@ function bossDie(e) {
   // (a boss outside a boss fight, e.g. spawned in the lab, drops its own)
   const fightOver = !(G.phase === 'boss' && G.phaseBosses.includes(e)) || G.phaseBosses.every(b => b.dead);
   if (fightOver) { G.orbs.push({ x: e.x, y: e.y, tier: 3, v: 0, lvl: true, mag: false, bob: 0 }); G.pickups.push({ x: e.x + 30, y: e.y, kind: 'gear', t: 0 });
-    if (G.player.weapon === 'staff') G.pickups.push({ x: e.x - 30, y: e.y, kind: 'book', t: 0 }); }   // (Staff: a spell book too, one per fight)
+    if (G.player.weapon === 'staff') G.pickups.push({ x: e.x - 30, y: e.y, kind: 'book', t: 0 });   // (Staff: a spell book too, one per fight)
+    if (G.phase === 'boss' && G.phaseBosses.length > 1) G.orbs.push({ x: e.x, y: e.y + 34, tier: 3, v: 0, heal: true, mag: false, bob: 0 }); }   // (a team-up: a green orb, regenerate to full over 3s)
   if (e.boss === 'shade') G.player.corrupt = 0;   // (You's Corruption lifts when it dies)
   if (e.boss === 'storm') { G.whiteFlash = 0.25; addFx({ kind: 'ring', x: p.x, y: p.y, r: 300, color: '#ffcdd2', dur: 0.8 }); bossBanner(e, BOSS.storm.banner); }
   else { burst(e.x, e.y, 40, BOSS[e.boss].ring, 260, 0.9, 4); addFx({ kind: 'ring', x: e.x, y: e.y, r: e.r * 3, color: '#ffd54f', dur: 0.7 }); sfx('boom'); G.shake = 0.4; }
@@ -3568,9 +3608,9 @@ function bossDie(e) {
   if (G.phase === 'boss' && G.phaseBosses.includes(e) && G.phaseBosses.every(b => b.dead)) endBossPhase();
 }
 // ===================== XP, LEVEL-UPS, GIFTS, GEARS =====================
-function dropOrb(e) { G.orbs.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v, lvl: false, mag: false, bob: Math.random() * 6 }); }
+function dropOrb(e) { G.orbs.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v * (e.xpMul || 1), lvl: false, mag: false, bob: Math.random() * 6 }); }   // (xpMul: the round's XP evening-out)
 function updateOrbs() {
-  if (SET.noXp) { G.orbs.length = 0; return; }   // creative: XP off, and any orbs on the map are deleted
+  if (SET.noXp && G.orbs.some(o => !o.heal)) G.orbs = G.orbs.filter(o => o.heal);   // creative: XP off, and any XP orbs on the map are deleted
   const p = G.player; const reach = p.st.reach + PR;
   for (let i = G.orbs.length - 1; i >= 0; i--) {
     const o = G.orbs[i]; o.bob += DT * 3;
@@ -3581,6 +3621,7 @@ function updateOrbs() {
     }
     if (dd < PR + 5) {
       if (o.lvl) { G.pendingLevels++; p.level++; sfx('level'); addFx({ kind: 'ring', x: p.x, y: p.y, r: 60, color: '#ffd54f', dur: 0.5 }); }
+      else if (o.heal) { p.orbHealT = TEAM_ORB_T; sfx('gift'); addFx({ kind: 'ring', x: p.x, y: p.y, r: 60, color: '#69f0ae', dur: 0.5 }); addText(p.x, p.y - 26, 'Regenerating!', '#69f0ae', 11, 1); }
       else gainXp(o.v);
       G.orbs[i] = G.orbs[G.orbs.length - 1]; G.orbs.pop();
     }
@@ -3734,7 +3775,7 @@ function newRun(weapon, creative, seqOverride, ai, hard) {
     roster: [], bosses: [], phaseBosses: [], intro: INTRO_T, ai: ai ? { gears: 'ai', levels: 'ai', vision: false } : null,
   };
   AI.vx = AI.vy = 0; AI.prevA = null;
-  G.roster = buildRoster(1);
+  setRoster(buildRoster(1));
   CAM.x = G.player.x; CAM.y = G.player.y; CAM.zoom = 1;
   if (creative) { spawnDummy('stationary', G.player.x, G.player.y - 140); G.intro = 0; }
   banner('Round 1', null, 1.5);
@@ -3905,6 +3946,7 @@ function playerDeath() {
 function refreshBosses() { G.bosses = G.enemies.filter(e => e.isBoss && !e.dead); G.boss = G.bosses[0] || null; }
 const bossAlive = type => (G.bosses || []).find(b => b.boss === type && !b.dead) || null;
 const teamName = n => n >= 6 ? 'ALL SIX: ' : n === 5 ? 'FIVE: ' : n === 4 ? 'FOUR: ' : n === 3 ? 'TRIO: ' : 'TEAM UP: ';
+const TEAM_HP = 0.8, TEAM_ORB_T = 3;   // (Normal team-up bosses' health share; the green orb's regeneration time)
 function startBossPhase(forceTypes) {
   if (G.phase === 'boss') return;
   G.phase = 'boss'; G.bossPhaseId++;
@@ -3920,6 +3962,9 @@ function startBossPhase(forceTypes) {
     }
     G.phaseBosses.push(spawnBoss(type, x, y));
   });
+  // Normal: a team-up's bosses come with TEAM_HP of their health (a team-up is a lot to take on at once). Hard keeps
+  // them whole. The Storm's "health" is its time, which stays as it is
+  if (!G.hard && n > 1) for (const b of G.phaseBosses) if (b.boss !== 'storm') { b.maxHp *= TEAM_HP; b.hp = Math.min(b.hp, b.maxHp); b.teamHp = true; }
   G.bossEntity = G.phaseBosses[0]; refreshBosses();
   G.xplessTotal = xplessCount(G.round); G.xplessSpawned = 0; G.spawnT = 1.5;
   // whatever is left of this round's roster keeps its XP but can no longer score
@@ -3930,25 +3975,48 @@ function startBossPhase(forceTypes) {
 }
 function endBossPhase() {
   G.phase = 'normal'; G.round++; G.score = 0; G.target = scoreTarget(G.round); G.bossEntity = null; G.phaseBosses = []; G.roundStart = G.time;
-  G.roster = buildRoster(G.round); G.rainSlow = false; G.player.corrupt = 0; G.warns.length = 0;
+  setRoster(buildRoster(G.round)); G.rainSlow = false; G.player.corrupt = 0; G.warns.length = 0;
   for (const e of G.enemies) if (e.xpless && !e.dead) e.decay = true;
-  banner('Round ' + G.round, null, 2);
+  banner('Round ' + G.round + (G.theme ? ' · ' + THEME_NAME[G.theme] + '!' : ''), null, G.theme ? 2.6 : 2);
 }
-// basic enemies: mostly Walkers, some Runners and Tanks, and now and then a rare Shooter or Spiker
-function pickBasic() { const r = Math.random(); const t = r < 0.62 ? 'walker' : r < 0.75 ? 'runner' : r < 0.88 ? 'tank' : r < 0.94 ? 'shooter' : 'spiker'; return !SET.spawnRare && (t === 'shooter' || t === 'spiker') ? 'walker' : t; }
+// basic enemies: mostly Walkers, some Runners and Tanks, and now and then a rare Shooter or Spiker. The mix hardens
+// over the rounds (from round 1 to round 15, then it holds): fewer Walkers, more Tanks, Shooters and Spikers
+const MIX_FIRST = { walker: 62, runner: 13, tank: 13, shooter: 6, spiker: 6 }, MIX_LAST = { walker: 44, runner: 14, tank: 20, shooter: 11, spiker: 11 }, MIX_ROUNDS = 15;
+// themed rounds: from round 6, every 4th round is a swarm round, half its enemies of one kind (Shooters first, then
+// Spikers, taking turns). Fewer of them are out at once (THEME_ALIVE), and XP is evened out (see roundXpMul), so the
+// round gives about what any round would and can always be finished (its roster still adds up to the score target)
+const THEME_FROM = 6, THEME_EVERY = 4, THEME_SHARE = 0.65, THEME_ALIVE = 0.7;   // (65% of picks: about 6 in 10 of the round's enemies)
+const roundTheme = r => !SET.spawnRare || r < THEME_FROM || (r - THEME_FROM) % THEME_EVERY ? null : ((r - THEME_FROM) / THEME_EVERY) % 2 ? 'spiker' : 'shooter';
+const THEME_NAME = { shooter: 'Shooter swarm', spiker: 'Spiker swarm' };
+function mixFor(r, theme) {
+  const k = clamp((Math.max(1, r) - 1) / (MIX_ROUNDS - 1), 0, 1), w = {};
+  for (const t of BASIC_TYPES) w[t] = lerp(MIX_FIRST[t], MIX_LAST[t], k);
+  if (!SET.spawnRare) { w.walker += w.shooter + w.spiker; w.shooter = w.spiker = 0; }
+  if (theme) { let rest = 0; for (const t of BASIC_TYPES) if (t !== theme) rest += w[t]; for (const t of BASIC_TYPES) w[t] = t === theme ? 100 * THEME_SHARE : w[t] / rest * 100 * (1 - THEME_SHARE); }
+  return w;
+}
+function pickBasic(r = G ? G.round : 1, theme = null) { const w = mixFor(r, theme); return weighted(BASIC_TYPES, t => w[t]); }
 function groupSize(type) { return type === 'runner' ? randi(4, 8) : (type === 'walker' || type === 'shooter' || type === 'spiker') ? (Math.random() < 0.5 ? 1 : 2) : 1; }
+// XP per score of a mix (average group sizes, tiers, XP and score of each kind)
+const GROUP_AVG = { walker: 1.5, runner: 6, tank: 1, shooter: 1.5, spiker: 1.5 };
+const typeXp = t => ENEMY[t].tiers.reduce((a, q, i) => a + q * XP_TIER[i].v, 0), typeScore = t => ENEMY[t].score + ENEMY[t].tiers.reduce((a, q, i) => a + q * XP_TIER[i].score, 0);
+function mixXpPerScore(w) { let x = 0, sc = 0; for (const t of BASIC_TYPES) { const n = w[t] * GROUP_AVG[t]; x += n * typeXp(t); sc += n * typeScore(t); } return sc > 0 ? x / sc : 0; }
+// a round's XP multiplier: the XP its roster gives, evened out to what round 1's mix would give for the same score.
+// So harder mixes and swarm rounds never starve (or flood) your levels
+function roundXpMul(r, theme) { const base = mixXpPerScore(mixFor(1, null)), now = mixXpPerScore(mixFor(r, theme)); return now > 0 ? clamp(base / now, 0.5, 2) : 1; }
 // Round roster: every score-carrying enemy of a round is decided up front, with just enough score to reach the
 // target. Stalling never spawns more
 function buildRoster(round) {
-  const target = scoreTarget(round), R = []; let sum = 0, safety = 0;
+  const target = scoreTarget(round), R = [], theme = roundTheme(round); let sum = 0, safety = 0;
   const add = (type, n) => { const members = []; for (let i = 0; i < n; i++) { const tier = rollTier(ENEMY[type]); members.push(tier); sum += ENEMY[type].score + XP_TIER[tier].score; } R.push({ type, members }); };
-  while (sum < target && safety++ < 5000) { const t = pickBasic(); add(t, groupSize(t)); }
-  return R;
+  while (sum < target && safety++ < 5000) { const t = pickBasic(round, theme); add(t, groupSize(t)); }
+  R.theme = theme; R.xpMul = roundXpMul(round, theme); return R;
 }
+function setRoster(R) { G.roster = R; G.theme = R.theme || null; G.xpMul = R.xpMul || 1; }
 function rosterLeft() { let n = 0; for (const g of G.roster) n += g.members.length; return n; }
 function spawnRosterGroup(grp) {
   const p = G.player; const sp = spawnPointAround(p.x, p.y, SPAWN_DIST); const n = grp.members.length;
-  return grp.members.map(tier => spawnEnemy(grp.type, sp.x + (n > 1 ? rand(-26, 26) : 0), sp.y + (n > 1 ? rand(-26, 26) : 0), { budget: true, tier, round: G.round }));
+  return grp.members.map(tier => { const e = spawnEnemy(grp.type, sp.x + (n > 1 ? rand(-26, 26) : 0), sp.y + (n > 1 ? rand(-26, 26) : 0), { budget: true, tier, round: G.round }); e.xpMul = G.xpMul || 1; return e; });
 }
 // Soft-lock guard: a roster enemy that disappears without scoring (erased, etc.) goes back in the roster
 function refundRoster() {
@@ -3964,10 +4032,10 @@ function updateRound(frozen) {
     if (G.spawnT <= 0) {
       G.spawnT = 0.55;
       let alive = 0; for (const e of G.enemies) if (!e.dead && e.budget) alive++;
-      const want = Math.min(70, 16 + 6 * G.round); let k = 0;
+      const want = Math.round(roundAlive(G.round) * (G.theme ? THEME_ALIVE : 1)); let k = 0;   // (a swarm round keeps fewer out at once)
       while (G.roster.length && alive < want && k++ < 3) alive += spawnRosterGroup(G.roster.shift()).length;
       // last-resort failsafe: nothing left anywhere but the target isn't met
-      if (!G.roster.length && alive === 0 && G.score < G.target) { const t = pickBasic(); G.roster.push({ type: t, members: [rollTier(ENEMY[t])] }); }
+      if (!G.roster.length && alive === 0 && G.score < G.target) { const t = pickBasic(G.round, G.theme); G.roster.push({ type: t, members: [rollTier(ENEMY[t])] }); }
     }
   } else {
     if (!SET.spawning) return;
@@ -3976,8 +4044,8 @@ function updateRound(frozen) {
     if (G.spawnT <= 0 && G.xplessSpawned < G.xplessTotal) {
       G.spawnT = 0.7;
       const aliveX = G.enemies.reduce((n, e) => n + (!e.dead && e.xpless && e.phaseId === G.bossPhaseId && !e.monster ? 1 : 0), 0);
-      if (aliveX < 40) {
-        const type = pickBasic(); const left = G.xplessTotal - G.xplessSpawned;
+      if (aliveX < xplessAlive(G.round)) {
+        const type = pickBasic(G.round); const left = G.xplessTotal - G.xplessSpawned;
         const list = spawnGroup(type, { xpless: true, phaseId: G.bossPhaseId, max: left }); G.xplessSpawned += list.length;
       }
     }
@@ -4049,10 +4117,17 @@ function txt(c, s, x, y, size, color, align = 'left', weight = '600') { c.font =
 let VIEW = { x0: 0, y0: 0, x1: 0, y1: 0 };
 const inView = (x, y, r) => x + r > VIEW.x0 && x - r < VIEW.x1 && y + r > VIEW.y0 && y - r < VIEW.y1;
 let FPS = 60, _fpsAcc = 0, _fpsN = 0;
+// Hard's bigger crowds back off on a device that can't keep up: below 45 frames a second the extra enemies over the
+// usual 70 (and 40 in a boss fight) shrink fast, and they come back slowly once it runs smoothly again
+function crowdTick() {
+  if (!G || !G.hard || G.over || G.modal || SET.paused || UI.bench || document.hidden) return;
+  const k = G.crowdK === undefined ? 1 : G.crowdK;
+  G.crowdK = FPS < 45 ? Math.max(0, k - 0.15) : FPS > 55 ? Math.min(1, k + 0.05) : k;
+}
 let RDT = 1 / 60;   // (this frame's real time, for effects timed while drawing: the same speed at 60 or 120 Hz)
 
 function render(dtReal) {
-  RDT = clamp(dtReal || 1 / 60, 0, 0.1); _fpsAcc += dtReal; _fpsN++; if (_fpsAcc >= 0.5) { FPS = _fpsN / _fpsAcc; _fpsAcc = 0; _fpsN = 0; }
+  RDT = clamp(dtReal || 1 / 60, 0, 0.1); _fpsAcc += dtReal; _fpsN++; if (_fpsAcc >= 0.5) { FPS = _fpsN / _fpsAcc; _fpsAcc = 0; _fpsN = 0; crowdTick(); }
   const c = ctx;
   c.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, 0, 0);
   c.fillStyle = COL.bg; c.fillRect(0, 0, VW, VH);
@@ -4170,6 +4245,7 @@ function drawOrbs(c) {
     if (!inView(o.x, o.y, 10)) continue;
     const by = Math.sin(o.bob) * 1.5;
     if (o.lvl) { const pr = 1 + 0.15 * Math.sin(G.time * 5); circle(c, o.x, o.y + by, 16 * pr, 'rgba(255,213,79,0.18)'); circle(c, o.x, o.y + by, 8, '#ffd54f'); circle(c, o.x, o.y + by, 4, '#fff8e1'); continue; }
+    if (o.heal) { const pr = 1 + 0.15 * Math.sin(G.time * 5 + 1); circle(c, o.x, o.y + by, 16 * pr, 'rgba(105,240,174,0.2)'); circle(c, o.x, o.y + by, 8, '#00c853'); c.fillStyle = '#e8f5e9'; c.fillRect(o.x - 1.2, o.y + by - 4.5, 2.4, 9); c.fillRect(o.x - 4.5, o.y + by - 1.2, 9, 2.4); continue; }   // the team-up's green orb
     const T = XP_TIER[o.tier];
     if (o.trail && o.mag) line(c, o.x, o.y, o.x - (G.player.x - o.x) * 0.06, o.y - (G.player.y - o.y) * 0.06, rgba(T.c, 0.4), T.r);
     circle(c, o.x, o.y + by, T.r * 1.9, rgba(T.c, 0.18)); circle(c, o.x, o.y + by, T.r, T.c);
@@ -4856,6 +4932,31 @@ function drawBannerTop(c) {
   const bn = G.banners[0]; const a = bn.t < 0.2 ? bn.t / 0.2 : bn.t > bn.dur - 0.5 ? (bn.dur - bn.t) / 0.5 : 1;
   c.globalAlpha = clamp(a, 0, 1); const sz = bn.text.length > 22 ? 20 : 28; textOut(c, bn.text, VW / 2, UI.viewer ? Math.max(VH * 0.3, (UI.viewer.topH || 170) + 30) : VH * 0.3, sz, '#ffd54f', 'center', '900'); c.globalAlpha = 1;
 }
+// Gear cooldowns, for the gear row of the stats panel: { left, total } while a gear recharges, { left, total, on }
+// while it runs (Bullet Hell's burst, a Super Spell being cast), null when it's ready or has no timer. Retries of
+// half a second or less (no enemy in reach yet) count as ready
+function gearTimer(g, p) {
+  const T = (left, total, on, min = 0.05) => left > min && total > 0 ? { left, total, on: !!on } : null;
+  switch (g.id) {
+    case 'chain': return T(p.chainCd, g.cd, false, 0.25);
+    case 'frost': return T(p.frostCd === undefined ? 1 : p.frostCd, g.cd);
+    case 'bomb': return T(p.bombCd, g.cd, false, 0.25);
+    case 'boomerang': { let m = Infinity; for (const b of p.booms || []) if (b.state === 'ready') m = Math.min(m, b.cd); return m < Infinity ? T(m, 0.5) : null; }
+    case 'revive': return T(p.reviveCd, g.cd);
+    case 'mirror': return T(g.t, g.cd);
+    case 'cactus': return T(g.cd, CACTUS_GAP);
+    case 'bulletHell': { const b = p.bh; return !b ? null : b.state === 'on' ? T(b.t, 6, true) : T(b.t, 10); }   // (running, or till its next roll)
+    case 'arcane': { if (p.super) return { left: Math.max(0, p.super.t), total: p.super.max || 1, on: true };
+      const sp = p.spells.find(q => SPELLS[q.id] && SPELLS[q.id].super); return sp ? T(sp.cdT, superCd()) : null; }
+  }
+  return null;
+}
+function drawGearTimer(c, tm, x, y) {   // a dark sweep over the icon for what's left, a ring for what's done, and the seconds
+  if (!tm) return; const k = clamp(tm.left / tm.total, 0, 1), top = -Math.PI / 2;
+  if (!tm.on) { c.beginPath(); c.moveTo(x, y); c.arc(x, y, 9, top, top + TAU * k); c.closePath(); c.fillStyle = 'rgba(10,6,16,0.66)'; c.fill(); }
+  c.beginPath(); c.arc(x, y, 10.5, top, top + TAU * (tm.on ? k : 1 - k)); c.strokeStyle = tm.on ? '#69f0ae' : '#ffd54f'; c.lineWidth = 2; c.stroke();
+  textOut(c, tm.left >= 10 ? String(Math.ceil(tm.left)) : tm.left.toFixed(1), x, y + 0.5, tm.left >= 100 ? 7 : 8, tm.on ? '#b9f6ca' : '#ffffff', 'center', '900');
+}
 function drawHUD(c) {
   if (UI.viewer) { HUD.bottom = UI.viewer.topH || 170; drawBossBars(c, (G.bosses || []).filter(b => !b.dead)); drawBannerTop(c); return; }   // the ability viewer: just the boss bars and banners
   const p = G.player; const items = hudStats(p);
@@ -4880,8 +4981,11 @@ function drawHUD(c) {
       const gy = py + 10 + rows * rowH + 10;
       p.gears.forEach((g, i) => {
         const gx = px + 16 + i * 100; circle(c, gx, gy, 9, '#3a2c52'); drawIcon(c, 'g_' + g.id, gx, gy, 13);
-        if (g.id === 'revive' && p.reviveCd > 0) { c.beginPath(); c.arc(gx, gy, 10, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - p.reviveCd / g.cd)); c.strokeStyle = '#ffd54f'; c.lineWidth = 2; c.stroke(); }
-        txt(c, GEARS[g.id].name + (g.ulv ? ' +' + g.ulv : ''), gx + 13, gy, 8, '#d8cfee', 'left', '600');
+        drawGearTimer(c, gearTimer(g, p), gx, gy);
+        { let nm = GEARS[g.id].name + (g.ulv ? ' +' + g.ulv : ''); c.font = '600 8px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';   // (a long name is cut to its slot with …; same font as txt)
+          const room = (i < p.gears.length - 1 ? 100 - 13 : pw - (gx - px) - 2) - 13;   // (clear of the next gear's ring)
+          if (c.measureText(nm).width > room) { while (nm.length > 3 && c.measureText(nm + '…').width > room) nm = nm.slice(0, -1); nm = nm.trimEnd() + '…'; }
+          txt(c, nm, gx + 13, gy, 8, '#d8cfee', 'left', '600'); }
       });
     }
     txt(c, '▴', px + pw - 12, py + 10, 10, '#a99cc4', 'center');
@@ -5261,7 +5365,7 @@ function aiGiftValue(g, p, nearCount) {
   const left = 20 - g.t, hurry = left < 7, miss = 1 - clamp(p.hp / p.maxHp, 0, 1), boss = G.phase === 'boss';
   switch (g.id) {
     case 'medkit': return miss < 0.12 ? (hurry ? 3 + 40 * miss : -4) : 70 * Math.pow(miss, 1.1) + (hurry ? 6 : 0);
-    case 'magnet': { let xp = 0; for (const o of G.orbs) xp += o.lvl ? 140 : o.v; const need = Math.max(1, xpNeed(p.level) - p.xp), f = xp / need;
+    case 'magnet': { let xp = 0; for (const o of G.orbs) xp += o.lvl ? 140 : o.heal ? 0 : o.v; const need = Math.max(1, xpNeed(p.level) - p.xp), f = xp / need;
       return f < 0.1 && !hurry ? -2 : 3 + 30 * Math.min(1.5, f) + (hurry ? 15 : 0); }
     case 'hourglass': { const calm = nearCount < 5 && !boss && miss < 0.3; return calm && !hurry ? -4 : 4 + 1.6 * Math.min(18, nearCount) + (boss ? 14 : 0) + 25 * Math.max(0, miss - 0.4) + (hurry ? 22 : 0); }
     case 'nuke': { let n = 0; for (const e of G.enemies) if (!e.dead && e.type !== 'dummy' && d2(e.x, e.y, p.x, p.y) < 600 * 600) n++;
@@ -5365,7 +5469,7 @@ function aiThink() {
   const lvlNeed = Math.max(1, xpNeed(p.level) - p.xp);
   let fxv = 0, fyv = 0;   // pull toward XP lying further away (fights drift; nothing gets left behind)
   for (const o of G.orbs) {
-    if (o.lvl) continue;   // boss level-up orbs are handled as vital drops below
+    if (o.lvl || o.heal) continue;   // boss level-up orbs (and a team-up's green orb) are handled as vital drops below
     const d = Math.sqrt(d2(o.x, o.y, p.x, p.y)), v = o.v * (1.2 + 1.2 * Math.min(1, o.v * 8 / lvlNeed));
     if (d < 620) loot.push({ x: o.x, y: o.y, v, rr: reach, xp: true });
     else { const w = v / (1 + d / 400); fxv += (o.x - p.x) / d * w; fyv += (o.y - p.y) / d * w; }
@@ -5379,7 +5483,7 @@ function aiThink() {
     for (const l of gifts) if (l.v > 0 && l !== goal) l.v *= 0.35; }
   // boss drops (level-up orb, gear) are vital: big uncapped value, felt from anywhere on the map
   const drops = [];
-  for (const o of G.orbs) if (o.lvl) drops.push({ x: o.x, y: o.y, v: 90, rr: reach, key: o });
+  for (const o of G.orbs) if (o.lvl || o.heal) drops.push({ x: o.x, y: o.y, v: o.heal ? 60 + 60 * (1 - p.hp / p.maxHp) : 90, rr: reach, key: o });
   for (const k of G.pickups) drops.push({ x: k.x, y: k.y, v: 90, rr: PR + 14, key: k });
   // commit to one drop at a time; it keeps its pick until it's collected, unless another is a lot closer
   let dropGoal = null;
@@ -6353,7 +6457,7 @@ function labSpawn(b) {
   lbtn(rg, 'Level-up orb', () => G.orbs.push({ x: p.x + 40, y: p.y - 40, tier: 3, v: 0, lvl: true, mag: false, bob: 0 }));
 }
 function labRound(b) {
-  const r1 = lrow(b, 'Round'); lnum(r1, G.round, v => { G.round = Math.max(1, Math.round(v)); G.target = scoreTarget(G.round); G.roster = buildRoster(G.round); renderLab(); }, 1, '60px');
+  const r1 = lrow(b, 'Round'); lnum(r1, G.round, v => { G.round = Math.max(1, Math.round(v)); G.target = scoreTarget(G.round); setRoster(buildRoster(G.round)); renderLab(); }, 1, '60px');
   r1.appendChild(el('span', 'hint', `health +${Math.round((hpScale(G.round) - 1) * 100)}% · damage +${Math.round((dmgScale(G.round) - 1) * 100)}% · boss-fight enemies ${xplessCount(G.round)} · target ${G.target}`));
   lsec(b, 'Difficulty (bosses spawned from now on)'); const rh = lrow(b, '');
   lbtn(rh, 'Normal', () => { G.hard = false; renderLab(); }, G.hard ? '' : 'on'); lbtn(rh, 'Hard', () => { G.hard = true; renderLab(); }, G.hard ? 'on' : '');
@@ -6363,7 +6467,7 @@ function labRound(b) {
   const r3b = lrow(b, ''); r3b.appendChild(el('span', 'hint', 'This round\'s fight: ' + bossFight(G.seq, G.round).map(k => BOSS[k].name).join(' + ')));
   lsec(b, 'Spawning'); const r4 = lrow(b, '');
   ltoggle(r4, 'Normal spawning', 'spawning'); ltoggle(r4, 'Shooters & Spikers', 'spawnRare');
-  lbtn(r4, 'Rebuild roster', () => { G.roster = buildRoster(G.round); renderLab(); });
+  lbtn(r4, 'Rebuild roster', () => { setRoster(buildRoster(G.round)); renderLab(); });
   r4.appendChild(el('span', 'hint', `${rosterLeft()} roster enemies waiting`));
   lsec(b, 'Flow'); const r5 = lrow(b, '');
   lbtn(r5, 'Force boss phase', () => { if (G.phase !== 'boss') startBossPhase(); renderLab(); }, 'gold');
@@ -6408,7 +6512,7 @@ function labDebug(b) {
 // ---------- main loop ----------
 let _last = performance.now(), _acc = 0, _roT = 0;
 function frame(now) {
-  let dt = (now - _last) / 1000; _last = now; if (dt > 0.25) dt = 0.25; blockPickTick(dt); blockHud();
+  let dt = (now - _last) / 1000; _last = now; if (dt > 0.25) dt = 0.25; blockPickTick(dt); blockHud(); hoseSoundTick();
   if (G && !UI.bench && !G.over && !G.modal && !SET.paused) {
     _acc += dt * SET.speed; let n = 0;
     const t0 = performance.now();
@@ -6437,7 +6541,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy } };
 }
 boot();
 
@@ -6561,7 +6665,7 @@ const WIKI_GEAR = {
     'Upgrades: +10 damage; +1 bomb per throw (up to 4, at the next nearest enemies); 0.4s faster (down to 1.3s).'],
   boomerang: () => ['When ready, throws a boomerang at an enemy within 260 (curving in from the side). It deals 15 damage, then bounces to the nearest new enemy within 150, 3 more times, then flies back to you; 0.5s after it\'s back, it can be thrown again. It gives up and returns after 6s.', 'Each hit knocks the enemy back (light enemies much further).', 'Upgrades: +15 damage, +3 bounces, +1 boomerang.'],
   adrenaline: () => ['All weapons. Every bit of health you lose gives a burst of <b>+Damage, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost (upgrades: +1% each, up to 6%), fading evenly to nothing over <b>1s</b> (upgrades: +0.5s each, up to 2.5s).', 'Bursts <b>stack</b>: hits close together add up (two quick 10% hits: +60% at once, fading). Burning counts too, a little at a time. With Painless, the health draining away keeps a steady, smaller burst going instead of a spike.', 'Damage: everything you deal while it lasts (your weapon, spells, gears). The bars show it with ▲, and a red flush round you.'],
-  overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overload stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.02% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.06%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.02 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.5% a second at base. A violet pip under it shows its charge (full at 200 stacks).'],
+  overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overload stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks).'],
   painless: () => ['All weapons. <b>All damage you take</b> (hits, burning, everything) is dealt to you <b>evenly over 3s</b> instead of at once (upgrades: +1s each, up to 6s; or 10% of it never lands, up to 30%).', 'The hit still counts as a hit (its number is amber; Cactus still bursts), but the health drains away over the next seconds: shown in <b>amber</b> at the end of your health bar, and as an amber pip. Healing in that time still counts, so regeneration, Life Steal and pickups can outpace it.', 'It still kills: if what\'s draining takes you to 0, you die (Revive brings you back with nothing left to drain).'],
   block: () => ['<b>Creative lab only</b>: it\'s never offered in a run\'s gear pulls. Give it from the lab\'s Gears tab (or a gear pull in the lab). All weapons. Gives you <b>3 metal blocks</b> (upgrades: +2 each, up to 9), 32 across. <b>Indestructible</b>.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap the map where you want it and a ghost block shows there, <b>green</b> if it fits (on the map, clear of other blocks and of you), <b>red</b> if not. Then tap <b>Place ✓</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the block. Once placed it\'s there <b>for good</b>: no picking it back up.', 'They\'re <b>solid</b>: you, enemies and bosses can\'t walk through them (the Ghost and its clones can; flyers go over), and enemies steer round them.', 'They <b>stop every shot</b> that hits them, yours and the enemies\': bullets, Railgun slugs, flames, water, the Robot\'s beam and bolts, You\'s shots and its Railgun. And your <b>auto-aim can\'t see through them</b>: it won\'t pick an enemy behind one.', '<b>Thrown things go over them</b>: your bombs and boomerangs, and the enemies the Titan throws (one landing on a block is pushed off it). Spells, Chain Lightning and blows from above aren\'t shots: they get past too.', 'The AI (which doesn\'t need the pause) puts them between itself and whatever\'s shooting at it, a few seconds apart.'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
@@ -6789,14 +6893,19 @@ function wikiShotIcon(name, size = 40) {
 const WIKI_RULES = () => [
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen; only You\'s shots stop at the end of their range, in a puff of shadow.',
-    `Up to ${Math.min(70, 16 + 6 * WK.round)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). Mostly Walkers, with Runners and Tanks, and now and then a rare Shooter or Spiker.`,
+    `Up to ${roundAlive(WK.round, false)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). <b>Hard</b> keeps adding 3 a round after round 9, up to ${HARD_ALIVE_MAX} (${roundAlive(WK.round, true)} this round); if your device starts to lag, it eases those extra ones back until it runs smoothly.`,
+    (() => { const w = mixFor(WK.round, null); return `The mix hardens from round 1 to round ${MIX_ROUNDS}: this round ${BASIC_TYPES.map(t => Math.round(w[t]) + '% ' + ENEMY[t].name + 's').join(', ')} (round 1: ${BASIC_TYPES.map(t => MIX_FIRST[t] + '%').join(' / ')}).`; })(),
+    `<b>Swarm rounds</b>: from round ${THEME_FROM}, every ${THEME_EVERY}th round (${THEME_FROM}, ${THEME_FROM + THEME_EVERY}, ${THEME_FROM + 2 * THEME_EVERY}...) is mostly one kind of enemy (about 6 in 10), Shooters and Spikers taking turns: a Shooter swarm first, then a Spiker swarm. Only ${Math.round(THEME_ALIVE * 100)}% as many are out at once. The round still adds up to its score target, and its XP is evened out so it gives about what any other round would (every round's XP is evened out this way as the mix changes: ×${wn(roundXpMul(WK.round, roundTheme(WK.round)), 2)} this round).`,
     'Reaching the target starts the boss fight. Killing every boss of the fight starts the next round.']],
   ['Boss order', [`Each run shuffles the ${BOSS_ORDER.length} bosses into an order. Each new boss fights <b>alone twice</b>, then <b>every boss met so far teams up</b>: A, A, B, B, A+B, C, C, A+B+C, D, D, A+B+C+D, and so on. Once all of them are in, every fight is the full team.`,
-    `During a boss fight, ${xplessCount(WK.round)} basic enemies with no XP spawn over time this round (20 + 5 per round, at most 60).`,
+    `During a boss fight, ${xplessCount(WK.round, false)} basic enemies with no XP spawn over time this round (20 + 5 per round, at most 60; <b>Hard</b>: +3 a round after round 9, up to ${HARD_XPLESS_MAX}, so ${xplessCount(WK.round, true)} this round).`,
+    'In <b>Normal</b>, the bosses of a team-up come with <b>80% of their health</b> (a team-up is a lot to take on at once; the Storm\'s time is unchanged). Hard keeps them at full health.',
+    'A <b>team-up</b> fight also drops a <b>green orb</b>: pick it up and you regenerate to full health over 3 seconds.',
     'Bosses are the same every time they come (no more Enhanced or Super). <b>Hard mode</b> changes each boss (see Bosses), and keeps its own records.',
     'Every boss fight drops one level-up orb (an instant level) and one gear pickup, where its last boss falls: a team-up of three still drops just one of each.']],
-  ['Scaling', [`Every enemy's and boss's health and damage grow +10% a round (nothing in round 1), until +100% in round 11; after that, +5% a round. Damage stops growing at +100%.`,
-    `This round: health ×${wn(whp())}, damage ×${wn(wsc())}.`]],
+  ['Scaling', [`Every enemy's and boss's health and damage grow +10% a round (nothing in round 1).`,
+    `<b>Normal</b>: +100% by round 11; after that, +5% a round. Damage stops growing at +100%. This round: health ×${wn(hpScale(WK.round, false))}, damage ×${wn(dmgScale(WK.round, false))}.`,
+    `<b>Hard</b>: +10% a round for good, health and damage alike, and from round ${HARD_WALL_FROM + 1} both also multiply ×${HARD_WALL} every round: a wall at the end of the run (round 25: ×${wn(hardScale(25))}, round 30: ×${wn(hardScale(30))}). This round: ×${wn(hardScale(WK.round))}.`]],
   ['Steering and Footwork', [`Every enemy turns its body, eyes and aim at its <b>Steering</b> (${ENEMY_STEER}°/s, ±10%). <b>Footwork</b> is how fast it can change the direction it moves, as a share of its Steering: at 100% its path bends as fast as it turns. Low Footwork runs wide and overshoots when you sidestep (a Walker bends its path at ${Math.round(ENEMY_STEER * ENEMY.walker.foot)}°/s, a Tank at ${Math.round(ENEMY_STEER * ENEMY.tank.foot)}). It's fixed by type, and bosses have their own.`]],
   ['The map', [`The arena is ${MAP} × ${MAP}. At its edge, enemies and bosses slide along the wall rather than into it, turn out of corners, strafe the other way when a wall is ahead, and still come for you if you're the one against the wall.`]],
   ['XP and levels', [`Killing an enemy drops an XP orb by its tier: ${XP_TIER.map((t, i) => ['small', 'medium', 'large'][i] + ' ' + t.v + ' XP').join(', ')}. Level n needs 140 + 12 × (n − 1) XP.`,

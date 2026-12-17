@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.1.0
+
+### Gears
+- **Cooldown timers:** every gear with a timer shows it on its icon in the stats panel's gear row. A dark sweep covers the time left, a gold ring fills as it recharges, and the seconds count down. This covers Chain Lightning, Frost Nova, Bomb, Boomerang, Back From The Dead, Mirror Plate and Cactus, plus Bullet Hell (seconds to its next roll, then a green ring while it runs) and Arcane Mastery (the Super Spell's cooldown, green while it's being cast).
+- Long gear names are cut short with "…" so they no longer run into the next gear.
+- **Overload:** Discharge removed. The 1.0.2 damage buff stays.
+
+### Hard mode
+- **Scaling:** enemy and boss health and damage grow +10% a round for the whole run. Hard no longer slows to +5% after round 11, and damage is no longer capped at ×2. From round 21, both also multiply ×1.12 every round, a wall at the end: ×2.9 at round 20, ×5.1 at round 25, ×9.0 at round 30.
+- **Bigger crowds:** after round 9, Hard adds 3 more enemies out at once each round, up to 100 (Normal stays at 70). Boss fights get 3 more no-XP enemies a round, up to 90, with up to 55 out at once.
+- **Lag safeguard:** if the game drops below 45 frames a second, Hard eases those extra enemies back towards the usual numbers. They return slowly once it runs smoothly again.
+
+### Enemies and rounds
+- **The mix hardens** from round 1 to round 15: Walkers go from 62% to 44%, Tanks from 13% to 20%, Shooters and Spikers from 6% to 11% each. Runners barely change.
+- **Swarm rounds:** from round 6, every 4th round (6, 10, 14, 18...) is mostly one kind of enemy, about 6 in 10: a Shooter swarm, then a Spiker swarm, taking turns. Only 70% as many enemies are out at once. A banner announces the round.
+- **No soft lock, fair XP:** each round's enemies still add up to exactly its score target, and the existing refill and failsafe still apply. Each round's XP is evened out to what round 1's mix gives for the same score (×1.0 to ×1.13), so harder mixes and swarm rounds don't slow your levels.
+
+### Boss fights
+- **Team-ups on Normal:** bosses in a team-up (two or more) come with 80% of their health. The Storm's time is unchanged. Hard keeps them at full health.
+- **Green orb:** every team-up fight also drops a green orb beside the level-up orb. Picking it up regenerates you to full health over 3 seconds. The Watch AI goes for it too, more eagerly the more hurt it is.
+
+## 1.0.2
+
+- **Hose sounds:** while the Hose sprays you hear a steady jet of water. It flutters and its pitch wanders with the stream, it stops the moment you stop spraying or pause, and it plays at about the Gun's loudness. Hits make a splash and a drip a few times a second. You's shadow hose has its own lower, darker spray, and a splash when it soaks you.
+- **Overload buff:**
+  - +50% damage per stack: +0.03% for every point of weapon Damage (was +0.02%). That's Gun +0.15%, Railgun +1.5% and Sword +0.6% per stack at base. The upgrade adds +0.015% per stack, up to 0.09% (was 0.06%).
+  - New **Discharge:** when a charged enemy dies, half its stacks jump to the nearest enemy within 150, bosses included. A violet spark shows the jump. Overload now pays off against crowds too, not only on bosses.
+
 ## 1.0.1
 
 - **iPhone screen fit:** opened from the Home Screen, the game now fills the screen to the bottom edge. Before, an empty strip was left at the bottom (on an iPhone 13 Pro Max, for example). The game runs under the home indicator, and the buttons and bars near the bottom (boss health, Block button, LAB, the AI bar, menus) sit just above it.
