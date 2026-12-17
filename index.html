@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-title" content="Survival Shooter">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#0d0a13">
-<meta name="application-version" content="1.0.0">
+<meta name="theme-color" content="#14101c">
+<meta name="application-version" content="1.0.1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -21,7 +21,7 @@
 <title>Survival Shooter</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-html,body{margin:0;height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#0d0a13;overflow:hidden;overscroll-behavior:none;touch-action:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f2ecff}
+html,body{margin:0;height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#14101c;overflow:hidden;overscroll-behavior:none;touch-action:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f2ecff}
 #wrap{position:absolute;overflow:hidden;background:#14101c}
 #safe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .ver{position:absolute;left:10px;top:12px;font-size:10px;font-weight:800;color:#5d5175;letter-spacing:.5px}
@@ -40,6 +40,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .blkpick .b{border:0;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;background:#2b2140;color:#f2ecff}.blkpick .b.gold{background:#ffd54f;color:#241b36}.blkpick .b:disabled{opacity:.35}
 .hbtn.blkb b{font-size:12px;line-height:1;color:#eceff1}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 14px;background:rgba(10,7,16,.72)}
+.screen{padding-bottom:calc(18px + var(--padb,0px))}
 .screen.solid{background:transparent;justify-content:flex-start;overflow-y:auto;padding-top:28px}
 .title{font-size:34px;font-weight:900;letter-spacing:1px;text-align:center;line-height:1;margin:6px 0 2px;color:#f2ecff}
 .title span{color:#ffd54f}
@@ -142,12 +143,12 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .tile b{font-size:10.5px;font-weight:900;white-space:nowrap}
 .tile small{font-size:9px;color:#a99cc4;font-weight:700}
 .sheetbg{position:absolute;inset:0;background:rgba(6,4,10,.6);display:flex;align-items:flex-end;z-index:5}
-.sheet{width:100%;background:#1c152a;border-top:2px solid #3a2c52;border-radius:20px 20px 0 0;padding:16px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.sheet{width:100%;background:#1c152a;border-top:2px solid #3a2c52;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + var(--padb,0px));display:flex;flex-direction:column;align-items:center;gap:6px}
 .sheet .blab{margin-top:6px}
 .sheet .vols{margin-top:2px}
 .hint2{margin:8px 0 0;font-size:11px}
 /* wiki */
-.wiki{padding:12px 10px 0;justify-content:flex-start;overflow:hidden}
+.wiki{padding:12px 10px var(--padb,0px);justify-content:flex-start;overflow:hidden}
 .wkhead{width:100%;max-width:360px;display:flex;align-items:center;justify-content:center;position:relative;min-height:40px}
 .wkhead .h2{margin:0}
 .wkback{top:0;right:0}
@@ -168,7 +169,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .pill small{font-size:9px;font-weight:700;opacity:.75;margin-left:2px}
 .pill.t1{background:#3a2d12;color:#ffd54f}
 .pill.t2{background:#3d1622;color:#ff8a80}
-#ui>.vwr{pointer-events:none;background:transparent;justify-content:space-between;padding:8px 8px 10px}
+#ui>.vwr{pointer-events:none;background:transparent;justify-content:space-between;padding:8px 8px calc(10px + var(--padb,0px))}
 .vtop,.vbot{pointer-events:auto;width:100%;max-width:380px;background:rgba(20,14,30,.9);border:1.5px solid #34294a;border-radius:14px;padding:8px 10px}
 .vhead{display:flex;align-items:center;gap:8px}
 .vhead canvas{flex:none}
@@ -193,13 +194,13 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .wknotes i{color:#a99cc4;font-style:normal;font-size:10.5px}
 .wkoff{opacity:.45}
 /* creative drawer */
-#aibar{position:absolute;left:6px;right:6px;bottom:6px;display:flex;flex-direction:column;gap:5px}
+#aibar{position:absolute;left:6px;right:6px;bottom:calc(6px + var(--padb,0px));display:flex;flex-direction:column;gap:5px}
 #aibar .arow{display:flex;gap:5px}
 #aibar .ab{flex:1;border:0;border-radius:10px;background:rgba(20,14,30,.88);color:#d8cfee;font-size:12px;font-weight:800;min-height:36px;padding:0 3px;min-width:0;box-shadow:inset 0 0 0 1.2px rgba(169,156,196,.45)}
 #aibar .ab.wide{flex:1.6}
 #aibar .ab.on{background:#ffd54f;color:#1a1226;box-shadow:none}
 .card.aipick{border-color:#4fc3f7;box-shadow:0 0 18px rgba(79,195,247,.55);transform:scale(1.02)}
-#lab{position:absolute;left:0;right:0;bottom:0;background:rgba(16,11,25,.96);border-top:2px solid #3a2c52;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
+#lab{position:absolute;left:0;right:0;bottom:0;padding-bottom:var(--padb,0px);background:rgba(16,11,25,.96);border-top:2px solid #3a2c52;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
 #lab .tabs{display:flex;gap:3px;padding:6px 6px 0}
 #lab .tabs button{flex:1;border:0;background:#241b36;color:#a99cc4;font-weight:800;font-size:11px;padding:9px 0;border-radius:9px 9px 0 0}
 #lab .tabs button.on{background:#3a2c52;color:#ffd54f}
@@ -227,7 +228,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.0.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.0.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -566,7 +567,7 @@ const wrap = document.getElementById('wrap');
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const uiRoot = document.getElementById('ui');
-let VW = 360, VH = 640, SCALE = 1, DPR = 1;
+let VW = 360, VH = 640, SCALE = 1, DPR = 1, PADB = 0;   // (PADB: the home indicator's strip at the bottom, in game units)
 
 // the screen's safe area: on an iPhone opened from the Home Screen the page runs edge to edge, so the game keeps clear
 // of the notch or Dynamic Island and the home indicator (read from CSS env(), 0 everywhere else)
@@ -575,13 +576,26 @@ function safeInsets() {
   try { const cs = getComputedStyle(safeEl), n = v => parseFloat(v) || 0; return { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) }; }
   catch (_) { return { t: 0, r: 0, b: 0, l: 0 }; }
 }
+// the full height of the screen. Opened from the Home Screen, iOS sometimes reports the page a little short of the
+// screen (most of all just after launch), which left an empty strip at the bottom: there, go by the screen itself
+const standalone = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+function fullHeight() {
+  let h = Math.max(window.innerHeight, document.documentElement.clientHeight || 0, window.visualViewport ? window.visualViewport.height : 0);
+  if (standalone() && window.screen) { const portrait = window.innerHeight >= window.innerWidth, sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    if (sh > h && sh - h < 120) h = sh; }
+  return h;
+}
 function resize() {
-  const ins = safeInsets(), w = Math.max(200, window.innerWidth - ins.l - ins.r), h = Math.max(300, window.innerHeight - ins.t - ins.b);
+  // the game fills the screen from just under the status bar / Dynamic Island right down to the bottom edge; only the
+  // buttons near the bottom are lifted clear of the home indicator (PADB)
+  const ins = safeInsets(), H = fullHeight(), w = Math.max(200, window.innerWidth - ins.l - ins.r), h = Math.max(300, H - ins.t);
   const s = Math.min(w / 360, h / 640);
-  SCALE = s; VW = 360; VH = Math.floor(clamp(h / s, 640, 820));
-  const cw = 360 * s, ch = VH * s;
+  SCALE = s; VW = 360; VH = Math.floor(clamp(h / s, 640, 1000));
+  const cw = 360 * s, ch = VH * s, top = ins.t + Math.max(0, (h - ch) / 2);
+  PADB = Math.max(0, top + ch - (H - ins.b)) / s; uiRoot.style.setProperty('--padb', PADB.toFixed(1) + 'px');
+  document.documentElement.style.height = H + 'px';
   wrap.style.width = cw + 'px'; wrap.style.height = ch + 'px';
-  wrap.style.left = (ins.l + (w - cw) / 2) + 'px'; wrap.style.top = (ins.t + (h - ch) / 2) + 'px';
+  wrap.style.left = (ins.l + (w - cw) / 2) + 'px'; wrap.style.top = top + 'px';
   DPR = Math.min(window.devicePixelRatio || 1, 2.5);
   cv.width = Math.round(cw * DPR); cv.height = Math.round(ch * DPR);
   cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
@@ -591,6 +605,10 @@ function resize() {
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+// iOS can settle the page's real size a moment after launch or after coming back to the app: measure again then
+window.addEventListener('pageshow', () => { resize(); setTimeout(resize, 300); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(resize, 250); });
+for (const ms of [100, 500, 1500]) setTimeout(() => resize(), ms);
 
 // ---- No zoom / no highlight / no long-press menus ----
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
@@ -4908,7 +4926,7 @@ function drawHUD(c) {
   for (const b of bl) {   // off-screen boss pointer
     const s = worldToScreen(b.x, b.y);
     if (b.boss !== 'storm' && (s.x < -b.r || s.x > VW + b.r || s.y < -b.r || s.y > VH + b.r)) {
-      const a = Math.atan2(s.y - VH / 2, s.x - VW / 2); const ex = clamp(VW / 2 + Math.cos(a) * 400, 16, VW - 16), ey = clamp(VH / 2 + Math.sin(a) * 400, HUD.bottom + 10, VH - 70);
+      const a = Math.atan2(s.y - VH / 2, s.x - VW / 2); const ex = clamp(VW / 2 + Math.cos(a) * 400, 16, VW - 16), ey = clamp(VH / 2 + Math.sin(a) * 400, HUD.bottom + 10, VH - 70 - PADB);
       c.save(); c.translate(ex, ey); c.rotate(a); c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -7); c.lineTo(-6, 7); c.closePath(); c.fillStyle = BOSS[b.boss].ring; c.fill(); c.restore();
     }
   }
@@ -4929,7 +4947,7 @@ function bossSubBar(c, b, x, y, w, h) {   // the Robot's analysis strip
 }
 function drawBossBars(c, bl) {
   HUD.bossBox = null; const n = bl.length; if (!n) return;
-  const base = VH - 30 - (G.ai ? 84 : 0) - (UI.viewer ? (UI.viewer.botH || 120) : 0);
+  const base = VH - 30 - PADB - (G.ai ? 84 : 0) - (UI.viewer ? (UI.viewer.botH || 120) : 0);
   if (HUD.bossMini) {   // mini strip: one row of icons, each with a thin health bar
     const cw = Math.min(52, (VW * 0.8) / n), x0 = (VW - cw * n) / 2, y = base - 4;
     c.fillStyle = 'rgba(0,0,0,0.45)'; rrect(c, x0 - 4, y - 24, cw * n + 8, 32, 8); c.fill();
@@ -5696,10 +5714,10 @@ tap(blockBtn, () => startBlockPick());
 let blockBtnTxt = '';
 function blockHud() {   // (every frame: shown with the gear, and its count)
   const show = !!(G && !G.over && !UI.bench && !UI.viewer && !UI.labOpen && !blockPick && G.player && gear('block')); const d = show ? 'flex' : 'none'; if (blockBtn.style.display !== d) blockBtn.style.display = d;
-  if (!show) return; const top = (VH - 104 - (aiBar ? 84 : 0) + (G.mode === 'creative' ? 0 : 48)) + 'px'; if (blockBtn.style.top !== top) blockBtn.style.top = top;
+  if (!show) return; const top = (VH - 104 - PADB - (aiBar ? 84 : 0) + (G.mode === 'creative' ? 0 : 48)) + 'px'; if (blockBtn.style.top !== top) blockBtn.style.top = top;
   const n = blocksHeld(), t = '<i></i><b>' + n + '</b>'; if (t !== blockBtnTxt) { blockBtn.innerHTML = t; blockBtnTxt = t; blockBtn.style.opacity = n > 0 ? '1' : '0.4'; }
 }
-function hudButtons() { const inRun = G && !G.over && !UI.bench && !UI.viewer; blockHud(); pauseBtn.style.display = inRun ? 'flex' : 'none'; labBtn.style.display = inRun && G.mode === 'creative' && !UI.labOpen ? 'flex' : 'none'; labBtn.style.top = (VH - 44 - (aiBar ? 84 : 0)) + 'px'; }
+function hudButtons() { const inRun = G && !G.over && !UI.bench && !UI.viewer; blockHud(); pauseBtn.style.display = inRun ? 'flex' : 'none'; labBtn.style.display = inRun && G.mode === 'creative' && !UI.labOpen ? 'flex' : 'none'; labBtn.style.top = (VH - 44 - PADB - (aiBar ? 84 : 0)) + 'px'; }
 
 function onCanvasTap(x, y, pid) {
   if (blockPick) { blockPickTap(x, y); return true; }   // (choosing a block's spot)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- **iPhone screen fit:** opened from the Home Screen, the game now fills the screen to the bottom edge. Before, an empty strip was left at the bottom (on an iPhone 13 Pro Max, for example). The game runs under the home indicator, and the buttons and bars near the bottom (boss health, Block button, LAB, the AI bar, menus) sit just above it.
+- When iOS reports the page shorter than the screen (it can just after launch), the game measures the actual screen height instead, and measures again a moment after launch and whenever you come back to the app.
+- The background behind the status bar now matches the game's colour.
+
 ## 1.0.0
 
 First versioned release, packaged as an offline web app for the iPhone and iPad Home Screen.
