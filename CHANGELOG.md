@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.7
+- **Horde: enemies need line of sight to find you.**
+  - An enemy or boss only knows about a player it can see: within 420, with no wall, crate, door or board in between. It remembers you for 3 seconds after losing sight, and always knows where you are right after you hit it.
+  - With no one in sight it goes for the altar.
+  - About once a second, 30% of the time, it switches to the closest thing it knows about, the altar included. It always turns on a player within 110 of it.
+  - The Ghost, its clones and the Storm still always know where you are.
+- **Altar:** its health is raised from 8,000 to 12,000 in round 1. Rex and Nova now defend the altar for 4 seconds whenever it's hit.
+- **Horde: enemy shots never vanish early.** A shot keeps flying until it's well out in the forest, off every player's screen and heading away from the house. Before this, shots aimed at the bots could vanish when they left the screen.
+- **Horde: paths to every way into the house:** the front and back doors and the open ways east and west, so you can find them with the roof on.
+- **Wiki:**
+  - The Enemies tab has a new "Horde only" section with The Bush and the Storm's Sky Spike.
+  - The Block gear is now Horde only. It no longer appears in Play, not even in the creative lab, and its wiki entry says so.
+
 ## 1.6.6
 - **Ghost:** in Horde, a dash by the Ghost or any of its clones that passes through the altar damages it, once per dash.
 - **You:** in Horde, it copies one player picked at random, taking their weapon, stats and spells, and rises out of that player's shadow as in Play. Like the other bosses, it goes for the altar when it can't find anyone.
