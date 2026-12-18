@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.5.0">
+<meta name="application-version" content="1.6.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -256,7 +256,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.5.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.6.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -2698,7 +2698,7 @@ function updateEnemies(frozen) {
     // Horde: round the house (its flow field), breaking through, or holding a way out
     let navved = false;
     if (G.coop && !e.air && !e.ghost && mode !== 'lure') { if (e.breaker === undefined) e.breaker = e.type === 'tank' || e.type === 'spiker' || (e.type === 'walker' && Math.random() < 0.5);
-      const nv = coopNav(e, p); if (nv) { dx = nv.dx; dy = nv.dy; navved = !!(nv.nav || nv.hold); if (nv.hold) moving = false; if (nv.look !== undefined) look = nv.look; } }
+      const nv = coopNav(e, p); if (nv) { dx = nv.dx; dy = nv.dy; navved = !!(nv.nav || nv.hold); if (nv.hold) moving = false; look = nv.look !== undefined ? nv.look : null; } }   // (finding its way: it faces where it walks)
     // map edges: slide along walls, turn out of corners (but still come for you if you're the one up against it)
     if (dx || dy) { const a2 = goal ? edgeSteer(e.x, e.y, e.r, Math.atan2(dy, dx), p.x, p.y) : edgeSteer(e.x, e.y, e.r, Math.atan2(dy, dx)); const l = Math.hypot(dx, dy); dx = Math.cos(a2) * l; dy = Math.sin(a2) * l; }
     // obstacle steering: separation + sidestep enemies ahead
@@ -2762,6 +2762,7 @@ function updateThrown(e) {
   e.spinA = (e.spinA || 0) + DT * 14;
   if (k >= 1) {
     e.air = false; e.z = 0; e.thrown = null; e.held = false;
+    if (G.coop) breakRoof(e.x, e.y, e.r + 14);
     const p = G.player;
     if (playerTargetable() && d2(p.x, p.y, e.x, e.y) < (e.r + PR + 8) ** 2) hurtPlayer(e.dmg, e);
     burst(e.x, e.y, 8, '#a1887f', 90, 0.4, 2.5); addFx({ kind: 'ring', x: e.x, y: e.y, r: e.r + 16, color: '#ff5252', dur: 0.25 }); sfx('thud', 0.6);
@@ -2840,14 +2841,15 @@ function blocksNear(xa, ya, xb, yb, pad, out) {   // every block that could touc
 const _lbq = [], _ibq = [], _pbq = [], _bsq = [];
 // the first point (0..1 along it) where the segment enters a block grown by pad, or -1. Starting inside one: 0.
 // skipDoor: doors don't count (your way: you walk through them)
+let _lbHit = null;   // (the block lineBlockT last found first)
 function lineBlockT(x1, y1, x2, y2, pad = 0, skipDoor = false) {
-  let best = -1; const dx = x2 - x1, dy = y2 - y1;
+  let best = -1; const dx = x2 - x1, dy = y2 - y1; _lbHit = null;
   for (const B of blocksNear(x1, y1, x2, y2, pad, _lbq)) {
     if (skipDoor && PASS_K[B.kind]) continue;
     const h = BLOCK_H + pad, lx = B.x - h, hx = B.x + h, ly = B.y - h, hy = B.y + h; let t0 = 0, t1 = 1;
     if (Math.abs(dx) < 1e-9) { if (x1 < lx || x1 > hx) continue; } else { let a = (lx - x1) / dx, b = (hx - x1) / dx; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
     if (Math.abs(dy) < 1e-9) { if (y1 < ly || y1 > hy) continue; } else { let a = (ly - y1) / dy, b = (hy - y1) / dy; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
-    if (t0 <= t1 && (best < 0 || t0 < best)) best = t0;
+    if (t0 <= t1 && (best < 0 || t0 < best)) { best = t0; _lbHit = B; }
   }
   return best;
 }
@@ -2983,7 +2985,7 @@ function updateEnemyBullets() {
       if (on) b.seen = true;
       dead = !on && (b.seen || rx * b.vx + ry * b.vy > 0) || b.t > 30;
     }
-    if (!dead && G.blocks.length) { const t = lineBlockT(obx, oby, b.x, b.y, b.r); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
+    if (!dead && G.blocks.length) { const t = lineBlockT(obx, oby, b.x, b.y, b.r); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (G.coop && (b.robot || b.shade)) damageBlock(_lbHit, b.dmg * BOSS_SHOT_BLOCK); if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
     if (!dead && !b.refl && p.barrier && d2(b.x, b.y, p.x, p.y) < (BARRIER_R + b.r) ** 2) { barrierHit(p, b); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; }   // the Staff's Barrier
     if (b.kind === 'sflame') {   // You's flames: pass through you, set you alight, and leave shadow fire on the floor where they die out
       if (!dead && targ && !b.hitP && p.hp > 0 && d2(b.x, b.y, p.x, p.y) < (b.r + PR) ** 2) { b.hitP = true; if (hurtPlayer(b.dmg, b)) { ignitePlayer(b.dmg, 3); p.heatHit = G.time; } }
@@ -3083,6 +3085,7 @@ function updateBoss(e, targ) {
     case 'ghost': updateGhost(e, targ); break;
     case 'shade': updateShade(e, targ); break;
   }
+  if (G.coop && e.navT === G.tick && !(e.boss === 'robot' && e.bs.state !== 'walk')) e.lookWant = e.heading;   // (Horde, finding its way round the walls: it faces the way it's going)
   if (e.boss !== 'ghost' && e.boss !== 'shade') e.look = turnTo(e.look, e.lookWant, e.steer * DT * (e.boss === 'titan' && bs.state === 'trample' ? trampleTurn(e) : 1));   // Steering turns its body (faster mid-trample)
   if (e.boss === 'titan') {   // its shield follows the body round, slower, but is dragged along once 35° behind
     if (e.shieldA === undefined) e.shieldA = e.look;
@@ -3186,6 +3189,7 @@ function updateTitan(e, targ) {
       if (bs.t <= 0) {
         let tx = p.x + p.vx * 0.35, ty = p.y + p.vy * 0.35;
         if (e.hard) { const a = Math.atan2(p.y - e.y, p.x - e.x) + (Math.random() < 0.7 ? rand(-0.6, 0.6) : pick([-1, 1]) * rand(1.2, 1.8)), d = rand(70, 150); tx += Math.cos(a) * d; ty += Math.sin(a) * d; }   // (around you, mostly beyond)
+        if (G.coop && inHouse(o.x, o.y)) breakRoof(o.x, o.y, o.r + 14);   // (Horde: thrown up through the roof, and down through it)
         o.air = true; o.held = false; o.thrown = { sx: o.x, sy: o.y, tx: clamp(tx, 20, MAP - 20), ty: clamp(ty, 20, MAP - 20), t: 0, dur: e.hard ? rand(TITAN_THROW_HARD_FLY[0], TITAN_THROW_HARD_FLY[1]) : TITAN_THROW_FLY };
         bs.state = 'walk'; bs.actT = e.hard ? TITAN_THROW_HARD_EVERY : rand(2, 3); bs.tgt = null; sfx('toss');
       }
@@ -3198,6 +3202,7 @@ function updateTitan(e, targ) {
         let q; if (bs.guardLeap) q = titanGuardPt(e, ward);
         else q = inMap(p.x, p.y, e.r);   // (right where you are as it jumps)
         bs.state = 'leap'; bs.t = bs.tdur = TITAN_LEAP_AIR; bs.lx0 = e.x; bs.ly0 = e.y; bs.lx = q.x; bs.ly = q.y; sfx('toss');
+        if (G.coop && inHouse(e.x, e.y)) breakRoof(e.x, e.y, e.r + 16);   // (Horde: up through the roof)
         for (let i = 0; i < 6; i++) titanDust(e);
       }
       break;
@@ -3219,7 +3224,7 @@ function updateTitan(e, targ) {
     case 'trample': {   // trample runs: a long charge that only bends its path a little, then at the end of each run a burst
       // of steering and footwork (still moving, slower) to swing round and line up the next run
       bs.t -= DT; bs.dashT = (bs.dashT === undefined ? 0 : bs.dashT) - DT;
-      if (bs.dashing) { bossChase(e, titanTrampleSpeed(e), trampleTurn(e)); e.lookWant = e.heading; if (G.tick % (titanTrampleSpeed(e) > e.spd * 4 ? 1 : 3) === 0) titanDust(e); }
+      if (bs.dashing) { bossChase(e, titanTrampleSpeed(e), trampleTurn(e)); e.lookWant = e.heading; if (G.coop) titanTrampleBlocks(e); if (G.tick % (titanTrampleSpeed(e) > e.spd * 4 ? 1 : 3) === 0) titanDust(e); }
       else {   // adjusting: more steering and footwork, at under half speed (Hard: its quick turn too)
         bossChase(e, titanTrampleSpeed(e) * TRAMPLE_ADJ_SPEED, TRAMPLE_ADJ_FOOT); const want = Math.atan2(p.y - e.y, p.x - e.x);
         if (!(bs.snapT > 0)) e.look = turnTo(e.look, want, e.steer * TRAMPLE_ADJ_FOOT * DT); e.lookWant = e.heading;
@@ -3231,6 +3236,17 @@ function updateTitan(e, targ) {
       if ((bs.t <= 0 && !bs.dashing) || ward) { bs.state = 'walk'; bs.dashing = false; bs.actT = e.hard ? 1 : rand(2, 3); bs.trampleCd = titanTrampleCd(e); }
       break;
     }
+  }
+}
+// Horde: trampling into the house's walls, crates, doors and boards smashes them (a big share of a wall's health a hit)
+const TRAMPLE_BLOCK_K = 0.45, _tbq = [];
+function titanTrampleBlocks(e) {
+  if (!G.blocks.length) return;
+  for (const B of blocksNear(e.x, e.y, e.x, e.y, e.r + 6, _tbq).slice()) {
+    if (B.dead || (B.tramT || 0) > G.time || B.hp === undefined && !B.grp) continue;
+    const qx = clamp(e.x, B.x - BLOCK_H, B.x + BLOCK_H), qy = clamp(e.y, B.y - BLOCK_H, B.y + BLOCK_H); if (Math.hypot(e.x - qx, e.y - qy) > e.r + 6) continue;
+    B.tramT = G.time + 0.2; burst(qx, qy, 6, B.kind === 'wall' ? '#8d7b6f' : '#a1887f', 160, 0.4, 3); sfx('thud', 0.4); G.shake = Math.max(G.shake, 0.12);
+    damageBlock(B, WALL_HP(G.round) * TRAMPLE_BLOCK_K);
   }
 }
 function titanDust(e) { G.parts.push({ x: e.x - Math.cos(e.heading) * e.r + rand(-10, 10), y: e.y - Math.sin(e.heading) * e.r + rand(-10, 10), vx: rand(-20, 20), vy: rand(-20, 20), life: 0.45, max: 0.45, r: 3.5, c: '#8d6e63' }); }
@@ -3276,6 +3292,7 @@ function updateMonster(e, targ) {
 // It strafes round you instead of chasing. Its own shots are laser bolts fired straight at where you are (stronger
 // than its drones'). One drone per time it has spawned this game (at most 6; 12 in Hard). Analysis: once complete, its drones aim where
 // you're going (45s; 25s in Hard; each hit it lands takes 1s off). Every 5s, a 1-in-4 chance of a beam
+const ROBOT_BEAM_BLOCK = 10;   // (Horde: its beam burns a block for 10× its damage a second)
 function robotHitPlayer(e) { if (!e.bs.done) e.bs.analysis = Math.min(robotAnalysisMax(e), e.bs.analysis + 1); }
 function updateRobot(e, targ) {
   const bs = e.bs; const p = G.player;
@@ -3323,7 +3340,7 @@ function updateRobot(e, targ) {
     case 'beam': {
       bs.t -= DT; if (e.hard && targ) bs.beamA = turnTo(bs.beamA, Math.atan2(p.y - e.y, p.x - e.x), ROBOT_BEAM_STEER * DT); e.lookWant = bs.beamA; if (e.hard) e.look = bs.beamA;   // (Hard: it steers after you)
       const ax = e.x, ay = e.y, bt = G.blocks.length ? lineBlockT(ax, ay, ax + Math.cos(bs.beamA) * 1000, ay + Math.sin(bs.beamA) * 1000, 4) : -1; bs.beamLen = bt >= 0 ? 1000 * bt : 1000;   // (a block stops the beam)
-      const bx = ax + Math.cos(bs.beamA) * bs.beamLen, by = ay + Math.sin(bs.beamA) * bs.beamLen; if (bt >= 0) blockSpark(bx, by);
+      const bx = ax + Math.cos(bs.beamA) * bs.beamLen, by = ay + Math.sin(bs.beamA) * bs.beamLen; if (bt >= 0) { blockSpark(bx, by); if (G.coop) damageBlock(_lbHit, bdmg(e, BOSS.robot.beam) * ROBOT_BEAM_BLOCK * DT); }   // (Horde: it burns through)
       if (!bs.beamHit && segDist2(ax, ay, bx, by, p.x, p.y).d2 < (13 + PR) ** 2) { bs.beamHit = true; if (hurtPlayer(bdmg(e, BOSS.robot.beam), e)) robotHitPlayer(e); }
       if (bs.t <= 0) { bs.state = 'walk'; }
       break;
@@ -3548,6 +3565,11 @@ function shadeEvade(e, fx, fy, dot) {
   shadeWakeUp(e);   // (a dodge wakes it fully)
   return true;
 }
+// Horde: with walls between it and you, You takes the bosses' way round the house (its own shots break through too)
+function shadeNav(e, p) {
+  if (!G.house || regIdx(e.x, e.y) < 0 || lineBlockT(e.x, e.y, p.x, p.y, e.r * 0.8) < 0) return null;
+  const s = flowStep(G.house.F.big, e); if (!s) return null; if (s.B) tryBreak(e, s.B); return Math.atan2(s.dy, s.dx);
+}
 function updateShade(e, targ) {
   const p = G.player, bs = e.bs, S = shadeStats(e); bs.rangeV = S.range; bs.reachV = Math.max(24, S.range - 10);   // (for drawing its charge line and blade)
   if (bs.state === 'rise') {   // first it's just your shadow on the ground under you, then it peels away
@@ -3577,6 +3599,7 @@ function updateShade(e, targ) {
   // weapon's base Move speed; untouchable after a dodge, it moves at half speed
   const lungeOn = bs.weapon === 'sword' && bs.cd < 0.2 && !bs.swing && dist(e.x, e.y, p.x, p.y) < PR * 2 + S.range * THRUST_REACH + 110;
   const lunge = lungeOn ? Math.max(1, Math.min(S.spd * SHADE_LUNGE, WEAPONS[bs.weapon].stats.moveSpeed) / S.spd) : 1, mvK = bs.invT > 0 ? SHADE_INV_MOVE : 1;
+  if (G.coop) { const nv = shadeNav(e, p); if (nv !== null) { bs.mvA = nv; bs.mvM = 1; } }   // (Horde: round the walls, like the other bosses)
   if (lunge > 1) {
     const sp = S.spd * lunge * mvK; let tt = dist(e.x, e.y, p.x, p.y) / sp; for (let i = 0; i < 2; i++) tt = dist(e.x, e.y, p.x + p.vx * tt, p.y + p.vy * tt) / sp;
     bs.mvA = Math.atan2(p.y + p.vy * tt - e.y, p.x + p.vx * tt - e.x); bs.mvM = 1; }
@@ -3602,7 +3625,7 @@ function updateShade(e, targ) {
         bs.charge += DT * shadeSlug(e);
         if (bs.charge >= shadeRailCharge(e)) {
           bs.charge = 0; bs.cd = 1 / fr;
-          for (let i = 0; i < S.proj; i++) { const a = bs.aim + (i - (S.proj - 1) / 2) * 5 * DEG, m = shadeMuzzle(e, a, 18), bt = G.blocks.length ? lineBlockT(m.x, m.y, m.x + Math.cos(a) * S.range, m.y + Math.sin(a) * S.range, 2) : -1, L = bt >= 0 ? S.range * bt : S.range, bx = m.x + Math.cos(a) * L, by = m.y + Math.sin(a) * L; if (bt >= 0) blockSpark(bx, by);
+          for (let i = 0; i < S.proj; i++) { const a = bs.aim + (i - (S.proj - 1) / 2) * 5 * DEG, m = shadeMuzzle(e, a, 18), bt = G.blocks.length ? lineBlockT(m.x, m.y, m.x + Math.cos(a) * S.range, m.y + Math.sin(a) * S.range, 2) : -1, L = bt >= 0 ? S.range * bt : S.range, bx = m.x + Math.cos(a) * L, by = m.y + Math.sin(a) * L; if (bt >= 0) { blockSpark(bx, by); if (G.coop) damageBlock(_lbHit, S.dmg * BOSS_SHOT_BLOCK); }
             if (segDist2(m.x, m.y, bx, by, p.x, p.y).d2 < (PR + 5) ** 2) hurtPlayer(S.dmg, e);
             addFx({ kind: 'rail', x: m.x, y: m.y, x2: bx, y2: by, dur: 0.22, shade: true }); }
           sfx('srail'); G.shake = Math.max(G.shake, 0.1);
@@ -3688,7 +3711,7 @@ function bossDie(e) {
   if (G.phase === 'boss' && G.phaseBosses.includes(e) && G.phaseBosses.every(b => b.dead)) endBossPhase();
 }
 // ===================== XP, LEVEL-UPS, GIFTS, GEARS =====================
-function dropOrb(e) { G.orbs.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v * (e.xpMul || 1), lvl: false, mag: false, bob: Math.random() * 6, k: G.player }); }   // (xpMul: the round's XP evening-out; k: who killed it)
+function dropOrb(e) { const o = { x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v * (e.xpMul || 1), lvl: false, mag: false, bob: Math.random() * 6, k: G.player }; G.orbs.push(G.coop ? freeDrop(o) : o); }   // (xpMul: the round's XP evening-out; k: who killed it)
 function updateOrbs() {
   if (G.coop) { updateOrbsCoop(); return; }
   if (SET.noXp && G.orbs.length) G.orbs.length = 0;   // creative: XP off, and any XP orbs on the map are deleted
@@ -3789,7 +3812,7 @@ function updateMinorBuffs(p) {
   if (p.agility > 0) { p.agility = Math.max(0, p.agility - DT); if (G.tick % 3 === 0 && Math.hypot(p.vx, p.vy) > 40) G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, max: 0.25, r: PR * 0.85, c: '#ffca28', bubble: true }); }   // (Agility's afterimages)
 }
 
-function spawnGift(id, x, y) { G.gifts.push({ id, x, y, t: 0 }); }
+function spawnGift(id, x, y) { const o = G.coop ? freeDrop({ x, y }) : { x, y }; G.gifts.push({ id, x: o.x, y: o.y, t: 0 }); }
 function updateGifts() {
   if (G.coop) { updateGiftsCoop(); return; }
   const p = G.player;
@@ -4302,7 +4325,7 @@ function render(dtReal) {
   own(() => { for (const b of G.bombs) if (b.z > 1) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(b.x, b.y, 6, 3, 0, 0, TAU); c.fill(); } });
   own(q => drawStinky(c, q || p));
   for (const e of G.enemies) if (!e.dead && !e.isBoss && !e.air && inView(e.x, e.y, e.r + 10)) drawEnemy(c, e);
-  for (const e of G.enemies) if (!e.dead && e.isBoss) drawBoss(c, e);
+  for (const e of G.enemies) if (!e.dead && e.isBoss && !roofHid(e)) drawBoss(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && (e.wet > 0 || e.freezeT > 0 || e.corrupt > 0) && inView(e.x, e.y, e.r + 20)) drawStatus(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && e.type !== 'dummy' && inView(e.x, e.y, e.r + 20)) drawStatusPips(c, e.x, e.y - (e.z || 0) + e.r + 7, statusList(e));
   drawOverpowerTags(c);
@@ -4313,9 +4336,9 @@ function render(dtReal) {
   { const sw = G.eb.filter(b => b.kind === 'swater'); if (sw.length) drawWater(c, sw.sort((a, b) => a.seq - b.seq), true); }   // You's hose: one seamless shadow stream
   own(() => drawForesight(c));   // (under the shots)
   drawEnemyBullets(c);
-  for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss) drawEnemy(c, e);
+  for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss && !roofHid(e)) drawEnemy(c, e);
   own(() => { drawLeaps(c); drawSplashes(c); });   // (Overkill: bodies in the air; all the Hose's splashes as one merged shape)
-  if (G.coop) { drawNature(c); drawRoof(c); drawCanopies(c); }   // (Horde: Mother Nature, the roof seen from outside, the trees' leaves over it all)
+  if (G.coop) { drawNature(c); drawRoof(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
   for (const f of G.fx) drawFx(c, f);
   drawParticles(c);
   if (storm) drawStormSky(c, storm);
@@ -4527,6 +4550,7 @@ function drawEnemy(c, e) {
 function drawShooterGun(c, x, y, r, e) {
   const kick = e.recoil > 0 ? e.recoil / 0.12 * 3 : 0;
   c.save(); c.translate(x, y); c.rotate(e.look);
+  c.strokeStyle = 'rgba(236,239,241,0.8)'; c.lineWidth = 1; c.strokeRect(-2.5 - kick, -3, r + 13, 6);   // (a pale outline: it shows on the forest floor)
   c.fillStyle = '#263238'; c.fillRect(-2 - kick, -2.5, r + 12, 5); c.fillStyle = '#455a64'; c.fillRect(-2 - kick, -2.5, r + 12, 1.5);   // held in its middle, along its aim
   if (e.recoil > 0.06) { circle(c, r + 13 - kick, 0, 4, 'rgba(255,241,118,0.9)'); circle(c, r + 13 - kick, 0, 2, '#fffde7'); }
   c.restore();
@@ -4855,11 +4879,12 @@ function drawPlayer(c, p) {
   // weapon layer (under body for barrels)
   c.save(); c.translate(x, y); c.rotate(a);
   if (w === 'gun') { c.fillStyle = '#9e9e9e'; c.fillRect(PR - 4, -2.5, 12, 5); if (p.muzzle > 0) circle(c, PR + 10, 0, 4, '#fffde7'); }
-  if (w === 'railgun') { c.fillStyle = '#424242'; c.fillRect(PR - 4, -3, 20, 6); c.fillStyle = '#00e5ff'; c.fillRect(PR - 2, -4, 17, 1.2); c.fillRect(PR - 2, 2.8, 17, 1.2); if (p.charge > 0.5) circle(c, PR + 17, 0, 2 + 5 * (p.charge - 0.5) * 2, rgba('#00e5ff', 0.5)); }
-  if (w === 'flamethrower') { c.fillStyle = '#6d4c41'; c.fillRect(PR - 4, -4.5, 8, 9); c.fillStyle = '#8d6e63'; c.fillRect(PR + 3, -5.5, 4, 11); }
+  const wol = (x, y, w2, h) => { c.strokeStyle = 'rgba(236,239,241,0.55)'; c.lineWidth = 1; c.strokeRect(x - 0.5, y - 0.5, w2 + 1, h + 1); };   // (a pale outline round the darker ones)
+  if (w === 'railgun') { wol(PR - 4, -4, 20, 8); c.fillStyle = '#424242'; c.fillRect(PR - 4, -3, 20, 6); c.fillStyle = '#00e5ff'; c.fillRect(PR - 2, -4, 17, 1.2); c.fillRect(PR - 2, 2.8, 17, 1.2); if (p.charge > 0.5) circle(c, PR + 17, 0, 2 + 5 * (p.charge - 0.5) * 2, rgba('#00e5ff', 0.5)); }
+  if (w === 'flamethrower') { wol(PR - 4, -4.5, 8, 9); wol(PR + 3, -5.5, 4, 11); c.fillStyle = '#6d4c41'; c.fillRect(PR - 4, -4.5, 8, 9); c.fillStyle = '#8d6e63'; c.fillRect(PR + 3, -5.5, 4, 11); }
   if (w === 'hose') { c.fillStyle = '#43a047'; c.fillRect(PR - 5, -3.5, 8, 7); c.fillStyle = '#ffca28'; c.fillRect(PR + 2, -2.5, 8, 5); c.fillStyle = '#ffb300'; c.fillRect(PR + 9, -3.2, 2.5, 6.4); }
   if (w === 'staff') { const gem = p.spellNext ? SPELLS[p.spellNext].color : '#b388ff', fl = p.spellFlash ? p.spellFlash.t / 0.4 : 0;
-    line(c, PR - 8, 0, PR + 13, 0, '#6d4c41', 3); line(c, PR - 8, -0.6, PR + 13, -0.6, 'rgba(255,255,255,0.15)', 1);   // (held straight out along your aim)
+    line(c, PR - 8.5, 0, PR + 13.5, 0, 'rgba(236,239,241,0.45)', 5); line(c, PR - 8, 0, PR + 13, 0, '#6d4c41', 3); line(c, PR - 8, -0.6, PR + 13, -0.6, 'rgba(255,255,255,0.15)', 1);   // (held straight out along your aim)
     if (fl > 0) circle(c, PR + 16, 0, 6 + 8 * fl, rgba(SPELLS[p.spellFlash.id].color, 0.5 * fl));
     circle(c, PR + 16, 0, 4.2, gem); circle(c, PR + 15, -1, 1.5, 'rgba(255,255,255,0.8)'); }
   c.restore();
@@ -5786,9 +5811,9 @@ function aiThink() {
         } }
       // --- position quality at the end of the horizon
       const ex = clamp(p.x + vx * AI_T, PR, MAP - PR), ey = clamp(p.y + vy * AI_T, PR, MAP - PR);
-      if (G.blocks.length && (vx || vy)) { const t = lineBlockT(p.x + vx * 0.02, p.y + vy * 0.02, ex, ey, PR - 1, true); if (t >= 0) score -= 2 + 6 * (1 - t); }   // (walking into a block gets nowhere; doors open for you)
-      if (cg) { const d = Math.hypot(ex - cg.x, ey - cg.y); if (d > cg.r) score -= (d - cg.r) / 100 * cg.w;
-        if (cg.N) { const dn = Math.hypot(ex - cg.N.x, ey - cg.N.y); if (dn < 260) score -= (260 - dn) / 20; } }   // (Mother Nature: run)
+      if (G.blocks.length && (vx || vy)) { const t = lineBlockT(p.x + vx * 0.02, p.y + vy * 0.02, ex, ey, PR - 1, true); if (t >= 0 && !(cg && cg.wpD && t * Math.hypot(ex - p.x, ey - p.y) > cg.wpD - 4)) score -= 2 + 6 * (1 - t); }   // (walking into a block gets nowhere; doors open for you. Past a waypoint round the walls it doesn't count: it turns there)
+      if (cg) { const d = cg.wpD ? Math.sqrt(segDist2(p.x, p.y, ex, ey, cg.x, cg.y).d2) : Math.hypot(ex - cg.x, ey - cg.y); if (d > cg.r) score -= (d - cg.r) / 100 * cg.w;   // (a waypoint: reaching it on the way counts)
+        if (cg.N) { const dn = Math.hypot(ex - cg.N.x, ey - cg.N.y); if (dn < 260) score -= (260 - dn) / 20; } }   // (the Bush: run)
       // map edges: walls cost space to dodge in, and corners are traps
       const wx = Math.min(ex, MAP - ex), wy = Math.min(ey, MAP - ey), wall = Math.min(wx, wy);
       if (wall < 220) score -= Math.pow((220 - wall) / 220, 1.5) * 8;
@@ -6227,10 +6252,17 @@ function tryBreak(e, B) {
   if (Math.hypot(e.x - qx, e.y - qy) > e.r + 5 || e.atkCd > 0) return;
   const dmg = (e.isBoss ? 6 : 1) * Math.max(5, e.dmg || 0); e.atkCd = 1 / (e.atk || 1);
   burst(qx, qy, 3, B.kind === 'wall' ? '#8d7b6f' : B.kind === 'crate' ? '#bcaaa4' : '#8d6e63', 90, 0.3, 2); sfx('thud', 0.22);
-  if (B.grp) { const g = B.grp; g.hp -= dmg; for (const b of G.blocks) if (b.grp === g) b.hitT = 0.15; if (g.hp <= 0) for (const b of G.blocks.filter(b => b.grp === g)) breakBlock(b); return; }   // (a doorway breaks all at once)
-  B.hp -= dmg; B.hitT = 0.15;
-  if (B.hp <= 0) breakBlock(B);
+  damageBlock(B, dmg);
 }
+// damage to a house block or a board (a doorway's tiles share one health and break all at once). The Block gear's
+// metal blocks in Play have no health: nothing breaks them
+function damageBlock(B, dmg) {
+  if (!B || B.dead) return;
+  if (B.grp) { const g = B.grp; g.hp -= dmg; for (const b of G.blocks) if (b.grp === g) b.hitT = 0.15; if (g.hp <= 0) for (const b of G.blocks.filter(b => b.grp === g)) breakBlock(b); return; }
+  if (B.hp === undefined) return;
+  B.hp -= dmg; B.hitT = 0.15; if (B.hp <= 0) breakBlock(B);
+}
+const BOSS_SHOT_BLOCK = 3;   // (Horde: the Robot's lasers and You's shots hit a block for this many times their damage)
 // ---- how enemies get to you round the house. With a clear line to its target an enemy plays its own plan; otherwise
 // it takes its flow field (breaking through, or finding an open way round, by its kind). While its target is inside
 // the house, a Cutter or Corner outside it goes to hold one of the ways out instead (up to 3 at each, the least held
@@ -6268,15 +6300,15 @@ function releaseGuard(e) { if (e.guard) { e.guard.guards = Math.max(0, e.guard.g
 // a boss: its way to its target round the walls, when the walls are in the way (it smashes through what it must)
 function coopBossWant(e, want, gx, gy) {
   if (!G.house || e.ghost || e.air || regIdx(e.x, e.y) < 0 || gx === undefined || lineBlockT(e.x, e.y, gx, gy, e.r * 0.8) < 0) return want;
-  const s = flowStep(G.house.F.big, e); if (!s) return want; if (s.B) tryBreak(e, s.B); return Math.atan2(s.dy, s.dx);
+  const s = flowStep(G.house.F.big, e); if (!s) return want; if (s.B) tryBreak(e, s.B); e.navT = G.tick; return Math.atan2(s.dy, s.dx);   // (navT: it faces its way, not you)
 }
 // which of you an enemy goes for: the nearest one still standing (it sticks with its pick unless another is a lot
-// nearer), checked every half second or so
+// nearer: under two thirds as far), checked about every second
 function enemyTarget(e) {
   if (!G.coop) return G.player;
   let t = e.tp; if (t && t.dead) t = null;
   e.tpT = (e.tpT || 0) - DT;
-  if (!t || e.tpT <= 0) { e.tpT = rand(0.4, 0.7); let bd = t ? d2(e.x, e.y, t.x, t.y) * 0.6 : Infinity;
+  if (!t || e.tpT <= 0) { e.tpT = rand(0.9, 1.4); let bd = t ? d2(e.x, e.y, t.x, t.y) * 0.45 : Infinity;   // (it changes its mind only for one of you a good deal nearer)
     for (const q of G.players) { if (q.dead) continue; const d = d2(e.x, e.y, q.x, q.y); if (d < bd) { bd = d; t = q; } } }
   return e.tp = t || G.me;
 }
@@ -6323,12 +6355,37 @@ function goFall(p) {
   p.hp = 0; p.dead = true; p.pain = []; p.burn = null; p.heat = 0; p.stunT = 0; p.recT = 0; p.outT = 0;
   addFx({ kind: 'ring', x: p.x, y: p.y, r: 80, color: '#b388ff', dur: 0.6 }); burst(p.x, p.y, 16, '#d1c4e9', 160, 0.6, 3); sfx('hurt', 0.8);
   const keep = G.player; useP(p); for (const k of OWN_KEYS) { const v = G[k]; if (Array.isArray(v)) v.length = 0; } G.decoy = null; G.pendingSuper = false; useP(keep);
-  const s = altarSpot(p); p.x = s.x; p.y = s.y; p.vx = p.vy = 0;
+  const s = altarSpot(p); (G.spirits || (G.spirits = [])).push({ q: p, x: p.x, y: p.y, y0: p.y, t: 0, st: 'rise', trail: [] }); p.x = s.x; p.y = s.y; p.vx = p.vy = 0;
   for (const e of G.enemies) if (e.tp === p) e.tp = null;
   if (G.players.every(q => q.dead)) { gameOver(); return; }
   banner(p === G.me ? 'You fell: back at the round\'s end' : p.name + ' fell', null, 1.8);
   if (p === G.me) { G.spec = { follow: G.players.findIndex(o => !o.dead), free: false }; specSync(); }
   else if (G.view === p) specNext(1);
+}
+// the fallen's spirit: it rises out of where you fell (SPIRIT_RISE s), then streaks to the altar at Teleport's speed
+const SPIRIT_RISE = 0.4, SPIRIT_SP = 1300;
+function updateSpirits() {
+  const L = G.spirits; if (!L || !L.length) return;
+  for (let i = L.length - 1; i >= 0; i--) { const S = L[i], q = S.q; S.t += DT;
+    if (!q.dead) { L.splice(i, 1); continue; }
+    if (S.st === 'rise') { const k = Math.min(1, S.t / SPIRIT_RISE); S.y = S.y0 - 26 * (1 - (1 - k) * (1 - k)); if (k >= 1) { S.st = 'fly'; sfx('shadesplit', 0.5); } continue; }
+    const g = altarSpot(q), dx = g.x - S.x, dy = g.y - S.y, d = Math.hypot(dx, dy), st = SPIRIT_SP * DT;
+    S.trail.push({ x: S.x, y: S.y }); while (S.trail.length > 10) S.trail.shift();
+    if (d <= st) { L.splice(i, 1); addFx({ kind: 'ring', x: g.x, y: g.y, r: 34, color: '#b388ff', dur: 0.4 }); burst(g.x, g.y, 8, '#ede7f6', 110, 0.4, 2.5); continue; }
+    S.x += dx / d * st; S.y += dy / d * st; }
+}
+const spiritOf = q => G.spirits && G.spirits.find(S => S.q === q);
+function drawSpirit(c, x, y, col, al) {   // a little sheet ghost: round top, wavy hem, two dark eyes
+  c.save(); c.globalAlpha = al; c.translate(x, y); const t = G.time * 8;
+  c.beginPath(); c.arc(0, -3, 9, Math.PI, 0); c.lineTo(9, 8);
+  for (let k = 0; k < 3; k++) { const x1 = 9 - (k + 1) * 6, xm = x1 + 3; c.quadraticCurveTo(xm, 8 + (k % 2 ? -4 : 4) * Math.sin(t + k), x1, 8); }
+  c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(179,136,255,0.8)'; c.lineWidth = 1.2; c.stroke();
+  circle(c, -3.2, -3.5, 1.7, '#2a1e3b'); circle(c, 3.2, -3.5, 1.7, '#2a1e3b'); c.restore();
+}
+function drawSpirits(c) {
+  for (const S of G.spirits || []) { const col = mix(S.q.body || '#d6ecff', '#ffffff', 0.55);
+    S.trail.forEach((p, i) => circle(c, p.x, p.y, PR * 0.8, `rgba(179,136,255,${0.35 * (i + 1) / S.trail.length})`));
+    drawSpirit(c, S.x, S.y, col, S.st === 'rise' ? 0.4 + 0.6 * Math.min(1, S.t / SPIRIT_RISE) : 0.95); }
 }
 function riseAtAltar(q) {
   const s = altarSpot(q); q.dead = false; q.x = s.x; q.y = s.y; q.hp = q.maxHp * FALL_BACK; q.invuln = 1.5; q.slowT = 0; q.wet = 0; q.corrupt = 0;
@@ -6340,7 +6397,7 @@ function coopTick() {
   if (!G.modal) for (const q of G.players) if (q.bot && q.own.pendingLevels > 0) { const keep = G.player; useP(q); botLevels(q); useP(keep); if (G.modal) break; }
   // the bots' boards
   if (G.tick % 20 === 0) for (const q of G.players) if (q.bot && !q.dead) { const keep = G.player; useP(q); botBoard(q); useP(keep); }
-  updateNature();
+  updateNature(); updateSpirits(); if (G.tick % 15 === 0) unstickDrops();
   if (G.me.dead && G.spec && G.spec.follow >= 0 && G.players[G.spec.follow].dead) specNext(1);
 }
 // ---- the Block gear in Horde: boards. Each one fills a tile of the house's grid and has a wall's health; you and your
@@ -6404,9 +6461,11 @@ function updateOrbsCoop() {
   if (SET.noXp && G.orbs.length) G.orbs.length = 0;
   for (let i = G.orbs.length - 1; i >= 0; i--) {
     const o = G.orbs[i]; o.bob += DT * 3;
-    let best = null, bd = Infinity;
-    for (const q of G.players) { if (q.dead || (o.own && o.own !== q)) continue; const d = dist(o.x, o.y, q.x, q.y);
-      if ((o.magP === q || (o.mag && !o.magP) || d < q.st.reach + PR) && d < bd) { bd = d; best = q; } }
+    // once it's on its way to one of you (in their reach, or a Magnet's pull) it's theirs: nobody else's reach takes it
+    let best = null, bd = Infinity; const lock = o.magP && !o.magP.dead && (!o.own || o.own === o.magP) ? o.magP : null;
+    if (lock) { best = lock; bd = dist(o.x, o.y, lock.x, lock.y); }
+    else for (const q of G.players) { if (q.dead || (o.own && o.own !== q)) continue; const d = dist(o.x, o.y, q.x, q.y);
+      if ((o.mag || d < q.st.reach + PR) && d < bd) { bd = d; best = q; } }
     if (!best) continue; o.magP = best;
     o.sp = Math.min(900, (o.sp || 220) + 900 * DT); if (bd > 0) { o.x += (best.x - o.x) / bd * Math.min(bd, o.sp * DT); o.y += (best.y - o.y) / bd * Math.min(bd, o.sp * DT); }
     if (bd < PR + 5) {
@@ -6443,24 +6502,69 @@ function bossDropsCoop(x, y) {
     s = put(28, 0); G.pickups.push({ x: s.x, y: s.y, kind: 'gear', t: 0, own: q });
     if (q.weapon === 'staff') { s = put(-28, 0); G.pickups.push({ x: s.x, y: s.y, kind: 'book', t: 0, own: q }); } });
 }
-function dropSpot(x, y) {   // (not inside a wall: nudged out toward the open)
-  const o = { x: clamp(x, 30, MAP - 30), y: clamp(y, 30, MAP - 30) }; if (G.blocks.length && inBlock(o.x, o.y, 8)) pushOutBlocks(o, 12, false); return o;
+function dropSpot(x, y) { return freeDrop({ x: clamp(x, 30, MAP - 30), y: clamp(y, 30, MAP - 30) }); }
+// ---- drops never get stuck: anything dropped (XP, gifts, gears, books) inside a wall or crate, or on a tile you can't
+// walk to (shut in between walls and crates), is moved to the nearest tile you can reach. Checked as it drops and
+// every quarter second after (a board put down on it, the house put right over it). Doors and boards don't count:
+// you walk through them
+function reachMap() {   // every tile of the house's area you can walk to from the forest (walls and crates stop you)
+  const H = houseCells(); if (H.reachV === G.blkVer && H.reach) return H.reach;
+  const R = H.reach || (H.reach = new Uint8Array(REG_N)), C = H.cell, solid = k => k === 1 || k === 3, st = [];
+  R.fill(0); H.reachV = G.blkVer;
+  const seed = i => { if (!solid(C[i]) && !R[i]) { R[i] = 1; st.push(i); } };
+  for (let x = 0; x < REG_W; x++) { seed(x); seed((REG_H - 1) * REG_W + x); }
+  for (let y = 0; y < REG_H; y++) { seed(y * REG_W); seed(y * REG_W + REG_W - 1); }
+  while (st.length) { const i = st.pop(), x = i % REG_W, y = (i / REG_W) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= REG_W || ny >= REG_H) continue;
+      const j = ny * REG_W + nx; if (R[j] || solid(C[j]) || (dx && dy && (solid(C[y * REG_W + nx]) || solid(C[ny * REG_W + x])))) continue; R[j] = 1; st.push(j); } }
+  return R;
+}
+function freeDrop(o) {
+  if (!G.blocks.length) return o;
+  if (!G.coop || !G.house) { if (inBlock(o.x, o.y, 4)) pushOutBlocks(o, 12, false); return o; }
+  const i = regIdx(o.x, o.y); if (i < 0) return o;
+  const R = reachMap(); if (R[i]) return o;
+  const C = G.house.cell, x0 = i % REG_W, y0 = (i / REG_W) | 0; let best = -1, bd = Infinity;
+  for (let r = 1; r < 10 && best < 0; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const nx = x0 + dx, ny = y0 + dy; if (nx < 0 || ny < 0 || nx >= REG_W || ny >= REG_H) continue;
+    const j = ny * REG_W + nx; if (!R[j] || C[j]) continue; const d = d2(regX(j), regY(j), o.x, o.y); if (d < bd) { bd = d; best = j; } }
+  if (best >= 0) { o.x = regX(best); o.y = regY(best); o.unstuck = (o.unstuck || 0) + 1; }
+  return o;
+}
+function unstickDrops() {
+  if (!G.blocks.length) return;
+  for (const o of G.orbs) if (!o.magP) freeDrop(o);
+  for (const g of G.gifts) freeDrop(g);
+  for (const k of G.pickups) freeDrop(k);
 }
 // ---- the bots' AI: the solo AI, steering each bot (its own memory in q.aiS, its own skill: Rex Low, Nova Best), plus
-// team rules: stay with the team (near you; near the house while you're down), get back inside when Mother Nature is
+// team rules: stay with the team (near you; near the house while you're down), hunt down the round's last few enemies,
+// get back into the light when the Bush is
 // stirring for it, keep well clear of her, board up the house (Block gear), and find the way round walls
 function botThink(q) {
   const keep = AI; AI = q.aiS;
   try { aiThink(); } finally { AI = keep; }
 }
+// the round's last few enemies (HUNT_N or fewer left, none still to come, no boss fight): the bots know where every one
+// of them is and go after the nearest, wherever it's got to (stuck in the trees, wandering in the fog)
+const HUNT_N = 10;
+function huntList() {
+  if (G._huntT === G.tick) return G._hunt; G._huntT = G.tick; G._hunt = null;
+  if (G.phase === 'boss' || rosterLeft() > 0) return null;
+  const L = []; for (const e of G.enemies) { if (e.dead || e.isBoss || e.type === 'dummy' || e.type === 'phantom' || e.ghost) continue; L.push(e); if (L.length > HUNT_N) return null; }
+  return G._hunt = L.length ? L : null;
+}
+function huntTarget(p) { const L = huntList(); if (!L) return null; let best = null, bd = Infinity; for (const e of L) { const d = d2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; best = e; } } return best; }
 function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly): a waypoint round the walls toward it
   let a = null, r = 230, w = 1;
   if (!G.me.dead) a = G.me;
   if (!a) { let bd = Infinity; for (const q of G.players) if (q !== p && !q.dead) { const d = d2(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; a = q; } } }
   if (!a) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = 380; }
   if (Math.hypot(p.x - HOUSE_CX, p.y - HOUSE_CY) > CLEAR_R + 60) w = 2;   // (out in the forest: come back)
-  const N = G.nature; if ((p.outT || 0) > NATURE_WARN * 0.7 || (N && N.st !== 'sink' && N.tgt === p)) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = 160; w = 4; }   // (Mother Nature: get inside)
-  const wp = pathWaypoint(p, a.x, a.y); return { x: wp.x, y: wp.y, r: wp.far ? 0 : r, w, N: N && N.st !== 'sink' ? N : null };
+  const hunt = huntTarget(p); if (hunt) { a = hunt; r = clamp(p.st.range * 0.6, 40, 240); w = 3; }   // (the last few: go and get them)
+  const N = G.nature, chased = N && N.st !== 'sink' && N.tgt === p;
+  if (chased || (p.outT || 0) > (hunt ? BUSH_WAKE - 1.5 : BUSH_WARN * 0.6)) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = CLEAR_R - 110; w = 4; }   // (the Bush: back into the light)
+  const wp = pathWaypoint(p, a.x, a.y); return { x: wp.x, y: wp.y, r: wp.far ? 0 : r, w, wpD: wp.far ? Math.hypot(wp.x - p.x, wp.y - p.y) : 0, N: N && N.st !== 'sink' ? N : null };
 }
 // the next point on a walking path (doors and boards open for you; walls and crates don't) from p toward (gx, gy), as
 // far along as there's a clear line to. Clear line all the way, or either end outside the house's area: (gx, gy) itself
@@ -6482,93 +6586,87 @@ function pathWaypoint(p, gx, gy) {
   if (pick < 0) pick = i;
   return { x: regX(pick), y: regY(pick), far: true };
 }
-// ---- Mother Nature: not a boss, not an enemy, and nothing hurts her. Stay outside the house too long (out in the
-// forest counts double) and the forest stirs; a little longer and she rises out of the ground near whoever's been
-// out longest and hunts them, faster and faster, through the trees: a crushing touch, and roots that burst up under
-// you. She never sets foot in the house. With nobody left outside she waits at its walls a few seconds, then sinks away
-const NATURE_WARN = 10, NATURE_WAKE = 18, NATURE_R = 30, NATURE_SPD = 115, NATURE_SPD_MAX = 180, NATURE_ACC = 6, NATURE_LEAVE = 4;
-const NATURE_DMG = r => 40 + 6 * r, NATURE_ROOT_DMG = r => 26 + 4 * r, NATURE_ROOT_EVERY = 2.6, NATURE_ROOT_T = 0.85, NATURE_ROOT_R = 46;
+// ---- the Bush ("The Bushes Are Mad"): not a boss, not an enemy, and nothing hurts it. It lives in the forest and
+// never leaves it: the yard round the house, where the light falls, is safe. Spend BUSH_WAKE s in the forest (back in
+// the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there
+// longest: a round green bush with a chomping mouth. It chases at exactly that one's own speed (whatever's speeding
+// or slowing them), so heading straight for the light gets you out; after BUSH_EASY s of chasing it starts to gain,
+// up to twice your speed over the next BUSH_RAMP s. Its bite hurts. With nobody left in the forest it waits at the edge
+// of the light BUSH_LEAVE s, then shrinks back into the brush. It never touches the enemies
+const BUSH_WARN = 5, BUSH_WAKE = 9, BUSH_R = 26, BUSH_EASY = 10, BUSH_RAMP = 10, BUSH_LEAVE = 3, BUSH_RISE = 0.8, BUSH_SINK = 0.8;
+const BUSH_DMG = r => 40 + 6 * r, BUSH_BITE_CD = 0.8, BUSH_EDGE = CLEAR_R + BUSH_R * 0.6;   // (its middle never comes closer to the house than this)
+const inForest = (x, y) => Math.hypot(x - HOUSE_CX, y - HOUSE_CY) > CLEAR_R;
+function bushClamp(x, y) {   // (back out into the forest, and on the map)
+  const dx = x - HOUSE_CX, dy = y - HOUSE_CY, d = Math.hypot(dx, dy) || 1;
+  if (d < BUSH_EDGE) { x = HOUSE_CX + dx / d * BUSH_EDGE; y = HOUSE_CY + dy / d * BUSH_EDGE; }
+  return { x: clamp(x, 40, MAP - 40), y: clamp(y, 40, MAP - 40) };
+}
+const bushSpeedK = N => 1 + clamp((N.chase - BUSH_EASY) / BUSH_RAMP, 0, 1);   // (×1 for its first BUSH_EASY s of chasing, then up to ×2)
 function updateNature() {
-  // how long each of you has been outside
+  // how long each of you has been out in the forest
   for (const q of G.players) {
-    if (q.dead) { q.outT = 0; continue; }
-    if (inHouse(q.x, q.y)) { q.outT = Math.max(0, (q.outT || 0) - DT * 3); q.warned = false; continue; }
-    q.outT = (q.outT || 0) + DT * (Math.hypot(q.x - HOUSE_CX, q.y - HOUSE_CY) > CLEAR_R ? 2 : 1);
-    if (q.outT > NATURE_WARN && !q.warned && !G.nature) { q.warned = true; if (q === G.view) { banner('The forest stirs…', 'Get back in the house', 1.8); sfx('crackle', 0.5); } }
+    if (q.dead) { q.outT = 0; q.warned = false; continue; }
+    if (!inForest(q.x, q.y)) { q.outT = Math.max(0, (q.outT || 0) - DT * 3); if (q.outT < BUSH_WARN * 0.5) q.warned = false; continue; }
+    q.outT = (q.outT || 0) + DT;
+    if (q.outT > BUSH_WARN && !q.warned && !G.nature) { q.warned = true; if (q === G.view) { banner('The bushes rustle…', 'Get back into the light', 1.8); sfx('crackle', 0.5); } }
   }
   let N = G.nature;
   if (!N) {
-    let who = null; for (const q of G.players) if (!q.dead && !inHouse(q.x, q.y) && q.outT > NATURE_WAKE && (!who || q.outT > who.outT)) who = q;
+    let who = null; for (const q of G.players) if (!q.dead && inForest(q.x, q.y) && q.outT > BUSH_WAKE && (!who || q.outT > who.outT)) who = q;
     if (!who) return;
-    const a = Math.atan2(who.y - HOUSE_CY, who.x - HOUSE_CX) + rand(-0.6, 0.6), d = 220;   // (behind them, from the forest side)
-    const x = clamp(who.x + Math.cos(a) * d, 60, MAP - 60), y = clamp(who.y + Math.sin(a) * d, 60, MAP - 60);
-    N = G.nature = { x, y, st: 'rise', t: 1.3, tgt: who, spd: NATURE_SPD, atkCd: 1, rootT: 1.5, roots: [], face: Math.atan2(who.y - y, who.x - x), waitT: 0, phase: rand(0, TAU), trail: 0 };
-    G.natureWakes = (G.natureWakes || 0) + 1; banner('Mother Nature wakes!', null, 2); sfx('roar', 0.9); G.shake = Math.max(G.shake, 0.3);
-    for (let i = 0; i < 20; i++) G.parts.push({ x: x + rand(-30, 30), y: y + rand(-20, 20), vx: rand(-60, 60), vy: rand(-90, -20), life: 0.9, max: 0.9, r: rand(2, 4), c: pick(['#4e342e', '#33691e', '#795548']) });
+    const a = Math.atan2(who.y - HOUSE_CY, who.x - HOUSE_CX) + rand(-0.5, 0.5), s0 = bushClamp(who.x + Math.cos(a) * 190, who.y + Math.sin(a) * 190);   // (behind them, deeper in)
+    N = G.nature = { x: s0.x, y: s0.y, st: 'rise', t: BUSH_RISE, tgt: who, chase: 0, face: Math.atan2(who.y - s0.y, who.x - s0.x), waitT: 0, phase: 0, chomp: 0, bite: 0, atkCd: 0.5, trail: 0, spd: 0 };
+    G.natureWakes = (G.natureWakes || 0) + 1; banner('The Bushes Are Mad', null, 2); sfx('roar', 0.9); G.shake = Math.max(G.shake, 0.3);
+    for (let i = 0; i < 22; i++) G.parts.push({ x: N.x + rand(-26, 26), y: N.y + rand(-20, 20), vx: rand(-90, 90), vy: rand(-110, -20), life: 0.9, max: 0.9, r: rand(2, 4), c: pick(['#2e7d32', '#43a047', '#66bb6a', '#5d4037']) });
   }
-  N.phase += DT;
-  // roots: they burst up where they were marked (not through the house's floor)
-  for (let i = N.roots.length - 1; i >= 0; i--) { const r = N.roots[i]; r.t -= DT; if (r.t > 0) continue; N.roots.splice(i, 1);
-    if (inHouse(r.x, r.y)) { addFx({ kind: 'puff', x: r.x, y: r.y, dur: 0.3 }); continue; }
-    addFx({ kind: 'ring', x: r.x, y: r.y, r: NATURE_ROOT_R, color: '#8bc34a', dur: 0.35 }); burst(r.x, r.y, 12, '#5d4037', 150, 0.45, 3); sfx('thud', 0.5);
-    G.natureSpikes = G.natureSpikes || []; G.natureSpikes.push({ x: r.x, y: r.y, t: 0.6, seed: Math.random() * 10 });
-    for (const q of G.players) if (!q.dead && dist(q.x, q.y, r.x, r.y) < NATURE_ROOT_R + PR) { const keep = G.player; useP(q); if (hurtPlayer(NATURE_ROOT_DMG(G.round), { kind: 'nature' })) { q.stunT = Math.max(q.stunT || 0, 0.5); addText(q.x, q.y - 30, 'ROOTED', '#c5e1a5', 11, 0.9); } useP(keep); } }
-  if (G.natureSpikes) for (let i = G.natureSpikes.length - 1; i >= 0; i--) { G.natureSpikes[i].t -= DT; if (G.natureSpikes[i].t <= 0) G.natureSpikes.splice(i, 1); }
+  N.phase += DT; if (N.bite > 0) N.bite -= DT;
   if (N.st === 'rise') { N.t -= DT; if (N.t <= 0) N.st = 'hunt'; return; }
-  if (N.st === 'sink') { N.t -= DT; if (N.t <= 0) { G.nature = null; for (const q of G.players) q.outT = Math.min(q.outT || 0, NATURE_WARN * 0.5); } return; }
-  // whom: whoever outside has been out longest
-  let tgt = N.tgt && !N.tgt.dead && !inHouse(N.tgt.x, N.tgt.y) ? N.tgt : null;
-  for (const q of G.players) if (!q.dead && !inHouse(q.x, q.y) && (!tgt || (q.outT || 0) > (tgt.outT || 0) + 4)) tgt = q;
+  if (N.st === 'sink') { N.t -= DT; if (N.t <= 0) { G.nature = null; for (const q of G.players) q.outT = Math.min(q.outT || 0, BUSH_WARN * 0.5); } return; }
+  // whom: whoever in the forest has been out longest (it keeps its one unless another's been out a lot longer)
+  let tgt = N.tgt && !N.tgt.dead && inForest(N.tgt.x, N.tgt.y) ? N.tgt : null;
+  for (const q of G.players) if (!q.dead && inForest(q.x, q.y) && (!tgt || (q.outT || 0) > (tgt.outT || 0) + 4)) tgt = q;
+  if (tgt && tgt !== N.tgt) N.chase = 0;   // (a new one to chase: it starts at their speed again)
   N.tgt = tgt;
-  if (!tgt) { N.st = 'wait'; N.waitT += DT; N.spd = Math.max(NATURE_SPD, N.spd - 30 * DT); if (N.waitT > NATURE_LEAVE) { N.st = 'sink'; N.t = 1.2; sfx('crackle', 0.4); } return; }
-  N.st = 'hunt'; N.waitT = 0; N.spd = Math.min(NATURE_SPD_MAX, N.spd + NATURE_ACC * DT);
-  const dx = tgt.x - N.x, dy = tgt.y - N.y, d = Math.hypot(dx, dy) || 1; N.face = Math.atan2(dy, dx);
-  let nx = N.x + dx / d * Math.min(d, N.spd * DT), ny = N.y + dy / d * Math.min(d, N.spd * DT);
-  // never into the house: held at its walls
-  const m = NATURE_R + 4, x0 = HOUSE_X0 - m, x1 = HOUSE_X0 + HOUSE_COLS * TILE + m, y0 = HOUSE_Y0 - m, y1 = HOUSE_Y0 + HOUSE_ROWS * TILE + m;
-  if (nx > x0 && nx < x1 && ny > y0 && ny < y1) { const l = nx - x0, r = x1 - nx, t = ny - y0, b = y1 - ny, k = Math.min(l, r, t, b); if (k === l) nx = x0; else if (k === r) nx = x1; else if (k === t) ny = y0; else ny = y1; }
-  N.x = clamp(nx, 40, MAP - 40); N.y = clamp(ny, 40, MAP - 40);
-  if ((N.trail += DT) > 0.12) { N.trail = 0; G.parts.push({ x: N.x + rand(-16, 16), y: N.y + rand(4, 16), vx: rand(-10, 10), vy: rand(-8, 4), life: 1.4, max: 1.4, r: rand(1.5, 3), c: pick(['#8bc34a', '#c5e1a5', '#f48fb1', '#fff59d']) }); }
-  // her touch
+  if (!tgt) { N.st = 'wait'; N.waitT += DT; N.spd = 0; if (N.waitT > BUSH_LEAVE) { N.st = 'sink'; N.t = BUSH_SINK; sfx('crackle', 0.4); } return; }
+  N.st = 'hunt'; N.waitT = 0; N.chase += DT;
+  N.spd = tgt.st.moveSpeed * playerSpeedK(tgt) * bushSpeedK(N);   // (exactly theirs, then gaining)
+  const dx = tgt.x - N.x, dy = tgt.y - N.y, d = Math.hypot(dx, dy) || 1; N.face = turnTo(N.face, Math.atan2(dy, dx), 8 * DT);
+  const s1 = bushClamp(N.x + dx / d * Math.min(d, N.spd * DT), N.y + dy / d * Math.min(d, N.spd * DT)); N.x = s1.x; N.y = s1.y;   // (never out of the forest)
+  if ((N.trail += DT) > 0.1) { N.trail = 0; G.parts.push({ x: N.x + rand(-14, 14), y: N.y + rand(6, 18), vx: rand(-14, 14), vy: rand(-10, 4), life: 1.1, max: 1.1, r: rand(1.5, 3), c: pick(['#2e7d32', '#43a047', '#81c784', '#6d4c41']) }); }
+  // its bite: whoever's in reach of its mouth (not just the one it's after)
   N.atkCd -= DT;
-  if (N.atkCd <= 0) for (const q of G.players) { if (q.dead || dist(q.x, q.y, N.x, N.y) > NATURE_R + PR) continue;
-    const keep = G.player; useP(q); if (hurtPlayer(NATURE_DMG(G.round), { kind: 'nature' })) { const a = Math.atan2(q.y - N.y, q.x - N.x); q.x += Math.cos(a) * 40; q.y += Math.sin(a) * 40; G.shake = Math.max(G.shake, 0.3); sfx('thud', 0.8); } useP(keep); N.atkCd = 1; }
-  // her roots, under the one she's after (where they're heading)
-  N.rootT -= DT;
-  if (N.rootT <= 0) { N.rootT = NATURE_ROOT_EVERY; const rx = tgt.x + (tgt.vx || 0) * 0.5, ry = tgt.y + (tgt.vy || 0) * 0.5; if (!inHouse(rx, ry)) N.roots.push({ x: rx, y: ry, t: NATURE_ROOT_T, max: NATURE_ROOT_T }); }
+  if (N.atkCd <= 0) for (const q of G.players) { if (q.dead || dist(q.x, q.y, N.x, N.y) > BUSH_R + PR) continue;
+    const keep = G.player; useP(q); if (hurtPlayer(BUSH_DMG(G.round), { kind: 'nature' })) { const a = Math.atan2(q.y - N.y, q.x - N.x); q.x += Math.cos(a) * 26; q.y += Math.sin(a) * 26; G.shake = Math.max(G.shake, 0.3); sfx('thud', 0.8); N.bite = 0.25; } useP(keep); N.atkCd = BUSH_BITE_CD; }
 }
 function drawNature(c) {
-  const N = G.nature;
-  for (const r of N ? N.roots : []) { const k = 1 - r.t / r.max; c.strokeStyle = `rgba(139,195,74,${0.35 + 0.4 * k})`; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(r.x, r.y, NATURE_ROOT_R, 0, TAU); c.stroke(); c.setLineDash([]);
-    c.fillStyle = `rgba(85,139,47,${0.12 + 0.2 * k})`; c.beginPath(); c.arc(r.x, r.y, NATURE_ROOT_R * k, 0, TAU); c.fill(); }
-  for (const s of G.natureSpikes || []) { const k = s.t / 0.6; c.strokeStyle = `rgba(93,64,55,${k})`; c.lineWidth = 3; c.lineCap = 'round';
-    for (let i = 0; i < 7; i++) { const a = s.seed + i * TAU / 7, r0 = 6, r1 = 18 + (i % 3) * 8; c.beginPath(); c.moveTo(s.x + Math.cos(a) * r0, s.y + Math.sin(a) * r0); c.lineTo(s.x + Math.cos(a) * r1, s.y + Math.sin(a) * r1 - 10 * k); c.stroke(); } }
-  if (!N || !inView(N.x, N.y, 90)) return;
-  const t = N.phase, rise = N.st === 'rise' ? 1 - N.t / 1.3 : N.st === 'sink' ? N.t / 1.2 : 1, x = N.x, y = N.y, R = NATURE_R;
-  c.save(); c.globalAlpha = clamp(rise * 1.3, 0, 1);
-  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x, y + R * 0.6, R * 1.25, R * 0.45, 0, 0, TAU); c.fill();
-  // roots trailing under her
-  c.strokeStyle = '#3e2723'; c.lineCap = 'round';
-  for (let i = 0; i < 7; i++) { const a = N.face + Math.PI + (i - 3) * 0.32, w = Math.sin(t * 3 + i) * 6, l = R * (1.1 + 0.25 * Math.sin(t * 2 + i * 1.7));
-    c.lineWidth = 4 - i % 3; c.beginPath(); c.moveTo(x, y + 6); c.quadraticCurveTo(x + Math.cos(a) * l * 0.6 + w, y + 6 + Math.sin(a) * l * 0.6, x + Math.cos(a) * l, y + 8 + Math.sin(a) * l); c.stroke(); }
-  c.translate(x, y + (1 - rise) * 28); c.scale(1, rise);
-  // her cloak of bark and moss
-  c.fillStyle = '#2e2419'; c.beginPath(); c.moveTo(0, -R * 1.25); c.bezierCurveTo(R * 1.1, -R * 0.9, R * 1.2, R * 0.5, R * 0.9, R * 0.95); c.lineTo(-R * 0.9, R * 0.95); c.bezierCurveTo(-R * 1.2, R * 0.5, -R * 1.1, -R * 0.9, 0, -R * 1.25); c.fill();
-  c.strokeStyle = 'rgba(78,52,46,0.9)'; c.lineWidth = 1.6; for (const k of [-0.55, -0.15, 0.25, 0.6]) { c.beginPath(); c.moveTo(k * R * 0.6, -R * 0.7); c.quadraticCurveTo(k * R * 1.1, 0, k * R * 0.9, R * 0.9); c.stroke(); }
-  for (const [mx, my, mr] of [[-0.55, 0.35, 0.32], [0.5, 0.15, 0.28], [0.05, 0.7, 0.3], [-0.2, -0.35, 0.2]]) circle(c, mx * R, my * R, mr * R, 'rgba(85,139,47,0.85)');
-  for (const [fx, fy, fc] of [[-0.6, 0.25, '#f48fb1'], [0.55, 0.05, '#fff59d'], [0.1, 0.62, '#ce93d8']]) circle(c, fx * R, fy * R, 2.4, fc);
-  // antlers of branch
-  c.strokeStyle = '#5d4037'; c.lineWidth = 3; c.lineCap = 'round';
-  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * R * 0.25, -R * 1.05); c.lineTo(s * R * 0.75, -R * 1.75); c.lineTo(s * R * 1.15, -R * 2.05); c.moveTo(s * R * 0.55, -R * 1.45); c.lineTo(s * R * 0.25, -R * 1.95); c.moveTo(s * R * 0.75, -R * 1.75); c.lineTo(s * R * 0.95, -R * 2.3); c.stroke();
-    circle(c, s * R * 1.15, -R * 2.05, 3, '#7cb342'); circle(c, s * R * 0.25, -R * 1.95, 2.5, '#9ccc65'); }
-  // her face: a pale wooden mask, two green lights for eyes
-  c.fillStyle = '#e8dcc0'; c.beginPath(); c.ellipse(0, -R * 0.78, R * 0.42, R * 0.52, 0, 0, TAU); c.fill();
-  c.strokeStyle = 'rgba(121,85,72,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -R * 1.25); c.lineTo(0, -R * 1.05); c.moveTo(-R * 0.3, -R * 0.55); c.quadraticCurveTo(0, -R * 0.45, R * 0.3, -R * 0.55); c.stroke();
-  const glow = 0.6 + 0.4 * Math.sin(t * 5);
-  for (const s of [-1, 1]) { circle(c, s * R * 0.17, -R * 0.85, 5.5, `rgba(118,255,3,${0.25 * glow})`); circle(c, s * R * 0.17, -R * 0.85, 3, '#1b1b1b'); circle(c, s * R * 0.17, -R * 0.85, 1.8, `rgba(178,255,89,${0.6 + 0.4 * glow})`); }
-  c.fillStyle = '#3e2723'; c.beginPath(); c.ellipse(0, -R * 0.52, R * 0.12, R * 0.06, 0, 0, TAU); c.fill();
+  const N = G.nature; if (!N || !inView(N.x, N.y, 70)) return;
+  const R = BUSH_R, t = N.phase, grow = N.st === 'rise' ? 1 - N.t / BUSH_RISE : N.st === 'sink' ? N.t / BUSH_SINK : 1, k = grow < 1 ? 1 - (1 - grow) * (1 - grow) : 1;
+  const x = N.x, y = N.y;
+  c.save(); c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x, y + R * 0.75, R * 1.05 * k, R * 0.38 * k, 0, 0, TAU); c.fill();
+  c.translate(x, y); c.scale(k, k); c.rotate(N.face); if (Math.cos(N.face) < 0) c.scale(1, -1);   // (facing left: flipped, so its eye stays on top)
+  // the mouth: opening and shutting as it chases (faster as it gains), wide open as it bites; slowly while it waits
+  const rate = N.st === 'hunt' ? 9 * bushSpeedK(N) : 3, open = N.bite > 0 ? 0.85 : 0.1 + 0.6 * (0.5 + 0.5 * Math.sin(t * rate));
+  N.chomp = open; const m = 0.12 + open * 0.75;   // (half the mouth's angle)
+  const edge = a => R * (1 + 0.075 * Math.sin(a * 9 + t * 2) + 0.04 * Math.sin(a * 4 - t * 1.3));   // (a leafy, lumpy outline)
+  const body = () => { c.beginPath(); c.moveTo(-R * 0.12, 0); for (let i = 0; i <= 40; i++) { const a = m + (TAU - 2 * m) * i / 40, rr = edge(a); c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); };
+  c.fillStyle = '#0d1f0a'; c.beginPath(); c.moveTo(-R * 0.12, 0); c.arc(0, 0, R * 0.92, -m, m); c.closePath(); c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1;   // (the dark of its mouth)
+  body(); c.fillStyle = '#2e7d32'; c.fill(); c.strokeStyle = '#1b5e20'; c.lineWidth = 2; c.stroke();
+  c.save(); body(); c.clip();   // leaves: lighter clumps inside its outline
+  for (const [lx, ly, lr, lc] of [[-0.45, -0.5, 0.42, '#388e3c'], [-0.55, 0.35, 0.38, '#388e3c'], [0.05, -0.75, 0.32, '#43a047'], [-0.1, 0.7, 0.32, '#43a047'], [-0.8, -0.05, 0.28, '#4caf50'], [0.35, -0.55, 0.22, '#66bb6a'], [0.25, 0.6, 0.22, '#66bb6a']])
+    circle(c, lx * R, ly * R, lr * R, lc);
+  for (const [lx, ly] of [[-0.6, -0.25], [-0.3, 0.15], [-0.15, -0.4], [-0.5, 0.6], [0.1, 0.45]]) { c.save(); c.translate(lx * R, ly * R); c.rotate(lx * 3 + ly); c.fillStyle = 'rgba(165,214,167,0.55)'; c.beginPath(); c.ellipse(0, 0, 3.2, 1.4, 0, 0, TAU); c.fill(); c.restore(); }
   c.restore();
-  if (N.st !== 'rise') textOut(c, 'Mother Nature', x, y - R * 2.5, 7, '#c5e1a5', 'center', '900');
+  // twig teeth along its lips
+  c.fillStyle = '#d7ccc8';
+  for (const sg of [-1, 1]) for (const f of [0.35, 0.6, 0.85]) { const a = sg * m, px = Math.cos(a) * R * f, py = Math.sin(a) * R * f, nx = -Math.sin(a) * sg, ny = Math.cos(a) * sg;
+    c.beginPath(); c.moveTo(px - Math.cos(a) * 2.2, py - Math.sin(a) * 2.2); c.lineTo(px + Math.cos(a) * 2.2, py + Math.sin(a) * 2.2); c.lineTo(px - nx * 4, py - ny * 4); c.closePath(); c.fill(); }
+  // one angry eye, with a heavy brow
+  const ex = R * 0.12, ey = -R * 0.5;
+  c.fillStyle = '#f1f8e9'; c.beginPath(); c.ellipse(ex, ey, 5.2, 4.4, 0, 0, TAU); c.fill();
+  circle(c, ex + 1.6, ey + 0.6, 2.4, '#1b1b1b'); circle(c, ex + 2.3, ey - 0.2, 0.8, '#ffffff');
+  c.strokeStyle = '#1b3a14'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex - 6, ey - 7.5); c.lineTo(ex + 6, ey - 3.8); c.stroke();
+  c.restore();
+  if (N.st !== 'rise' && N.st !== 'sink') textOut(c, 'Bush', x, y - R - 12, 7, '#a5d6a7', 'center', '900');
 }
 // ---- spectating: while you're down, follow a bot (prev, next) or roam free (drag the joystick), and zoom
 let specBar = null;
@@ -6619,7 +6717,7 @@ function drawAltar(c) {
   for (let i = 0; i < 8; i++) { const a = t * 0.2 + i * TAU / 8, rx = x + Math.cos(a) * (r - 3.5), ry = y + Math.sin(a) * (r - 3.5); circle(c, rx, ry, 2.2, `rgba(209,196,233,${0.4 + 0.5 * glow})`); }
   c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillStyle = `rgba(179,136,255,${0.35 + 0.35 * glow})`; c.fillRect(-7, -7, 14, 14); c.restore();
   // the fallen, kneeling at it till the round's end
-  for (const q of G.players || []) { if (!q.dead) continue; const s = altarSpot(q);
+  for (const q of G.players || []) { if (!q.dead || spiritOf(q)) continue; const s = altarSpot(q);   // (not till its spirit gets there)
     c.save(); c.globalAlpha = 0.55 + 0.2 * Math.sin(t * 3 + q.idx); circle(c, s.x, s.y, PR * 0.85, q.body || '#d6ecff'); ring(c, s.x, s.y - PR * 0.95, 5, '#fff59d', 1.5); c.restore();
     textOut(c, q === G.me ? 'You' : q.name, s.x, s.y + PR + 6, 6, '#d1c4e9', 'center', '800'); }
 }
@@ -6635,9 +6733,13 @@ function drawCanopies(c) {   // the leaves, over everything: see-through over an
     c.globalAlpha = t.fade; circle(c, t.x, t.y, t.r, t.dark ? '#1b3a26' : '#21452c'); circle(c, t.x - t.r * 0.3, t.y - t.r * 0.25, t.r * 0.62, t.dark ? '#24502f' : '#2b5a36'); circle(c, t.x - t.r * 0.42, t.y - t.r * 0.38, t.r * 0.28, 'rgba(129,199,132,0.22)'); }
   c.globalAlpha = 1;
 }
+// whether you're looking from outside the house (whoever you're watching, or the free camera)
+const roofOutside = () => { const v = G.spec && G.spec.free ? { x: CAM.x, y: CAM.y } : G.view; return !inHouse(v.x, v.y); };
+// a leaping Titan or a thrown enemy over a whole stretch of roof: above it (drawn over the roof from outside; unseen from inside)
+const roofHid = e => !!(G.coop && G.house && (leapingTitan(e) || e.thrown) && roofCovers(e.x, e.y));
 function drawRoof(c) {   // from outside (whoever you're watching), the roof hides the house; from inside it isn't drawn
-  const H = G.house; if (!H) return; const v = G.spec && G.spec.free ? { x: CAM.x, y: CAM.y } : G.view;
-  if (inHouse(v.x, v.y)) return;
+  const H = G.house; if (!H) return;
+  if (!roofOutside()) return;
   for (let ty = 0; ty < HOUSE_ROWS; ty++) {
     const y = HOUSE_Y0 + ty * TILE; if (y > VIEW.y1 || y + TILE < VIEW.y0) continue;
     let x0 = -1;
@@ -6679,8 +6781,8 @@ function drawFog(c) {
   for (const q of G.players) if (!q.dead) hole(q.x, q.y, SIGHT_R, 0.5);
   if (G.spec && G.spec.free) hole(CAM.x, CAM.y, 160, 0.6);
   c.save(); c.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(fogC, 0, 0, VW, VH);
-  // the forest stirring for whoever you're watching: green at the edges
-  const v = G.view, o = v && !v.dead ? clamp(((v.outT || 0) - NATURE_WARN) / (NATURE_WAKE - NATURE_WARN), 0, 1) : 0;
+  // the bushes rustling for whoever you're watching: green at the edges
+  const v = G.view, o = v && !v.dead ? clamp(((v.outT || 0) - BUSH_WARN) / (BUSH_WAKE - BUSH_WARN), 0, 1) : 0;
   if (o > 0 && !G.nature) { const g = c.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.max(VW, VH) * 0.7); g.addColorStop(0, 'rgba(51,105,30,0)'); g.addColorStop(1, `rgba(51,105,30,${0.45 * o})`); c.fillStyle = g; c.fillRect(0, 0, VW, VH); }
   c.restore();
 }
@@ -6700,7 +6802,7 @@ function drawCoopPlayers(c) {
 function newCoopRun(weapon, botWeapons, hard) {
   newRun(weapon, false, undefined, false, hard);
   const me = G.player; me.name = 'You'; me.tag = '#90caf9'; me.idx = 0; me.own = {};
-  G.coop = true; COOP_RUN = true; G.me = me; G.view = me; G.players = [me]; G.spec = null; G.nature = null; G.natureSpikes = [];
+  G.coop = true; COOP_RUN = true; G.me = me; G.view = me; G.players = [me]; G.spec = null; G.nature = null; G.natureSpikes = []; G.spirits = []; G.natureWakes = 0;
   G.target = scoreTarget(1); setRoster(buildRoster(1));   // (sized for three: the solo run's was built before it knew)
   buildHouse();
   me.x = HOUSE_CX; me.y = HOUSE_CY + 70;
@@ -6898,7 +7000,7 @@ function showTitle() {
 function showHouseSetup() {
   const s = el('div', 'screen solid hsetup');
   s.appendChild(el('div', 'h2', 'Horde'));
-  s.appendChild(el('div', 'sub', 'You and two AI bots hold a house against hordes from the foggy forest. Enemies break through doors, crates and even walls. Fall and you\'re out till the round ends, then back at the altar. Stay outside too long and Mother Nature comes for you. The run ends when all three of you fall.'));
+  s.appendChild(el('div', 'sub', 'You and two AI bots hold a house against hordes from the foggy forest. Enemies break through doors, crates and even walls. Fall and you\'re out till the round ends, then back at the altar. Linger in the forest and the Bush comes for you. The run ends when all three of you fall.'));
   const best = el('div', 'best'), showBest = () => { const b = SAVE.rec[SAVE.hard ? 'houseHard' : 'houseNormal']; best.innerHTML = `${svgI('trophy', 'gold')} Best on ${SAVE.hard ? 'Hard' : 'Normal'} · round <b>${b.round || 0}</b> · score <b>${b.score || 0}</b>`; };
   s.appendChild(best); showBest();
   const row = (label, color, get, set, fav) => {
@@ -7460,7 +7562,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop } };
 }
 boot();
 
@@ -7812,13 +7914,14 @@ function wikiShotIcon(name, size = 40) {
 const WIKI_RULES = () => [
   ['Horde (co-op)', [`The <b>HORDE</b> button under PLAY: you and two AI bots hold a house in a forest clearing against the usual rounds and bosses. <b>Rex</b> thinks like the Low AI and loves the Sword; <b>Nova</b> thinks like the Best AI and loves the Railgun (favourites are only for show: you pick every weapon). The enemies come out of the forest all round, hidden in fog: you each see ${SIGHT_R} around you, and the whole yard. Everything that comes from afar starts out there (the Storm's spikes come in from the trees all round the yard).`,
     `The house: <b>walls</b> (${WALL_HP(WK.round)} health a tile this round), <b>crates</b> (${CRATE_HP(WK.round)}) and <b>doors</b> (each doorway is one door, ${DOOR_HP(WK.round)} for all its tiles) stop enemies, and enemies break them all; bosses hit them 6× as hard. Walls and crates stop you and every shot; <b>doors let the three of you and your shots through</b> (shoot out at whoever's bashing them). Only the <b>altar</b> in the middle of the hall can't be broken.`,
-    'The <b>roof</b>: from outside you can\'t see in where it\'s whole; inside, you see the house. Only the Titan landing a leap on it, and the Storm\'s thunder, break it, and light falls through the holes. Under a whole roof the Storm\'s rain doesn\'t reach you and its thunder breaks the roof instead of hitting you; where it\'s open they come in.',
+    'The <b>roof</b>: from outside you can\'t see in where it\'s whole; inside, you see the house. Only the Titan and the Storm break it, and light falls through the holes. The Titan\'s leap goes up through it where it jumps and comes down through it where it lands, and so does every enemy it throws; while they\'re in the air over a whole roof they\'re above it (seen over the roof from outside, unseen from inside). Under a whole roof the Storm\'s rain doesn\'t reach you and its thunder breaks the roof instead of hitting you; where it\'s open they come in.',
+    `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way (6× as hard as other enemies). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You (your shadow) walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
     'At the <b>end of every round</b> (a boss fight won) it\'s all put right: walls, doors, crates and roof back at full strength (stronger each round), every board from the Block gear repaired and every broken one back in its owner\'s hand.',
     'The <b>forest</b>: real trees. Their trunks stop you and the enemies (bosses are too big: they crash through; shots fly past them); their leaves hide what\'s under them, until one of you steps under a tree and it turns see-through. Your auto-aim works as always.',
-    `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. Each enemy goes for the nearest of you.`,
-    `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you're out of the fight, kneeling at the altar, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out, and you make the bots' level-up, gear and spell choices. All three fallen: the run's over.`,
-    `<b>Mother Nature</b>: not a boss and not an enemy, and nothing hurts her. Stay out of the house for ${NATURE_WAKE}s (out in the forest it counts double; going back in winds it back three times as fast) and she rises out of the ground behind whoever's been out longest: a hunched mass of bark and moss under a pale wooden mask with two green lights for eyes, antlers of branch, roots dragging behind her and flowers springing up where she's walked. The forest warns you first (${NATURE_WARN}s out: a green tint at the screen's edges). She hunts you down, faster and faster (${NATURE_SPD} up to ${NATURE_SPD_MAX}), straight through the trees: her touch deals ${NATURE_DMG(WK.round)} and throws you back, and every ${NATURE_ROOT_EVERY}s roots burst up under where you're heading (${NATURE_ROOT_DMG(WK.round)}, rooted 0.5s; the house's floor stops them). She never sets foot in the house: with nobody left outside she waits at its walls ${NATURE_LEAVE}s, then sinks back into the ground.`,
-    `<b>XP</b>: each orb remembers who killed its enemy. Whoever picks it up, the killer gets all of its XP and each of the others still standing half. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop a set for each of you, locked to you: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left). Nobody else can pick yours up.`,
+    `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. Each enemy goes for the nearest of you, and only changes its mind for one of you a good deal nearer.`,
+    `<b>Falling</b>: at 0 health (Back From The Dead still comes first) your ghost rises out of you and streaks to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out, and you make the bots' level-up, gear and spell choices. All three fallen: the run's over.`,
+    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe. Spend ${BUSH_WAKE}s in the forest (back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a round, leafy green bush, one angry eye, twigs for teeth, its mouth chomping open and shut as it comes. The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
+    `<b>XP</b>: each orb remembers who killed its enemy. Whoever picks it up, the killer gets all of its XP and each of the others still standing half. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop a set for each of you, locked to you: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left). Nobody else can pick yours up.`,
     `For three: score targets ×${COOP_TARGET}, ${COOP_ALIVE}× as many enemies out at once, bosses ×${COOP_BOSS_HP} health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen; only You\'s shots stop at the end of their range, in a puff of shadow.',

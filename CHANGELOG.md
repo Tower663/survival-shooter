@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.6.0
+
+### Horde
+- **The Bush ("The Bushes Are Mad")** replaces Mother Nature.
+  - It's a round green bush with one angry eye and a chomping mouth. It can't be killed.
+  - It wakes after 9 seconds in the forest. The yard around the house, where the light falls, is safe.
+  - It chases at exactly your speed. After 10 seconds of chasing it gains, reaching twice your speed 10 seconds later.
+  - It never leaves the forest and ignores the enemies. Once nobody is in the forest, it waits at the edge for 3 seconds, then leaves.
+- **Falling:** a ghost rises from where you fell and streaks to the altar at the Staff's Teleport speed.
+- **Bots hunt the last enemies:** with 10 or fewer of a round's enemies left and none still to come, Rex and Nova go after the nearest one wherever it is. They also find their way around walls better.
+- **Drops never get stuck.** Anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach.
+- **Magnet fix:** orbs pulled by your Magnet, or already flying to you, can't be taken by a bot on the way. Gifts work for whoever picks them up.
+- **No more moonwalking:** an enemy or boss finding its way around the walls now faces the way it's walking. Enemies also switch targets less often.
+- **Titan:**
+  - Its leap breaks the roof where it takes off as well as where it lands.
+  - While it's in the air over the roof, it's drawn above the roof from outside and hidden from inside.
+  - Enemies it throws do the same.
+  - Its trample runs smash walls, crates, doors and boards.
+- **Robot:** its lasers, its drones' bolts and its beam all damage blocks.
+- **You (your shadow):** finds its way around the house like the other bosses, and its shots damage blocks.
+
+### Everywhere
+- The Shooter's gun has a pale outline so it shows on dark ground. The Railgun, Flamethrower and Staff you hold get a faint one too.
+
 ## 1.5.0
 
 ### Horde (replaces House Survival)
