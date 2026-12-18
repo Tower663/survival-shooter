@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.3 (Horde)
+- **Favourite traits:** Rex's favourite trait is Huntsman and Nova's is Carpenter. Each is starred on the Horde screen, next to their favourite weapon.
+- **Carpenter rebuilds doors:**
+  - A broken door leaves its wood on the tile.
+  - A Carpenter standing by the wood rebuilds the whole door from nothing to full health in 5 seconds, with a progress bar. It waits if an enemy is standing in the doorway.
+  - Damaged doors also mend at the same rate, 20% of their health per second.
+  - Doors are the only blocks that can be rebuilt.
+  - Carpenter bots go and rebuild broken doors too.
+- **Shared boss drops:**
+  - A boss fight drops one set by the altar: a level-up orb, a gear, and a spell book if anyone has the Staff.
+  - Whoever picks a drop up, everyone gets it, including fallen players. The orb levels everyone up, the gear gives each player a gear pull, and the book gives each Staff player a spell book.
+  - The bots pick theirs straight away without pausing the game.
+
 ## 1.8.2 (Horde)
 - **New trait: Destroyer.** It deals 30% more damage to bosses, including the Ghost's clones, and 30% less to every other enemy. It costs no stats. A Destroyer bot goes for the boss first in a boss fight.
 - **The trait picker** on the Horde screen now fits on one line for each player.
