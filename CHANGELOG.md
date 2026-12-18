@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.6.6
+- **Ghost:** in Horde, a dash by the Ghost or any of its clones that passes through the altar damages it, once per dash.
+- **You:** in Horde, it copies one player picked at random, taking their weapon, stats and spells, and rises out of that player's shadow as in Play. Like the other bosses, it goes for the altar when it can't find anyone.
+- **A broken altar:** with the light out, the Bush follows you into the house. It goes around walls where it can and bites straight through walls, crates, doors and boards where it can't. It wakes outside the house's walls.
+
+## 1.6.5
+- **The altar has health all round long**, and is only mended when a new round starts.
+  - Any enemy, not just a boss, that can't find you heads for the altar, smashing through walls if needed, and hits it once a second.
+  - The Ghost and the Storm always know where you are, so they ignore the altar.
+  - The Storm's thunder and spikes still hurt the altar if they hit it.
+  - Enemies that can't find you are no longer teleported closer to you.
+- **The Storm in Horde:**
+  - New **Sky Spike**: a big spike falls from the clouds, its shadow growing first, onto a player in the open or through a hole in the roof onto a player inside. It then bursts into two rings of spikes.
+  - Its regular spikes always start in the forest and off your screen, even when you're zoomed out.
+- **The Ghost:** each clone now has its own off-screen pointer, so the pointers no longer give away the real one. Clones now deal full damage instead of half.
+
 ## 1.6.4
 - **Mute** is now in Settings and the pause menu, under Sound and Music. It's no longer on the title screen or the play screen, which leaves the top-right corner clear for the health bar.
 - **Roofs and treetops** fade out over about a third of a second when you go under them, and fade back when you leave.
