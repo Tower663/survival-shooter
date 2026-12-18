@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.8
+- **Rex and Nova:**
+  - They always know when the altar is under attack, meaning an enemy is at it or it was hit in the last 4 seconds. They go straight for the nearest attacker and make it their first target.
+  - A bot that has been trying to get somewhere without getting anywhere for 2.5 seconds now walks straight at its next waypoint for a moment to break free.
+- **Altar bars:** the altar's health bar has marks at 75%, 50% and 25%. When damage reaches a mark it stops there, and the altar is warded for 10 seconds. While warded it glows gold, takes no damage, and every enemy knows where you are and comes for you. After the ward, enemies can go for it again.
+- **No more "!"** over Horde enemies when they spot you.
+- **Storm:**
+  - The Sky Spike is removed, along with its wiki entry.
+  - In Horde its spikes now damage walls, crates, doors and boards, so they wear the house down.
+  - In Hard its thunder breaks through the roof and still strikes whoever is under it.
+
 ## 1.6.7
 - **Horde: enemies need line of sight to find you.**
   - An enemy or boss only knows about a player it can see: within 420, with no wall, crate, door or board in between. It remembers you for 3 seconds after losing sight, and always knows where you are right after you hit it.

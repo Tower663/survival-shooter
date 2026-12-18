@@ -1,8 +1,8 @@
 {
   "name": "Survival Shooter",
   "short_name": "Survival",
-  "description": "An offline arcade survival shooter. Version 1.6.7.",
-  "version": "1.6.7",
+  "description": "An offline arcade survival shooter. Version 1.6.8.",
+  "version": "1.6.8",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
