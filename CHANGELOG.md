@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.8.2 (Horde)
+- **New trait: Destroyer.** It deals 30% more damage to bosses, including the Ghost's clones, and 30% less to every other enemy. It costs no stats. A Destroyer bot goes for the boss first in a boss fight.
+- **The trait picker** on the Horde screen now fits on one line for each player.
+
+## 1.8.1 (Horde)
+- **Traits:** on the Horde screen you, Rex and Nova each pick one. Its cost is a negative stat bonus, so level-ups in that stat win it back.
+  - **None:** nothing gained, nothing lost.
+  - **Carpenter:** mends every block within a tile of you by 6% of its health per second, even while it's under attack. You can still move and fight. −30% movement speed.
+  - **Medic:** heals the nearest teammate within 70 of you by 3% of their max health per second, shown with a green link. −10% max health, damage (or Power), and movement speed.
+  - **Huntsman:** enemies you kill drop 50% more XP, which is shared like all XP. −30% max health.
+  - Defaults: you None, Rex Huntsman, Nova Carpenter.
+  - Bots use their trait: a Carpenter goes to mend whatever is being broken nearby, a Medic stays beside whoever is hurt, and a Huntsman goes hunting more often.
+  - Your trait shows in the team panel and in Inspect.
+
+## 1.8.0 (Horde)
+- **New Horde-only gear: Sentry.**
+  - It gives you 1 sentry, and upgrades add one more each, up to 3.
+  - Place it like a block with the Sentry button, which sits above the Block button.
+  - It has a door's health and fires your own weapon at 50% of your damage and fire rate, at the nearest enemy it can see:
+    - Gun: bullets.
+    - Railgun: a slug through everything in a line.
+    - Flamethrower: flames.
+    - Hose: water that knocks enemies back.
+    - Sword: a sweep at anything close.
+    - Staff: homing orbs.
+  - You and your shots go through it; enemies have to break it.
+  - A broken sentry comes back at the round's end.
+  - Rex and Nova place theirs straight away in the hall around the altar.
+- **Only you stop the game** to place a block or sentry. The bots always place theirs without pausing.
+- **Shared XP:** everyone gets all of every orb's XP, fallen players included, so you all level up together. While your level-up screen is open, Rex and Nova show "Choosing a level-up…" and then make their picks one at a time in the team panel.
+- **You:** one You now spawns for each player, copying that player and rising from their shadow. Each has its own health instead of the boosted shared boss health. Each dodges every attack for its first 5 seconds.
+- **Robot:** when it goes for the altar it stops at range and shoots it with its lasers and drones. It no longer hits the altar by touching it.
+
 ## 1.7.1 (Horde)
 - **Enemies that seemed to stand still** were breaking a door or wall too slowly to notice. They now break blocks three times as fast and visibly lunge with each hit, at blocks and at the altar.
 - **Shooter bullets and Spiker spikes** now damage the walls, crates, doors and boards they hit.

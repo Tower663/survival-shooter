@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.7.1">
+<meta name="application-version" content="1.8.2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -49,6 +49,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .specbar .b{pointer-events:auto;height:38px;min-width:44px;padding:0 12px;border-radius:10px;border:0;background:rgba(20,14,30,.86);color:#d8cfee;font-weight:800;font-size:14px}
 .specbar .b.on{background:#5e35b1;color:#fff}
 .specbar .srow.wide{align-self:stretch;justify-content:space-between}.specbar .sg{display:flex;gap:6px}.specbar .srow.wide .b{min-width:36px;padding:0 7px}.specbar .srow.wide .b.sfree{padding:0 10px}.specbar .sg{gap:5px}
+.team .tm.justpicked{animation:jp .9s ease-out}@keyframes jp{0%{background:rgba(255,213,79,.35)}100%{background:transparent}}.team .choosing{color:#ffd54f;font-weight:800}
+.hsetup .trow{justify-content:center;flex-wrap:nowrap;gap:4px;margin:6px 0 2px}.hsetup .trow .pill{font-size:11px;padding:5px 7px;flex:0 1 auto;white-space:nowrap;min-width:0}.hsetup .tnote{font-size:11px;color:#a99cc4;text-align:center;margin-bottom:4px}
 .specbar .snm{min-width:96px;text-align:center;font-weight:800;color:#fff;font-size:14px}
 .hsetup{gap:4px}
 .hsetup .sub{max-width:340px;text-align:center}
@@ -259,7 +261,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.7.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.8.2';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -582,6 +584,8 @@ function overloadCharge(e) { const og = gear('overload'); if (og) e.ovl = (e.ovl
 // Horde only: it never comes up in Play, not even in the creative lab
 GEARS.block = { name: 'Block', horde: true, desc: 'Horde only. Gives you 3 blocks. The Block button stops the game for 5s: tap where one goes, then Place: wooden boards on the house\'s grid, as tough as a wall, that you and your shots go through and enemies have to break (broken ones come back at the round\'s end).',
   init: g => { g.count = 3; }, ups: g => g.count < 9 ? [{ t: '+2 blocks', f: g => g.count += 2 }] : [] };
+GEARS.sentry = { name: 'Sentry', horde: true, desc: 'Horde only. Gives you 1 sentry (upgrades: +1, up to 3). The Sentry button stops the game for 5s: tap where it goes, then Place. A turret with a door\'s health that copies your weapon at 50% of your damage and fire rate, shooting the nearest enemy it can see. You and your shots go through it; enemies have to break it. A broken one comes back at the round\'s end.',
+  init: g => { g.count = 1; }, ups: g => g.count < 3 ? [{ t: '+1 sentry', f: g => g.count++ }] : [] };
 GEARS.salt = { name: 'Salt Water', desc: 'Ordinary enemies take double damage from your water and are knocked back by it, and bosses take its full slow (up to 50%).', weapons: ['hose'] };
 // the Staff: its fire rate is fixed and nothing it casts travels like a shot, so these do nothing for it
 for (const id of ['tickle', 'bigshot', 'drones', 'fromAfar']) GEARS[id].no = (GEARS[id].no || []).concat('staff');
@@ -2837,7 +2841,13 @@ function resolveCollisions(frozen) {
 // good: no picking it back up. Lose the gear and they're gone
 const BLOCK_H = 16, BLOCK_AHEAD = PR + BLOCK_H * 1.45 + 6, BLOCK_PICK_T = 5;
 const myBlocks = p => { let n = 0; for (const B of G.blocks) if (G.coop ? B.kind === 'pblock' && B.own === p : !B.kind) n++; return n; };
-const blocksHeld = () => { const g = gear('block'), p = G.player; return g ? Math.max(0, g.count - myBlocks(p) - (G.coop ? p.blkLost || 0 : 0)) : 0; };   // (Horde: a broken board comes back at the round's end)
+const blocksHeldOf = p => { const g = p.gears.find(g => g.id === 'block'); return g ? Math.max(0, g.count - myBlocks(p) - (G.coop ? p.blkLost || 0 : 0)) : 0; };
+const blocksHeld = () => blocksHeldOf(G.player);
+// the Sentry gear (Horde only): how many sentries are still in your hand (a broken one comes back at the round's end)
+const SENTRY_K = 0.5;   // (it fires your weapon at half your damage and fire rate)
+const mySentries = p => { let n = 0; for (const B of G.blocks) if (B.kind === 'sentry' && B.own === p) n++; return n; };
+const sentriesHeldOf = p => { const g = p.gears.find(g => g.id === 'sentry'); return g ? Math.max(0, g.count - mySentries(p) - (p.sntLost || 0)) : 0; };
+const pickHeld = kind => kind === 'sentry' ? sentriesHeldOf(G.player) : blocksHeld();   // (Horde: a broken board comes back at the round's end)
 // blocks are looked up through a coarse grid (BK cells), rebuilt whenever the list changes (a house has a lot of them)
 const BK = 64; let _bix = null, _bixV = -1, _bixN = -1, _bixG = null;
 function blkIdx() {
@@ -2899,6 +2909,11 @@ function blockSpotOk(x, y) {
   if (G.blocks.some(B => Math.abs(B.x - x) < BLOCK_H * 2 && Math.abs(B.y - y) < BLOCK_H * 2)) return false;
   const qx = clamp(p.x, x - BLOCK_H, x + BLOCK_H), qy = clamp(p.y, y - BLOCK_H, y + BLOCK_H); return Math.hypot(p.x - qx, p.y - qy) > PR + 2;
 }
+function placeSentryAt(x, y) {
+  if (!G.coop || sentriesHeldOf(G.player) <= 0 || !blockSpotOk(x, y)) return false;
+  x = tileSnap(x); y = tileSnap(y); const hp = DOOR_HP(G.round); G.blocks.push({ x, y, t: 0, kind: 'sentry', own: G.player, hp, max: hp, hitT: 0, cd: 0.5, aim: -Math.PI / 2 }); G.blkVer = (G.blkVer || 0) + 1;
+  addFx({ kind: 'ring', x, y, r: BLOCK_H * 1.8, color: G.player.tag || '#90caf9', dur: 0.3 }); burst(x, y, 6, '#90a4ae', 90, 0.3, 2); sfx('clank', 0.6); return true;
+}
 function placeBlockAt(x, y) {
   if (blocksHeld() <= 0 || !blockSpotOk(x, y)) return false;
   if (G.coop) { x = tileSnap(x); y = tileSnap(y); const hp = WALL_HP(G.round); G.blocks.push({ x, y, t: 0, kind: 'pblock', own: G.player, hp, max: hp, hitT: 0 }); G.blkVer = (G.blkVer || 0) + 1;
@@ -2922,15 +2937,17 @@ function blockPickBuild() {   // (its bar: built on first use)
   for (const b of u.querySelectorAll('button')) b.addEventListener('pointerdown', e => e.stopPropagation());
   uiRoot.appendChild(u); return u;
 }
-function startBlockPick() {
-  if (!G || G.over || G.modal || SET.paused || !gear('block') || blocksHeld() <= 0 || G.player.hp <= 0) return;
-  G.modal = 'block'; J.active = false; J.dx = J.dy = 0; blockPick = { t: BLOCK_PICK_T, x: null, y: null, ok: false };
+function startBlockPick(kind = 'block') {
+  if (!G || G.over || G.modal || SET.paused) return;
+  if (G.coop && (G.player !== G.me || G.me.dead)) return;   // (only you stop the game to place one: the bots never do)
+  if (!gear(kind) || pickHeld(kind) <= 0 || G.player.hp <= 0) return;
+  G.modal = 'block'; J.active = false; J.dx = J.dy = 0; blockPick = { t: BLOCK_PICK_T, x: null, y: null, ok: false, kind };
   if (!blockPickUI) blockPickUI = blockPickBuild(); blockPickUI.style.display = 'flex'; blockPickUpdate(); sfx('ui');
 }
 function endBlockPick(place) {
   if (!blockPick) return; const b = blockPick; blockPick = null; if (blockPickUI) blockPickUI.style.display = 'none';
   if (G && G.modal === 'block') G.modal = null;
-  if (place && b.ok) placeBlockAt(b.x, b.y);
+  if (place && b.ok) { if (b.kind === 'sentry') placeSentryAt(b.x, b.y); else placeBlockAt(b.x, b.y); }
 }
 function blockPickTap(sx, sy) {   // (a tap on the map while choosing)
   const w = screenToWorld(sx, sy), b = blockPick;
@@ -2939,7 +2956,7 @@ function blockPickTap(sx, sy) {   // (a tap on the map while choosing)
 }
 function blockPickUpdate() {
   const b = blockPick; if (!b) return;
-  blockPickUI.querySelector('.bpt').innerHTML = (b.x === null ? 'Tap where the block goes' : b.ok ? 'Place it here?' : 'It can\'t go there') + ` <b>${Math.max(0, b.t).toFixed(1)}s</b> <small>(${blocksHeld()} left)</small>`;
+  blockPickUI.querySelector('.bpt').innerHTML = (b.x === null ? 'Tap where the ' + (b.kind === 'sentry' ? 'sentry' : 'block') + ' goes' : b.ok ? 'Place it here?' : 'It can\'t go there') + ` <b>${Math.max(0, b.t).toFixed(1)}s</b> <small>(${pickHeld(b.kind)} left)</small>`;
   blockPickUI.querySelector('.bpo').disabled = !b.ok;
 }
 function blockPickTick(dt) { if (!blockPick) return; if (!G || G.over) { endBlockPick(false); return; } blockPick.t -= dt; if (blockPick.t <= 0) endBlockPick(false); else blockPickUpdate(); }
@@ -2956,8 +2973,9 @@ function drawBlockAt(c, bx, by, h, alpha, edge) {
   c.restore();
 }
 function drawBlocks(c) {
+  if (G.coop) drawSentryShots(c);
   for (const B of G.blocks) { if (!inView(B.x, B.y, BLOCK_H * 2)) continue; if (B.kind) { drawHouseBlock(c, B); continue; } /* (the house's walls, doors and crates) */ const k = Math.min(1, B.t / 0.12); drawBlockAt(c, B.x, B.y, BLOCK_H * (1.25 - 0.25 * k), 1); }
-  const b = blockPick; if (b && b.x !== null) { const pulse = 0.55 + 0.15 * Math.sin(performance.now() / 120); drawBlockAt(c, b.x, b.y, BLOCK_H, pulse, b.ok ? '#00e676' : '#ff1744'); }   // (the ghost: green fits, red doesn't)
+  const b = blockPick; if (b && b.x !== null) { const pulse = 0.55 + 0.15 * Math.sin(performance.now() / 120); if (b.kind === 'sentry') { c.save(); c.globalAlpha = pulse; drawSentry(c, { x: b.x, y: b.y, aim: -Math.PI / 2, own: G.player, hp: 1, max: 1 }); c.restore(); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else drawBlockAt(c, b.x, b.y, BLOCK_H, pulse, b.ok ? '#00e676' : '#ff1744'); }   // (the ghost: green fits, red doesn't)
 }
 // a shot stopped by a block: a spark where it struck
 function blockSpark(x, y) { if (Math.random() < 0.6) burst(x, y, 2, '#eceff1', 110, 0.18, 1.5); }
@@ -3763,7 +3781,7 @@ function bossDie(e) {
   if (G.phase === 'boss' && G.phaseBosses.includes(e) && G.phaseBosses.every(b => b.dead)) endBossPhase();
 }
 // ===================== XP, LEVEL-UPS, GIFTS, GEARS =====================
-function dropOrb(e) { const o = { x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v * (e.xpMul || 1), lvl: false, mag: false, bob: Math.random() * 6, k: G.player }; G.orbs.push(G.coop ? freeDrop(o) : o); }   // (xpMul: the round's XP evening-out; k: who killed it)
+function dropOrb(e) { const o = { x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v * (e.xpMul || 1) * (G.coop && G.player.trait === 'huntsman' ? HUNT_XP : 1), lvl: false, mag: false, bob: Math.random() * 6, k: G.player }; G.orbs.push(G.coop ? freeDrop(o) : o); }   // (xpMul: the round's XP evening-out; k: who killed it)
 function updateOrbs() {
   if (G.coop) { updateOrbsCoop(); return; }
   if (SET.noXp && G.orbs.length) G.orbs.length = 0;   // creative: XP off, and any XP orbs on the map are deleted
@@ -3906,10 +3924,11 @@ const SAVE_KEY = 'survivalShooter.save.v1';
 const MODE_KEY = h => h ? 'hard' : 'normal';
 function loadSave() {
   // (records restart with this version of the game: rec holds them per difficulty, Normal and Hard)
-  const d = { rec: { normal: { score: 0, round: 0 }, hard: { score: 0, round: 0 }, houseNormal: { score: 0, round: 0 }, houseHard: { score: 0, round: 0 } }, botW: ['sword', 'railgun'], sfx: true, music: true, sfxVol: 5, musicVol: 5, hard: false, aiSkill: 2, weapon: 'gun', runs: 0 };
+  const d = { rec: { normal: { score: 0, round: 0 }, hard: { score: 0, round: 0 }, houseNormal: { score: 0, round: 0 }, houseHard: { score: 0, round: 0 } }, botW: ['sword', 'railgun'], traits: ['none', 'huntsman', 'carpenter'], sfx: true, music: true, sfxVol: 5, musicVol: 5, hard: false, aiSkill: 2, weapon: 'gun', runs: 0 };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { d.sfx = s.sfx !== false; d.music = s.music !== false; d.weapon = WEAPONS[s.weapon] ? s.weapon : 'gun'; d.runs = s.runs || 0; d.hard = s.hard === true;
     if (s.rec) for (const k of ['normal', 'hard', 'houseNormal', 'houseHard']) d.rec[k] = Object.assign({ score: 0, round: 0 }, s.rec[k] || {});
     if (Array.isArray(s.botW) && s.botW.length === 2 && s.botW.every(w => WEAPONS[w])) d.botW = s.botW.slice();
+    if (Array.isArray(s.traits) && s.traits.length === 3 && s.traits.every(t => ['none', 'carpenter', 'medic', 'huntsman', 'destroyer'].includes(t))) d.traits = s.traits.slice();
     d.muted = s.muted === true; if (s.sfxVol >= 0) d.sfxVol = s.sfxVol; if (s.musicVol >= 0) d.musicVol = s.musicVol; if (s.aiSkill >= 0 && s.aiSkill <= 2) d.aiSkill = s.aiSkill; } } catch (_) {}
   return d;
 }
@@ -3966,6 +3985,7 @@ function hitEnemy(e, amt, o = {}) {
   if (G.coop && !o.dot) e.lastHitT = G.time;   // (Horde: hit, it knows where you are)
   if (e.boss === 'shade' && shadeEvade(e, o.fx, o.fy, o.dot)) return 0;   // You: dodged (its shots pass through it anyway)
   const p = G.player; let dmg = amt, crit = false;
+  if (G.coop && p && p.trait === 'destroyer' && !o.sentry) dmg *= e.isBoss || e.type === 'phantom' ? 1 + DESTROY_K : 1 - DESTROY_K;   // (Horde, Destroyer: bosses (and the Ghost's clones) +30%, everything else −30%)
   if (!o.raw) {
     dmg *= adrenK(p);   // (Adrenaline Rush)
     const og = gear('overload'); if (og) { if (e.ovl) dmg *= 1 + e.ovl * overloadPct(og, p) / 100; if (!o.dot) overloadCharge(e); }   // (Overload: its stacks, scaled on your Damage, then this hit's charge)
@@ -4153,10 +4173,10 @@ function startBossPhase(forceTypes) {
   const types = Array.isArray(forceTypes) ? forceTypes.slice() : forceTypes ? [forceTypes] : bossFight(G.seq, G.round), n = types.length;
   const p = G.player; G.phaseBosses = [];
   const bodies = types.filter(t => t !== 'storm').length, a0 = Math.random() * TAU; let k = 0;
-  const shadeSrc = G.coop ? pick(G.players.filter(q => !q.dead)) || G.me : null;   // (Horde: You copies one of you, at random)
+  const shadeSrcs = G.coop ? (G.players.filter(q => !q.dead).length ? G.players.filter(q => !q.dead) : [G.me]) : null;   // (Horde: one You for each of you)
   types.forEach(type => {
     let x = p.x, y = p.y;
-    if (type === 'shade' && shadeSrc) { const keep = G.player; useP(shadeSrc); const b = spawnBoss('shade', shadeSrc.x, shadeSrc.y); b.bs.src = shadeSrc; useP(keep); G.phaseBosses.push(b); return; }
+    if (type === 'shade' && shadeSrcs) { const keep = G.player; for (const src of shadeSrcs) { useP(src); const b = spawnBoss('shade', src.x, src.y); b.bs.src = src; useP(keep); G.phaseBosses.push(b); } return; }
     if (type !== 'storm' && type !== 'shade' && G.coop) { const a = a0 + k++ * TAU / Math.max(1, bodies); x = HOUSE_CX + Math.cos(a) * (CLEAR_R + 120); y = HOUSE_CY + Math.sin(a) * (CLEAR_R + 120); }   // (Hordel: out of the forest)
     else if (type !== 'storm' && type !== 'shade') {
       const a = a0 + k++ * TAU / Math.max(1, bodies), d = 420; x = p.x + Math.cos(a) * d; y = p.y + Math.sin(a) * d;
@@ -4167,7 +4187,7 @@ function startBossPhase(forceTypes) {
   // Normal: a team-up's bosses come with TEAM_HP of their health (a team-up is a lot to take on at once). Hard keeps
   // them whole. The Storm's "health" is its time, which stays as it is
   if (!G.hard && n > 1) for (const b of G.phaseBosses) if (b.boss !== 'storm') { b.maxHp *= TEAM_HP; b.hp = Math.min(b.hp, b.maxHp); b.teamHp = true; }
-  if (G.coop) for (const b of G.phaseBosses) if (b.boss !== 'storm') { b.maxHp *= COOP_BOSS_HP; b.hp *= COOP_BOSS_HP; }   // (three of you)
+  if (G.coop) for (const b of G.phaseBosses) if (b.boss !== 'storm' && b.boss !== 'shade') { b.maxHp *= COOP_BOSS_HP; b.hp *= COOP_BOSS_HP; }   // (three of you; You comes once for each of you instead)
   G.bossEntity = G.phaseBosses[0]; refreshBosses();
   G.xplessTotal = xplessCount(G.round); G.xplessSpawned = 0; G.spawnT = 1.5;
   // whatever is left of this round's roster keeps its XP but can no longer score
@@ -4408,7 +4428,7 @@ function render(dtReal) {
   drawEnemyBullets(c);
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss && !roofHid(e)) drawEnemy(c, e);
   own(() => { drawLeaps(c); drawSplashes(c); });   // (Overkill: bodies in the air; all the Hose's splashes as one merged shape)
-  if (G.coop) { drawNature(c); drawRoof(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
+  if (G.coop) { drawTraits(c); drawNature(c); drawRoof(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
   for (const f of G.fx) drawFx(c, f);
   drawParticles(c);
   if (storm) drawStormSky(c, storm);
@@ -5495,6 +5515,8 @@ function drawIcon(c, id, x, y, s) {
       c.fillStyle = '#fff59d'; c.beginPath(); c.moveTo(1.5, -6); c.lineTo(-3, 1); c.lineTo(0, 1); c.lineTo(-1.5, 6.5); c.lineTo(3.5, -1); c.lineTo(0.5, -1); c.closePath(); c.fill(); break; }
     case 'g_painless': { c.fillStyle = '#ffffff'; c.save(); c.rotate(-0.6); rrect(c, -9, -4, 18, 8, 4); c.fill(); c.fillStyle = '#4fc3f7'; rrect(c, -9, -4, 9, 8, 4); c.fill(); c.fillRect(-2, -4, 2, 8); c.strokeStyle = '#263238'; c.lineWidth = 1; rrect(c, -9, -4, 18, 8, 4); c.stroke(); c.restore(); break; }   // (a capsule)
     case 'g_overload': drawOverpowerGlyph(c); break;   // Overpower: a golden pyramid, its capstone charged with power
+    case 'g_sentry': {   // a turret: a plate, a round head, a barrel
+      c.fillStyle = '#455a64'; rrect(c, -8, -8, 16, 16, 3); c.fill(); c.fillStyle = '#9e9e9e'; c.fillRect(0, -2, 10, 4); circle(c, 0, 0, 5, '#37474f'); ring(c, 0, 0, 5, '#90caf9', 1.6); break; }
     case 'g_block': {   // a board-up: three planks nailed across two posts
       c.fillStyle = '#4e342e'; c.fillRect(-7.5, -9, 3, 18); c.fillRect(4.5, -9, 3, 18);
       for (const [py, a] of [[-5.5, -0.1], [0, 0.07], [5.5, -0.05]]) { c.save(); c.translate(0, py); c.rotate(a); c.fillStyle = '#bcaaa4'; c.fillRect(-9.5, -2.2, 19, 4.4); c.fillStyle = 'rgba(62,39,35,0.45)'; c.fillRect(-9.5, 1.4, 19, 0.8); c.fillStyle = '#eceff1'; c.fillRect(-6.8, -0.6, 1.4, 1.4); c.fillRect(5.4, -0.6, 1.4, 1.4); c.restore(); }
@@ -5725,6 +5747,7 @@ function aiThink() {
   if (boss && G.phase === 'boss' && boss._aid !== undefined && boss._aid < 900) { tgt = boss; wEng = 3.2; }
   else if (ens.length) { tgt = ens.find(e => !e.isBoss) || ens[0]; }
   else { let bd = Infinity; for (const e of G.enemies) { if (e.dead || e.type === 'dummy' || e.air) continue; const d = d2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; tgt = e; } } wEng = 1.0; }
+  if (G.coop && p.trait === 'destroyer' && G.phase === 'boss' && boss && boss._aid !== undefined && boss._aid < 900) { tgt = boss; wEng = Math.max(wEng, 3.4); }   // (a Destroyer: the boss first)
   if (G.coop) { const at = altarAttacker(p); if (at && at !== ALTAR && !(tgt && tgt.isBoss && G.phase === 'boss' && tgt._aid < 260)) { tgt = at; wEng = Math.max(wEng, 3.4); } }   // (Horde: whoever's at the altar first)
   // a ghost mid-dash: never something to walk up to
   if (tgt && (tgt.boss === 'ghost' || tgt.type === 'phantom') && tgt.gdash) { tgt = ens.find(e => !e.isBoss && e.type !== 'phantom') || null; wEng = 2.6; }
@@ -6118,7 +6141,7 @@ function aiCardValue(c) {
   return aiUtility(p, p.bonus, gears) - u0 + (AI_KEEN[c.id] || 0) * 0.25;
 }
 // gears the AI is keen on beyond what its model says they're worth (none at the moment)
-const AI_KEEN = {};
+const AI_KEEN = { sentry: 3 };   // (Horde: the bots like a sentry)
 function aiPick(cards) {
   const vals = cards.map(c => { const v = aiCardValue(c); c._aiv = v; return v; }), order = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a]);
   const SK = aiSkill();
@@ -6172,10 +6195,20 @@ const blockBtn = el('button', 'hbtn blkb', ''); blockBtn.style.right = '8px'; bl
 blockBtn.addEventListener('pointerdown', e => e.stopPropagation());
 tap(blockBtn, () => startBlockPick());
 let blockBtnTxt = '';
-function blockHud() {   // (every frame: shown with the gear, and its count)
-  const show = !!(G && !G.over && !UI.bench && !UI.viewer && !UI.labOpen && !blockPick && G.player && gear('block')); const d = show ? 'flex' : 'none'; if (blockBtn.style.display !== d) blockBtn.style.display = d;
-  if (!show) return; const top = (VH - 104 - PADB - (aiBar ? 84 : 0) + (G.mode === 'creative' ? 0 : 48)) + 'px'; if (blockBtn.style.top !== top) blockBtn.style.top = top;
-  const n = blocksHeld(), t = '<i></i><b>' + n + '</b>'; if (t !== blockBtnTxt) { blockBtn.innerHTML = t; blockBtnTxt = t; blockBtn.style.opacity = n > 0 ? '1' : '0.4'; }
+const sentryBtn = el('button', 'hbtn blkb sntb', ''); sentryBtn.style.right = '8px'; sentryBtn.style.display = 'none'; uiRoot.appendChild(sentryBtn);
+sentryBtn.addEventListener('pointerdown', e => e.stopPropagation());
+tap(sentryBtn, () => startBlockPick('sentry'));
+let sentryBtnN = -1;
+function blockHud() {   // (every frame: shown with the gear, and its count. In Horde: yours only, while you're standing)
+  const me = G && (G.coop ? G.me : G.player), live = !!(G && !G.over && !UI.bench && !UI.viewer && !UI.labOpen && !blockPick && me && !(G.coop && me.dead));
+  const hasB = live && me.gears.some(g => g.id === 'block'), hasS = live && G.coop && me.gears.some(g => g.id === 'sentry');
+  const top0 = VH - 104 - PADB - (aiBar ? 84 : 0) + (G && G.mode === 'creative' ? 0 : 48);
+  const d = hasB ? 'flex' : 'none'; if (blockBtn.style.display !== d) blockBtn.style.display = d;
+  const ds = hasS ? 'flex' : 'none'; if (sentryBtn.style.display !== ds) sentryBtn.style.display = ds;
+  if (hasB) { const top = top0 + 'px'; if (blockBtn.style.top !== top) blockBtn.style.top = top;
+    const n = blocksHeldOf(me), t = '<i></i><b>' + n + '</b>'; if (t !== blockBtnTxt) { blockBtn.innerHTML = t; blockBtnTxt = t; blockBtn.style.opacity = n > 0 ? '1' : '0.4'; } }
+  if (hasS) { const top = (top0 - (hasB ? 52 : 0)) + 'px'; if (sentryBtn.style.top !== top) sentryBtn.style.top = top;
+    const n = sentriesHeldOf(me); if (n !== sentryBtnN) { sentryBtnN = n; sentryBtn.innerHTML = ''; sentryBtn.appendChild(iconCanvas('g_sentry', 24)); sentryBtn.appendChild(el('b', '', String(n))); sentryBtn.style.opacity = n > 0 ? '1' : '0.4'; } }
 }
 // ===================== HORDE (co-op): you and two AI bots in a house, the hordes coming out of a foggy forest =====================
 // Three players share one world. G.player is whoever the game is working for right now: each player's turn of the
@@ -6258,14 +6291,23 @@ function altarNav(e) {
 // can this boss drop what it's doing to go for the altar (not mid-leap, mid-throw or mid-beam)?
 const altarSeeker = e => (e.boss === 'titan' && e.bs.state === 'walk') ||   // (a trample run it's started, it finishes)
   e.boss === 'monster' || (e.boss === 'robot' && e.bs.state === 'walk');
+const ROBOT_ALTAR_R = 280;   // (the Robot stops this far off the altar, with a clear line to it, and shoots it)
 function bossSeekAltar(e) {
   const A = ALTAR, bs = e.bs, d = dist(e.x, e.y, A.x, A.y), reach = e.r + A.r + 4;
+  if (e.boss === 'robot' && d < ROBOT_ALTAR_R && (!G.blocks.length || lineBlockT(e.x, e.y, A.x, A.y, 4) < 0)) {   // (in range, in sight: its lasers, never its body)
+    for (const dr of bs.drones) { dr.ang += 1.1 * DT; const R = e.r + 38 + Math.max(0, bs.drones.length - 6) * 4; dr.x = e.x + Math.cos(dr.ang) * R; dr.y = e.y + Math.sin(dr.ang) * R;
+      if ((dr.altCd = (dr.altCd || rand(0.3, 1.2)) - DT) <= 0) { dr.altCd = 1.2; const a = Math.atan2(A.y - dr.y, A.x - dr.x); spawnEB({ kind: 'dbolt', robot: true, x: dr.x, y: dr.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, r: 4, dmg: bdmg(e, BOSS.robot.drone), life: 4 }); dr.flash = 0.08; } }
+    e.lookWant = Math.atan2(A.y - e.y, A.x - e.x); bs.boltT -= DT;
+    if (bs.boltT <= 0 && Math.abs(angDiff(e.look, e.lookWant)) < 20 * DEG) { bs.boltT = 1 / ROBOT_BOLT_RATE; const mx = e.x + Math.cos(e.look) * e.r, my = e.y + Math.sin(e.look) * e.r, a = Math.atan2(A.y - my, A.x - mx);
+      spawnEB({ kind: 'rlaser', robot: true, x: mx, y: my, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, r: 5, dmg: bdmg(e, BOSS.robot.bolt), life: 3, ang: a }); sfx('servo'); sfx('zap', 0.35); }
+    return;
+  }
   if (e.boss === 'titan') { bs.state = 'walk'; bs.rush = false; bs.dashing = false; }
   if (e.boss === 'robot') for (const dr of bs.drones) { dr.ang += 1.1 * DT; const R = e.r + 38 + Math.max(0, bs.drones.length - 6) * 4; dr.x = e.x + Math.cos(dr.ang) * R; dr.y = e.y + Math.sin(dr.ang) * R; }
   let want = Math.atan2(A.y - e.y, A.x - e.x);
   if (G.house && regIdx(e.x, e.y) >= 0 && lineBlockT(e.x, e.y, A.x, A.y, e.r * 0.8) >= 0) { const s = flowStep(altarField(), e); if (s) { if (s.B) tryBreak(e, s.B); want = Math.atan2(s.dy, s.dx); } }
   if (d > reach - 2) { e.heading = turnTo(e.heading, want, e.steer * e.foot * DT); const sp = e.spd * (e.boss === 'robot' ? 1.6 : 1) * slowK(e); e.x += Math.cos(e.heading) * sp * DT; e.y += Math.sin(e.heading) * sp * DT; e.lookWant = e.heading; }
-  else { e.lookWant = Math.atan2(A.y - e.y, A.x - e.x); if ((e.altCd = (e.altCd || 0) - DT) <= 0) { e.altCd = 0.5; hitAltar(e, ALTAR_HIT * Math.max(5, e.dmg || 0)); } }
+  else { e.lookWant = Math.atan2(A.y - e.y, A.x - e.x); if (e.boss !== 'robot' && (e.altCd = (e.altCd || 0) - DT) <= 0) { e.altCd = 0.5; hitAltar(e, ALTAR_HIT * Math.max(5, e.dmg || 0)); } }
 }
 function hitAltar(e, dmg) {
   const L = G.altar; if (!L || L.dead) return;
@@ -6290,7 +6332,7 @@ const COOP_TARGET = 1.5, COOP_ALIVE = 1.5, COOP_BOSS_HP = 2.2;   // (three of yo
 const WALL_HP = r => 700 + 120 * r, CRATE_HP = r => 520 + 90 * r, DOOR_HP = r => 200 + 40 * r;   // (a wall tile and a board; a crate; a whole doorway)
 const BOT_NAMES = ['Rex', 'Nova'], BOT_BODY = ['#ffcc80', '#a5d6a7'], BOT_TAG = ['#ffb74d', '#81c784'];
 const BOT_SKILL = [0, 2], BOT_FAV = ['sword', 'railgun'];   // (Rex: Low AI, a brawler who loves the Sword; Nova: Best AI, a sharpshooter who loves the Railgun. Favourites are only for show)
-const PASS_K = { door: 1, pblock: 1 };   // (what you, and your shots, go through)
+const PASS_K = { door: 1, pblock: 1, sentry: 1 };   // (what you, and your shots, go through)
 const inHouse = (x, y) => x > HOUSE_X0 && y > HOUSE_Y0 && x < HOUSE_X0 + HOUSE_COLS * TILE && y < HOUSE_Y0 + HOUSE_ROWS * TILE;
 const regIdx = (x, y) => { const tx = Math.floor(x / TILE) - REG_X0, ty = Math.floor(y / TILE) - REG_Y0; return tx < 0 || ty < 0 || tx >= REG_W || ty >= REG_H ? -1 : ty * REG_W + tx; };
 const regX = i => (REG_X0 + i % REG_W) * TILE + BLOCK_H, regY = i => (REG_Y0 + ((i / REG_W) | 0)) * TILE + BLOCK_H;
@@ -6346,10 +6388,78 @@ const houseBlock = s => { const hp = blockHpOf(s); return { x: s.x, y: s.y, t: 1
 function breakBlock(B) {
   const i = G.blocks.indexOf(B); if (i < 0) return; G.blocks.splice(i, 1); G.blkVer = (G.blkVer || 0) + 1; B.dead = true;
   if (B.kind === 'pblock' && B.own) B.own.blkLost = (B.own.blkLost || 0) + 1;   // (your board's gone till the round's end)
+  if (B.kind === 'sentry' && B.own) B.own.sntLost = (B.own.sntLost || 0) + 1;   // (your sentry too)
   if (B.kind === 'crate' && G.house) G.house.cratesLost = (G.house.cratesLost || 0) + 1;   // (another one turns up next round)
   const col = B.kind === 'wall' ? '#8d7b6f' : B.kind === 'door' || B.kind === 'pblock' ? '#8d6e63' : '#bcaaa4';
   burst(B.x, B.y, 14, col, 170, 0.6, 3); addFx({ kind: 'ring', x: B.x, y: B.y, r: 34, color: col, dur: 0.35 }); sfx('boom', 0.35); G.shake = Math.max(G.shake, 0.12);
   if (inView(B.x, B.y, 0)) addText(B.x, B.y - 18, B.kind === 'door' ? 'Door broken!' : B.kind === 'wall' ? 'Wall broken!' : B.kind === 'pblock' ? 'Board broken!' : 'Crate smashed', '#ffab91', 9, 0.9);
+}
+// ---- sentries: each finds the nearest enemy it can see in its owner's range and fires its owner's weapon at it, at
+// SENTRY_K of their damage and fire rate: Gun bullets, a Railgun slug (through everything in a line), Flamethrower
+// flames, Hose water (knocking back), a Sword sweep (close in), Staff orbs (homing)
+function updateSentries() {
+  for (const B of G.blocks) {
+    if (B.kind !== 'sentry' || B.dead || !B.own) continue; const q = B.own, S = q.st, w = q.weapon;
+    if (B.flash > 0) B.flash -= DT; B.cd -= DT;
+    const reach = w === 'sword' ? (S.range || 75) + 22 : w === 'flamethrower' ? Math.min(S.range || 140, 160) : Math.min(S.range || 300, 520);
+    let tgt = null, bd = reach * reach;
+    for (const e of G.enemies) { if (e.dead || e.air || e.untouchable || e.type === 'dummy') continue; const d = d2(e.x, e.y, B.x, B.y); if (d < bd && (!G.blocks.length || lineBlockT(B.x, B.y, e.x, e.y, 0, true) < 0)) { bd = d; tgt = e; } }
+    if (!tgt) continue;
+    const a = Math.atan2(tgt.y - B.y, tgt.x - B.x); B.aim = turnTo(B.aim || 0, a, 9 * DT);
+    if (B.cd > 0 || Math.abs(angDiff(B.aim, a)) > 0.35) continue;
+    B.cd = 1 / Math.max(0.2, (S.fireRate || 1) * SENTRY_K); B.flash = 0.08;
+    sentryFire(B, q, w, tgt, B.aim, Math.max(1, (w === 'staff' ? S.power || S.damage : S.damage) * SENTRY_K), reach, S);
+  }
+  const L = G.sentShots || (G.sentShots = []);
+  for (let i = L.length - 1; i >= 0; i--) { const s = L[i], ox = s.x, oy = s.y;
+    if (s.home && !s.home.dead) { const sp = Math.hypot(s.vx, s.vy), a = turnTo(Math.atan2(s.vy, s.vx), Math.atan2(s.home.y - s.y, s.home.x - s.x), 4 * DT); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; }
+    s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; let dead = s.life <= 0;
+    if (!dead && G.blocks.length && lineBlockT(ox, oy, s.x, s.y, s.r, true) >= 0) { dead = true; blockSpark(s.x, s.y); }   // (walls and crates stop it)
+    if (!dead) for (const e of G.enemies) { if (e.dead || e.air || e.type === 'dummy' || s.hit.has(e) || d2(e.x, e.y, s.x, s.y) > (e.r + s.r) ** 2) continue;
+      s.hit.add(e); hitEnemy(e, s.dmg, { raw: true, sentry: true, fx: s.x, fy: s.y }); if (s.knock && !e.isBoss) { const k = Math.hypot(s.vx, s.vy) || 1; e.x += s.vx / k * s.knock; e.y += s.vy / k * s.knock; }
+      if (--s.pierce <= 0) { dead = true; break; } }
+    if (dead) { L[i] = L[L.length - 1]; L.pop(); } }
+  const F = G.sentFx || (G.sentFx = []); for (let i = F.length - 1; i >= 0; i--) { F[i].t -= DT; if (F[i].t <= 0) { F[i] = F[F.length - 1]; F.pop(); } }
+}
+function sentryFire(B, q, w, tgt, a, dmg, reach, S) {
+  const L = G.sentShots || (G.sentShots = []), mx = B.x + Math.cos(a) * 14, my = B.y + Math.sin(a) * 14;
+  const shot = (ang, sp, r, life, pierce, col, o) => L.push(Object.assign({ x: mx, y: my, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r, dmg, life, pierce, col, hit: new Set() }, o || {}));
+  if (w === 'gun') { const n = Math.max(1, Math.round(S.projectile || 1)); for (let k = 0; k < n; k++) shot(a + (k - (n - 1) / 2) * 0.12, 520, 2.5, reach / 520, Math.max(1, Math.round(S.pierce || 1)), '#ffe082'); sfx('shoot', 0.25); }
+  else if (w === 'railgun') {   // a slug straight through everything in a line, to the first wall
+    let len = reach; if (G.blocks.length) { const t = lineBlockT(mx, my, mx + Math.cos(a) * reach, my + Math.sin(a) * reach, 2, true); if (t >= 0) len = reach * t; }
+    const ex = mx + Math.cos(a) * len, ey = my + Math.sin(a) * len;
+    for (const e of G.enemies) { if (e.dead || e.air || e.type === 'dummy') continue; if (segDist2(mx, my, ex, ey, e.x, e.y).d2 < (e.r + 3) ** 2) hitEnemy(e, dmg, { raw: true, sentry: true, fx: mx, fy: my }); }
+    (G.sentFx || (G.sentFx = [])).push({ x1: mx, y1: my, x2: ex, y2: ey, t: 0.18, col: '#b388ff' }); sfx('zap', 0.25); }
+  else if (w === 'flamethrower') { for (let k = 0; k < 4; k++) shot(a + rand(-0.25, 0.25), rand(220, 280), 5, reach / 250, 9, '#ff9800'); }
+  else if (w === 'hose') { for (let k = 0; k < 3; k++) shot(a + rand(-0.12, 0.12), rand(340, 400), 3.5, reach / 370, 2, '#4fc3f7', { knock: 5 }); }
+  else if (w === 'sword') {   // a sweep in front of it, at everything in reach
+    for (const e of G.enemies) { if (e.dead || e.air || e.type === 'dummy') continue; const d = dist(e.x, e.y, B.x, B.y); if (d > reach + e.r || Math.abs(angDiff(a, Math.atan2(e.y - B.y, e.x - B.x))) > 1.1) continue; hitEnemy(e, dmg, { raw: true, sentry: true, fx: B.x, fy: B.y }); }
+    (G.sentFx || (G.sentFx = [])).push({ sweep: true, x1: B.x, y1: B.y, a, r: reach, t: 0.16, col: '#e0f7fa' }); sfx('sswing', 0.3); }
+  else shot(a, 300, 4.5, reach / 300 + 0.4, 1, '#b388ff', { home: tgt });   // (the Staff: a homing orb)
+}
+function drawSentry(c, B) {
+  const x = B.x, y = B.y, q = B.own, w = q ? q.weapon : 'gun', a = B.aim || 0, hit = B.hitT > 0;
+  c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x - BLOCK_H + 2, y - BLOCK_H + 4, TILE - 4, TILE - 4);
+  c.fillStyle = '#263238'; rrect(c, x - BLOCK_H + 2, y - BLOCK_H + 2, TILE - 4, TILE - 4, 5); c.fill();
+  c.fillStyle = hit ? '#90a4ae' : '#455a64'; rrect(c, x - BLOCK_H + 4, y - BLOCK_H + 4, TILE - 8, TILE - 8, 4); c.fill();
+  for (const [dx, dy] of [[-10, -10], [10, -10], [-10, 10], [10, 10]]) circle(c, x + dx, y + dy, 1.4, '#cfd8dc');
+  c.save(); c.translate(x, y); c.rotate(a);   // its barrel, after its owner's weapon
+  if (w === 'railgun') { c.fillStyle = '#212121'; c.fillRect(0, -3, 19, 6); c.fillStyle = '#b388ff'; c.fillRect(4, -1, 15, 2); }
+  else if (w === 'flamethrower') { c.fillStyle = '#5d4037'; c.fillRect(0, -4, 11, 8); c.fillStyle = '#ff9800'; c.fillRect(11, -5, 4, 10); }
+  else if (w === 'hose') { c.fillStyle = '#558b2f'; c.fillRect(0, -3.5, 12, 7); c.fillStyle = '#4fc3f7'; c.fillRect(12, -2.5, 4, 5); }
+  else if (w === 'sword') { c.fillStyle = '#8d6e63'; c.fillRect(0, -2, 6, 4); c.fillStyle = '#cfd8dc'; c.beginPath(); c.moveTo(6, -3); c.lineTo(20, 0); c.lineTo(6, 3); c.closePath(); c.fill(); }
+  else if (w === 'staff') { c.fillStyle = '#6d4c41'; c.fillRect(0, -1.5, 12, 3); circle(c, 14, 0, 3.5, '#b388ff'); }
+  else { c.fillStyle = '#9e9e9e'; c.fillRect(0, -2.5, 15, 5); }
+  if (B.flash > 0) circle(c, 19, 0, 4, 'rgba(255,241,118,0.9)');
+  c.restore();
+  circle(c, x, y, 7, '#37474f'); ring(c, x, y, 7, (q && q.tag) || '#90caf9', 2);
+  if (B.hp < B.max) { const k = clamp(B.hp / B.max, 0, 1); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x - 13, y - BLOCK_H - 5, 26, 3); c.fillStyle = k > 0.5 ? '#ffca28' : '#ff7043'; c.fillRect(x - 13, y - BLOCK_H - 5, 26 * k, 3); }
+}
+function drawSentryShots(c) {
+  for (const s of G.sentShots || []) circle(c, s.x, s.y, s.r, s.col);
+  for (const f of G.sentFx || []) { const k = f.t / 0.18;
+    if (f.sweep) { c.strokeStyle = `rgba(224,247,250,${k})`; c.lineWidth = 3; c.beginPath(); c.arc(f.x1, f.y1, f.r * 0.8, f.a - 1.1, f.a + 1.1); c.stroke(); }
+    else line(c, f.x1, f.y1, f.x2, f.y2, `rgba(179,136,255,${k})`, 3); }
 }
 // the end of every round (a boss fight won): the house is put right (walls, doors and roof, all at full strength; crates aren't
 // mended, but each one smashed turns up again somewhere else
@@ -6363,7 +6473,7 @@ function repairHouse() {
     const busy = G.enemies.some(e => !e.dead && !e.air && Math.abs(e.x - s.x) < BLOCK_H + e.r && Math.abs(e.y - s.y) < BLOCK_H + e.r) || (s.kind !== 'door' && G.players.some(q => !q.dead && Math.abs(q.x - s.x) < BLOCK_H + PR && Math.abs(q.y - s.y) < BLOCK_H + PR));
     if (busy) continue; G.blocks.push(houseBlock(s)); n++; }
   for (const B of G.blocks) if (B.kind === 'pblock') { B.max = WALL_HP(G.round); B.hp = B.max; }
-  for (const q of G.players) q.blkLost = 0;
+  for (const q of G.players) { q.blkLost = 0; q.sntLost = 0; }
   if (H.roof.some(v => !v)) n++; H.roof.fill(1);
   if (H.cratesLost) { const k = scatterCrates(H.cratesLost); H.cratesLost -= k; }   // (the smashed crates turn up again, somewhere else)
   G.blkVer++; if (n) banner('The house is put right', null, 1.6);
@@ -6376,7 +6486,7 @@ function repairHouse() {
 // can be walked through, at a cost: Breakers (Tanks, Spikers, half the Walkers) count a door as a short detour, a crate
 // longer, a wall or board longer still; the rest count them all as long ones, so they take an open way in if there's
 // one. Bosses barely count any of them (and keep off the walls). Redone when one of you moves tile or something breaks
-const CELL_K = { wall: 1, door: 2, crate: 3, pblock: 4 };
+const CELL_K = { wall: 1, door: 2, crate: 3, pblock: 4, sentry: 4 };
 const COST_BRK = [0, 25, 5, 12, 22], COST_SNK = [0, 150, 50, 80, 140], COST_BIG = [0, 9, 3, 5, 8];
 function houseCells() {
   const H = G.house; if (H.ver === G.blkVer) return H; H.ver = G.blkVer;
@@ -6585,11 +6695,12 @@ function riseAtAltar(q) {
 }
 function coopTick() {
   // the bots' level-ups (they always pick for themselves)
-  if (!G.modal) for (const q of G.players) if (q.bot && q.own.pendingLevels > 0) { const keep = G.player; useP(q); botLevels(q); useP(keep); if (G.modal) break; }
+  const myPend = G.player === G.me ? G.pendingLevels : G.me.own.pendingLevels || 0;   // (you're about to level up too: they pick live on your screen instead)
+  if (!G.modal && !(myPend > 0 && !UI.benchRun)) for (const q of G.players) if (q.bot && q.own.pendingLevels > 0) { const keep = G.player; useP(q); botLevels(q); useP(keep); if (G.modal) break; }
   // the bots' boards
   if (G.tick % 20 === 0) for (const q of G.players) if (q.bot && !q.dead) { const keep = G.player; useP(q); botBoard(q); useP(keep); }
   if (G.altar && G.altar.wardT > 0) G.altar.wardT = Math.max(0, G.altar.wardT - DT);
-  updateNature(); updateSpirits(); if (G.tick % 15 === 0) unstickDrops();
+  updateSentries(); updateTraits(); updateNature(); updateSpirits(); if (G.tick % 15 === 0) unstickDrops();
   if (G.me.dead && G.spec && G.spec.follow >= 0 && G.players[G.spec.follow].dead) specNext(1);
 }
 // ---- the Block gear in Horde: boards. Each one fills a tile of the house's grid and has a wall's health; you and your
@@ -6604,8 +6715,18 @@ function boardSpots(q) {
     free.sort((a, b) => d2(a.x, a.y, q.x, q.y) - d2(b.x, b.y, q.x, q.y)); return free[0]; }
   return null;
 }
+function botSentry(q) {
+  if (!gear('sentry') || sentriesHeldOf(q) <= 0) return false;
+  const H = houseCells(), R = reachMap(); let best = null, bd = Infinity;
+  for (let k = 0; k < 40; k++) { const a = rand(0, TAU), r = rand(80, 170), x = tileSnap(ALTAR.x + Math.cos(a) * r), y = tileSnap(ALTAR.y + Math.sin(a) * r), i = regIdx(x, y);
+    if (i < 0 || H.cell[i] || !R[i] || !blockSpotOk(x, y)) continue; const d = d2(x, y, q.x, q.y); if (d < bd) { bd = d; best = { x, y }; } }
+  if (!best) return false;
+  if (Math.hypot(best.x - q.x, best.y - q.y) < 170) placeSentryAt(best.x, best.y); else q.boardGoal = best;
+  return true;
+}
 function botBoard(q) {
-  q.boardGoal = null; if (!gear('block') || blocksHeld() <= 0) return;
+  q.boardGoal = null; if (botSentry(q)) return;   // (a sentry first)
+  if (!gear('block') || blocksHeld() <= 0) return;
   const t = boardSpots(q); if (!t) return;
   if (Math.hypot(t.x - q.x, t.y - q.y) < 170) placeBlockAt(t.x, t.y); else q.boardGoal = t;
 }
@@ -6628,24 +6749,37 @@ function botAutoPick(q, cards, apply) { const c = cards[aiPick(cards)]; notePick
 // a choice screen's onPick: back into the chooser's context to apply it (yours, or the bot you're picking for)
 function choiceApply(q, c, fn) { const keep = G.player; useP(q); if (G.coop) notePick(q, c); fn(c); useP(keep); G.modal = null; clearScreen(); if (UI.labOpen) renderLab(); }
 // ---- the team, shown on choice screens (not in play: no clutter)
+// while your level-up screen is up, Rex and Nova make theirs too, one at a time, where you can see them do it
+const BOT_PICK_GAP = 900;
+function liveBotPicks(hold, cur) {
+  const step = () => {
+    if (!hold.isConnected || !G || !G.coop || G.over) return;
+    const q = G.players.find(b => b.bot && b !== G.player && (b.own.pendingLevels || 0) > 0); if (!q) return;
+    const keep = G.player; useP(q); G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyStatCard(c); useP(keep);
+    hold.innerHTML = ''; hold.appendChild(teamPanel(cur)); const row = hold.querySelector('[data-n="' + q.name + '"]'); if (row) row.classList.add('justpicked'); sfx('ui', 0.35);
+    setTimeout(step, BOT_PICK_GAP);
+  };
+  setTimeout(step, BOT_PICK_GAP);
+}
 function teamPanel(cur) {
   const box = el('div', 'team'); box.appendChild(el('div', 'tmh', 'Your team'));
   for (const q of G.players) {
-    if (q === cur) continue; const r = el('div', 'tm'); r.appendChild(iconCanvas('w_' + q.weapon, 26));
+    if (q === cur) continue; const r = el('div', 'tm'); r.dataset.n = q.name; r.appendChild(iconCanvas('w_' + q.weapon, 26));
     const tx = el('div', 'tmx'), st = q.dead ? ' <i>fallen</i>' : ` <span>${Math.ceil(q.hp)}/${Math.round(q.maxHp)}</span>`;
-    tx.appendChild(el('div', 'tmn', `<b style="color:${q.tag}">${q.name}</b> · ${WEAPONS[q.weapon].name} · Lv ${q.level}${st}`));
+    tx.appendChild(el('div', 'tmn', `<b style="color:${q.tag}">${q.name}</b> · ${WEAPONS[q.weapon].name}${q.trait && q.trait !== 'none' ? ' · ' + TRAITS[q.trait].name : ''} · Lv ${q.level}${st}`));
     const gr = el('div', 'tmg'); for (const g of q.gears) { const ic = iconCanvas('g_' + g.id, 18); ic.title = GEARS[g.id].name; gr.appendChild(ic); }
     for (let k = q.gears.length; k < 3; k++) gr.appendChild(el('span', 'tme', '')); tx.appendChild(gr);
-    tx.appendChild(el('div', 'tmp', q.picks && q.picks.length ? 'Picked: ' + q.picks.slice(-2).reverse().join(' · ') : 'No picks yet'));
+    const pend = q.bot && q !== G.player ? q.own.pendingLevels || 0 : 0;
+    tx.appendChild(el('div', 'tmp', (pend ? '<b class="choosing">Choosing a level-up…</b> ' : '') + (q.picks && q.picks.length ? 'Picked: ' + q.picks.slice(-2).reverse().join(' · ') : pend ? '' : 'No picks yet')));
     r.appendChild(tx); box.appendChild(r);
   }
   return box;
 }
-// ---- XP: each orb remembers who killed its enemy. Picked up by any of you, the killer gets KILL_XP of it and each
-// of the other two still standing TEAM_XP. Boss drops belong to one of you: only that one can pick them up
-function coopXp(o) {
+// ---- XP: shared. Picked up by any of you, every one of you gets all of it (the fallen too), so you all level up
+// together. Boss drops belong to one of you: only that one can pick them up
+function coopXp(o) {   // (shared: every one of you, standing or fallen, gets all of it, so you all level up together)
   const keep = G.player;
-  for (const q of G.players) { if (q.dead) continue; useP(q); gainXp(o.v * (q === o.k ? KILL_XP : TEAM_XP)); }
+  for (const q of G.players) { useP(q); gainXp(o.v); }
   useP(keep);
 }
 function updateOrbsCoop() {
@@ -6802,6 +6936,7 @@ function botRole(p) {
   if (p.role && p.roleT > G.time) return p.role;
   const L = BOT_LEAN[p.name] || { hunt: 1, follow: 1, defend: 1 }, w = { follow: G.me.dead ? 0 : 1, defend: altarUp() ? 1 : 0, hunt: 1 };
   if (!G.me.dead && G.me.hp < G.me.maxHp * 0.4) w.follow += 1.2;
+  if (p.trait === 'huntsman') w.hunt *= 1.5;   // (a Huntsman: out hunting more)
   if (altarUp() && G.altar.hp < G.altar.max * 0.5) w.defend += 0.8;
   let tot = 0; for (const k in w) tot += (w[k] *= L[k]); let r = Math.random() * tot, pick = 'follow';
   for (const k in w) { r -= w[k]; if (r <= 0) { pick = k; break; } }
@@ -6813,6 +6948,17 @@ function huntNear(p) {   // (hunting: the nearest enemy round the house, never o
 function ownDrop(p) {   // (its own drops: a boss's XP orb, gear or book with its name on)
   let best = null, bd = Infinity; for (const o of G.orbs.concat(G.pickups)) { if (o.own !== p) continue; const d = d2(o.x, o.y, p.x, p.y); if (d < bd) { bd = d; best = o; } } return best;
 }
+function traitGoal(p) {
+  if (p.trait === 'medic') { let t = null, bk = 0.7; for (const o of G.players) { if (o === p || o.dead) continue; const k = o.hp / o.maxHp; if (k < bk && dist(o.x, o.y, p.x, p.y) < 600) { bk = k; t = o; } } return t ? { x: t.x, y: t.y, r: MEDIC_R * 0.5 } : null; }
+  if (p.trait === 'carpenter' && G.house) {   // (a block under attack, or badly hurt, near it: stand beside it, on the house's side)
+    let best = null, bs = 0;
+    for (const B of G.blocks) { if (B.dead || B.kind === 'sentry' && B.own !== p) continue; const T = B.grp || B; if (T.hp === undefined || T.hp >= T.max * 0.8) continue; const d = dist(B.x, B.y, p.x, p.y); if (d > 650) continue;
+      const sc = (1 - T.hp / T.max) * 2 + (B.hitT > 0 ? 1.5 : 0) - d / 500; if (sc > bs) { bs = sc; best = B; } }
+    if (!best) return null; const dx = HOUSE_CX - best.x, dy = HOUSE_CY - best.y, l = Math.hypot(dx, dy) || 1, o = inHouse(best.x, best.y) ? 0 : 1;
+    return { x: best.x + dx / l * TILE * (o ? 1.1 : 0.9), y: best.y + dy / l * TILE * (o ? 1.1 : 0.9), r: 8 };
+  }
+  return null;
+}
 function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly): a waypoint round the walls toward it
   let a = null, r = 230, w = 1; const role = botRole(p);
   if (role === 'defend' && altarUp()) { a = ALTAR; r = clamp(p.st.range * 0.6, 100, 240); w = 2; }   // (guarding the altar)
@@ -6821,6 +6967,7 @@ function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly):
   if (!a) { let bd = Infinity; for (const q of G.players) if (q !== p && !q.dead) { const d = d2(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; a = q; } } }
   if (!a) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = 380; }
   if (Math.hypot(p.x - HOUSE_CX, p.y - HOUSE_CY) > CLEAR_R + 60) w = Math.max(w, 2);   // (out in the forest: come back)
+  { const tg = traitGoal(p); if (tg) { a = tg; r = tg.r; w = 3; } }   // (its trait's work: mending, healing)
   if (G.breatherT > 0) { a = ALTAR; r = 150; w = 2; }   // (the breather: back to the altar)
   const mine = ownDrop(p); if (mine) { a = mine; r = 4; w = 3; }   // (its boss drops, by the altar)
   const hunt = huntTarget(p); if (hunt) { a = hunt; r = clamp(p.st.range * 0.6, 40, 240); w = 3; }   // (the last few: go and get them)
@@ -7054,6 +7201,7 @@ function drawRoof(c) {   // from outside (whoever you're watching), the roof hid
   c.restore();
 }
 function drawHouseBlock(c, B) {
+  if (B.kind === 'sentry') { drawSentry(c, B); return; }
   const x = B.x - BLOCK_H, y = B.y - BLOCK_H, w = TILE, hit = B.hitT > 0 ? 1 : 0;
   if (B.kind === 'wall') { c.fillStyle = '#1d1512'; c.fillRect(x, y, w, w); c.fillStyle = hit ? '#8d7b6f' : '#5a4a41'; c.fillRect(x + 1, y + 1, w - 2, w - 2); c.fillStyle = '#6f5d52'; c.fillRect(x + 1, y + 1, w - 2, 4);
     c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x + 1, y + 15, w - 2, 1.5); c.fillRect(x + 12, y + 1, 1.5, 14); c.fillRect(x + 22, y + 16, 1.5, 15); }
@@ -7101,7 +7249,38 @@ function drawCoopPlayers(c) {
   useP(keep);
 }
 // ---- the run
-function newCoopRun(weapon, botWeapons, hard) {
+// ---- Horde traits: each of you takes one at the start. Each costs some stats, taken straight off your level-up
+// bonuses (so the same level-ups win it back: +30% movement speed undoes Carpenter's -30%), and does something
+const CARP_RATE = 0.06, CARP_R = TILE * 1.5, MEDIC_RATE = 0.03, MEDIC_R = 70, HUNT_XP = 1.5;
+const TRAIT_ORDER = ['none', 'carpenter', 'medic', 'huntsman', 'destroyer'], DESTROY_K = 0.3;
+const TRAITS = {
+  none: { name: 'None', short: 'Nothing gained, nothing lost', cost: () => ({}) },
+  carpenter: { name: 'Carpenter', short: 'Mends blocks within a tile · −30% move speed', cost: w => ({ moveSpeed: -0.3 * WEAPONS[w].stats.moveSpeed }) },
+  medic: { name: 'Medic', short: 'Heals the nearest teammate beside you · −10% health, damage, speed', cost: w => ({ health: -10, damage: -10, power: -10, moveSpeed: -0.1 * WEAPONS[w].stats.moveSpeed }) },
+  huntsman: { name: 'Huntsman', short: 'Your kills drop +50% XP · −30% max health', cost: () => ({ health: -30 }) },
+  destroyer: { name: 'Destroyer', short: '+30% damage to bosses · −30% to other enemies', cost: () => ({}) },
+};
+function applyTrait(p, id) { p.trait = TRAITS[id] ? id : 'none'; const c = TRAITS[p.trait].cost(p.weapon); for (const k in c) p.bonus[k] += c[k]; refreshStats(p); p.hp = p.maxHp; }
+// every tick: the Carpenters mend what's beside them, the Medics heal the nearest teammate beside them
+function updateTraits() {
+  const keep = G.player;
+  for (const q of G.players) {
+    if (q.dead) continue;
+    if (q.trait === 'carpenter' && G.blocks.length) { const seen = new Set();
+      for (const B of blocksNear(q.x, q.y, q.x, q.y, CARP_R, [])) { if (B.dead || Math.abs(B.x - q.x) > CARP_R || Math.abs(B.y - q.y) > CARP_R) continue;
+        const T = B.grp || B; if (seen.has(T) || T.hp === undefined || T.hp >= T.max) continue; seen.add(T);
+        T.hp = Math.min(T.max, T.hp + T.max * CARP_RATE * DT); if (Math.random() < 0.06) G.parts.push({ x: B.x + rand(-12, 12), y: B.y + rand(-12, 12), vx: 0, vy: -30, life: 0.5, max: 0.5, r: 1.8, c: '#a5d6a7' }); q.mending = 0.2; } }
+    if (q.trait === 'medic') { let t = null, bd = MEDIC_R + PR;
+      for (const o of G.players) { if (o === q || o.dead || o.hp >= o.maxHp) continue; const d = dist(o.x, o.y, q.x, q.y); if (d < bd) { bd = d; t = o; } }
+      q.healing = t; if (t) { useP(t); heal(t.maxHp * MEDIC_RATE * DT, true); useP(keep); if (Math.random() < 0.08) G.parts.push({ x: t.x + rand(-8, 8), y: t.y + rand(-8, 8), vx: 0, vy: -26, life: 0.6, max: 0.6, r: 2, c: '#69f0ae' }); } }
+    if (q.mending > 0) q.mending -= DT;
+  }
+}
+function drawTraits(c) {   // (a Medic's soft green link to whoever it's healing)
+  for (const q of G.players) { if (q.dead || q.trait !== 'medic' || !q.healing) continue; const t = q.healing, k = 0.35 + 0.15 * Math.sin(G.time * 8);
+    line(c, q.x, q.y, t.x, t.y, `rgba(105,240,174,${k})`, 2.5); ring(c, t.x, t.y, PR + 4, `rgba(105,240,174,${k})`, 1.5); }
+}
+function newCoopRun(weapon, botWeapons, hard, traits) {
   newRun(weapon, false, undefined, false, hard);
   const me = G.player; me.name = 'You'; me.tag = '#90caf9'; me.idx = 0; me.own = {};
   G.coop = true; COOP_RUN = true; G.me = me; G.view = me; G.players = [me]; G.spec = null; G.nature = null; G.natureSpikes = []; G.spirits = []; G.natureWakes = 0; SET.speed = 1;
@@ -7110,6 +7289,7 @@ function newCoopRun(weapon, botWeapons, hard) {
   me.x = HOUSE_CX; me.y = HOUSE_CY + 70;
   botWeapons.forEach((w, k) => { const q = newPlayer(w, me.perm); Object.assign(q, { bot: true, name: BOT_NAMES[k], body: BOT_BODY[k], tag: BOT_TAG[k], idx: k + 1, skill: BOT_SKILL[k], own: ownInit(), picks: [],
     aiS: { vx: 0, vy: 0, prevA: null, prevM: 0, cands: [], best: -1, tgt: null, pref: 0, thinkMs: 0 }, x: HOUSE_CX + (k ? 70 : -70), y: HOUSE_CY + 40 }); G.players.push(q); });
+  const tr = traits || SAVE.traits || ['none', 'none', 'none']; G.players.forEach((q, k) => applyTrait(q, tr[k] || 'none'));
   CAM.x = me.x; CAM.y = me.y;
   G.intro = INTRO_T; G.blocks.forEach(B => B.t = 1);
 }
@@ -7174,7 +7354,7 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
     s.appendChild(tabs); }
   const body = el('div', 'wkbody'); s.appendChild(body); const add = n => body.appendChild(n);
   // weapon & stats
-  const rows = [['Level', p.level], ['Health', Math.ceil(p.hp) + ' / ' + Math.round(p.maxHp)]];
+  const rows = [['Level', p.level], ['Health', Math.ceil(p.hp) + ' / ' + Math.round(p.maxHp)]]; if (G.coop) rows.unshift(['Trait', TRAITS[p.trait || 'none'].name]);
   for (const k of STAT_ORDER) { if (k === 'health' || st[k] === undefined || !weaponUses(w, k)) continue; const S = STATS[k];
     rows.push([statLabel(w, k) + (S.hidden ? ' <small>(hidden)</small>' : weaponFixed(w, k) ? ' <small>(fixed)</small>' : ''), (st[k] === Infinity ? '∞' : fmt(st[k], S.dec)) + (S.unit || '')]); }
   add(wkCard(iconCanvas('w_' + w, 40), WEAPONS[w].name, WEAPONS[w].desc, rows));
@@ -7312,16 +7492,21 @@ function showHouseSetup() {
       if (fav === w) { t.appendChild(el('em', 'fav', svgI('star'))); t.title = 'Favourite'; }
       tap(t, () => { set(w); writeSave(); for (const x of tabs.children) x.classList.remove('sel'); t.classList.add('sel'); }); tabs.appendChild(t); }
     s.appendChild(tabs); };
-  row('Your weapon', '#90caf9', () => UI.selWeapon, w => { UI.selWeapon = w; SAVE.weapon = w; });
-  row(BOT_NAMES[0] + ` · ${AI_SKILLS[BOT_SKILL[0]]} AI <small>${svgI('star')} loves the ${WEAPONS[BOT_FAV[0]].name}</small>`, BOT_TAG[0], () => SAVE.botW[0], w => { SAVE.botW[0] = w; }, BOT_FAV[0]);
-  row(BOT_NAMES[1] + ` · ${AI_SKILLS[BOT_SKILL[1]]} AI <small>${svgI('star')} loves the ${WEAPONS[BOT_FAV[1]].name}</small>`, BOT_TAG[1], () => SAVE.botW[1], w => { SAVE.botW[1] = w; }, BOT_FAV[1]);
+  const traitRow = k => {   // (its trait: None, Carpenter, Medic or Huntsman, with what it does and costs)
+    const tabs = el('div', 'toggles trow'), note = el('div', 'tnote', TRAITS[SAVE.traits[k]].short);
+    for (const id of TRAIT_ORDER) { const b = el('button', 'pill' + (SAVE.traits[k] === id ? ' on' : ''), TRAITS[id].name);
+      tap(b, () => { SAVE.traits[k] = id; writeSave(); for (const x of tabs.children) x.classList.remove('on'); b.classList.add('on'); note.textContent = TRAITS[id].short; }); tabs.appendChild(b); }
+    s.appendChild(tabs); s.appendChild(note); };
+  row('Your weapon', '#90caf9', () => UI.selWeapon, w => { UI.selWeapon = w; SAVE.weapon = w; }); traitRow(0);
+  row(BOT_NAMES[0] + ` · ${AI_SKILLS[BOT_SKILL[0]]} AI <small>${svgI('star')} loves the ${WEAPONS[BOT_FAV[0]].name}</small>`, BOT_TAG[0], () => SAVE.botW[0], w => { SAVE.botW[0] = w; }, BOT_FAV[0]); traitRow(1);
+  row(BOT_NAMES[1] + ` · ${AI_SKILLS[BOT_SKILL[1]]} AI <small>${svgI('star')} loves the ${WEAPONS[BOT_FAV[1]].name}</small>`, BOT_TAG[1], () => SAVE.botW[1], w => { SAVE.botW[1] = w; }, BOT_FAV[1]); traitRow(2);
   s.appendChild(el('div', 'slab', 'Difficulty')); s.appendChild(modePicker(showBest));
   const go = tap(el('button', 'btn gold play', 'START'), () => startHouse()); s.appendChild(go);
   s.appendChild(tap(el('button', 'btn small', 'Back'), () => showTitle()));
   showScreen(s);
 }
 function startHouse() {
-  AU.jb = null; audioInit(); newCoopRun(UI.selWeapon, SAVE.botW.slice(), undefined); clearScreen(); closeAiBar(); UI.freeCam = false; CAM.zoom = 1; hudButtons();
+  AU.jb = null; audioInit(); newCoopRun(UI.selWeapon, SAVE.botW.slice(), undefined, SAVE.traits.slice()); clearScreen(); closeAiBar(); UI.freeCam = false; CAM.zoom = 1; hudButtons();
 }
 // ---------- music room: listen to the boss themes, mix them, play / stop / reset. Doesn't touch the game ----------
 const THEME_INFO = {
@@ -7576,7 +7761,7 @@ function showChoice(title, sub, cards, onPick, aiIndex) {
   let done = false; const nodes = []; UI.lastChoice = { cards, onPick: c => { if (done) return; done = true; onPick(c); }, ai: aiIndex };
   cards.forEach(c => { const n = cardNode(c); nodes.push(n); tap(n, () => { if (done) return; done = true; onPick(c); }); col.appendChild(n); });
   s.appendChild(col);
-  if (G && G.coop) s.appendChild(teamPanel(G.player));   // Horde: what your teammates have, and their last picks
+  if (G && G.coop) { const hold = el('div'); hold.appendChild(teamPanel(G.player)); s.appendChild(hold); if (G.modal === 'levelup') liveBotPicks(hold, G.player); }   // Horde: what your teammates have, and their picks as they make them
   // when you're picking (normal play, or AI mode set to "You"), the AI marks its recommendation and can pick for you
   if (aiIndex === undefined && G) {
     let rec = 0; try { rec = aiPick(cards); } catch (_) {}
@@ -7866,7 +8051,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, botRole, ownDrop, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -8004,7 +8189,8 @@ const WIKI_GEAR = {
   adrenaline: () => ['All weapons. Every bit of health you lose gives a burst of <b>+Damage, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost (upgrades: +1% each, up to 6%), fading evenly to nothing over <b>1s</b> (upgrades: +0.5s each, up to 2.5s).', 'Bursts <b>stack</b>: hits close together add up (two quick 10% hits: +60% at once, fading). Burning counts too, a little at a time. With Painless, the health draining away keeps a steady, smaller burst going instead of a spike.', 'Damage: everything you deal while it lasts (your weapon, spells, gears). The bars show it with ' + svgI('up', 'gold') + ', and a red flush round you.'],
   overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overpower stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks), and an <b>Overpower tag</b> over the enemy itself shows its stacks and the extra damage they give you right now: on every boss with stacks, the enemy you\'re shooting, and any other that has built up +10% or more. Its numbers turn a brighter colour for each +100%.'],
   painless: () => ['All weapons. <b>All damage you take</b> (hits, burning, everything) is dealt to you <b>evenly over 3s</b> instead of at once (upgrades: +1s each, up to 6s; or 10% of it never lands, up to 30%).', 'The hit still counts as a hit (its number is amber; Cactus still bursts), but the health drains away over the next seconds: shown in <b>amber</b> at the end of your health bar, and as an amber pip. Healing in that time still counts, so regeneration, Life Steal and pickups can outpace it.', 'It still kills: if what\'s draining takes you to 0, you die (Revive brings you back with nothing left to drain).'],
-  block: () => ['<b>Horde only</b>: it never comes up in Play, not even in the creative lab. It can come up in Horde\'s gear pulls. All weapons. Gives you <b>3 boards</b> (upgrades: +2 each, up to 9), one tile each.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap where you want it and a ghost board shows there, snapped to the house\'s grid, <b>green</b> if it fits (clear of other blocks, of you and of the altar), <b>red</b> if not. Then tap <b>Place</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the board.', `Boards have a wall\'s health (${WALL_HP(WK.round)} this round). <b>You and your shots go through them</b>, like doors; enemies have to break them, bosses fastest, and they stop enemy shots. A broken one comes back to your hand at the round\'s end (never more than the gear gives).`, 'Rex and Nova use theirs to board up the house: the gaps out of it first, then anything broken, then the open ways between rooms.'],
+  sentry: () => ['<b>Horde only</b>: it never comes up in Play. It can come up in Horde\'s gear pulls. All weapons. Gives you <b>1 sentry</b> (upgrades: +1 each, up to 3).', '<b>Placing</b>: tap the <b>Sentry button</b> (above the Block button if you have both). The game <b>stops for up to 5s</b>: tap where it goes (on the house\'s grid, clear of other blocks and of the altar), then <b>Place</b>. Only you stop the game: Rex and Nova put theirs down straight away, in the hall round the altar.', `A turret with a door\'s health (${DOOR_HP(WK.round)} this round). It finds the nearest enemy it can see in your range and fires <b>your weapon</b> at it, at ${SENTRY_K * 100}% of your damage and fire rate: Gun bullets (your projectiles and pierce), a Railgun slug through everything in a line, Flamethrower flames, Hose water that knocks enemies back, a Sword sweep at whatever\'s close, or a homing Staff orb. Walls and crates stop its shots.`, 'You and your shots go through it, like a board; enemies have to break it, and their shots hurt it. A broken one comes back to your hand at the round\'s end.'],
+  block: () => ['<b>Horde only</b>: it never comes up in Play, not even in the creative lab. It can come up in Horde\'s gear pulls. All weapons. Gives you <b>3 boards</b> (upgrades: +2 each, up to 9), one tile each.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap where you want it and a ghost board shows there, snapped to the house\'s grid, <b>green</b> if it fits (clear of other blocks, of you and of the altar), <b>red</b> if not. Then tap <b>Place</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the board. Only you stop the game: Rex and Nova put theirs down straight away.', `Boards have a wall\'s health (${WALL_HP(WK.round)} this round). <b>You and your shots go through them</b>, like doors; enemies have to break them, bosses fastest, and they stop enemy shots. A broken one comes back to your hand at the round\'s end (never more than the gear gives).`, 'Rex and Nova use theirs to board up the house: the gaps out of it first, then anything broken, then the open ways between rooms.'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
   boxing: () => [`Your Attack range becomes 50. Damage and Fire rate are each multiplied by 1 + ${BOXING_K * 100}% for every point of range lost (a multiplier, so level-ups don't water it down). Any range you gain later is lost too, and makes it stronger.`,
     'At base range: ' + WEAPON_ORDER.map(w => { const k = 1 + Math.max(0, WEAPONS[w].stats.range - 50) * BOXING_K; return `${WEAPONS[w].name} ×${k.toFixed(2)} each (×${(k * k).toFixed(1)} damage per second)`; }).join(', ') + '.'],
@@ -8233,6 +8419,7 @@ const WIKI_RULES = () => [
   ['Horde (co-op)', [`The <b>HORDE</b> button under PLAY: you and two AI bots hold a house in a forest clearing against the usual rounds and bosses. <b>Rex</b> thinks like the Low AI and loves the Sword; <b>Nova</b> thinks like the Best AI and loves the Railgun (favourites are only for show: you pick every weapon). The enemies come out of the forest all round, hidden in fog: you each see ${SIGHT_R} around you, and the whole yard. Everything that comes from afar starts out there (the Storm's spikes come in from the trees all round the yard).`,
     `The house: <b>walls</b> (${WALL_HP(WK.round)} health a tile this round), <b>crates</b> (${CRATE_HP(WK.round)}) and <b>doors</b> (each doorway is one door, ${DOOR_HP(WK.round)} for all its tiles) stop enemies, and enemies break them all; bosses hit them 6× as hard. Walls and crates stop you and every shot. <b>Crates</b> are scattered at random over the house and yard; they're never mended, but each one smashed turns up again somewhere else when the next round starts (never in a doorway, by the altar, near any of you, or anywhere that would shut a spot off). <b>doors let the three of you and your shots through</b> (shoot out at whoever's bashing them). The <b>altar</b> in the middle of the hall is what the enemies go for when they can't find you.`,
     `<b>The altar</b>: it has health (${ALTAR_HP(WK.round)} this round), all round long. Enemies and bosses only know about the ones of you they can <b>see</b> (the Ghost, its clones, the Storm and You always know where you are): within ${BOSS_SIGHT} with nothing solid in between (walls, crates, doors or boards; the roof doesn't hide you from the side). They remember you ${BOSS_AWARE_T}s after they last saw you, and know where you are when you hit them. One that knows about none of you makes for the altar (round the walls, smashing through) and hits it. Its health has <b>bars</b> (at ${ALTAR_BARS.map(f => f * 100 + '%').join(', ')}): damage that reaches one stops there, and the altar is <b>warded</b> for ${ALTAR_WARD_T}s, glowing gold: nothing hurts it, and every enemy knows where you are and comes for you. Then they can go for it again. Hits: an enemy for its contact damage once a second, a boss ${ALTAR_HIT}× harder twice a second. About once a second each one may (${HORDE_SWITCH * 100}% of the time) switch to whatever's closest of what it knows about, the altar included, and it always turns on one of you within ${HORDE_NEAR} of it. The Storm never goes for the altar, but its thunder still hurts it, and so does every enemy shot that hits it (bosses' for ${BOSS_SHOT_BLOCK}× their damage), and the Ghost and its clones hurt it when a dash goes through it. If it breaks, <b>the light goes out</b>: the yard is dark like the forest, the Bush can wake anywhere and comes into the house after you, round the walls or biting straight through them (and through crates, doors and boards), and every enemy knows where you are for the rest of the round. The altar is mended, and the light comes back, only when a new round starts.`,
+    `<b>Traits</b>: on the Horde screen each of you (Rex and Nova too) takes one. Its cost comes straight off your level-up bonuses, so level-ups in that stat win it back. <b>None</b>: nothing gained, nothing lost. <b>Carpenter</b>: within a tile of any block (walls, doors, crates, boards, sentries) you mend it, ${CARP_RATE * 100}% of its health a second, even while it's being hit, and you can still move and fight; −30% movement speed. <b>Medic</b>: the nearest teammate within ${MEDIC_R} of you is healed ${MEDIC_RATE * 100}% of their max health a second (a green link shows it); −10% max health, damage (Power), and movement speed. <b>Huntsman</b>: the enemies you kill drop ${(HUNT_XP - 1) * 100}% more XP (shared, like all XP); −30% max health. <b>Destroyer</b>: ${DESTROY_K * 100}% more damage to bosses (and the Ghost\'s clones), ${DESTROY_K * 100}% less to every other enemy; no stats lost. A bot Carpenter goes to mend whatever's being broken nearby, a bot Medic stays by whoever's hurt, and a bot Huntsman goes hunting more, and a bot Destroyer goes for the bosses in a boss fight.`,
     `<b>Between rounds</b>: after each boss fight there's a ${BREATHER_T}s breather with nothing new coming (heal, board up, get into place), then <i>Here they come!</i> The boss drops (each of you their own XP orb, gear and book) land round the altar, wherever the boss fell, so nothing's left out in the forest. The altar's health is under the round line at the top, with its ward marks; while it's under attack and off your screen, an arrow at the edge points to it.`,
     'The <b>roof</b>: from outside you can\'t see in where it\'s whole; inside, you see the house. Only the Titan and the Storm break it, and light falls through the holes. The Titan\'s leap goes up through it where it jumps and comes down through it where it lands, and so does every enemy it throws; while they\'re in the air over a whole roof they\'re above it (seen over the roof from outside, unseen from inside). Under a whole roof the Storm\'s rain doesn\'t reach you and its thunder breaks the roof instead of hitting you; where it\'s open they come in.',
     `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way: an ordinary enemy hits a block for ${ENEMY_BLOCK_K}× its contact damage (lunging at it), a boss 6×. Every enemy shot that hits a block hurts it too (Shooters\' bullets and Spikers\' spikes for their damage, the bosses\' shots ${BOSS_SHOT_BLOCK}×). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You copies one of you, picked at random (that one's weapon and stats), and rises out of that one's shadow, as in Play. It walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
@@ -8241,7 +8428,7 @@ const WIKI_RULES = () => [
     `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. Rex and Nova each pick a role for themselves every ${BOT_ROLE_T.join(' to ')}s: follow you, guard the altar, or hunt the enemies round the house (never out in the forest). The pick leans on the situation (you low on health: follow; the altar below half: guard) and on who they are: Rex likes to hunt, Nova to guard the altar. In the breather between rounds they head back to the altar for their boss drops. They always know when the altar's under attack (an enemy at it, or hit in the last ${ALTAR_DEFEND_T}s) and go straight for whoever's at it. A bot that's been trying to get somewhere and got nowhere for ${BOT_STUCK_T}s walks straight at its next waypoint for a moment to break free. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. With the altar standing, each enemy goes for one of you it can see (or the altar: see below); with it broken, the nearest of you, changing its mind only for one of you a good deal nearer. Enemy shots in Horde never vanish early: they fly on until they're well out in the forest, off every one of your screens, heading away.`,
     `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out (the circle button resets it), and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All three fallen: the run's over.`,
     `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light, and it comes anywhere, the house too, biting through walls, crates, doors and boards to get at you, though out of the forest it only manages ${BUSH_OUT_K * 100}% of your speed and never speeds up: run and it can't catch you). Spend ${BUSH_WAKE}s in the forest (back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
-    `<b>XP</b>: each orb remembers who killed its enemy. Whoever picks it up, the killer gets all of its XP and each of the others still standing half. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop a set for each of you, locked to you: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left). Nobody else can pick yours up.`,
+    `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too, so you all level up together. While your level-up screen is up, Rex and Nova make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop a set for each of you, locked to you: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left). Nobody else can pick yours up.`,
     `For three: score targets ×${COOP_TARGET}, ${COOP_ALIVE}× as many enemies out at once, bosses ×${COOP_BOSS_HP} health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen; only You\'s shots stop at the end of their range, in a puff of shadow.',
