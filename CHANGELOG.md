@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.3
+- **Mute button** on the title screen (next to the settings cog) and in play (under the pause button). Muted, the game's audio is fully let go, so a video in picture-in-picture keeps playing. Your choice is remembered.
+- **Horde spectating:** a reset-zoom button between − and +.
+- **Joystick fix:** it could stay stuck moving when the game lost track of your finger, which was most likely while fast-forwarding. Lifting your finger anywhere now ends it, and a new touch takes over a joystick whose finger has gone.
+
 ## 1.6.2
 - **Horde spectating:**
   - The bots always make their own choices now. While you're down you only pick your own level-ups.

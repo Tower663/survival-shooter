@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.6.2">
+<meta name="application-version" content="1.6.3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -48,7 +48,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .specbar .srow{display:flex;gap:8px;align-items:center}
 .specbar .b{pointer-events:auto;height:38px;min-width:44px;padding:0 12px;border-radius:10px;border:0;background:rgba(20,14,30,.86);color:#d8cfee;font-weight:800;font-size:14px}
 .specbar .b.on{background:#5e35b1;color:#fff}
-.specbar .srow.wide{align-self:stretch;justify-content:space-between}.specbar .sg{display:flex;gap:6px}.specbar .srow.wide .b{min-width:40px;padding:0 9px}
+.specbar .srow.wide{align-self:stretch;justify-content:space-between}.specbar .sg{display:flex;gap:6px}.specbar .srow.wide .b{min-width:36px;padding:0 7px}.specbar .srow.wide .b.sfree{padding:0 10px}.specbar .sg{gap:5px}
 .specbar .snm{min-width:96px;text-align:center;font-weight:800;color:#fff;font-size:14px}
 .hsetup{gap:4px}
 .hsetup .sub{max-width:340px;text-align:center}
@@ -133,6 +133,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 /* title */
 .ttl{padding:16px 14px 12px;gap:0;justify-content:center}
 .ttl .title{font-size:30px;margin:4px 0 4px}
+.tmute{right:54px!important}.mutebtn.on{color:#ff8a80}
 .tgear{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:12px;border:0;background:#241b36;color:#d8cfee;font-size:19px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px #3a2c52}
 .best{font-size:11px;color:#a99cc4;background:#1c152a;border-radius:20px;padding:4px 11px;margin-bottom:8px}
 .best b{color:#ffd54f}
@@ -257,7 +258,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.6.2';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.6.3';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -668,6 +669,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault(); audioInit();
   const p = toLogical(e);
   if (typeof onCanvasTap === 'function' && onCanvasTap(p.x, p.y, e.pointerId)) return;
+  if (J.active && J.id !== e.pointerId && !_downP.has(J.id)) { J.active = false; J.id = -1; J.dx = J.dy = 0; }   // (its old finger's gone: this one takes over)
   if (!J.active) {
     J.active = true; J.id = e.pointerId; J.cx = p.x; J.cy = p.y; J.kx = p.x; J.ky = p.y; J.dx = 0; J.dy = 0;
     try { cv.setPointerCapture(e.pointerId); } catch (_) {}
@@ -688,6 +690,13 @@ function endPointer(e) {
 }
 cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
+// (a busy frame, fast-forwarding or a screen opening under your thumb can lose the canvas's hold on the finger: then
+// its lift lands somewhere else. Listen for it everywhere, and for the hold being lost)
+const _downP = new Set();
+document.addEventListener('pointerdown', e => _downP.add(e.pointerId), { capture: true, passive: true });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { _downP.delete(e.pointerId); endPointer(e); }, { capture: true, passive: true });
+cv.addEventListener('lostpointercapture', e => { if (J.active && e.pointerId === J.id && !_downP.has(e.pointerId)) endPointer(e); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { _downP.clear(); J.active = false; J.id = -1; J.dx = J.dy = 0; } });
 window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === 'b' && !e.repeat && typeof startBlockPick === 'function') { if (blockPick) endBlockPick(false); else startBlockPick(); } if (e.key === 'Escape' && typeof togglePause === 'function') togglePause(); });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; J.active = false; J.dx = J.dy = 0; });
@@ -733,6 +742,7 @@ function gridQuery(x, y, r, out) {
 // ---- Audio (synthesized, tiny) ----
 const AU = { ctx: null, master: null, sfxOn: true, musicOn: true, last: {}, musicTimer: null, step: 0 };
 function audioUnlock() {
+  if (typeof SAVE !== 'undefined' && SAVE.muted) return;
   // phones only allow sound after a real tap, and Safari can create the context paused: resume it and play a
   // silent blip inside the tap so the audio route opens right away
   const ctx = AU.ctx; if (!ctx) return;
@@ -740,10 +750,11 @@ function audioUnlock() {
   if (!AU.unlocked) { try { const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); AU.unlocked = true; } catch (_) {} }
 }
 function audioInit() {
+  if (typeof SAVE !== 'undefined' && SAVE.muted) return;   // (muted: the sound stays off and doesn't take the audio from anything else)
   if (AU.ctx) { audioUnlock(); return; }
   try {
     // iPhone: play through the silent switch like a game/media app (the in-game Sound/Music toggles still mute)
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // (Mute switches this to 'ambient')
     AU.ctx = new (window.AudioContext || window.webkitAudioContext)();
     AU.master = AU.ctx.createGain(); AU.master.gain.value = 0.35;
     AU.limit = AU.ctx.createDynamicsCompressor();   // a limiter so the louder mix never clips on big moments
@@ -3873,11 +3884,22 @@ function loadSave() {
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { d.sfx = s.sfx !== false; d.music = s.music !== false; d.weapon = WEAPONS[s.weapon] ? s.weapon : 'gun'; d.runs = s.runs || 0; d.hard = s.hard === true;
     if (s.rec) for (const k of ['normal', 'hard', 'houseNormal', 'houseHard']) d.rec[k] = Object.assign({ score: 0, round: 0 }, s.rec[k] || {});
     if (Array.isArray(s.botW) && s.botW.length === 2 && s.botW.every(w => WEAPONS[w])) d.botW = s.botW.slice();
-    if (s.sfxVol >= 0) d.sfxVol = s.sfxVol; if (s.musicVol >= 0) d.musicVol = s.musicVol; if (s.aiSkill >= 0 && s.aiSkill <= 2) d.aiSkill = s.aiSkill; } } catch (_) {}
+    d.muted = s.muted === true; if (s.sfxVol >= 0) d.sfxVol = s.sfxVol; if (s.musicVol >= 0) d.musicVol = s.musicVol; if (s.aiSkill >= 0 && s.aiSkill <= 2) d.aiSkill = s.aiSkill; } } catch (_) {}
   return d;
 }
 let SAVE = loadSave();
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (_) {} }
+// Mute: all sound off. The game's audio is suspended and set to mix in ("ambient"), so it never pauses a video or music
+// playing elsewhere (picture in picture). Unmute: the sound comes back (the next tap wakes it on a phone)
+function setMuted(m) {
+  SAVE.muted = !!m; writeSave();
+  try { if (navigator.audioSession) navigator.audioSession.type = m ? 'ambient' : 'playback'; } catch (_) {}
+  if (AU.ctx) { try { if (m) AU.ctx.suspend(); else AU.ctx.resume(); } catch (_) {} }
+  if (!m) audioInit();
+  for (const b of document.querySelectorAll('.mutebtn')) { b.innerHTML = svgI(m ? 'muted' : 'sound'); b.classList.toggle('on', !!m); b.setAttribute('aria-label', m ? 'Unmute' : 'Mute'); }
+}
+const muteButton = cls => { const b = el('button', cls + ' mutebtn' + (SAVE.muted ? ' on' : ''), svgI(SAVE.muted ? 'muted' : 'sound')); b.setAttribute('aria-label', SAVE.muted ? 'Unmute' : 'Mute');
+  b.addEventListener('click', e => { e.stopPropagation(); setMuted(!SAVE.muted); }); return b; };
 
 function newRun(weapon, creative, seqOverride, ai, hard) {
   const perm = { hp: 0, ms: 0, dmg: 0, fr: 0, reach: 0, xp: 0 }; // every run starts even: no permanent upgrades
@@ -6061,6 +6083,8 @@ const SVGP = (() => {
     gear: `<path d="${cog}" fill-rule="evenodd"/><circle cx="12" cy="12" r="3.6" fill="#241b36"/>`,
     trophy: '<path d="M7 3h10v7.5a5 5 0 0 1-4 4.9V18h3.2v3H7.8v-3H11v-2.6a5 5 0 0 1-4-4.9z"/><path d="M7 5H3.5v2.5A3.6 3.6 0 0 0 7.2 11M17 5h3.5v2.5a3.6 3.6 0 0 1-3.7 3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>',
     replay: `<path d="M5.2 13.5A7 7 0 1 0 7.6 6.6" ${S} stroke-width="2.6"/><path d="M3.8 3.4l.6 6.4 6.2-1.6z"/>`,
+    sound: `<path d="M3.5 9.2h3.6L11.8 5v14l-4.7-4.2H3.5z"/><path d="M15.2 9.1a4.2 4.2 0 0 1 0 5.8M17.9 6.4a8 8 0 0 1 0 11.2" ${S} stroke-width="2.2"/>`,
+    muted: `<path d="M3.5 9.2h3.6L11.8 5v14l-4.7-4.2H3.5z"/><path d="M15.6 9.4l5 5.2M20.6 9.4l-5 5.2" ${S} stroke-width="2.4"/>`,
     star: `<path d="${star}"/>`,
     eye: `<path d="M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12z" ${S} stroke-width="2.2"/><circle cx="12" cy="12" r="3.3"/>`,
     pencil: `<path d="M15.5 4.5l4 4L9 19l-5 1 1-5z" ${S} stroke-width="2.2"/><path d="M13.5 6.5l4 4" ${S} stroke-width="2.2"/>`,
@@ -6081,6 +6105,7 @@ function tap(btn, fn) { btn.addEventListener('click', e => { e.stopPropagation()
 // ---------- HUD buttons ----------
 const pauseBtn = el('button', 'hbtn', svgI('pause')); pauseBtn.style.right = '6px'; pauseBtn.style.display = 'none'; uiRoot.appendChild(pauseBtn);
 tap(pauseBtn, () => togglePause());
+const muteBtn = muteButton('hbtn'); muteBtn.style.right = '6px'; muteBtn.style.top = '44px'; muteBtn.style.display = 'none'; uiRoot.appendChild(muteBtn);
 const labBtn = el('button', 'hbtn', 'LAB'); labBtn.style.right = '44px'; labBtn.style.fontSize = '10px'; labBtn.style.display = 'none'; uiRoot.appendChild(labBtn);
 labBtn.style.right = '6px';
 tap(labBtn, () => toggleLab());
@@ -6721,12 +6746,13 @@ function specSync() {
 function specHud() {
   const show = !!(G && G.coop && G.me.dead && !G.over); if (!show) { if (specBar) { specBar.remove(); specBar = null; if (G && G.coop) SET.speed = 1; } return; }   // (the game speed's only for spectating)
   if (specBar) { const d = G.modal ? 'none' : 'flex'; if (specBar.style.display !== d) specBar.style.display = d; return; }   // (hidden under a choice screen)
-  specBar = el('div', 'specbar'); specBar.innerHTML = `<div class="sh">You fell · back at the round's end</div><div class="srow"><button class="b sp">${svgI('prev')}</button><span class="snm"></span><button class="b sn">${svgI('next')}</button></div><div class="srow wide"><span class="sg"><button class="b sz">${svgI('minus')}</button><button class="b szi">${svgI('plus')}</button></span><span class="sg"><button class="b sslow">${svgI('rew')}</button><button class="b sspd"></button><button class="b sfast">${svgI('ffwd')}</button></span><button class="b sfree">Free cam</button></div>`;
+  specBar = el('div', 'specbar'); specBar.innerHTML = `<div class="sh">You fell · back at the round's end</div><div class="srow"><button class="b sp">${svgI('prev')}</button><span class="snm"></span><button class="b sn">${svgI('next')}</button></div><div class="srow wide"><span class="sg"><button class="b sz">${svgI('minus')}</button><button class="b szr">${svgI('replay')}</button><button class="b szi">${svgI('plus')}</button></span><span class="sg"><button class="b sslow">${svgI('rew')}</button><button class="b sspd"></button><button class="b sfast">${svgI('ffwd')}</button></span><button class="b sfree">Free cam</button></div>`;
   for (const b of specBar.querySelectorAll('button')) b.addEventListener('pointerdown', e => e.stopPropagation());
   tap(specBar.querySelector('.sp'), () => specNext(-1)); tap(specBar.querySelector('.sn'), () => specNext(1));
   tap(specBar.querySelector('.sfree'), () => { G.spec.free = !G.spec.free; if (G.spec.free) { CAM.x = G.view.x; CAM.y = G.view.y; } specSync(); });
   tap(specBar.querySelector('.sz'), () => { CAM.zoom = clamp(+(CAM.zoom - 0.15).toFixed(2), 0.4, 1.6); });
   tap(specBar.querySelector('.szi'), () => { CAM.zoom = clamp(+(CAM.zoom + 0.15).toFixed(2), 0.4, 1.6); });
+  tap(specBar.querySelector('.szr'), () => { CAM.zoom = 1; });   // (zoom back to normal)
   const step = d => { const i = Math.max(0, SPEC_SPEEDS.indexOf(SET.speed)); SET.speed = SPEC_SPEEDS[clamp(i + d, 0, SPEC_SPEEDS.length - 1)]; specSync(); };
   tap(specBar.querySelector('.sslow'), () => step(-1)); tap(specBar.querySelector('.sfast'), () => step(1)); tap(specBar.querySelector('.sspd'), () => { SET.speed = 1; specSync(); });
   uiRoot.appendChild(specBar); specSync();
@@ -6853,7 +6879,7 @@ function newCoopRun(weapon, botWeapons, hard) {
   G.intro = INTRO_T; G.blocks.forEach(B => B.t = 1);
 }
 
-function hudButtons() { const inRun = G && !G.over && !UI.bench && !UI.viewer; blockHud(); specHud(); pauseBtn.style.display = inRun ? 'flex' : 'none'; labBtn.style.display = inRun && G.mode === 'creative' && !UI.labOpen ? 'flex' : 'none'; labBtn.style.top = (VH - 44 - PADB - (aiBar ? 84 : 0)) + 'px'; }
+function hudButtons() { const inRun = G && !G.over && !UI.bench && !UI.viewer; blockHud(); specHud(); pauseBtn.style.display = inRun ? 'flex' : 'none'; muteBtn.style.display = inRun && !G.modal ? 'flex' : 'none'; labBtn.style.display = inRun && G.mode === 'creative' && !UI.labOpen ? 'flex' : 'none'; labBtn.style.top = (VH - 44 - PADB - (aiBar ? 84 : 0)) + 'px'; }
 
 function onCanvasTap(x, y, pid) {
   if (blockPick) { blockPickTap(x, y); return true; }   // (choosing a block's spot)
@@ -7008,7 +7034,7 @@ function showTitle() {
   const s = el('div', 'screen solid ttl');
   UI.skillRow = () => { const sr = el('div', 'toggles'); sr.style.justifyContent = 'center'; sr.style.marginTop = '4px';
     AI_SKILLS.forEach((n, i) => { const b = el('button', 'pill' + (SAVE.aiSkill === i ? ' on' : ''), n); tap(b, () => { SAVE.aiSkill = i; writeSave(); for (const x of sr.querySelectorAll('.pill')) x.classList.remove('on'); b.classList.add('on'); paintTiles(); }); sr.appendChild(b); }); return sr; };
-  const gear = tap(el('button', 'tgear', svgI('gear')), () => showSettings(s)); s.appendChild(gear);
+  const gear = tap(el('button', 'tgear', svgI('gear')), () => showSettings(s)); s.appendChild(gear); s.appendChild(muteButton('tgear tmute'));
   s.appendChild(el('div', 'ver', 'v' + VERSION));
   s.appendChild(el('div', 'title', 'SURVIVAL<br><span>SHOOTER</span>'));
   const bestLine = el('div', 'best'); s.appendChild(bestLine);
@@ -7960,7 +7986,7 @@ const WIKI_RULES = () => [
     'At the <b>end of every round</b> (a boss fight won) it\'s all put right: walls, doors and roof back at full strength (stronger each round), every board from the Block gear repaired and every broken one back in its owner\'s hand.',
     'The <b>forest</b>: real trees. Their trunks stop you and the enemies (bosses are too big: they crash through; shots fly past them); their leaves hide what\'s under them, until one of you steps under a tree and it turns see-through. Your auto-aim works as always.',
     `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. Each enemy goes for the nearest of you, and only changes its mind for one of you a good deal nearer.`,
-    `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out, and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All three fallen: the run's over.`,
+    `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out (the circle button resets it), and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All three fallen: the run's over.`,
     `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe. Spend ${BUSH_WAKE}s in the forest (back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
     `<b>XP</b>: each orb remembers who killed its enemy. Whoever picks it up, the killer gets all of its XP and each of the others still standing half. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop a set for each of you, locked to you: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left). Nobody else can pick yours up.`,
     `For three: score targets ×${COOP_TARGET}, ${COOP_ALIVE}× as many enemies out at once, bosses ×${COOP_BOSS_HP} health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
