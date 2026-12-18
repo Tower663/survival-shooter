@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.6.0">
+<meta name="application-version" content="1.6.1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -256,7 +256,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.6.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.6.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -3891,6 +3891,7 @@ function spawnDummy(kind, x, y, o = {}) { return spawnEnemy('dummy', x, y, Objec
 function addText(x, y, txt, color, size, life) { if (G.texts.length > 140) G.texts.shift(); G.texts.push({ x, y, txt, color, size, life, max: life }); }
 function fmtDmg(v) { return v >= 100 ? String(Math.round(v)) : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2); }
 function addFx(f) { f.t = 0; G.fx.push(f); return f; }
+function bloodBurst(x, y) { burst(x, y, 26, '#b71c1c', 240, 0.8, 3.6); burst(x, y, 18, '#e53935', 170, 0.6, 2.6); burst(x, y, 10, '#6d0f0f', 110, 1, 4.2); G.shake = Math.max(G.shake, 0.25); }
 function burst(x, y, n, c, sp, life, r) {
   for (let i = 0; i < n; i++) { if (G.parts.length > 700) G.parts.shift(); const a = Math.random() * TAU, s = sp * rand(0.3, 1); G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * rand(0.6, 1), max: life, r: r * rand(0.6, 1.1), c }); }
 }
@@ -4070,6 +4071,7 @@ function playerDeath() {
     for (const e of G.enemies) if (!e.isBoss && e.mode !== 'dummy') e.atkCd = Math.max(e.atkCd, 0.5);
     return;
   }
+  bloodBurst(p.x, p.y);   // (dead: you burst in blood)
   if (G.coop) { goFall(p); return; }   // Horde: you fall, out till the round's end
   if (G.mode === 'viewer') { p.hp = p.maxHp; return; }   // (the ability viewer: you can't die)
   if (G.mode === 'creative') { p.pain = []; p.hp = p.maxHp; banner('You died (creative: restored)', null, 1.5); return; }
@@ -4550,7 +4552,7 @@ function drawEnemy(c, e) {
 function drawShooterGun(c, x, y, r, e) {
   const kick = e.recoil > 0 ? e.recoil / 0.12 * 3 : 0;
   c.save(); c.translate(x, y); c.rotate(e.look);
-  c.strokeStyle = 'rgba(236,239,241,0.8)'; c.lineWidth = 1; c.strokeRect(-2.5 - kick, -3, r + 13, 6);   // (a pale outline: it shows on the forest floor)
+  c.strokeStyle = 'rgba(120,144,156,0.5)'; c.lineWidth = 1; c.strokeRect(-2.5 - kick, -3, r + 13, 6);   // (a faint grey outline: it shows on the forest floor)
   c.fillStyle = '#263238'; c.fillRect(-2 - kick, -2.5, r + 12, 5); c.fillStyle = '#455a64'; c.fillRect(-2 - kick, -2.5, r + 12, 1.5);   // held in its middle, along its aim
   if (e.recoil > 0.06) { circle(c, r + 13 - kick, 0, 4, 'rgba(255,241,118,0.9)'); circle(c, r + 13 - kick, 0, 2, '#fffde7'); }
   c.restore();
@@ -4879,12 +4881,11 @@ function drawPlayer(c, p) {
   // weapon layer (under body for barrels)
   c.save(); c.translate(x, y); c.rotate(a);
   if (w === 'gun') { c.fillStyle = '#9e9e9e'; c.fillRect(PR - 4, -2.5, 12, 5); if (p.muzzle > 0) circle(c, PR + 10, 0, 4, '#fffde7'); }
-  const wol = (x, y, w2, h) => { c.strokeStyle = 'rgba(236,239,241,0.55)'; c.lineWidth = 1; c.strokeRect(x - 0.5, y - 0.5, w2 + 1, h + 1); };   // (a pale outline round the darker ones)
-  if (w === 'railgun') { wol(PR - 4, -4, 20, 8); c.fillStyle = '#424242'; c.fillRect(PR - 4, -3, 20, 6); c.fillStyle = '#00e5ff'; c.fillRect(PR - 2, -4, 17, 1.2); c.fillRect(PR - 2, 2.8, 17, 1.2); if (p.charge > 0.5) circle(c, PR + 17, 0, 2 + 5 * (p.charge - 0.5) * 2, rgba('#00e5ff', 0.5)); }
-  if (w === 'flamethrower') { wol(PR - 4, -4.5, 8, 9); wol(PR + 3, -5.5, 4, 11); c.fillStyle = '#6d4c41'; c.fillRect(PR - 4, -4.5, 8, 9); c.fillStyle = '#8d6e63'; c.fillRect(PR + 3, -5.5, 4, 11); }
+  if (w === 'railgun') { c.fillStyle = '#424242'; c.fillRect(PR - 4, -3, 20, 6); c.fillStyle = '#00e5ff'; c.fillRect(PR - 2, -4, 17, 1.2); c.fillRect(PR - 2, 2.8, 17, 1.2); if (p.charge > 0.5) circle(c, PR + 17, 0, 2 + 5 * (p.charge - 0.5) * 2, rgba('#00e5ff', 0.5)); }
+  if (w === 'flamethrower') { c.fillStyle = '#6d4c41'; c.fillRect(PR - 4, -4.5, 8, 9); c.fillStyle = '#8d6e63'; c.fillRect(PR + 3, -5.5, 4, 11); }
   if (w === 'hose') { c.fillStyle = '#43a047'; c.fillRect(PR - 5, -3.5, 8, 7); c.fillStyle = '#ffca28'; c.fillRect(PR + 2, -2.5, 8, 5); c.fillStyle = '#ffb300'; c.fillRect(PR + 9, -3.2, 2.5, 6.4); }
   if (w === 'staff') { const gem = p.spellNext ? SPELLS[p.spellNext].color : '#b388ff', fl = p.spellFlash ? p.spellFlash.t / 0.4 : 0;
-    line(c, PR - 8.5, 0, PR + 13.5, 0, 'rgba(236,239,241,0.45)', 5); line(c, PR - 8, 0, PR + 13, 0, '#6d4c41', 3); line(c, PR - 8, -0.6, PR + 13, -0.6, 'rgba(255,255,255,0.15)', 1);   // (held straight out along your aim)
+    line(c, PR - 8, 0, PR + 13, 0, '#6d4c41', 3); line(c, PR - 8, -0.6, PR + 13, -0.6, 'rgba(255,255,255,0.15)', 1);   // (held straight out along your aim)
     if (fl > 0) circle(c, PR + 16, 0, 6 + 8 * fl, rgba(SPELLS[p.spellFlash.id].color, 0.5 * fl));
     circle(c, PR + 16, 0, 4.2, gem); circle(c, PR + 15, -1, 1.5, 'rgba(255,255,255,0.8)'); }
   c.restore();
@@ -6353,7 +6354,7 @@ function breakRoof(x, y, r) {
 const altarSpot = q => { const a = -Math.PI / 2 + G.players.indexOf(q) * TAU / 3; return { x: ALTAR.x + Math.cos(a) * 22, y: ALTAR.y + Math.sin(a) * 22 }; };
 function goFall(p) {
   p.hp = 0; p.dead = true; p.pain = []; p.burn = null; p.heat = 0; p.stunT = 0; p.recT = 0; p.outT = 0;
-  addFx({ kind: 'ring', x: p.x, y: p.y, r: 80, color: '#b388ff', dur: 0.6 }); burst(p.x, p.y, 16, '#d1c4e9', 160, 0.6, 3); sfx('hurt', 0.8);
+  sfx('hurt', 0.8);
   const keep = G.player; useP(p); for (const k of OWN_KEYS) { const v = G[k]; if (Array.isArray(v)) v.length = 0; } G.decoy = null; G.pendingSuper = false; useP(keep);
   const s = altarSpot(p); (G.spirits || (G.spirits = [])).push({ q: p, x: p.x, y: p.y, y0: p.y, t: 0, st: 'rise', trail: [] }); p.x = s.x; p.y = s.y; p.vx = p.vy = 0;
   for (const e of G.enemies) if (e.tp === p) e.tp = null;
@@ -6362,7 +6363,7 @@ function goFall(p) {
   if (p === G.me) { G.spec = { follow: G.players.findIndex(o => !o.dead), free: false }; specSync(); }
   else if (G.view === p) specNext(1);
 }
-// the fallen's spirit: it rises out of where you fell (SPIRIT_RISE s), then streaks to the altar at Teleport's speed
+// the fallen: you (a see-through ball of your colour) rise out of where you fell (SPIRIT_RISE s), then streak to the altar at Teleport's speed
 const SPIRIT_RISE = 0.4, SPIRIT_SP = 1300;
 function updateSpirits() {
   const L = G.spirits; if (!L || !L.length) return;
@@ -6375,17 +6376,13 @@ function updateSpirits() {
     S.x += dx / d * st; S.y += dy / d * st; }
 }
 const spiritOf = q => G.spirits && G.spirits.find(S => S.q === q);
-function drawSpirit(c, x, y, col, al) {   // a little sheet ghost: round top, wavy hem, two dark eyes
-  c.save(); c.globalAlpha = al; c.translate(x, y); const t = G.time * 8;
-  c.beginPath(); c.arc(0, -3, 9, Math.PI, 0); c.lineTo(9, 8);
-  for (let k = 0; k < 3; k++) { const x1 = 9 - (k + 1) * 6, xm = x1 + 3; c.quadraticCurveTo(xm, 8 + (k % 2 ? -4 : 4) * Math.sin(t + k), x1, 8); }
-  c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(179,136,255,0.8)'; c.lineWidth = 1.2; c.stroke();
-  circle(c, -3.2, -3.5, 1.7, '#2a1e3b'); circle(c, 3.2, -3.5, 1.7, '#2a1e3b'); c.restore();
+function drawSpirit(c, x, y, col, al) {   // you, as a ball: your own colour, a little see-through
+  c.save(); c.globalAlpha = al; circle(c, x, y, PR + 3, 'rgba(179,136,255,0.35)'); circle(c, x, y, PR, col); c.restore();
 }
 function drawSpirits(c) {
-  for (const S of G.spirits || []) { const col = mix(S.q.body || '#d6ecff', '#ffffff', 0.55);
+  for (const S of G.spirits || []) { const col = S.q.body || '#d6ecff';
     S.trail.forEach((p, i) => circle(c, p.x, p.y, PR * 0.8, `rgba(179,136,255,${0.35 * (i + 1) / S.trail.length})`));
-    drawSpirit(c, S.x, S.y, col, S.st === 'rise' ? 0.4 + 0.6 * Math.min(1, S.t / SPIRIT_RISE) : 0.95); }
+    drawSpirit(c, S.x, S.y, col, S.st === 'rise' ? 0.35 + 0.45 * Math.min(1, S.t / SPIRIT_RISE) : 0.8); }
 }
 function riseAtAltar(q) {
   const s = altarSpot(q); q.dead = false; q.x = s.x; q.y = s.y; q.hp = q.maxHp * FALL_BACK; q.invuln = 1.5; q.slowT = 0; q.wet = 0; q.corrupt = 0;
@@ -6589,7 +6586,7 @@ function pathWaypoint(p, gx, gy) {
 // ---- the Bush ("The Bushes Are Mad"): not a boss, not an enemy, and nothing hurts it. It lives in the forest and
 // never leaves it: the yard round the house, where the light falls, is safe. Spend BUSH_WAKE s in the forest (back in
 // the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there
-// longest: a round green bush with a chomping mouth. It chases at exactly that one's own speed (whatever's speeding
+// longest: a dark, thorny bush with a chomping mouth. It chases at exactly that one's own speed (whatever's speeding
 // or slowing them), so heading straight for the light gets you out; after BUSH_EASY s of chasing it starts to gain,
 // up to twice your speed over the next BUSH_RAMP s. Its bite hurts. With nobody left in the forest it waits at the edge
 // of the light BUSH_LEAVE s, then shrinks back into the brush. It never touches the enemies
@@ -6643,30 +6640,31 @@ function drawNature(c) {
   const R = BUSH_R, t = N.phase, grow = N.st === 'rise' ? 1 - N.t / BUSH_RISE : N.st === 'sink' ? N.t / BUSH_SINK : 1, k = grow < 1 ? 1 - (1 - grow) * (1 - grow) : 1;
   const x = N.x, y = N.y;
   c.save(); c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x, y + R * 0.75, R * 1.05 * k, R * 0.38 * k, 0, 0, TAU); c.fill();
-  c.translate(x, y); c.scale(k, k); c.rotate(N.face); if (Math.cos(N.face) < 0) c.scale(1, -1);   // (facing left: flipped, so its eye stays on top)
+  c.translate(x, y); c.scale(k, k); c.rotate(N.face);
   // the mouth: opening and shutting as it chases (faster as it gains), wide open as it bites; slowly while it waits
   const rate = N.st === 'hunt' ? 9 * bushSpeedK(N) : 3, open = N.bite > 0 ? 0.85 : 0.1 + 0.6 * (0.5 + 0.5 * Math.sin(t * rate));
   N.chomp = open; const m = 0.12 + open * 0.75;   // (half the mouth's angle)
-  const edge = a => R * (1 + 0.075 * Math.sin(a * 9 + t * 2) + 0.04 * Math.sin(a * 4 - t * 1.3));   // (a leafy, lumpy outline)
+  const edge = a => R * (1 + 0.05 * Math.sin(a * 9 + t * 2) + 0.03 * Math.sin(a * 4 - t * 1.3));   // (a leafy, lumpy outline)
   const body = () => { c.beginPath(); c.moveTo(-R * 0.12, 0); for (let i = 0; i <= 40; i++) { const a = m + (TAU - 2 * m) * i / 40, rr = edge(a); c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); };
-  c.fillStyle = '#0d1f0a'; c.beginPath(); c.moveTo(-R * 0.12, 0); c.arc(0, 0, R * 0.92, -m, m); c.closePath(); c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1;   // (the dark of its mouth)
-  body(); c.fillStyle = '#2e7d32'; c.fill(); c.strokeStyle = '#1b5e20'; c.lineWidth = 2; c.stroke();
-  c.save(); body(); c.clip();   // leaves: lighter clumps inside its outline
-  for (const [lx, ly, lr, lc] of [[-0.45, -0.5, 0.42, '#388e3c'], [-0.55, 0.35, 0.38, '#388e3c'], [0.05, -0.75, 0.32, '#43a047'], [-0.1, 0.7, 0.32, '#43a047'], [-0.8, -0.05, 0.28, '#4caf50'], [0.35, -0.55, 0.22, '#66bb6a'], [0.25, 0.6, 0.22, '#66bb6a']])
+  const thorn = (bx, by, a, L, w) => {   // a dark thorn from (bx, by) pointing along a, its tip a little paler
+    const nx = -Math.sin(a) * w, ny = Math.cos(a) * w, tx = bx + Math.cos(a) * L, ty = by + Math.sin(a) * L;
+    c.fillStyle = '#24170f'; c.beginPath(); c.moveTo(bx + nx, by + ny); c.lineTo(tx, ty); c.lineTo(bx - nx, by - ny); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(141,110,99,0.55)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(bx + Math.cos(a) * L * 0.55 + nx * 0.3, by + Math.sin(a) * L * 0.55 + ny * 0.3); c.lineTo(tx, ty); c.stroke(); };
+  // thorns all round its outside (under its body)
+  for (let i = 0; i < 18; i++) { const a = m + 0.2 + (TAU - 2 * m - 0.4) * (i + 0.5) / 18, rr = edge(a) - 2; thorn(Math.cos(a) * rr, Math.sin(a) * rr, a + (i % 2 ? 0.18 : -0.18), 7 + (i % 3) * 2.5, 2.6); }
+  c.fillStyle = '#040904'; c.beginPath(); c.moveTo(-R * 0.12, 0); c.arc(0, 0, R * 0.92, -m, m); c.closePath(); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1;   // (the dark of its mouth)
+  // its body: dark forest green, with a thick darker rim, like a boss's
+  body(); c.fillStyle = '#16301c'; c.fill(); c.strokeStyle = '#0b1a0e'; c.lineWidth = 3.5; c.stroke();
+  c.save(); body(); c.clip();   // leaves: clumps only a shade lighter, to blend into the forest floor
+  for (const [lx, ly, lr, lc] of [[-0.45, -0.5, 0.42, '#1b3a22'], [-0.55, 0.35, 0.38, '#1b3a22'], [0.05, -0.75, 0.32, '#1f4227'], [-0.1, 0.7, 0.32, '#1f4227'], [-0.8, -0.05, 0.28, '#22482b'], [0.35, -0.55, 0.22, '#25502f'], [0.25, 0.6, 0.22, '#25502f']])
     circle(c, lx * R, ly * R, lr * R, lc);
-  for (const [lx, ly] of [[-0.6, -0.25], [-0.3, 0.15], [-0.15, -0.4], [-0.5, 0.6], [0.1, 0.45]]) { c.save(); c.translate(lx * R, ly * R); c.rotate(lx * 3 + ly); c.fillStyle = 'rgba(165,214,167,0.55)'; c.beginPath(); c.ellipse(0, 0, 3.2, 1.4, 0, 0, TAU); c.fill(); c.restore(); }
+  for (const [lx, ly] of [[-0.6, -0.25], [-0.3, 0.15], [-0.15, -0.4], [-0.5, 0.6], [0.1, 0.45]]) { c.save(); c.translate(lx * R, ly * R); c.rotate(lx * 3 + ly); c.fillStyle = 'rgba(85,139,80,0.3)'; c.beginPath(); c.ellipse(0, 0, 3.2, 1.4, 0, 0, TAU); c.fill(); c.restore(); }
   c.restore();
-  // twig teeth along its lips
-  c.fillStyle = '#d7ccc8';
-  for (const sg of [-1, 1]) for (const f of [0.35, 0.6, 0.85]) { const a = sg * m, px = Math.cos(a) * R * f, py = Math.sin(a) * R * f, nx = -Math.sin(a) * sg, ny = Math.cos(a) * sg;
-    c.beginPath(); c.moveTo(px - Math.cos(a) * 2.2, py - Math.sin(a) * 2.2); c.lineTo(px + Math.cos(a) * 2.2, py + Math.sin(a) * 2.2); c.lineTo(px - nx * 4, py - ny * 4); c.closePath(); c.fill(); }
-  // one angry eye, with a heavy brow
-  const ex = R * 0.12, ey = -R * 0.5;
-  c.fillStyle = '#f1f8e9'; c.beginPath(); c.ellipse(ex, ey, 5.2, 4.4, 0, 0, TAU); c.fill();
-  circle(c, ex + 1.6, ey + 0.6, 2.4, '#1b1b1b'); circle(c, ex + 2.3, ey - 0.2, 0.8, '#ffffff');
-  c.strokeStyle = '#1b3a14'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex - 6, ey - 7.5); c.lineTo(ex + 6, ey - 3.8); c.stroke();
+  ring(c, 0, 0, R * 0.98, 'rgba(46,85,48,0.5)', 1.2);   // (a faint inner edge, as the bosses have)
+  // thorns for teeth, along both lips, pointing into its mouth
+  for (const sg of [-1, 1]) for (const f of [0.38, 0.62, 0.86]) { const a = sg * m, px = Math.cos(a) * R * f, py = Math.sin(a) * R * f; thorn(px, py, a - sg * Math.PI / 2 + sg * 0.35, 6 + f * 2, 2); }
   c.restore();
-  if (N.st !== 'rise' && N.st !== 'sink') textOut(c, 'Bush', x, y - R - 12, 7, '#a5d6a7', 'center', '900');
+  if (N.st !== 'rise' && N.st !== 'sink') textOut(c, 'Bush', x, y - R - 14, 7, '#7f9f80', 'center', '900');
 }
 // ---- spectating: while you're down, follow a bot (prev, next) or roam free (drag the joystick), and zoom
 let specBar = null;
@@ -7919,8 +7917,8 @@ const WIKI_RULES = () => [
     'At the <b>end of every round</b> (a boss fight won) it\'s all put right: walls, doors, crates and roof back at full strength (stronger each round), every board from the Block gear repaired and every broken one back in its owner\'s hand.',
     'The <b>forest</b>: real trees. Their trunks stop you and the enemies (bosses are too big: they crash through; shots fly past them); their leaves hide what\'s under them, until one of you steps under a tree and it turns see-through. Your auto-aim works as always.',
     `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. Each enemy goes for the nearest of you, and only changes its mind for one of you a good deal nearer.`,
-    `<b>Falling</b>: at 0 health (Back From The Dead still comes first) your ghost rises out of you and streaks to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out, and you make the bots' level-up, gear and spell choices. All three fallen: the run's over.`,
-    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe. Spend ${BUSH_WAKE}s in the forest (back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a round, leafy green bush, one angry eye, twigs for teeth, its mouth chomping open and shut as it comes. The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
+    `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out, and you make the bots' level-up, gear and spell choices. All three fallen: the run's over.`,
+    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe. Spend ${BUSH_WAKE}s in the forest (back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round, leafy bush bristling with thorns, thorns for teeth too, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
     `<b>XP</b>: each orb remembers who killed its enemy. Whoever picks it up, the killer gets all of its XP and each of the others still standing half. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop a set for each of you, locked to you: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left). Nobody else can pick yours up.`,
     `For three: score targets ×${COOP_TARGET}, ${COOP_ALIVE}× as many enemies out at once, bosses ×${COOP_BOSS_HP} health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,

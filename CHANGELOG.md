@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+- **The Bush** is redrawn dark, like a boss, so it blends into the forest. It has no eye, thorns all round its edge, and thorns for teeth.
+- **Falling:** you burst in blood (in Play too). In Horde you then rise as a see-through ball of your own colour and streak to the altar.
+- **Outlines:** only the Shooter's gun has one now, in a dimmer grey. The weapons you hold have none.
+
 ## 1.6.0
 
 ### Horde
