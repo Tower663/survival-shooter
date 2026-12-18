@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.0 (Horde)
+- **The Bush** is only fast in the forest. Out of it (once the altar's broken and the light is out) it moves at 75% of your speed and never speeds up, so running gets you away and it's only a danger when it corners you.
+- **Bosses** now hit the altar 3× as hard as their normal damage, down from 6×.
+- **Altar on the HUD:**
+  - A small altar health bar sits under the round line, with its ward marks. It turns gold while warded, and reads "Altar under attack!" with a pulsing red edge while it's being hit.
+  - While the altar is under attack and off your screen, an arrow at the screen's edge points to it. The arrow stays above the boss health bars and the spectator buttons.
+- **A breather between rounds:** after each boss fight you get 12 seconds with no new enemies, counted down in the round line, then "Here they come!"
+- **Boss drops** now land around the altar wherever the boss fell, so nothing is left out in the forest. Rex and Nova head back to the altar in the breather to collect theirs.
+- **Rex and Nova pick their own roles,** with no buttons:
+  - Every 6 to 10 seconds each one chooses to follow you, guard the altar, or hunt enemies around the house (never out in the forest).
+  - Following you is more likely when you're low on health, and guarding when the altar is below half.
+  - Rex leans towards hunting and Nova towards guarding the altar.
+  - Defending the altar when it's attacked, hunting the round's last few enemies and fleeing the Bush still come first.
+
+## 1.6.9
+- **Horde spectating:** the spectator buttons now sit above the boss health bars instead of covering them.
+- **The altar:** every enemy shot that hits it breaks there and damages it. Shots from the Storm, Robot and You do 3× their damage; other shots do their normal damage.
+
 ## 1.6.8
 - **Rex and Nova:**
   - They always know when the altar is under attack, meaning an enemy is at it or it was hit in the last 4 seconds. They go straight for the nearest attacker and make it their first target.
