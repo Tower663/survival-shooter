@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1 (Horde)
+- **Enemies that seemed to stand still** were breaking a door or wall too slowly to notice. They now break blocks three times as fast and visibly lunge with each hit, at blocks and at the altar.
+- **Shooter bullets and Spiker spikes** now damage the walls, crates, doors and boards they hit.
+- **You** always knows where you are, like the Ghost and the Storm. It no longer heads for the altar, no longer deals contact damage to it, and no longer goes untouchable while ignoring you. Its shots still hurt the altar if they hit it.
+
 ## 1.7.0 (Horde)
 - **The Bush** is only fast in the forest. Out of it (once the altar's broken and the light is out) it moves at 75% of your speed and never speeds up, so running gets you away and it's only a danger when it corners you.
 - **Bosses** now hit the altar 3× as hard as their normal damage, down from 6×.
