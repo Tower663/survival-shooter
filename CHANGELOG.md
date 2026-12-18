@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.2
+- **Horde spectating:**
+  - The bots always make their own choices now. While you're down you only pick your own level-ups.
+  - New game-speed buttons (0.25x to 4x) sit between zoom and Free cam, which moved to the right. The speed goes back to 1x when you rise.
+- **Crates** are scattered at random over the house and yard, and they're never repaired. Each one smashed reappears somewhere else when the next round starts. A crate is never placed in or next to a doorway, by the altar, near a player, or anywhere that would shut off a spot you could reach.
+- **Bosses** pressed against a wall, crate, door or board on the side they face now damage it.
+- **The Bush** is simpler: a dark body with two big thorns for teeth on each lip.
+- **Shooters:** the highlight stripe on their gun is gone; the faint outline stays.
+
 ## 1.6.1
 - **The Bush** is redrawn dark, like a boss, so it blends into the forest. It has no eye, thorns all round its edge, and thorns for teeth.
 - **Falling:** you burst in blood (in Play too). In Horde you then rise as a see-through ball of your own colour and streak to the altar.
