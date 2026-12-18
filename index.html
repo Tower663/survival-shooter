@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.3.1">
+<meta name="application-version" content="1.4.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -33,6 +33,29 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .hbtn{position:absolute;top:6px;width:34px;height:34px;border-radius:10px;border:0;background:rgba(20,14,30,.82);color:#d8cfee;font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .hbtn.blkb{width:50px;height:50px;border-radius:13px;gap:4px;flex-direction:column;border:1.5px solid #78909c}
 .hbtn.blkb i{display:block;width:20px;height:20px;background:linear-gradient(135deg,#e3e9ec,#9fb2bb 50%,#5f7480);border:2px solid #1b2529;border-radius:4px;box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.45),inset -1.5px -1.5px 0 rgba(20,30,36,.35)}
+.team{width:100%;max-width:330px;margin-top:12px;background:rgba(20,14,30,.66);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:7px}
+.team .tmh{font-size:10.5px;color:#a99cc4;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+.team .tm{display:flex;gap:8px;align-items:center}
+.team .tmx{flex:1;min-width:0}
+.team .tmn{font-size:12px;color:#d8cfee}
+.team .tmn i{color:#ff8a80;font-style:normal;font-weight:800}
+.team .tmn span{color:#a5d6a7;font-weight:700}
+.team .tmg{display:flex;gap:4px;margin:3px 0}
+.team .tme{width:18px;height:18px;border-radius:4px;border:1px dashed rgba(255,255,255,.2)}
+.team .tmp{font-size:10.5px;color:#a99cc4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn.revb{left:50%;right:auto;transform:translateX(-50%);width:auto;min-width:128px;height:48px;padding:0 16px;flex-direction:column;gap:1px;border:1.5px solid #69f0ae;color:#b9f6ca;font-size:15px}
+.hbtn.revb small{font-size:10px;font-weight:700;color:#a5d6a7}
+.hbtn.revb.on{background:rgba(27,94,32,.88)}
+.specbar{position:absolute;left:8px;right:8px;bottom:calc(12px + var(--padb,0px));display:flex;flex-direction:column;align-items:center;gap:6px;z-index:5;pointer-events:none}
+.specbar .sh{font-size:10.5px;color:#a99cc4;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+.specbar .srow{display:flex;gap:8px;align-items:center}
+.specbar .b{pointer-events:auto;height:38px;min-width:44px;padding:0 12px;border-radius:10px;border:0;background:rgba(20,14,30,.86);color:#d8cfee;font-weight:800;font-size:14px}
+.specbar .b.on{background:#5e35b1;color:#fff}
+.specbar .snm{min-width:96px;text-align:center;font-weight:800;color:#fff;font-size:14px}
+.hsetup{gap:4px}
+.hsetup .sub{max-width:340px;text-align:center}
+.hsetup .wtabs{margin-bottom:4px}
+.hsetup .btn.small{margin-top:8px}
 .blkpick{position:absolute;left:8px;right:8px;top:152px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:6}
 .blkpick .bpt{background:rgba(20,14,30,.88);color:#eceff1;font-weight:800;font-size:13px;padding:7px 12px;border-radius:10px;border:1.5px solid #78909c}
 .blkpick .bpt b{color:#ffd54f}.blkpick .bpt small{color:#a99cc4}
@@ -228,7 +251,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.3.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.4.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -266,13 +289,13 @@ const roundGrow = r => r <= 11 ? 0.1 * (Math.max(1, r) - 1) : 1 + 0.05 * (r - 11
 const hardScale = r => { r = Math.max(1, r); return r <= HARD_WALL_FROM ? 1 + 0.1 * (r - 1) : (1 + 0.1 * (HARD_WALL_FROM - 1)) * Math.pow(HARD_WALL, r - HARD_WALL_FROM); };
 const hpScale = (r, hard = isHard()) => hard ? hardScale(r) : 1 + roundGrow(r);                   // health
 const dmgScale = (r, hard = isHard()) => hard ? hardScale(r) : 1 + Math.min(1, roundGrow(r));    // damage (Normal caps at ×2)
-const scoreTarget = r => 5000 + 1250 * (r - 1);
+const scoreTarget = r => (5000 + 1250 * (r - 1)) * (G && G.coop ? COOP_TARGET : 1);   // (House Survival: ×COOP_TARGET)
 // how many enemies at once. Normal stops growing at round 9 (70 out at once, 60 in a boss fight); Hard keeps climbing
 // a little each round after that, to HARD_ALIVE_MAX. On a device that starts to lag, Hard eases its extra back
 // down (G.crowdK, see crowdTick) so the frame rate holds
 const HARD_ALIVE_MAX = 100, HARD_XPLESS_MAX = 90, HARD_XPLESS_ALIVE_MAX = 55;
 const crowdExtra = (extra, hard) => hard ? Math.round(extra * (typeof G !== 'undefined' && G && G.crowdK !== undefined ? G.crowdK : 1)) : 0;
-const roundAlive = (r, hard = isHard()) => Math.min(70, 16 + 6 * r) + crowdExtra(Math.min(HARD_ALIVE_MAX - 70, Math.max(0, 3 * (r - 9))), hard);
+const roundAlive = (r, hard = isHard()) => Math.round((Math.min(70, 16 + 6 * r) + crowdExtra(Math.min(HARD_ALIVE_MAX - 70, Math.max(0, 3 * (r - 9))), hard)) * (G && G.coop ? COOP_ALIVE : 1));
 const xplessCount = (r, hard = isHard()) => Math.min(60, 20 + 5 * (r - 1)) + (hard ? Math.min(HARD_XPLESS_MAX - 60, Math.max(0, 3 * (r - 9))) : 0);
 const xplessAlive = (r, hard = isHard()) => 40 + crowdExtra(Math.min(HARD_XPLESS_ALIVE_MAX - 40, Math.max(0, 2 * (r - 9))), hard);
 const xpNeed = lvl => 140 + 12 * (lvl - 1);
@@ -780,6 +803,7 @@ const SFX2 = {
 };
 function sfx(name, vol = 1) {
   if (!AU.ctx || !AU.sfxOn || SAVE.sfxVol <= 0) return;
+  if (G && G.coop && G.player && G.player !== G.view) vol *= 0.35;   // (House Survival: a teammate's sounds, softer)
   const now = AU.ctx.currentTime;
   if (SFX2[name]) { if (AU.last[name] && now - AU.last[name] < 0.06) return; AU.last[name] = now; SFX2[name](now, vol); return; }
   const s = SFX[name]; if (!s) return;
@@ -1103,7 +1127,7 @@ function refreshStats(p) {
   const dg = gear0(p, 'drones'); const dn = dg ? dg.count : 0;
   while (p.drones.length < dn) p.drones.push({ ang: p.drones.length * TAU / Math.max(1, dn), cd: Math.random() * 0.3, flash: 0 });
   p.drones.length = dn;
-  if (typeof G !== 'undefined' && G && G.blocks && G.player === p && !gear0(p, 'block')) G.blocks.length = 0;   // (no Block gear: no blocks)
+  if (typeof G !== 'undefined' && G && G.blocks && !G.coop && G.player === p && !gear0(p, 'block')) G.blocks.length = 0;   // (no Block gear: no blocks)
   const bg = gear0(p, 'boomerang'); const bn = bg ? bg.count : 0;
   while (p.booms.length < bn) p.booms.push({ state: 'ready', cd: 0.2 * p.booms.length, x: p.x, y: p.y, vx: 0, vy: 0, hit: new Set(), left: 0, t: 0, spin: 0, trail: [] });
   p.booms.length = bn;
@@ -1231,9 +1255,9 @@ const edgeDist = (p, e) => Math.hypot(e.x - p.x, e.y - p.y) - e.r;
 function updatePlayer(p) {
   const st = p.st;
   if (p.stunT > 0) p.stunT -= DT;
-  const iv = p.stunT > 0 || (p.tp && p.tp.state === 'fly') ? { x: 0, y: 0 } : inputVector();   // stunned: can't move, shoot or turn (teleporting: carried)
+  const iv = p.stunT > 0 || (p.tp && p.tp.state === 'fly') ? { x: 0, y: 0 } : p.bot ? (p.down ? { x: 0, y: 0 } : { x: p.aiS.vx, y: p.aiS.vy }) : inputVector();   // (a bot: its AI's joystick)   // stunned: can't move, shoot or turn (teleporting: carried)
   if (p.slowT > 0) p.slowT -= DT;
-  const sp = st.moveSpeed * playerSpeedK(p);   // (boosts and slows, one chain)
+  const sp = st.moveSpeed * playerSpeedK(p) * (p.down ? 0.3 : 1);   // (boosts and slows, one chain; downed: a crawl)
   p.vx = iv.x * sp; p.vy = iv.y * sp;
   if (p.pullT > 0) { p.vx += p.pullVx; p.vy += p.pullVy; p.pullT -= DT; }
   p.x = clamp(p.x + p.vx * DT, p.r, MAP - p.r); p.y = clamp(p.y + p.vy * DT, p.r, MAP - p.r);
@@ -1265,7 +1289,7 @@ function updatePlayer(p) {
 const LEAD = { gun: p => WEAPONS.gun.speed, flamethrower: () => 260 };
 function updateWeapons(p) {
   const st = p.st, w = p.weapon;
-  if (SET.noAttack || SET.noWeapon || p.hp <= 0) { p.target = null; p.swing = null; return; }
+  if (SET.noAttack || SET.noWeapon || p.hp <= 0 || p.down || p.reviving) { p.target = null; p.swing = null; return; }   // (reviving someone: no attacking)
   if (p.stunT > 0) return;   // stunned (the Storm's thunder): no attacking either
   // ---- targeting ----
   const range = st.range + (w === 'sword' ? (p.swingIdx === 2 ? (PR + st.range) * (THRUST_REACH - 1) : 0) + PR + 6 : 0);
@@ -1329,7 +1353,7 @@ function fireRail(p, st) {
     const a = p.aim + (i - (n - 1) / 2) * 5 * DEG;
     let len = obl ? Math.max(st.range, 1100) : st.range;
     const ax = p.x + Math.cos(a) * 18, ay = p.y + Math.sin(a) * 18;
-    if (G.blocks.length) { const t = lineBlockT(ax, ay, ax + Math.cos(a) * len, ay + Math.sin(a) * len, 2); if (t >= 0) { len *= t; blockSpark(ax + Math.cos(a) * len, ay + Math.sin(a) * len); } }   // (a block stops the slug, Obliterate's too)
+    if (G.blocks.length) { const t = lineBlockT(ax, ay, ax + Math.cos(a) * len, ay + Math.sin(a) * len, 2, true); if (t >= 0) { len *= t; blockSpark(ax + Math.cos(a) * len, ay + Math.sin(a) * len); } }   // (a block stops the slug, Obliterate's too)
     const bx = ax + Math.cos(a) * len, by = ay + Math.sin(a) * len;
     const hits = enemiesOnSegment(ax, ay, bx, by, 4);
     let budget = st.pierce, endT = 1, stopE = null; const done = new Set();
@@ -1363,7 +1387,7 @@ function updateFlames() {
   for (let i = fl.length - 1; i >= 0; i--) {
     const f = fl[i]; f.x += f.vx * DT; f.y += f.vy * DT; f.life -= DT;
     const r = 4 + 6 * (f.life / f.max);
-    let land = f.life <= 0 || f.x < 0 || f.y < 0 || f.x > MAP || f.y > MAP || (G.blocks.length > 0 && inBlock(f.x, f.y, r * 0.5));   // (a block stops it)
+    let land = f.life <= 0 || f.x < 0 || f.y < 0 || f.x > MAP || f.y > MAP || (G.blocks.length > 0 && inBlock(f.x, f.y, r * 0.5, true));   // (a block stops it)
     if (!land) {
       const list = gridQuery(f.x, f.y, r + 60, _q2);
       for (let j = 0; j < list.length && f.left > 0; j++) {
@@ -1500,7 +1524,7 @@ function updateBullets() {
     }
     b.x += b.vx * DT; b.y += b.vy * DT; const step = Math.hypot(b.vx, b.vy) * DT; b.trav += step;
     let dead = b.trav >= b.range || b.x < 0 || b.y < 0 || b.x > MAP || b.y > MAP;
-    const bt = G.blocks.length ? lineBlockT(px, py, b.x, b.y, b.r) : -1;   // (a block in its way this tick: it gets that far and stops)
+    const bt = G.blocks.length ? lineBlockT(px, py, b.x, b.y, b.r, true) : -1;   // (a block in its way this tick: it gets that far and stops)
     if (!dead) {
       const list = gridQuery((px + b.x) / 2, (py + b.y) / 2, step / 2 + 70, _q2); const hits = [];
       for (let j = 0; j < list.length; j++) {
@@ -1582,7 +1606,7 @@ function updateWater() {
     const w = W[i], px = w.x, py = w.y;
     w.x += w.vx * DT; w.y += w.vy * DT; const step = Math.hypot(w.vx, w.vy) * DT; w.trav += step;
     let dead = w.trav >= w.range || w.x < 0 || w.y < 0 || w.x > MAP || w.y > MAP;
-    if (!dead && G.blocks.length) { const t = lineBlockT(px, py, w.x, w.y, 3); if (t >= 0) { w.x = lerp(px, w.x, t); w.y = lerp(py, w.y, t); if (Math.random() < 0.3) burst(w.x, w.y, 1, '#b3e5fc', 60, 0.2, 1.5); continue; } }   // (splashes off a block)
+    if (!dead && G.blocks.length) { const t = lineBlockT(px, py, w.x, w.y, 3, true); if (t >= 0) { w.x = lerp(px, w.x, t); w.y = lerp(py, w.y, t); if (Math.random() < 0.3) burst(w.x, w.y, 1, '#b3e5fc', 60, 0.2, 1.5); continue; } }   // (splashes off a block)
     if (!dead) {
       let best = null, bt = 2;
       for (const e of gridQuery((px + w.x) / 2, (py + w.y) / 2, step / 2 + 70, _qW1)) { if (e.dead || e.air || e.untouchable) continue; const r = segDist2(px, py, w.x, w.y, e.x, e.y); if (r.d2 <= (e.r + 4) ** 2 && r.t < bt) { bt = r.t; best = e; } }
@@ -2262,7 +2286,8 @@ function updateWarns() {
   const p = G.player;
   for (let i = G.warns.length - 1; i >= 0; i--) {
     const w = G.warns[i]; w.t -= DT; if (w.t > 0) continue; G.warns.splice(i, 1);
-    if (playerTargetable() && dist(w.x, w.y, p.x, p.y) < w.r + PR) hurtPlayer(w.dmg, { kind: 'shade' });
+    if (G.coop) { for (const q of G.players) { if (q.dead || q.down) continue; useP(q); if (playerTargetable() && dist(w.x, w.y, q.x, q.y) < w.r + PR) hurtPlayer(w.dmg, { kind: 'shade' }); } useP(G.me); }
+    else if (playerTargetable() && dist(w.x, w.y, p.x, p.y) < w.r + PR) hurtPlayer(w.dmg, { kind: 'shade' });
     if (w.kind === 'strike') { const S = w.src && !w.src.dead ? w.src : null, a = S ? Math.atan2(w.y - S.y, w.x - S.x) : 0;   // (from You's staff, when it's still there)
       addFx({ kind: 'chain', pts: [S ? { x: S.x + Math.cos(a) * (S.r + 14), y: S.y + Math.sin(a) * (S.r + 14) } : { x: w.x + rand(-30, 30), y: w.y - 240 }, { x: w.x, y: w.y }], dur: 0.3, color: '#b388ff' }); }
     addFx({ kind: 'blast', x: w.x, y: w.y, r: w.r, color: '#7c4dff', dur: 0.3 }); burst(w.x, w.y, 8, '#b388ff', 120, 0.35, 2.5); sfx('boom', 0.3);
@@ -2271,10 +2296,11 @@ function updateWarns() {
 
 // ---------- spell choices: your first spell, and a book per boss fight ----------
 function openSpellStart() {
+  const cards = shuffle(SPELL_START.slice()).slice(0, 3).map(id => ({ type: 'spellNew', id })), q = G.player;
+  if (G.coop && q.bot && !spectating()) { botAutoPick(q, cards, applySpellChoice); return; }   // (a bot learns its own)
   G.modal = 'spell'; J.active = false; J.dx = J.dy = 0;
-  const cards = shuffle(SPELL_START.slice()).slice(0, 3).map(id => ({ type: 'spellNew', id }));
   const ai = G.ai && G.ai.gears === 'ai' ? aiPick(cards) : undefined;
-  showChoice('Learn a spell', 'Your Staff\'s first spell (offensive)', cards, c => { applySpellChoice(c); G.modal = null; clearScreen(); if (UI.labOpen) renderLab(); }, ai);
+  showChoice((G.coop && q.bot ? q.name + ': ' : '') + 'Learn a spell', 'Your Staff\'s first spell (offensive)', cards, c => choiceApply(q, c, applySpellChoice), ai);
 }
 function makeSpellBook() {
   const p = G.player, full = basicCount(p) >= SPELL_MAX;
@@ -2291,9 +2317,9 @@ function makeSpellBook() {
 }
 function openSpellBook() {
   G.modal = 'spell'; J.active = false; J.dx = J.dy = 0; sfx('gift');
-  const cards = makeSpellBook();
+  const cards = makeSpellBook(), q = G.player, who = G.coop && q.bot ? q.name + ': ' : '';
   const ai = G.ai && G.ai.gears === 'ai' ? aiPick(cards) : undefined;
-  showChoice('Spell book', `Spells ${basicCount(G.player)}/${SPELL_MAX}`, cards, c => { applySpellChoice(c); G.modal = null; clearScreen(); if (UI.labOpen) renderLab(); }, ai);
+  showChoice(who + 'Spell book', `Spells ${basicCount(q)}/${SPELL_MAX}`, cards, c => choiceApply(q, c, applySpellChoice), ai);
 }
 function applySpellChoice(c) {
   if (c.type === 'stat') applyStatCard(c);
@@ -2520,6 +2546,7 @@ function spawnEnemy(type, x, y, o = {}) {
 function newDummyStats() { return { last: 0, total: 0, hits: 0, crits: 0, dot: 0, hist: [] }; }
 function newRoamPoint(e) { const a = Math.random() * TAU, r = rand(80, 300); e.rx = clamp(e.x + Math.cos(a) * r, EDGE_PAD, MAP - EDGE_PAD); e.ry = clamp(e.y + Math.sin(a) * r, EDGE_PAD, MAP - EDGE_PAD); e.rT = rand(2, 4); }
 function spawnPointAround(cx, cy, dist0) {
+  if (G && G.coop) return forestPoint();   // (House Survival: out in the forest)
   for (let k = 0; k < 14; k++) {
     const a = Math.random() * TAU, d = dist0 * rand(0.95, 1.1);
     const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
@@ -2596,16 +2623,19 @@ function tickStatus(e) {
 function playerSpeedK(p) { return secondWindK(p) * adrenK(p) * agilityK(p) * playerSlowK(p); }
 function playerSlowK(p) { let k = 1; if (p.slowT > 0) k *= 1 - p.slowAmt * (p.slowT / p.slowDur); if (G.rainSlow) k *= 1 - STORM_RAIN_SLOW; if (p.wet > 0) k *= 1 - (WET_BASE + WET_PER_S * Math.min(WET_MAX, p.wet)) * 0.5; return k; }   // (soaked by You's hose: like a boss, half the slow)
 function updateEnemies(frozen) {
-  const p = G.player; const targ = playerTargetable();
+  let p = G.player, targ = playerTargetable();
   const pvx = p.vx, pvy = p.vy, psp = Math.hypot(pvx, pvy);
+  if (!G.coop) {
   // where you're heading, smoothed over about 0.35s so one quick jink doesn't throw every Cutter and Corner off
   { const k = 1 - Math.exp(-DT / 0.35); G.pdx = lerp(G.pdx || 0, pvx, k); G.pdy = lerp(G.pdy || 0, pvy, k);
     // and how fast that's turning (smoothed): circling, the spot "ahead" is round the curve, not off along a straight line
     const h = Math.atan2(G.pdy, G.pdx), ps = Math.hypot(G.pdx, G.pdy); const w = ps > 25 && G.pdh !== undefined ? angDiff(G.pdh, h) / DT : 0; G.pdh = h; G.pturn = lerp(G.pturn || 0, clamp(w, -4, 4), 1 - Math.exp(-DT / 0.5)); }
   // the Chaser nearest you: every Corner boxes you in against it (as Inky works off Blinky)
   { let lead = null, ld = Infinity; for (const o of G.enemies) { if (o.dead || o.isBoss || o.air || enemyPlan(o) !== 'chase' || o.type === 'shooter' || o.type === 'phantom' || o.type === 'dummy') continue; const d = d2(o.x, o.y, p.x, p.y); if (d < ld) { ld = d; lead = o; } } G.leadChaser = lead; }
+  }
   for (let i = 0; i < G.enemies.length; i++) {
     const e = G.enemies[i]; if (e.dead) continue;
+    if (G.coop) { p = enemyTarget(e); enemyCtx(p); targ = playerTargetable(); }   // (House Survival: the one of you it's after)
     e.t += DT;
     if (e.flash > 0) e.flash -= DT; if (e.alert > 0) e.alert -= DT; if (e.speedLines > 0) e.speedLines -= DT;
     // burning & DoT numbers continue even while time is frozen (player effects)
@@ -2698,6 +2728,10 @@ function updateEnemies(frozen) {
         break;
       }
     }
+    // House Survival: round the house (its flow field), breaking doors and crates, or holding a way out
+    let navved = false;
+    if (G.coop && !e.air && !e.ghost && mode !== 'lure') { if (e.breaker === undefined) e.breaker = e.type === 'tank' || e.type === 'spiker' || (e.type === 'walker' && Math.random() < 0.5);
+      const nv = coopNav(e, p); if (nv) { dx = nv.dx; dy = nv.dy; navved = !!(nv.nav || nv.hold); if (nv.hold) moving = false; if (nv.look !== undefined) look = nv.look; } }
     // map edges: slide along walls, turn out of corners (but still come for you if you're the one up against it)
     if (dx || dy) { const a2 = goal ? edgeSteer(e.x, e.y, e.r, Math.atan2(dy, dx), p.x, p.y) : edgeSteer(e.x, e.y, e.r, Math.atan2(dy, dx)); const l = Math.hypot(dx, dy); dx = Math.cos(a2) * l; dy = Math.sin(a2) * l; }
     // obstacle steering: separation + sidestep enemies ahead
@@ -2712,7 +2746,7 @@ function updateEnemies(frozen) {
       }
     }
     dx += sx; dy += sy;
-    if (G.blocks.length && !e.ghost && (dx || dy)) { const q = blockSteer(e, dx, dy, p.x, p.y); dx = q[0]; dy = q[1]; }   // (round a block, not into it)
+    if (G.blocks.length && !e.ghost && (dx || dy) && !navved) { const q = blockSteer(e, dx, dy, p.x, p.y); dx = q[0]; dy = q[1]; }   // (round a block, not into it)
     // Footwork: the path bends at Steering × Footwork; the body (eyes, aim) turns at the full Steering
     if (moving && (dx || dy)) e.heading = turnTo(e.heading, Math.atan2(dy, dx), e.steer * e.foot * DT);
     e.look = turnTo(e.look, look === null ? e.heading : look, e.steer * DT);
@@ -2723,9 +2757,13 @@ function updateEnemies(frozen) {
     e.vx = (e.x - ox) / DT; e.vy = (e.y - oy) / DT;
     // contact damage
     if (targ && e.dmg > 0 && e.atkCd <= 0 && dp < e.r + PR + 1.5) { hurtPlayer(e.dmg, e); e.atkCd = 1 / e.atk; }
+    else if (G.coop && e.dmg > 0 && e.atkCd <= 0) for (const q of G.players) {   // (one of the others in its way gets hit too)
+      if (q === p || q.dead || q.down || d2(e.x, e.y, q.x, q.y) >= (e.r + PR + 1.5) ** 2) continue;
+      useP(q); if (playerTargetable()) { hurtPlayer(e.dmg, e); e.atkCd = 1 / e.atk; } enemyCtx(p); break; }
     // keep the fight near the player: relocate stragglers
     if (dp > 1400 && !e.held) { const sp2 = spawnPointAround(p.x, p.y, spawnDist() + 40); e.x = sp2.x; e.y = sp2.y; e.heading = e.look = Math.atan2(p.y - e.y, p.x - e.x); }
   }
+  if (G.coop) useP(G.me);
 }
 // knockback resistance: heavier enemies fly less far. Tanks get shoved like a Walker so a hit visibly pushes
 // them back instead of just cancelling their walk for a moment
@@ -2785,8 +2823,12 @@ function resolveCollisions(frozen) {
       e.x -= nx * ov * we; e.y -= ny * ov * we; o.x += nx * ov * wo; o.y += ny * ov * wo;
     }
   }
-  // player vs enemies
-  const p = G.player; const pm = 3;
+  if (G.blocks.length) for (const e of en) if (!e.dead && !e.air && !e.ghost) pushOutBlocks(e, e.r);   // blocks: nothing stands in one (Ghosts and flyers aside)
+  // player vs enemies (House Survival: each of you; the downed don't get shoved about)
+  for (const p of G.coop ? G.players : [G.player]) {
+  if (p.dead) continue;
+  if (p.down) { if (G.blocks.length) pushOutBlocks(p, PR, true); continue; }
+  const pm = 3;
   const list = playerPhased(p) ? [] : gridQuery(p.x, p.y, PR + 70, _nb);   // (teleporting: through everything)
   for (const e of list) {
     if (e.dead || e.air || e.ghost) continue;
@@ -2795,11 +2837,9 @@ function resolveCollisions(frozen) {
     let wp = (e.isBoss || e.type === 'dummy' || frozen) ? 1 : e.mass / (e.mass + pm);
     p.x -= nx * ov * wp; p.y -= ny * ov * wp; if (wp < 1) { e.x += nx * ov * (1 - wp); e.y += ny * ov * (1 - wp); }
   }
-  if (G.blocks.length) {   // blocks: nothing stands in one (Ghosts and flyers aside; you while teleporting)
-    for (const e of en) if (!e.dead && !e.air && !e.ghost) pushOutBlocks(e, e.r);
-    if (!playerPhased(p)) pushOutBlocks(p, PR);
-  }
+  if (G.blocks.length && !playerPhased(p)) pushOutBlocks(p, PR, true);   // (you while teleporting: through; doors: you walk through them)
   p.x = clamp(p.x, PR, MAP - PR); p.y = clamp(p.y, PR, MAP - PR);
+  }
 }
 
 // ---------- Blocks (the Block gear) ----------
@@ -2813,10 +2853,28 @@ function resolveCollisions(frozen) {
 // good: no picking it back up. Lose the gear and they're gone
 const BLOCK_H = 16, BLOCK_AHEAD = PR + BLOCK_H * 1.45 + 6, BLOCK_PICK_T = 5;
 const blocksHeld = () => { const g = gear('block'); return g ? Math.max(0, g.count - G.blocks.length) : 0; };
-// the first point (0..1 along it) where the segment enters a block grown by pad, or -1. Starting inside one: 0
-function lineBlockT(x1, y1, x2, y2, pad = 0) {
+// blocks are looked up through a coarse grid (BK cells), rebuilt whenever the list changes (a house has a lot of them)
+const BK = 64; let _bix = null, _bixV = -1, _bixN = -1, _bixG = null;
+function blkIdx() {
+  if (_bix && _bixG === G && _bixV === (G.blkVer || 0) && _bixN === G.blocks.length) return _bix;
+  _bix = new Map(); _bixG = G; _bixV = G.blkVer || 0; _bixN = G.blocks.length;
+  for (const B of G.blocks) { const k = Math.floor(B.x / BK) * 4096 + Math.floor(B.y / BK); let a = _bix.get(k); if (!a) _bix.set(k, a = []); a.push(B); }
+  return _bix;
+}
+function blocksNear(xa, ya, xb, yb, pad, out) {   // every block that could touch the box (xa,ya)-(xb,yb) grown by pad
+  if (G.blocks.length < 24) return G.blocks;
+  const m = blkIdx(), h = BLOCK_H + pad, x0 = Math.floor((Math.min(xa, xb) - h) / BK), x1 = Math.floor((Math.max(xa, xb) + h) / BK), y0 = Math.floor((Math.min(ya, yb) - h) / BK), y1 = Math.floor((Math.max(ya, yb) + h) / BK);
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) return G.blocks;
+  out.length = 0; for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) { const a = m.get(cx * 4096 + cy); if (a) for (let i = 0; i < a.length; i++) out.push(a[i]); }
+  return out;
+}
+const _lbq = [], _ibq = [], _pbq = [], _bsq = [];
+// the first point (0..1 along it) where the segment enters a block grown by pad, or -1. Starting inside one: 0.
+// skipDoor: doors don't count (your way: you walk through them)
+function lineBlockT(x1, y1, x2, y2, pad = 0, skipDoor = false) {
   let best = -1; const dx = x2 - x1, dy = y2 - y1;
-  for (const B of G.blocks) {
+  for (const B of blocksNear(x1, y1, x2, y2, pad, _lbq)) {
+    if (skipDoor && B.kind === 'door') continue;
     const h = BLOCK_H + pad, lx = B.x - h, hx = B.x + h, ly = B.y - h, hy = B.y + h; let t0 = 0, t1 = 1;
     if (Math.abs(dx) < 1e-9) { if (x1 < lx || x1 > hx) continue; } else { let a = (lx - x1) / dx, b = (hx - x1) / dx; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
     if (Math.abs(dy) < 1e-9) { if (y1 < ly || y1 > hy) continue; } else { let a = (ly - y1) / dy, b = (hy - y1) / dy; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
@@ -2824,11 +2882,12 @@ function lineBlockT(x1, y1, x2, y2, pad = 0) {
   }
   return best;
 }
-const blockSight = (x1, y1, x2, y2) => !G.blocks.length || lineBlockT(x1, y1, x2, y2) < 0;   // (nothing solid between)
-const inBlock = (x, y, r = 0) => G.blocks.some(B => Math.abs(x - B.x) < BLOCK_H + r && Math.abs(y - B.y) < BLOCK_H + r);
-// push a body (circle) out of every block it's in
-function pushOutBlocks(o, r) {
-  for (const B of G.blocks) {
+const blockSight = (x1, y1, x2, y2) => !G.blocks.length || lineBlockT(x1, y1, x2, y2, 0, true) < 0;   // (your aim: doors don't count)   // (nothing solid between)
+const inBlock = (x, y, r = 0, skipDoor) => blocksNear(x, y, x, y, r, _ibq).some(B => !(skipDoor && B.kind === 'door') && Math.abs(x - B.x) < BLOCK_H + r && Math.abs(y - B.y) < BLOCK_H + r);
+// push a body (circle) out of every block it's in (pass: doors let it through: you)
+function pushOutBlocks(o, r, pass) {
+  for (const B of blocksNear(o.x, o.y, o.x, o.y, r, _pbq)) {
+    if (pass && B.kind === 'door') continue;
     const qx = clamp(o.x, B.x - BLOCK_H, B.x + BLOCK_H), qy = clamp(o.y, B.y - BLOCK_H, B.y + BLOCK_H), dx = o.x - qx, dy = o.y - qy, d = Math.hypot(dx, dy);
     if (d >= r) continue;
     if (d > 0.01) { o.x += dx / d * (r - d); o.y += dy / d * (r - d); }
@@ -2838,7 +2897,7 @@ function pushOutBlocks(o, r) {
 // an enemy walking into one goes round it, on the side nearer to where it's going
 function blockSteer(e, dx, dy, gx, gy) {
   const l = Math.hypot(dx, dy); if (l < 1e-6) return [dx, dy]; const ux = dx / l, uy = dy / l;
-  for (const B of G.blocks) {
+  for (const B of blocksNear(e.x, e.y, e.x, e.y, e.r + 40 + BLOCK_H, _bsq)) {
     const bx = B.x - e.x, by = B.y - e.y, bd = Math.hypot(bx, by); if (bd > e.r + BLOCK_H * 1.5 + 40) continue;
     if (lineBlockT(e.x, e.y, e.x + ux * (e.r + 40), e.y + uy * (e.r + 40), e.r) < 0) continue;
     if (e.blkB !== B) { e.blkB = B; e.blkSide = (bx * (gy - e.y) - by * (gx - e.x)) > 0 ? -1 : 1; }   // (it picks a side once, and keeps to it till it's round)
@@ -2908,7 +2967,7 @@ function drawBlockAt(c, bx, by, h, alpha, edge) {
   c.restore();
 }
 function drawBlocks(c) {
-  for (const B of G.blocks) { if (!inView(B.x, B.y, BLOCK_H * 2)) continue; const k = Math.min(1, B.t / 0.12); drawBlockAt(c, B.x, B.y, BLOCK_H * (1.25 - 0.25 * k), 1); }
+  for (const B of G.blocks) { if (!inView(B.x, B.y, BLOCK_H * 2)) continue; if (B.kind) { drawHouseBlock(c, B); continue; } /* (the house's walls, doors and crates) */ const k = Math.min(1, B.t / 0.12); drawBlockAt(c, B.x, B.y, BLOCK_H * (1.25 - 0.25 * k), 1); }
   const b = blockPick; if (b && b.x !== null) { const pulse = 0.55 + 0.15 * Math.sin(performance.now() / 120); drawBlockAt(c, b.x, b.y, BLOCK_H, pulse, b.ok ? '#00e676' : '#ff1744'); }   // (the ghost: green fits, red doesn't)
 }
 // a shot stopped by a block: a spark where it struck
@@ -2936,10 +2995,13 @@ function updatePlayerBurn() {
   if (p.dotAcc > 0) { p.dotT = (p.dotT || 0) + DT; if (p.dotT >= 0.25) { addText(p.x + rand(-6, 6), p.y - 22, fmtDmg(p.dotAcc), '#b388ff', 8, 0.6); p.dotAcc = 0; p.dotT = 0; } }
 }
 function updateEnemyBullets() {
-  const p = G.player; const targ = playerTargetable();
-  const mg = gear('mirror'); if (mg && mg.t > 0) mg.t = Math.max(0, mg.t - DT);
+  let p = G.player, targ = playerTargetable();
+  if (G.coop) { for (const q of G.players) { if (q.dead) continue; useP(q); const m = gear('mirror'); if (m && m.t > 0) m.t = Math.max(0, m.t - DT); } useP(G.me); }
+  let mg = gear('mirror'); if (!G.coop && mg && mg.t > 0) mg.t = Math.max(0, mg.t - DT);
   for (let i = G.eb.length - 1; i >= 0; i--) {
     const b = G.eb[i]; b.t += DT;
+    if (G.coop) { let q = null, qd = Infinity; for (const o of G.players) { if (o.dead || o.down) continue; const d = d2(o.x, o.y, b.x, b.y); if (d < qd) { qd = d; q = o; } }   // (the nearest of you)
+      if (q && q !== p) { useP(q); p = q; targ = playerTargetable(); mg = gear('mirror'); } }
     if (b.homeP && targ) { const sp = Math.hypot(b.vx, b.vy), a = turnTo(Math.atan2(b.vy, b.vx), Math.atan2(p.y - b.y, p.x - b.x), b.homeP * DT); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; }   // You's shadow missiles
     const obx = b.x, oby = b.y; b.x += b.vx * DT; b.y += b.vy * DT; b.life -= DT;
     let dead;
@@ -2976,6 +3038,7 @@ function updateEnemyBullets() {
     }
     if (dead) { if (b.shade && b.kind !== 'swater') addFx({ kind: 'puff', x: b.x, y: b.y, dur: 0.3, dark: true }); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); }   // (the Shade's shots go up in a dark puff)
   }
+  if (G.coop) useP(G.me);
 }
 // ===================== BOSSES =====================
 // Bosses are the same every time they come (no more Enhanced / Super). Hard mode changes them, as listed per boss.
@@ -3023,6 +3086,7 @@ function bossBanner(e, text) { banner(text, e.boss); sfx('banner'); }
 // Footwork for bosses too: the path bends at its Steering × Footwork. Map edges: it slides along a wall, and turns out
 // of a corner, unless where it's going is up against that wall too
 function bossMove(e, want, speed, gx, gy, footMul = 1) {
+  if (G.coop) want = coopBossWant(e, want, gx, gy);   // (House Survival: round the walls)
   want = edgeSteer(e.x, e.y, e.r, want, gx, gy);
   e.heading = turnTo(e.heading, want, e.steer * e.foot * footMul * DT);
   const k = slowK(e);
@@ -3623,6 +3687,7 @@ function bossOnHit(e, dmg, o) {
 // the Staff's spell book on the left, a life orb above (regenerate to full over LIFE_ORB_T) and, in Hard mode only and
 // very rarely (ASC_CHANCE), an ascension orb below
 function bossDrops(x, y) {
+  if (G.coop) { bossDropsCoop(x, y); return; }
   G.orbs.push({ x, y, tier: 3, v: 0, lvl: true, mag: false, bob: 0 });
   G.pickups.push({ x: x + 36, y, kind: 'gear', t: 0 });
   if (G.player.weapon === 'staff') G.pickups.push({ x: x - 36, y, kind: 'book', t: 0 });
@@ -3648,8 +3713,9 @@ function bossDie(e) {
   if (G.phase === 'boss' && G.phaseBosses.includes(e) && G.phaseBosses.every(b => b.dead)) endBossPhase();
 }
 // ===================== XP, LEVEL-UPS, GIFTS, GEARS =====================
-function dropOrb(e) { G.orbs.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v * (e.xpMul || 1), lvl: false, mag: false, bob: Math.random() * 6 }); }   // (xpMul: the round's XP evening-out)
+function dropOrb(e) { G.orbs.push({ x: e.x + rand(-3, 3), y: e.y + rand(-3, 3), tier: e.tier, v: XP_TIER[e.tier].v * (e.xpMul || 1), lvl: false, mag: false, bob: Math.random() * 6, k: G.player }); }   // (xpMul: the round's XP evening-out; k: who killed it)
 function updateOrbs() {
+  if (G.coop) { updateOrbsCoop(); return; }
   if (SET.noXp && G.orbs.some(o => !o.heal && !o.asc)) G.orbs = G.orbs.filter(o => o.heal || o.asc);   // creative: XP off, and any XP orbs on the map are deleted (life and ascension orbs stay)
   const p = G.player; const reach = p.st.reach + PR;
   for (let i = G.orbs.length - 1; i >= 0; i--) {
@@ -3671,8 +3737,8 @@ function updateOrbs() {
 function gainXp(v) {
   const p = G.player; if (SET.noXp) return;
   if (SET.infXp) { G.pendingLevels++; p.level++; sfx('xp'); return; }
-  p.xp += v; sfx('xp', 0.5);
-  while (p.xp >= xpNeed(p.level)) { p.xp -= xpNeed(p.level); p.level++; G.pendingLevels++; sfx('level'); }
+  const loud = !G.coop || p === G.view; p.xp += v; if (loud) sfx('xp', 0.5);
+  while (p.xp >= xpNeed(p.level)) { p.xp -= xpNeed(p.level); p.level++; G.pendingLevels++; if (loud) sfx('level'); }
 }
 // ---------- level-up cards ----------
 function cardStats(p) { return STAT_ORDER.filter(s => weaponUses(p.weapon, s) && !STATS[s].hidden && !weaponFixed(p.weapon, s)); }   // (no Spread cards: it's fixed; no Fire rate cards for the Staff)
@@ -3752,6 +3818,7 @@ function updateMinorBuffs(p) {
 
 function spawnGift(id, x, y) { G.gifts.push({ id, x, y, t: 0 }); }
 function updateGifts() {
+  if (G.coop) { updateGiftsCoop(); return; }
   const p = G.player;
   for (let i = G.gifts.length - 1; i >= 0; i--) {
     const g = G.gifts[i]; g.t += DT;
@@ -3767,7 +3834,7 @@ function updateGifts() {
 function applyGift(id) {
   const p = G.player; sfx('gift');
   if (id === 'medkit') { p.healAnim = { from: p.hp, t: 0 }; p.hp = p.maxHp; for (let i = 0; i < 8; i++) G.parts.push({ x: p.x + rand(-10, 10), y: p.y + rand(-6, 6), vx: rand(-20, 20), vy: rand(-80, -40), life: 0.9, max: 0.9, r: 4, c: '#69f0ae', plus: true }); }
-  if (id === 'magnet') { for (const o of G.orbs) { o.mag = true; o.trail = true; } }
+  if (id === 'magnet') { for (const o of G.orbs) { o.mag = true; o.trail = true; if (G.coop && !o.own) o.magP = p; } }   // (co-op: to whoever took the magnet)
   if (id === 'hourglass') { G.freeze = HOURGLASS_T; }
   if (id === 'nuke') {
     const dmg = NUKE_DMG;
@@ -3791,9 +3858,10 @@ const SAVE_KEY = 'survivalShooter.save.v1';
 const MODE_KEY = h => h ? 'hard' : 'normal';
 function loadSave() {
   // (records restart with this version of the game: rec holds them per difficulty, Normal and Hard)
-  const d = { rec: { normal: { score: 0, round: 0 }, hard: { score: 0, round: 0 } }, sfx: true, music: true, sfxVol: 5, musicVol: 5, hard: false, aiSkill: 2, weapon: 'gun', runs: 0 };
+  const d = { rec: { normal: { score: 0, round: 0 }, hard: { score: 0, round: 0 }, houseNormal: { score: 0, round: 0 }, houseHard: { score: 0, round: 0 } }, botW: ['railgun', 'sword'], sfx: true, music: true, sfxVol: 5, musicVol: 5, hard: false, aiSkill: 2, weapon: 'gun', runs: 0 };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { d.sfx = s.sfx !== false; d.music = s.music !== false; d.weapon = WEAPONS[s.weapon] ? s.weapon : 'gun'; d.runs = s.runs || 0; d.hard = s.hard === true;
-    if (s.rec) for (const k of ['normal', 'hard']) d.rec[k] = Object.assign({ score: 0, round: 0 }, s.rec[k] || {});
+    if (s.rec) for (const k of ['normal', 'hard', 'houseNormal', 'houseHard']) d.rec[k] = Object.assign({ score: 0, round: 0 }, s.rec[k] || {});
+    if (Array.isArray(s.botW) && s.botW.length === 2 && s.botW.every(w => WEAPONS[w])) d.botW = s.botW.slice();
     if (s.sfxVol >= 0) d.sfxVol = s.sfxVol; if (s.musicVol >= 0) d.musicVol = s.musicVol; if (s.aiSkill >= 0 && s.aiSkill <= 2) d.aiSkill = s.aiSkill; } } catch (_) {}
   return d;
 }
@@ -3923,7 +3991,7 @@ function drawLeaps(c, list) {   // the hurled body: X-eyed and tumbling, an oran
 function killEnemy(e, reward) {
   if (e.dead) return;
   if (ghostCanHaunt(e)) { ghostHaunt(e); return; }   // (Hard Ghost in a team-up: it haunts instead)
-  e.dead = true;
+  e.dead = true; if (e.guard) releaseGuard(e);
   soulSteal(e);   // (Soul Stealer)
   if (e.isBoss) { bossDie(e); return; }
   if (e.type === 'phantom') ghostPoof(e);   // a clone goes up in a puff
@@ -3976,13 +4044,13 @@ function hurtPlayer(amt, src) {
   const p = G.player;
   if (p.invuln > 0 || SET.invincible || p.hp <= 0 || playerPhased(p)) return false;   // (teleporting: untouchable)
   if (hasGear('painless')) {   // Painless: it lands as a hit, but the health drains away over the next few seconds
-    painTake(amt); p.flash = 0.12; G.hurtT = 0.25;
+    painTake(amt); p.flash = 0.12; if (!G.coop || p === G.view) G.hurtT = 0.25;
     { const k = src ? (src.kind || (src.isBoss ? src.boss : src.type) || '?') : '?'; G.dmgBy = G.dmgBy || {}; G.dmgBy[k] = (G.dmgBy[k] || 0) + amt; }
     if (hasGear('ctt') && p.ctt > 2) addFx({ kind: 'shatter', x: p.x, y: p.y, dur: 0.5 }); p.ctt = 0;
     addText(p.x + rand(-6, 6), p.y - 20, fmtDmg(amt), '#ffb74d', 9, 0.6); sfx('hurt', 0.4); cactusHurt(amt);
     return true;
   }
-  p.hp -= amt; p.flash = 0.12; G.hurtT = 0.25; G.dmgTaken += amt; adrenGain(amt);
+  p.hp -= amt; p.flash = 0.12; if (!G.coop || p === G.view) G.hurtT = 0.25; G.dmgTaken += amt; adrenGain(amt);
   { const k = src ? (src.kind || (src.isBoss ? src.boss : src.type) || '?') : '?'; G.dmgBy = G.dmgBy || {}; G.dmgBy[k] = (G.dmgBy[k] || 0) + amt; }
   if (hasGear('ctt') && p.ctt > 2) addFx({ kind: 'shatter', x: p.x, y: p.y, dur: 0.5 }); p.ctt = 0;
   addText(p.x + rand(-6, 6), p.y - 20, fmtDmg(amt), '#ff5252', 9, 0.6); sfx('hurt', 0.5);
@@ -4006,6 +4074,7 @@ function playerDeath() {
     for (const e of G.enemies) if (!e.isBoss && e.mode !== 'dummy') e.atkCd = Math.max(e.atkCd, 0.5);
     return;
   }
+  if (G.coop) { goDown(p); return; }   // House Survival: you go down, and a teammate can revive you
   if (G.mode === 'viewer') { p.hp = p.maxHp; return; }   // (the ability viewer: you can't die)
   if (G.mode === 'creative') { p.pain = []; p.hp = p.maxHp; banner('You died (creative: restored)', null, 1.5); return; }
   p.hp = 0; gameOver();
@@ -4025,7 +4094,8 @@ function startBossPhase(forceTypes) {
   const bodies = types.filter(t => t !== 'storm').length, a0 = Math.random() * TAU; let k = 0;
   types.forEach(type => {
     let x = p.x, y = p.y;
-    if (type !== 'storm' && type !== 'shade') {
+    if (type !== 'storm' && type !== 'shade' && G.coop) { const a = a0 + k++ * TAU / Math.max(1, bodies); x = HOUSE_CX + Math.cos(a) * (CLEAR_R + 120); y = HOUSE_CY + Math.sin(a) * (CLEAR_R + 120); }   // (House Survival: out of the forest)
+    else if (type !== 'storm' && type !== 'shade') {
       const a = a0 + k++ * TAU / Math.max(1, bodies), d = 420; x = p.x + Math.cos(a) * d; y = p.y + Math.sin(a) * d;
       if (x < 80 || y < 80 || x > MAP - 80 || y > MAP - 80) { const sp = spawnPointAround(p.x, p.y, d); x = sp.x; y = sp.y; }
     }
@@ -4034,6 +4104,7 @@ function startBossPhase(forceTypes) {
   // Normal: a team-up's bosses come with TEAM_HP of their health (a team-up is a lot to take on at once). Hard keeps
   // them whole. The Storm's "health" is its time, which stays as it is
   if (!G.hard && n > 1) for (const b of G.phaseBosses) if (b.boss !== 'storm') { b.maxHp *= TEAM_HP; b.hp = Math.min(b.hp, b.maxHp); b.teamHp = true; }
+  if (G.coop) for (const b of G.phaseBosses) if (b.boss !== 'storm') { b.maxHp *= COOP_BOSS_HP; b.hp *= COOP_BOSS_HP; }   // (three of you)
   G.bossEntity = G.phaseBosses[0]; refreshBosses();
   G.xplessTotal = xplessCount(G.round); G.xplessSpawned = 0; G.spawnT = 1.5;
   // whatever is left of this round's roster keeps its XP but can no longer score
@@ -4044,7 +4115,7 @@ function startBossPhase(forceTypes) {
 }
 function endBossPhase() {
   G.phase = 'normal'; G.round++; G.score = 0; G.target = scoreTarget(G.round); G.bossEntity = null; G.phaseBosses = []; G.roundStart = G.time;
-  setRoster(buildRoster(G.round)); G.rainSlow = false; G.player.corrupt = 0; G.warns.length = 0;
+  setRoster(buildRoster(G.round)); G.rainSlow = false; for (const q of G.players || [G.player]) q.corrupt = 0; G.warns.length = 0; if (G.coop) repairHouse();
   for (const e of G.enemies) if (e.xpless && !e.dead) e.decay = true;
   banner('Round ' + G.round + (G.theme ? ' · ' + THEME_NAME[G.theme] + '!' : ''), null, G.theme ? 2.6 : 2);
 }
@@ -4132,6 +4203,7 @@ function updateFX() {
 function tick() {
   if (!G || G.over || G.modal) return;
   G.tick++; G.time += DT;
+  if (G.coop) { tickCoop(); return; }
   const p = G.player;
   refreshBosses();
   if (G.ai && G.tick % AI_EVERY[aiSkill()] === 0) aiThink();
@@ -4155,12 +4227,36 @@ function tick() {
   if (UI.viewer) vwTick();   // the wiki's ability viewer
 }
 
+// House Survival's tick: each of you in turn (a bot's AI thinks first), then the enemies and the world, then revives
+function tickCoop() {
+  const me = G.me; refreshBosses(); gridBuild(G.enemies); coopPlayerTrack();
+  for (const q of G.players) {
+    if (q.dead) continue; useP(q);
+    if (q.bot && !q.down && (G.tick + q.idx * 3) % AI_EVERY[aiSkill()] === 0) botThink(q);
+    updatePlayer(q); updateWeapons(q); updatePlayerStatus(q);
+    updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(q); updateDecoy(); updateVortex(); updateChaos(); updateSoulFx(); updateBlades();
+    updateGearsActive(q); updateSmoke(); updatePlayerBurn(); updateLeaps();
+    if (G.over) { useP(me); return; }
+  }
+  useP(me); updateFields();
+  const frozen = G.freeze > 0; if (frozen) G.freeze = Math.max(0, G.freeze - DT);
+  G.rainSlow = false;
+  updateEnemies(frozen); resolveCollisions(frozen);
+  if (!frozen) { updateEnemyBullets(); updateWarns(); }
+  updateOrbs(); updateGifts(); updateBlocks(); for (const B of G.blocks) if (B.hitT > 0) B.hitT -= DT;
+  updateRound(frozen); updateFX();
+  coopTick(); useP(me); if (G.over) return;
+  if (G.tick % 30 === 0) { refundRoster(); G.enemies = G.enemies.filter(e => !e.dead); }
+  if (G.intro > 0) G.intro -= DT;
+  if (!me.dead && !me.down && G.pendingLevels > 0 && !G.modal && !G.over) openLevelUp();
+}
 // ---------- game over ----------
+const recKey = () => G.coop ? (G.hard ? 'houseHard' : 'houseNormal') : MODE_KEY(G.hard);
 function gameOver() {
   if (G.over) return; G.over = true;
   if (G.ai) { const g = G; setTimeout(() => { if (G === g && !UI.bench) showGameOver(); }, 700); return; }   // AI runs don't touch your records
   SAVE.runs++;
-  const rec = SAVE.rec[MODE_KEY(G.hard)];   // records per difficulty
+  const rec = SAVE.rec[recKey()];   // records per difficulty (House Survival: its own)
   rec.score = Math.max(rec.score, G.totalScore); rec.round = Math.max(rec.round, G.round);
   writeSave();
   setTimeout(() => showGameOver(), 700);
@@ -4211,51 +4307,54 @@ function render(dtReal) {
   c.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, 0, 0);
   c.fillStyle = COL.bg; c.fillRect(0, 0, VW, VH);
   if (!G || UI.bench) { drawMenuBackdrop(c); return; }
+  if (G.coop) useP(G.view);   // (House Survival: the camera and HUD follow whoever you're watching)
+  const own = f => G.coop ? eachP(f) : f();   // (each player's own shots and effects)
   const p = G.player; const t = G.time;
   if (UI.viewer) vwCam();
   aimZoomTick(Math.min(dtReal || 0, 0.1)); const z = camZoom();
-  if (UI.freeCam) {   // free camera: the joystick pans; it's not tied to the character
+  if (UI.freeCam || (G.coop && G.spec && G.spec.free)) {   // free camera: the joystick pans; it's not tied to the character
     const iv = rawInput(), cs = 520 / z * Math.min(dtReal, 0.1); CAM.x = clamp(CAM.x + iv.x * cs, 0, MAP); CAM.y = clamp(CAM.y + iv.y * cs, 0, MAP);
   } else if (UI.viewer) { /* (framed above) */ } else { CAM.x = p.x; CAM.y = p.y + (UI.labOpen ? VH * 0.2 / z : 0); }
   let sx = 0, sy = 0; if (G.shake > 0) { sx = rand(-4, 4) * G.shake * 2; sy = rand(-4, 4) * G.shake * 2; }
   VIEW = { x0: CAM.x - VW / 2 / z - 20, y0: CAM.y - VH / 2 / z - 20, x1: CAM.x + VW / 2 / z + 20, y1: CAM.y + VH / 2 / z + 20 };
   const storm = bossAlive('storm');
   c.save(); c.translate(VW / 2 + sx, VH / 2 + sy); c.scale(z, z); c.translate(-CAM.x, -CAM.y);
-  drawGround(c);
+  if (G.coop) { drawHouseGround(c); drawTrees(c); } else drawGround(c);
   if (storm) drawStormGround(c, storm);
-  drawPatches(c);
-  drawTelegraphs(c); drawStarsWorld(c);
+  own(() => drawPatches(c));
+  drawTelegraphs(c); own(() => drawStarsWorld(c));
   drawOrbs(c); drawGiftsWorld(c); drawBlocks(c);
   // shadows for flying things
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss && inView(e.x, e.y, 30)) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(e.x, e.y, e.r, e.r * 0.45, 0, 0, TAU); c.fill(); }
-  for (const b of G.bombs) if (b.z > 1) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(b.x, b.y, 6, 3, 0, 0, TAU); c.fill(); }
-  drawStinky(c, p);
+  own(() => { for (const b of G.bombs) if (b.z > 1) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(b.x, b.y, 6, 3, 0, 0, TAU); c.fill(); } });
+  own(q => drawStinky(c, q || p));
   for (const e of G.enemies) if (!e.dead && !e.isBoss && !e.air && inView(e.x, e.y, e.r + 10)) drawEnemy(c, e);
   for (const e of G.enemies) if (!e.dead && e.isBoss) drawBoss(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && (e.wet > 0 || e.freezeT > 0 || e.corrupt > 0) && inView(e.x, e.y, e.r + 20)) drawStatus(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && e.type !== 'dummy' && inView(e.x, e.y, e.r + 20)) drawStatusPips(c, e.x, e.y - (e.z || 0) + e.r + 7, statusList(e));
   drawOverpowerTags(c);
-  drawMinions(c);
-  drawBombs(c);
-  drawPlayer(c, p);
+  own(() => { drawMinions(c); drawBombs(c); });
+  if (G.coop) drawCoopPlayers(c); else drawPlayer(c, p);
   if (G.ai && G.ai.vision) drawAiVision(c, p);
-  drawVortex(c); drawBullets(c); drawFlames(c); drawWater(c); drawSuperWorld(c); drawChaos(c); drawSoulFx(c); drawBlades(c);
+  own(() => { drawVortex(c); drawBullets(c); drawFlames(c); drawWater(c); drawSuperWorld(c); drawChaos(c); drawSoulFx(c); drawBlades(c); });
   { const sw = G.eb.filter(b => b.kind === 'swater'); if (sw.length) drawWater(c, sw.sort((a, b) => a.seq - b.seq), true); }   // You's hose: one seamless shadow stream
-  drawForesight(c);   // (under the shots)
+  own(() => drawForesight(c));   // (under the shots)
   drawEnemyBullets(c);
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss) drawEnemy(c, e);
-  drawLeaps(c);   // (Overkill: bodies in the air)
-  drawSplashes(c);   // (all the Hose's splashes as one merged shape)
+  own(() => { drawLeaps(c); drawSplashes(c); });   // (Overkill: bodies in the air; all the Hose's splashes as one merged shape)
   for (const f of G.fx) drawFx(c, f);
   drawParticles(c);
   if (storm) drawStormSky(c, storm);
   if (SET.hitboxes) drawHitboxes(c);
   drawTexts(c);
   c.restore();
+  if (G.coop) drawFog(c);   // (House Survival: the forest's fog; you see round each of you and the yard)
   if (storm) drawStormScreen(c, storm);
   drawOverlays(c);
   drawHUD(c);
+  if (G.coop) drawCoopHud(c);
   if (!UI.viewer) drawJoystick(c);
+  if (G.coop) useP(G.me);
 }
 function drawMenuBackdrop(c) {
   const t = performance.now() / 1000; c.strokeStyle = COL.grid; c.lineWidth = 1;
@@ -4803,7 +4902,7 @@ function drawPlayer(c, p) {
   drawTeleport(c, p);
   // body
   if (p.invuln > 0) circle(c, x, y, PR + 3, `rgba(255,236,179,${0.3 + 0.3 * Math.sin(t * 20)})`);
-  const body = p.slowT > 0 ? mix('#d6ecff', '#795548', 0.6 * p.slowT / p.slowDur) : '#d6ecff';
+  const b0 = p.body || '#d6ecff', body = p.slowT > 0 ? mix(b0, '#795548', 0.6 * p.slowT / p.slowDur) : b0;   // (the bots: their own colours)
   circle(c, x, y, PR, body);
   if (p.flash > 0) circle(c, x, y, PR, 'rgba(255,255,255,0.9)');
   if (p.burn) { circle(c, x, y, PR + 4, `rgba(124,77,255,${0.3 + 0.1 * Math.sin(t * 20)})`); if (Math.random() < 0.45) G.parts.push({ x: x + rand(-9, 9), y: y + rand(-6, 8), vx: rand(-8, 8), vy: rand(-70, -40), life: 0.45, max: 0.45, r: rand(2, 3.5), c: Math.random() < 0.6 ? '#140a23' : '#7c4dff' }); }
@@ -5393,7 +5492,7 @@ function iconCanvas(id, size = 40) {
 // and rewarded for holding the weapon's ideal fighting distance, keeping the boss in range, collecting XP,
 // timing gift pickups (a Medkit is saved until it's needed, a Nuke until a crowd or boss is there) and,
 // with the Sword, moving along the next swing for the +50% bonus.
-const AI = { vx: 0, vy: 0, prevA: null, prevM: 0, cands: [], best: -1, tgt: null, pref: 0, thinkMs: 0 };
+let AI = { vx: 0, vy: 0, prevA: null, prevM: 0, cands: [], best: -1, tgt: null, pref: 0, thinkMs: 0 };
 const AI_TS = [0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 1.0], AI_T = 1.0;
 // enemies are all slower than the player and the plan is redone many times a second, so pursuit only needs a short look-ahead
 const AI_ETS = [0.1, 0.2, 0.32, 0.45, 0.58], AI_ET = 0.58;
@@ -5612,8 +5711,10 @@ function aiThink() {
     for (const l of gifts) if (l.v > 0 && l !== goal) l.v *= 0.35; }
   // boss drops (level-up orb, gear) are vital: big uncapped value, felt from anywhere on the map
   const drops = [];
-  for (const o of G.orbs) if (o.lvl || o.heal || o.asc) drops.push({ x: o.x, y: o.y, v: o.asc ? 140 : o.heal ? 60 + 60 * (1 - p.hp / p.maxHp) : 90, rr: reach, key: o });
-  for (const k of G.pickups) drops.push({ x: k.x, y: k.y, v: 90, rr: PR + 14, key: k });
+  for (const o of G.orbs) if ((o.lvl || o.heal || o.asc) && (!o.own || o.own === p)) drops.push({ x: o.x, y: o.y, v: o.asc ? 140 : o.heal ? 60 + 60 * (1 - p.hp / p.maxHp) : 90, rr: reach, key: o });
+  for (const k of G.pickups) if (!k.own || k.own === p) drops.push({ x: k.x, y: k.y, v: 90, rr: PR + 14, key: k });   // (House Survival: only its own)
+  if (G.coop) { for (const q of G.players) if (q !== p && q.down) drops.push({ x: q.x, y: q.y, v: 260, rr: REVIVE_R - 16, key: q });   // a downed teammate: go and revive them
+    for (const d of drops) { const w = pathWaypoint(p, d.x, d.y); if (w.far) { d.x = w.x; d.y = w.y; d.rr = PR; } } }   // (round the walls)
   // commit to one drop at a time; it keeps its pick until it's collected, unless another is a lot closer
   let dropGoal = null;
   if (drops.length) {
@@ -5634,6 +5735,7 @@ function aiThink() {
     if (cur && cv * 1.5 >= bv) idleGoal = cur; AI.idleAt = idleGoal ? { x: idleGoal.x, y: idleGoal.y } : null; }   // (sticks with its pick)
   const cands = AI.cands; cands.length = 0;
   const miss = 1 - hpF;
+  const cg = G.coop ? coopAiGoal(p) : null;   // House Survival: stay with the team
   let dropGo = 0;   // drop commitment: 1 = going for it now, -1 = holding off for now, 0 = no drop / deciding
   const evalCand = (a, ms) => {
       const vx = Math.cos(a) * spd * ms, vy = Math.sin(a) * spd * ms;
@@ -5710,7 +5812,8 @@ function aiThink() {
         } }
       // --- position quality at the end of the horizon
       const ex = clamp(p.x + vx * AI_T, PR, MAP - PR), ey = clamp(p.y + vy * AI_T, PR, MAP - PR);
-      if (G.blocks.length && (vx || vy)) { const t = lineBlockT(p.x + vx * 0.02, p.y + vy * 0.02, ex, ey, PR - 1); if (t >= 0) score -= 2 + 6 * (1 - t); }   // (walking into a block gets nowhere)
+      if (G.blocks.length && (vx || vy)) { const t = lineBlockT(p.x + vx * 0.02, p.y + vy * 0.02, ex, ey, PR - 1, true); if (t >= 0) score -= 2 + 6 * (1 - t); }   // (walking into a block gets nowhere; doors open for you)
+      if (cg) { const d = Math.hypot(ex - cg.x, ey - cg.y); if (d > cg.r) score -= (d - cg.r) / 100 * cg.w; }
       // map edges: walls cost space to dodge in, and corners are traps
       const wx = Math.min(ex, MAP - ex), wy = Math.min(ey, MAP - ey), wall = Math.min(wx, wy);
       if (wall < 220) score -= Math.pow((220 - wall) / 220, 1.5) * 8;
@@ -5949,7 +6052,536 @@ function blockHud() {   // (every frame: shown with the gear, and its count)
   if (!show) return; const top = (VH - 104 - PADB - (aiBar ? 84 : 0) + (G.mode === 'creative' ? 0 : 48)) + 'px'; if (blockBtn.style.top !== top) blockBtn.style.top = top;
   const n = blocksHeld(), t = '<i></i><b>' + n + '</b>'; if (t !== blockBtnTxt) { blockBtn.innerHTML = t; blockBtnTxt = t; blockBtn.style.opacity = n > 0 ? '1' : '0.4'; }
 }
-function hudButtons() { const inRun = G && !G.over && !UI.bench && !UI.viewer; blockHud(); pauseBtn.style.display = inRun ? 'flex' : 'none'; labBtn.style.display = inRun && G.mode === 'creative' && !UI.labOpen ? 'flex' : 'none'; labBtn.style.top = (VH - 44 - PADB - (aiBar ? 84 : 0)) + 'px'; }
+// ===================== HOUSE SURVIVAL (co-op): you and two AI bots in a house, the hordes coming out of a foggy forest =====================
+// Three players share one world. G.player is whoever the game is working for right now: each player's turn of the
+// tick (move, aim, fire, gears, its shots), each enemy (the player it's after), each draw. useP(q) switches to q,
+// swapping in q's own shots and effects (OWN_KEYS) so every weapon, spell and gear works unchanged for any of the
+// three. G.me is you; G.view is who the camera and HUD follow (you, or the one you spectate once you're out).
+const OWN_KEYS = ['bullets', 'flames', 'patches', 'bombs', 'smoke', 'stars', 'minions', 'decoy', 'vortex', 'chaos', 'soulFx', 'blades', 'leaps', 'water', 'pendingSuper', 'pendingLevels', 'levelsGained'];
+const ownInit = () => ({ bullets: [], flames: [], patches: [], bombs: [], smoke: [], stars: [], minions: [], decoy: null, vortex: [], chaos: [], soulFx: [], blades: [], leaps: [], water: [], pendingSuper: false, pendingLevels: 0, levelsGained: 0 });
+function useP(q) {
+  if (!q || !G || G.player === q) return;
+  const cur = G.player; if (cur && cur.own) for (const k of OWN_KEYS) cur.own[k] = G[k];
+  if (q.own) for (const k of OWN_KEYS) G[k] = q.own[k];
+  G.player = q;
+}
+const livePlayers = () => G.players.filter(q => !q.dead);
+const upPlayers = () => G.players.filter(q => !q.dead && !q.down);
+// ---- the house: tiles BLOCK_H*2 across. Walls (indestructible), doors (you walk through them; enemies have to break
+// them down) and crates (solid to everyone; enemies break them). The yard round it is a clearing; past that, forest
+const TILE = BLOCK_H * 2, HOUSE_COLS = 26, HOUSE_ROWS = 20;
+const HOUSE_TX = Math.round(MAP / 2 / TILE - HOUSE_COLS / 2), HOUSE_TY = Math.round(MAP / 2 / TILE - HOUSE_ROWS / 2);
+const HOUSE_X0 = HOUSE_TX * TILE, HOUSE_Y0 = HOUSE_TY * TILE, HOUSE_CX = HOUSE_X0 + HOUSE_COLS * TILE / 2, HOUSE_CY = HOUSE_Y0 + HOUSE_ROWS * TILE / 2;
+const CLEAR_R = 700, SIGHT_R = 250;   // (the yard's radius from the house's middle; how far each of you sees into the fog)
+const REG_M = 9, REG_X0 = HOUSE_TX - REG_M, REG_Y0 = HOUSE_TY - REG_M, REG_W = HOUSE_COLS + 2 * REG_M, REG_H = HOUSE_ROWS + 2 * REG_M, REG_N = REG_W * REG_H;   // (pathfinding covers the house and the yard near it)
+const DOWN_T = 30, REVIVE_T = 3.5, REVIVE_R = 46, REVIVE_HP = 0.4;   // (bleeding out; how long a revive takes; how close the reviver stays; health back)
+const KILL_XP = 1, TEAM_XP = 0.5;   // (each XP orb: the one who killed it gets all of it, the other two half each)
+const COOP_TARGET = 1.5, COOP_ALIVE = 1.5, COOP_BOSS_HP = 2.2;   // (three of you: longer rounds, more out at once, tougher bosses)
+const DOOR_HP = r => 200 + 40 * r, CRATE_HP = r => 90 + 18 * r;   // (a doorway's health, all its tiles together; a crate's)
+const BOT_NAMES = ['Rex', 'Nova'], BOT_BODY = ['#ffcc80', '#a5d6a7'], BOT_TAG = ['#ffb74d', '#81c784'];
+const inHouse = (x, y) => x > HOUSE_X0 && y > HOUSE_Y0 && x < HOUSE_X0 + HOUSE_COLS * TILE && y < HOUSE_Y0 + HOUSE_ROWS * TILE;
+const regIdx = (x, y) => { const tx = Math.floor(x / TILE) - REG_X0, ty = Math.floor(y / TILE) - REG_Y0; return tx < 0 || ty < 0 || tx >= REG_W || ty >= REG_H ? -1 : ty * REG_W + tx; };
+const regX = i => (REG_X0 + i % REG_W) * TILE + BLOCK_H, regY = i => (REG_Y0 + ((i / REG_W) | 0)) * TILE + BLOCK_H;
+function houseLayout() {
+  const W = HOUSE_COLS, H = HOUSE_ROWS, g = [];
+  for (let y = 0; y < H; y++) { const r = []; for (let x = 0; x < W; x++) r.push(x === 0 || y === 0 || x === W - 1 || y === H - 1 ? 'W' : '.'); g.push(r); }
+  const set = (x, y, ch) => { g[y][x] = ch; };
+  for (let y = 1; y < H - 1; y++) { set(8, y, 'W'); set(17, y, 'W'); }            // the hall between two wings
+  for (let x = 1; x < 8; x++) set(x, 9, 'W'); for (let x = 18; x < W - 1; x++) set(x, 9, 'W');   // each wing: two rooms
+  for (let x = 11; x <= 14; x++) { set(x, 0, 'D'); set(x, H - 1, 'D'); }            // back and front doors
+  for (let y = 3; y <= 5; y++) { set(8, y, '.'); set(17, y, 'D'); set(W - 1, y, '.'); }   // hall to the upper rooms (open west, a door east); a gap out east
+  for (let y = 13; y <= 15; y++) { set(8, y, 'D'); set(17, y, '.'); set(0, y, '.'); }     // hall to the lower rooms (a door west, open east); a gap out west
+  for (let x = 3; x <= 5; x++) set(x, 9, 'D'); for (let x = 20; x <= 22; x++) set(x, 9, '.');   // west wing's rooms: a door; east wing's: open
+  for (const [x, y] of [[3, 2], [6, 6], [2, 16], [10, 7], [15, 11], [11, 16], [21, 2], [23, 7], [19, 12], [23, 16]]) set(x, y, 'C');
+  const yard = [[-4, 4], [-3, 5], [-5, 15], [30, 6], [29, 14], [30, 15], [5, -4], [6, -4], [19, -5], [8, 24], [17, 23], [18, 23]];   // cover out in the yard (tiles from the house's corner)
+  return { g, yard };
+}
+const EXITS = [   // where each way out is: the inside and outside points, and which way is out
+  { name: 'front', ix: HOUSE_X0 + 13 * TILE, iy: HOUSE_Y0 + (HOUSE_ROWS - 3) * TILE, ox: HOUSE_X0 + 13 * TILE, oy: HOUSE_Y0 + HOUSE_ROWS * TILE + 80 },
+  { name: 'back', ix: HOUSE_X0 + 13 * TILE, iy: HOUSE_Y0 + 3 * TILE, ox: HOUSE_X0 + 13 * TILE, oy: HOUSE_Y0 - 80 },
+  { name: 'west', ix: HOUSE_X0 + 3 * TILE, iy: HOUSE_Y0 + 14.5 * TILE, ox: HOUSE_X0 - 80, oy: HOUSE_Y0 + 14.5 * TILE },
+  { name: 'east', ix: HOUSE_X0 + (HOUSE_COLS - 3) * TILE, iy: HOUSE_Y0 + 4.5 * TILE, ox: HOUSE_X0 + HOUSE_COLS * TILE + 80, oy: HOUSE_Y0 + 4.5 * TILE },
+];
+function buildHouse() {
+  const L = houseLayout(), H = { specs: [], exits: EXITS.map(x => Object.assign({ guards: 0 }, x)), cell: new Uint8Array(REG_N), cellB: new Array(REG_N), pen: new Uint8Array(REG_N), ver: -1,
+    F: { brk: new Float32Array(REG_N), snk: new Float32Array(REG_N), big: new Float32Array(REG_N), walk: new Float32Array(REG_N) }, exitF: EXITS.map(() => new Float32Array(REG_N)), fKey: '', fTick: -99, walkGoal: -1, walkTick: -99 };
+  const add = (tx, ty, ch) => { const kind = ch === 'W' ? 'wall' : ch === 'D' ? 'door' : 'crate'; const spec = { x: (HOUSE_TX + tx) * TILE + BLOCK_H, y: (HOUSE_TY + ty) * TILE + BLOCK_H, kind }; H.specs.push(spec); G.blocks.push(houseBlock(spec)); };
+  for (let y = 0; y < HOUSE_ROWS; y++) for (let x = 0; x < HOUSE_COLS; x++) { const ch = L.g[y][x]; if (ch !== '.') add(x, y, ch); }
+  for (const [x, y] of L.yard) add(x, y, 'C');
+  // each doorway (door tiles side by side) is one door: one health bar, broken all at once
+  for (const s0 of H.specs) { if (s0.kind !== 'door' || s0.grp) continue; const grp = { specs: [], hp: 0, max: 0 }, st = [s0]; s0.grp = grp;
+    while (st.length) { const a = st.pop(); grp.specs.push(a); for (const b of H.specs) if (b.kind === 'door' && !b.grp && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === TILE) { b.grp = grp; st.push(b); } } }
+  for (const s0 of H.specs) if (s0.grp) { s0.grp.max = s0.grp.hp = DOOR_HP(G.round); }
+  for (const B of G.blocks) if (B.spec && B.spec.grp) B.grp = B.spec.grp;
+  G.house = H; G.blkVer = (G.blkVer || 0) + 1;
+  // the forest: trees all round outside the yard (scenery only: nothing bumps into them)
+  G.trees = [];
+  for (let i = 0; i < 1300; i++) { const x = rand(40, MAP - 40), y = rand(40, MAP - 40), d = Math.hypot(x - HOUSE_CX, y - HOUSE_CY); if (d < CLEAR_R + rand(10, 90)) continue;
+    G.trees.push({ x, y, r: rand(18, 34), s: Math.random(), dark: Math.random() < 0.5 }); }
+  G.trees.sort((a, b) => a.y - b.y);
+}
+const houseBlock = s => ({ x: s.x, y: s.y, t: 1, kind: s.kind, spec: s, grp: s.grp, hp: s.kind === 'wall' ? undefined : (s.kind === 'door' ? DOOR_HP(G.round) : CRATE_HP(G.round)), max: s.kind === 'wall' ? undefined : (s.kind === 'door' ? DOOR_HP(G.round) : CRATE_HP(G.round)), hitT: 0 });
+function breakBlock(B) {
+  const i = G.blocks.indexOf(B); if (i < 0) return; G.blocks.splice(i, 1); G.blkVer = (G.blkVer || 0) + 1; B.dead = true;
+  const col = B.kind === 'door' ? '#8d6e63' : '#bcaaa4';
+  burst(B.x, B.y, 14, col, 170, 0.6, 3); addFx({ kind: 'ring', x: B.x, y: B.y, r: 34, color: col, dur: 0.35 }); sfx('boom', 0.35); G.shake = Math.max(G.shake, 0.12);
+  if (inView(B.x, B.y, 0)) addText(B.x, B.y - 18, B.kind === 'door' ? 'Door broken!' : 'Crate smashed', '#ffab91', 9, 0.9);
+}
+// after every boss fight the house is patched up: broken doors and crates come back, all at full strength (a spot
+// with someone standing in it waits for the next time)
+function repairHouse() {
+  const H = G.house; if (!H) return; let n = 0;
+  for (const s of H.specs) if (s.grp) { s.grp.max = s.grp.hp = DOOR_HP(G.round); }
+  for (const s of H.specs) { if (s.kind === 'wall') continue; const B = G.blocks.find(b => b.spec === s);
+    if (B) { B.max = s.kind === 'door' ? DOOR_HP(G.round) : CRATE_HP(G.round); B.hp = B.max; continue; }
+    const busy = G.enemies.some(e => !e.dead && !e.air && Math.abs(e.x - s.x) < BLOCK_H + e.r && Math.abs(e.y - s.y) < BLOCK_H + e.r) || (s.kind === 'crate' && G.players.some(q => !q.dead && Math.abs(q.x - s.x) < BLOCK_H + PR && Math.abs(q.y - s.y) < BLOCK_H + PR));
+    if (busy) continue; G.blocks.push(houseBlock(s)); n++; }
+  if (n) { G.blkVer++; banner('The house is patched up', null, 1.6); }
+}
+// ---- pathfinding: flow fields over the house and its yard, one Dijkstra each from all of you at once. Each tile then
+// knows the way to the nearest of you; an enemy steps to its lowest neighbour. Breakers (Tanks, Spikers, half the
+// Walkers, bosses) count a door or crate as a short detour (they smash through); the rest as a long one, so they find
+// an open way in if there's one. Big bodies (bosses) also keep off the walls. The fields are redone when one of you
+// moves to another tile or a door breaks (at most every 6 ticks)
+function houseCells() {
+  const H = G.house; if (H.ver === G.blkVer) return H; H.ver = G.blkVer;
+  H.cell.fill(0); H.cellB.fill(null); H.pen.fill(0);
+  for (const B of G.blocks) { const i = regIdx(B.x, B.y); if (i < 0) continue; H.cell[i] = B.kind === 'door' ? 2 : B.kind === 'crate' ? 3 : 1; H.cellB[i] = B; }
+  for (let i = 0; i < REG_N; i++) { if (!H.cell[i]) continue; const x = i % REG_W, y = (i / REG_W) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < REG_W && ny < REG_H) H.pen[ny * REG_W + nx] = 1; } }
+  // the ways to each exit's outside spot, walking (for enemies sent to block one)
+  H.exits.forEach((x, k) => dijkstra(H, H.exitF[k], [[regIdx(x.ox, x.oy), 0]], c => c === 1 ? -1 : c ? 60 : 0));
+  H.fTick = -99; return H;
+}
+const _hD = [], _hI = [];
+function heapPush(d, i) { let k = _hD.length; _hD.push(d); _hI.push(i); while (k > 0) { const p = (k - 1) >> 1; if (_hD[p] <= d) break; _hD[k] = _hD[p]; _hI[k] = _hI[p]; k = p; } _hD[k] = d; _hI[k] = i; }
+function heapPop() {   // (the smallest: its index goes into _hTop)
+  const d0 = _hD[0], i0 = _hI[0], d = _hD.pop(), i = _hI.pop(), n = _hD.length;
+  if (n) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && _hD[c + 1] < _hD[c]) c++; if (_hD[c] >= d) break; _hD[k] = _hD[c]; _hI[k] = _hI[c]; k = c; } _hD[k] = d; _hI[k] = i; }
+  _hTop = i0; return d0;
+}
+let _hTop = 0;
+// cost(c, j): the extra for stepping into tile j (its kind c), or -1 for never. Diagonals only past open tiles
+function dijkstra(H, out, sources, cost) {
+  out.fill(Infinity); _hD.length = 0; _hI.length = 0; const C = H.cell;
+  for (const [i, d] of sources) if (i >= 0 && d < out[i]) { out[i] = d; heapPush(out[i], i); }   // (queued as stored: Float32)
+  while (_hD.length) {
+    const d = heapPop(), i = _hTop; if (d > out[i]) continue; const x = i % REG_W, y = (i / REG_W) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= REG_W || ny >= REG_H) continue;
+      const j = ny * REG_W + nx; if (dx && dy && (C[y * REG_W + nx] || C[ny * REG_W + x] || C[j])) continue;
+      const c = cost(C[j], j); if (c < 0) continue; const nd = d + (dx && dy ? 1.414 : 1) + c;
+      if (nd < out[j]) { out[j] = nd; heapPush(out[j], j); }
+    }
+  }
+}
+function updateFields() {
+  const H = houseCells(), ps = upPlayers(); if (!ps.length) return;
+  const src = ps.map(q => { let i = regIdx(q.x, q.y); if (i >= 0) return [i, 0];
+    const tx = clamp(Math.floor(q.x / TILE) - REG_X0, 0, REG_W - 1), ty = clamp(Math.floor(q.y / TILE) - REG_Y0, 0, REG_H - 1); return [ty * REG_W + tx, Math.hypot(q.x - regX(ty * REG_W + tx), q.y - regY(ty * REG_W + tx)) / TILE]; });
+  const key = G.blkVer + ':' + src.map(s => s[0]).join(',');
+  if (key === H.fKey || G.tick - H.fTick < 6) return;
+  H.fKey = key; H.fTick = G.tick;
+  dijkstra(H, H.F.brk, src, c => c === 1 ? -1 : c ? 5 : 0);
+  dijkstra(H, H.F.snk, src, c => c === 1 ? -1 : c ? 50 : 0);
+  dijkstra(H, H.F.big, src, (c, j) => c === 1 ? -1 : (c ? 4 : 0) + (H.pen[j] ? 3 : 0));
+}
+// one step along a field from where e stands: which way, and the door or crate in the way (if that's the next tile)
+function flowStep(F, e) {
+  const H = G.house, i = regIdx(e.x, e.y); if (i < 0) return null;
+  const C = H.cell, x = i % REG_W, y = (i / REG_W) | 0; let best = -1, bd = F[i];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= REG_W || ny >= REG_H) continue;
+    const j = ny * REG_W + nx; if (C[j] === 1 || (dx && dy && (C[y * REG_W + nx] || C[ny * REG_W + x] || C[j]))) continue;
+    if (F[j] < bd) { bd = F[j]; best = j; }
+  }
+  if (best < 0 || !isFinite(bd)) return null;
+  const tx = regX(best), ty = regY(best), dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
+  return { dx: dx / d, dy: dy / d, B: C[best] >= 2 ? H.cellB[best] : null };
+}
+// an enemy at a door or crate on its way: it hits it (as it would you) till it breaks. Bosses hit much harder
+function tryBreak(e, B) {
+  if (!B || B.dead || B.hp === undefined) return;
+  const qx = clamp(e.x, B.x - BLOCK_H, B.x + BLOCK_H), qy = clamp(e.y, B.y - BLOCK_H, B.y + BLOCK_H);
+  if (Math.hypot(e.x - qx, e.y - qy) > e.r + 5 || e.atkCd > 0) return;
+  const dmg = (e.isBoss ? 6 : 1) * Math.max(5, e.dmg || 0); e.atkCd = 1 / (e.atk || 1);
+  burst(qx, qy, 3, B.kind === 'door' ? '#8d6e63' : '#bcaaa4', 90, 0.3, 2); sfx('thud', 0.22);
+  if (B.grp) { const g = B.grp; g.hp -= dmg; for (const b of G.blocks) if (b.grp === g) b.hitT = 0.15; if (g.hp <= 0) for (const b of G.blocks.filter(b => b.grp === g)) breakBlock(b); return; }   // (a doorway breaks all at once)
+  B.hp -= dmg; B.hitT = 0.15;
+  if (B.hp <= 0) breakBlock(B);
+}
+// ---- how enemies get to you round the house. With a clear line to its target an enemy plays its own plan; otherwise
+// it takes the flow field (breaking through, or finding an open way round, by its kind). While its target is inside
+// the house, a Cutter or Corner outside it goes to hold one of the ways out instead (up to 3 at each, the least
+// held first): it waits there, facing in, till one of you comes near, the target leaves the house, or 8s pass
+function coopNav(e, p) {
+  const H = G.house; if (!H) return null;
+  if (!e.isBoss && !e.guard && !e.guardDone && (e.mode === 'cutter' || e.mode === 'corner') && inHouse(p.x, p.y) && !inHouse(e.x, e.y)) assignGuard(e);
+  if (e.guard) {
+    const g = e.guard; e.guardT += DT;
+    const near = G.players.some(q => !q.dead && !q.down && d2(q.x, q.y, e.x, e.y) < 170 * 170);
+    if (near || e.guardT > 8 || !inHouse(p.x, p.y)) { releaseGuard(e); e.guardDone = true; }
+    else {
+      const gx = g.ox + e.goff.x, gy = g.oy + e.goff.y, dx = gx - e.x, dy = gy - e.y, dd = Math.hypot(dx, dy) || 1;
+      if (dd < 16) return { dx: 0, dy: 0, hold: true, look: Math.atan2(g.iy - e.y, g.ix - e.x) };
+      if (regIdx(e.x, e.y) >= 0 && lineBlockT(e.x, e.y, gx, gy, e.r * 0.8) >= 0) { const s = flowStep(H.exitF[H.exits.indexOf(g)], e); if (s) return { dx: s.dx, dy: s.dy, nav: true }; }
+      return { dx: dx / dd, dy: dy / dd };
+    }
+  }
+  if (regIdx(e.x, e.y) < 0 || lineBlockT(e.x, e.y, p.x, p.y, e.r * 0.7) < 0) return null;   // out in the forest, or a clear way: its own plan
+  const F = e.isBoss || e.r > 20 ? H.F.big : e.breaker ? H.F.brk : H.F.snk, s = flowStep(F, e);
+  if (!s) return null;
+  if (s.B) tryBreak(e, s.B);
+  // stuck (a gap too narrow for it, a crate in a corner): after a second of getting nowhere it smashes what it's up against
+  if (e.navX === undefined || Math.hypot(e.x - e.navX, e.y - e.navY) > 12) { e.navX = e.x; e.navY = e.y; e.navT = 0; } else e.navT += DT;
+  if (e.navT > 1) { let bb = null, bd = Infinity; for (const B of G.blocks) { if (B.kind === 'wall' || Math.abs(B.x - e.x) > e.r + 40 || Math.abs(B.y - e.y) > e.r + 40) continue; const d = Math.hypot(B.x - e.x, B.y - e.y); if (d < bd) { bd = d; bb = B; } } if (bb) tryBreak(e, bb); }
+  return { dx: s.dx, dy: s.dy, nav: true };
+}
+function assignGuard(e) {
+  let best = null, bs = Infinity;
+  for (const x of G.house.exits) { if (x.guards >= 3) continue; const s = Math.hypot(e.x - x.ox, e.y - x.oy) + x.guards * 260; if (s < bs) { bs = s; best = x; } }
+  if (!best) { e.guardDone = true; return; }
+  e.guard = best; best.guards++; e.guardT = 0; e.goff = { x: rand(-44, 44), y: rand(-44, 44) }; e.alert = 0.5;
+}
+function releaseGuard(e) { if (e.guard) { e.guard.guards = Math.max(0, e.guard.guards - 1); e.guard = null; } }
+// a boss: its way to its target round the walls, when the walls are in the way (it smashes doors and crates)
+function coopBossWant(e, want, gx, gy) {
+  if (!G.house || e.ghost || e.air || regIdx(e.x, e.y) < 0 || gx === undefined || lineBlockT(e.x, e.y, gx, gy, e.r * 0.8) < 0) return want;
+  const s = flowStep(G.house.F.big, e); if (!s) return want; if (s.B) tryBreak(e, s.B); return Math.atan2(s.dy, s.dx);
+}
+// which of you an enemy goes for: the nearest one up on their feet (it sticks with its pick unless another is a lot
+// nearer), checked every half second or so. Nobody is after the downed
+function enemyTarget(e) {
+  if (!G.coop) return G.player;
+  let t = e.tp; if (t && (t.down || t.dead)) t = null;
+  e.tpT = (e.tpT || 0) - DT;
+  if (!t || e.tpT <= 0) { e.tpT = rand(0.4, 0.7); let bd = t ? d2(e.x, e.y, t.x, t.y) * 0.6 : Infinity;
+    for (const q of G.players) { if (q.down || q.dead) continue; const d = d2(e.x, e.y, q.x, q.y); if (d < bd) { bd = d; t = q; } } }
+  return e.tp = t || G.players.find(q => !q.dead) || G.me;
+}
+// per player, the smoothed heading the Cutters and Corners read (as G.pdx...), and the Chaser nearest them
+function coopPlayerTrack() {
+  for (const q of G.players) {
+    if (q.dead) continue; const k = 1 - Math.exp(-DT / 0.35); q.pdx = lerp(q.pdx || 0, q.vx || 0, k); q.pdy = lerp(q.pdy || 0, q.vy || 0, k);
+    const h = Math.atan2(q.pdy, q.pdx), ps = Math.hypot(q.pdx, q.pdy), w = ps > 25 && q.pdh !== undefined ? angDiff(q.pdh, h) / DT : 0; q.pdh = h; q.pturn = lerp(q.pturn || 0, clamp(w, -4, 4), 1 - Math.exp(-DT / 0.5));
+    let lead = null, ld = Infinity; for (const o of G.enemies) { if (o.dead || o.isBoss || o.air || enemyPlan(o) !== 'chase' || o.type === 'shooter' || o.type === 'phantom' || o.type === 'dummy') continue; const d = d2(o.x, o.y, q.x, q.y); if (d < ld) { ld = d; lead = o; } } q.leadChaser = lead;
+  }
+}
+function enemyCtx(q) { useP(q); if (!G.coop) return; G.pdx = q.pdx; G.pdy = q.pdy; G.pdh = q.pdh; G.pturn = q.pturn; G.leadChaser = q.leadChaser; }
+// enemies spawn out in the forest, in the fog, away from all of you
+function forestPoint() {
+  let best = null;
+  for (let k = 0; k < 12; k++) { const a = Math.random() * TAU, d = rand(CLEAR_R - 20, CLEAR_R + 160), x = clamp(HOUSE_CX + Math.cos(a) * d, 40, MAP - 40), y = clamp(HOUSE_CY + Math.sin(a) * d, 40, MAP - 40);
+    let m = Infinity; for (const q of G.players) if (!q.dead) m = Math.min(m, Math.hypot(q.x - x, q.y - y));
+    if (!best || m > best.m) best = { x, y, a, m }; if (m > SIGHT_R + 120) break; }
+  return best;
+}
+// ---- down, revive, out. At 0 health you go down (Back From The Dead still comes first): you can crawl, not fight,
+// and you bleed out over DOWN_T s (paused while someone's reviving you). A teammate next to you revives you: you tap
+// Revive (bots do it themselves); they can't attack while they do. REVIVE_T s and you're back up with REVIVE_HP of
+// your health. Bleed out and you're out for good. When all three are down or out, the run's over
+function goDown(p) {
+  p.hp = 0; p.down = true; p.downT = DOWN_T; p.revT = 0; p.pain = []; p.burn = null; p.heat = 0; p.reviving = null; p.stunT = 0;
+  addFx({ kind: 'ring', x: p.x, y: p.y, r: 70, color: '#ff5252', dur: 0.5 }); sfx('hurt', 0.8);
+  banner(p === G.me ? 'You\'re down! Hold on for a revive' : p.name + ' is down!', null, 1.6);
+  for (const e of G.enemies) if (e.tp === p) e.tp = null;
+  coopCheckOver();
+}
+function revive(q) {
+  q.down = false; q.hp = q.maxHp * REVIVE_HP; q.invuln = 1.5; q.revT = 0; q.downT = 0;
+  for (const o of G.players) if (o.reviving === q) o.reviving = null;
+  addFx({ kind: 'ring', x: q.x, y: q.y, r: 80, color: '#69f0ae', dur: 0.6 }); burst(q.x, q.y, 14, '#b9f6ca', 140, 0.6, 3); sfx('level');
+  banner(q === G.me ? 'You\'re back up!' : q.name + ' is back up!', null, 1.4);
+}
+function goOut(q) {
+  q.dead = true; q.down = false; q.reviving = null; for (const o of G.players) if (o.reviving === q) o.reviving = null;
+  const keep = G.player; useP(q); for (const k of OWN_KEYS) { const v = G[k]; if (Array.isArray(v)) v.length = 0; } G.decoy = null; useP(keep);
+  q.drones = []; q.booms = [];
+  addFx({ kind: 'ring', x: q.x, y: q.y, r: 90, color: '#9e9e9e', dur: 0.7 }); sfx('boom', 0.3);
+  banner(q === G.me ? 'You bled out: spectating' : q.name + ' is out', null, 2);
+  if (q === G.me) { G.spec = { follow: G.players.findIndex(o => !o.dead), free: false }; specSync(); }
+  else if (G.view === q) specNext(1);
+  coopCheckOver();
+}
+function coopCheckOver() { if (G.players.every(q => q.dead || q.down)) { for (const q of G.players) if (q.down) { q.down = false; q.dead = true; } gameOver(); } }
+function coopTick() {
+  // revives: anyone up next to a downed teammate (bots always try; you tap Revive)
+  for (const q of G.players) {
+    if (q.dead || q.down) { q.reviving = null; continue; }
+    if (q.reviving && (q.reviving.dead || !q.reviving.down || d2(q.x, q.y, q.reviving.x, q.reviving.y) > REVIVE_R * REVIVE_R)) q.reviving = null;
+    if (q.bot && !q.reviving) for (const o of G.players) if (o !== q && o.down && d2(q.x, q.y, o.x, o.y) < REVIVE_R * REVIVE_R) { q.reviving = o; break; }
+  }
+  for (const q of G.players) {
+    if (!q.down) continue;
+    const on = G.players.some(o => o.reviving === q);
+    if (on) { q.revT += DT; if (q.revT >= REVIVE_T) { revive(q); continue; } }
+    else { q.revT = Math.max(0, q.revT - DT * 0.5); q.downT -= DT; if (q.downT <= 0) { goOut(q); if (G.over) return; } }
+  }
+  // the bots' level-ups (with you out, you pick for them)
+  if (!G.modal) for (const q of G.players) if (q.bot && !q.dead && q.own.pendingLevels > 0) { const keep = G.player; useP(q); botLevels(q); useP(keep); if (G.modal) break; }
+  if (G.me.dead && G.spec && G.spec.follow >= 0 && G.players[G.spec.follow].dead) specNext(1);
+}
+// ---- choices for a bot: it picks for itself (its AI's best card), or with you out, you pick for it
+function notePick(q, c) {
+  if (!q || !c) return; let t = '';   // (called before the card's applied: a stat card shows what it changes, as its card does)
+  if (c.type === 'stat') { const r = previewChange(q, c.stat, c.gain)[0], S = r ? STATS[r.s] : null;
+    t = r ? statLabel(q.weapon, r.s) + ' ' + (r.s === 'health' ? Math.round(r.a) : fmt(r.a, S.dec)) + '→' + (r.s === 'health' ? Math.round(r.b) : fmt(r.b, S.dec)) + (S.unit || '') : statLabel(q.weapon, c.stat); }
+  else if (c.type === 'spellNew') t = 'New spell: ' + SPELLS[c.id].name; else if (c.type === 'spellUp') t = SPELLS[c.id].name + ' upgrade';
+  else if (c.type === 'new') t = 'New gear: ' + GEARS[c.id].name; else t = GEARS[c.id].name + ' upgrade';
+  (q.picks || (q.picks = [])).push(t); if (q.picks.length > 4) q.picks.shift();
+}
+const spectating = () => !!(G && G.coop && G.me.dead);
+function botLevels(q) {   // (in q's context)
+  while (G.pendingLevels > 0) {
+    if (spectating()) { openLevelUp(); return; }
+    G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyStatCard(c);
+  }
+}
+function botAutoPick(q, cards, apply) { const c = cards[aiPick(cards)]; notePick(q, c); apply(c); }
+// a choice screen's onPick: back into the chooser's context to apply it (yours, or the bot you're picking for)
+function choiceApply(q, c, fn) { const keep = G.player; useP(q); if (G.coop) notePick(q, c); fn(c); useP(keep); G.modal = null; clearScreen(); if (UI.labOpen) renderLab(); }
+// ---- the team, shown on choice screens (not in play: no clutter)
+function teamPanel(cur) {
+  const box = el('div', 'team'); box.appendChild(el('div', 'tmh', 'Your team'));
+  for (const q of G.players) {
+    if (q === cur) continue; const r = el('div', 'tm'); r.appendChild(iconCanvas('w_' + q.weapon, 26));
+    const tx = el('div', 'tmx'), st = q.dead ? ' <i>out</i>' : q.down ? ' <i>down</i>' : ` <span>${Math.ceil(q.hp)}/${Math.round(q.maxHp)}</span>`;
+    tx.appendChild(el('div', 'tmn', `<b style="color:${q.tag}">${q.name}</b> · ${WEAPONS[q.weapon].name} · Lv ${q.level}${st}`));
+    const gr = el('div', 'tmg'); for (const g of q.gears) { const ic = iconCanvas('g_' + g.id, 18); ic.title = GEARS[g.id].name; gr.appendChild(ic); }
+    for (let k = q.gears.length; k < 3; k++) gr.appendChild(el('span', 'tme', '')); tx.appendChild(gr);
+    tx.appendChild(el('div', 'tmp', q.picks && q.picks.length ? 'Picked: ' + q.picks.slice(-2).reverse().join(' · ') : 'No picks yet'));
+    r.appendChild(tx); box.appendChild(r);
+  }
+  return box;
+}
+// ---- XP: each orb remembers who killed its enemy. Picked up by any of you, the killer gets KILL_XP of it and each
+// of the other two (still in) TEAM_XP. Boss drops belong to one of you: only that one can pick them up
+function coopXp(o) {
+  const keep = G.player;
+  for (const q of G.players) { if (q.dead) continue; useP(q); gainXp(o.v * (q === o.k ? KILL_XP : TEAM_XP)); }
+  useP(keep);
+}
+function updateOrbsCoop() {
+  if (SET.noXp && G.orbs.some(o => !o.heal && !o.asc)) G.orbs = G.orbs.filter(o => o.heal || o.asc);
+  for (let i = G.orbs.length - 1; i >= 0; i--) {
+    const o = G.orbs[i]; o.bob += DT * 3;
+    let best = null, bd = Infinity;
+    for (const q of G.players) { if (q.dead || q.down || (o.own && o.own !== q)) continue; const d = dist(o.x, o.y, q.x, q.y);
+      if ((o.magP === q || (o.mag && !o.magP) || d < q.st.reach + PR) && d < bd) { bd = d; best = q; } }
+    if (!best) continue; o.magP = best;
+    o.sp = Math.min(900, (o.sp || 220) + 900 * DT); if (bd > 0) { o.x += (best.x - o.x) / bd * Math.min(bd, o.sp * DT); o.y += (best.y - o.y) / bd * Math.min(bd, o.sp * DT); }
+    if (bd < PR + 5) {
+      G.orbs[i] = G.orbs[G.orbs.length - 1]; G.orbs.pop();
+      const keep = G.player; useP(best);
+      if (o.lvl) { G.pendingLevels++; best.level++; if (best === G.view) sfx('level'); addFx({ kind: 'ring', x: best.x, y: best.y, r: 60, color: '#ffd54f', dur: 0.5 }); }
+      else if (o.heal) { best.orbHealT = LIFE_ORB_T; if (best === G.view) sfx('gift'); addFx({ kind: 'ring', x: best.x, y: best.y, r: 60, color: '#69f0ae', dur: 0.5 }); addText(best.x, best.y - 26, 'Regenerating!', '#69f0ae', 11, 1); }
+      else if (o.asc) ascend(best);
+      useP(keep);
+      if (!o.lvl && !o.heal && !o.asc) coopXp(o);
+    }
+  }
+}
+function updateGiftsCoop() {
+  for (let i = G.gifts.length - 1; i >= 0; i--) {
+    const g = G.gifts[i]; g.t += DT;
+    if (g.t >= 20) { addFx({ kind: 'puff', x: g.x, y: g.y, dur: 0.3 }); G.gifts.splice(i, 1); continue; }
+    const q = G.players.find(o => !o.dead && !o.down && d2(g.x, g.y, o.x, o.y) < (PR + 13) ** 2);
+    if (q) { G.gifts.splice(i, 1); const keep = G.player; useP(q); applyGift(g.id); useP(keep); }
+  }
+  if (SET.noGear) G.pickups.length = 0;
+  for (let i = G.pickups.length - 1; i >= 0; i--) {
+    const k = G.pickups[i]; k.t += DT; const q = k.own;
+    if (!q || q.dead || q.down || d2(k.x, k.y, q.x, q.y) >= (PR + 14) ** 2) continue;
+    G.pickups.splice(i, 1); const keep = G.player; useP(q);
+    if (!q.bot || spectating()) { if (k.kind === 'book') openSpellBook(); else openGearPull(); }
+    else if (k.kind === 'book') botAutoPick(q, makeSpellBook(), applySpellChoice);
+    else botAutoPick(q, makeGearPull(), applyGearChoice);
+    useP(keep); if (G.modal) return;
+  }
+}
+// a boss fight's drops in co-op: a set for each of you still in, round where the last boss fell (each set laid out
+// like the solo drops, smaller): your level-up orb, gear, spell book (the Staff) and life orb, locked to you. Hard's
+// rare ascension orb stays one, in the middle, for whoever gets there first
+function bossDropsCoop(x, y) {
+  const ps = livePlayers();
+  ps.forEach((q, k) => { const a = -Math.PI / 2 + k * TAU / ps.length, cx = x + Math.cos(a) * 64, cy = y + Math.sin(a) * 64, put = (dx, dy) => dropSpot(cx + dx, cy + dy);
+    let s = put(0, 0); G.orbs.push({ x: s.x, y: s.y, tier: 3, v: 0, lvl: true, mag: false, bob: 0, own: q });
+    s = put(28, 0); G.pickups.push({ x: s.x, y: s.y, kind: 'gear', t: 0, own: q });
+    if (q.weapon === 'staff') { s = put(-28, 0); G.pickups.push({ x: s.x, y: s.y, kind: 'book', t: 0, own: q }); }
+    s = put(0, -26); G.orbs.push({ x: s.x, y: s.y, tier: 3, v: 0, heal: true, mag: false, bob: 0, own: q }); });
+  if (isHard() && Math.random() < ASC_CHANCE) { const s = dropSpot(x, y); G.orbs.push({ x: s.x, y: s.y, tier: 3, v: 0, asc: true, mag: false, bob: 0 }); }
+}
+function dropSpot(x, y) {   // (not inside a wall: nudged out toward the open)
+  const o = { x: clamp(x, 30, MAP - 30), y: clamp(y, 30, MAP - 30) }; if (G.blocks.length && inBlock(o.x, o.y, 8)) pushOutBlocks(o, 12, false); return o;
+}
+// ---- the bots' AI: the solo AI, steering each bot (its own memory in q.aiS), plus three team rules: stay with the
+// team (near you, or near the house once you're out), go and revive whoever's down, and find the way round walls
+function botThink(q) {
+  const keep = AI; AI = q.aiS;
+  try { aiThink(); } finally { AI = keep; }
+}
+function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly): a waypoint round the walls toward it
+  let a = null, r = 230, w = 1;
+  if (!G.me.dead && !G.me.down) a = G.me;
+  if (!a) { let bd = Infinity; for (const q of G.players) if (q !== p && !q.dead && !q.down) { const d = d2(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; a = q; } } }
+  if (!a) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = 380; }
+  if (Math.hypot(p.x - HOUSE_CX, p.y - HOUSE_CY) > CLEAR_R + 60) w = 2;   // (out in the forest: come back)
+  const wp = pathWaypoint(p, a.x, a.y); return { x: wp.x, y: wp.y, r: wp.far ? 0 : r, w };
+}
+// the next point on a walking path (doors open for you; walls and crates don't) from p toward (gx, gy), as far along
+// as there's a clear line to. Clear line all the way, or either end outside the house's area: (gx, gy) itself
+function pathWaypoint(p, gx, gy) {
+  const H = G.house; if (!H || !G.blocks.length || lineBlockT(p.x, p.y, gx, gy, PR - 2, true) < 0) return { x: gx, y: gy };
+  const gi = regIdx(gx, gy), si = regIdx(p.x, p.y); if (gi < 0 || si < 0) return { x: gx, y: gy };
+  houseCells();
+  const key = gi; let F = H.walkCache && H.walkCache.get(key);
+  if (!F || F.tick < G.tick - 30 || F.ver !== G.blkVer) { const out = F ? F.d : new Float32Array(REG_N); dijkstra(H, out, [[gi, 0]], c => c === 1 || c === 3 ? -1 : 0); F = { d: out, tick: G.tick, ver: G.blkVer };
+    if (!H.walkCache) H.walkCache = new Map(); if (H.walkCache.size > 12) H.walkCache.clear(); H.walkCache.set(key, F); }
+  const D = F.d, C = H.cell; let i = si, pick = -1;
+  for (let step = 0; step < 10; step++) {
+    const x = i % REG_W, y = (i / REG_W) | 0; let best = -1, bd = D[i];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= REG_W || ny >= REG_H) continue;
+      const j = ny * REG_W + nx; if (dx && dy && (C[y * REG_W + nx] || C[ny * REG_W + x] || C[j])) continue; if (D[j] < bd) { bd = D[j]; best = j; } }
+    if (best < 0) break; i = best;
+    if (lineBlockT(p.x, p.y, regX(i), regY(i), PR - 2, true) < 0) pick = i; else if (pick >= 0) break;
+  }
+  if (pick < 0) { pick = i; }
+  return { x: regX(pick), y: regY(pick), far: true };
+}
+// ---- spectating: once you're out, follow a bot (◀ ▶) or roam free (drag the joystick), and zoom (− +)
+let specBar = null;
+function specNext(dir) {
+  const ps = G.players; if (!G.spec) G.spec = { follow: 0, free: false };
+  for (let k = 1; k <= ps.length; k++) { const i = ((G.spec.follow + dir * k) % ps.length + ps.length) % ps.length; if (!ps[i].dead) { G.spec.follow = i; G.spec.free = false; break; } }
+  specSync();
+}
+function specSync() {
+  if (!G || !G.spec) return; const q = G.players[G.spec.follow]; if (q && !q.dead) G.view = q;
+  if (specBar) { const nm = specBar.querySelector('.snm'); if (nm) nm.innerHTML = G.spec.free ? 'Free camera' : `<b style="color:${G.view.tag}">${G.view.name}</b>`; specBar.querySelector('.sfree').classList.toggle('on', G.spec.free); }
+}
+function specHud() {
+  const show = !!(G && G.coop && G.me.dead && !G.over); if (!show) { if (specBar) { specBar.remove(); specBar = null; } return; }
+  if (specBar) { const d = G.modal ? 'none' : 'flex'; if (specBar.style.display !== d) specBar.style.display = d; return; }   // (hidden under a choice screen)
+  specBar = el('div', 'specbar'); specBar.innerHTML = '<div class="sh">Spectating</div><div class="srow"><button class="b sp">◀</button><span class="snm"></span><button class="b sn">▶</button></div><div class="srow"><button class="b sfree">Free cam</button><button class="b sz">−</button><button class="b szi">+</button></div>';
+  for (const b of specBar.querySelectorAll('button')) b.addEventListener('pointerdown', e => e.stopPropagation());
+  tap(specBar.querySelector('.sp'), () => specNext(-1)); tap(specBar.querySelector('.sn'), () => specNext(1));
+  tap(specBar.querySelector('.sfree'), () => { G.spec.free = !G.spec.free; if (G.spec.free) { CAM.x = G.view.x; CAM.y = G.view.y; } specSync(); });
+  tap(specBar.querySelector('.sz'), () => { CAM.zoom = clamp(+(CAM.zoom - 0.15).toFixed(2), 0.4, 1.6); });
+  tap(specBar.querySelector('.szi'), () => { CAM.zoom = clamp(+(CAM.zoom + 0.15).toFixed(2), 0.4, 1.6); });
+  uiRoot.appendChild(specBar); specSync();
+}
+// ---- the Revive button: shown while you're next to a downed teammate
+const reviveBtn = el('button', 'hbtn revb', 'Revive'); reviveBtn.style.display = 'none'; uiRoot.appendChild(reviveBtn);
+reviveBtn.addEventListener('pointerdown', e => e.stopPropagation());
+tap(reviveBtn, () => { const p = G && G.me; if (!p) return; if (p.reviving) { p.reviving = null; return; } const o = reviveNear(p); if (o) p.reviving = o; });
+function reviveNear(p) { if (!G.coop || p.dead || p.down) return null; for (const o of G.players) if (o !== p && o.down && d2(o.x, o.y, p.x, p.y) < REVIVE_R * REVIVE_R) return o; return null; }
+let reviveTxt = '';
+function reviveHud() {
+  const p = G && G.coop && !G.over && !G.modal ? G.me : null, o = p ? (p.reviving || reviveNear(p)) : null, d = o ? 'flex' : 'none';
+  if (reviveBtn.style.display !== d) reviveBtn.style.display = d; if (!o) return;
+  const top = (VH - 172 - PADB) + 'px'; if (reviveBtn.style.top !== top) reviveBtn.style.top = top;
+  const t = p.reviving ? `Reviving ${Math.floor(100 * o.revT / REVIVE_T)}%<small>tap to stop</small>` : `Revive<small>${o.name}</small>`;
+  if (t !== reviveTxt) { reviveBtn.innerHTML = t; reviveTxt = t; reviveBtn.classList.toggle('on', !!p.reviving); }
+}
+// ---- drawing: the ground, the forest, the house, the fog, the three of you
+function drawHouseGround(c) {
+  c.fillStyle = '#101b15'; c.fillRect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, VIEW.y1 - VIEW.y0);
+  const g = c.createRadialGradient(HOUSE_CX, HOUSE_CY, CLEAR_R - 140, HOUSE_CX, HOUSE_CY, CLEAR_R + 60);
+  g.addColorStop(0, '#203026'); g.addColorStop(1, 'rgba(32,48,38,0)'); c.fillStyle = g; c.beginPath(); c.arc(HOUSE_CX, HOUSE_CY, CLEAR_R + 60, 0, TAU); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.03)'; c.lineWidth = 1; c.beginPath();
+  for (let x = Math.floor(VIEW.x0 / 64) * 64; x < VIEW.x1; x += 64) { c.moveTo(x, VIEW.y0); c.lineTo(x, VIEW.y1); }
+  for (let y = Math.floor(VIEW.y0 / 64) * 64; y < VIEW.y1; y += 64) { c.moveTo(VIEW.x0, y); c.lineTo(VIEW.x1, y); } c.stroke();
+  // the path from the front door, and the floor (boards)
+  c.fillStyle = 'rgba(141,110,99,0.18)'; c.fillRect(HOUSE_X0 + 11 * TILE, HOUSE_Y0 + HOUSE_ROWS * TILE, 4 * TILE, CLEAR_R - HOUSE_ROWS * TILE / 2 + 40);
+  c.fillStyle = '#3a2e28'; c.fillRect(HOUSE_X0, HOUSE_Y0, HOUSE_COLS * TILE, HOUSE_ROWS * TILE);
+  c.strokeStyle = 'rgba(0,0,0,0.25)'; c.beginPath();
+  for (let r = 1; r < HOUSE_ROWS * 2; r++) { const y = HOUSE_Y0 + r * BLOCK_H; if (y < VIEW.y0 || y > VIEW.y1) continue; c.moveTo(HOUSE_X0, y); c.lineTo(HOUSE_X0 + HOUSE_COLS * TILE, y); }
+  for (let r = 0; r < HOUSE_ROWS * 2; r++) { const y = HOUSE_Y0 + r * BLOCK_H; if (y < VIEW.y0 - 20 || y > VIEW.y1) continue; for (let x = HOUSE_X0 + ((r * 37) % 70); x < HOUSE_X0 + HOUSE_COLS * TILE; x += 70) { c.moveTo(x, y); c.lineTo(x, y + BLOCK_H); } }
+  c.stroke();
+}
+function drawTrees(c) {
+  for (const t of G.trees) { if (t.y < VIEW.y0 - 40 || t.x < VIEW.x0 - 40 || t.x > VIEW.x1 + 40) continue; if (t.y > VIEW.y1 + 40) break;
+    c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(t.x + 6, t.y + t.r * 0.5, t.r * 0.95, t.r * 0.5, 0, 0, TAU); c.fill();
+    circle(c, t.x, t.y, t.r, t.dark ? '#1b3a26' : '#21452c'); circle(c, t.x - t.r * 0.3, t.y - t.r * 0.25, t.r * 0.62, t.dark ? '#24502f' : '#2b5a36'); circle(c, t.x - t.r * 0.42, t.y - t.r * 0.38, t.r * 0.28, 'rgba(129,199,132,0.22)'); }
+}
+function drawHouseBlock(c, B) {
+  const x = B.x - BLOCK_H, y = B.y - BLOCK_H, w = TILE;
+  if (B.kind === 'wall') { c.fillStyle = '#1d1512'; c.fillRect(x, y, w, w); c.fillStyle = '#5a4a41'; c.fillRect(x + 1, y + 1, w - 2, w - 2); c.fillStyle = '#6f5d52'; c.fillRect(x + 1, y + 1, w - 2, 4);
+    c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x + 1, y + 15, w - 2, 1.5); c.fillRect(x + 12, y + 1, 1.5, 14); c.fillRect(x + 22, y + 16, 1.5, 15); return; }
+  const hit = B.hitT > 0 ? 1 : 0;
+  if (B.kind === 'door') { c.fillStyle = '#3e2723'; c.fillRect(x, y, w, w); c.fillStyle = hit ? '#bcaaa4' : '#8d6e63'; c.fillRect(x + 2, y + 2, w - 4, w - 4);
+    c.fillStyle = 'rgba(62,39,35,0.55)'; for (let k = 1; k < 4; k++) c.fillRect(x + 2 + k * 7, y + 2, 1.2, w - 4); c.fillStyle = '#ffd54f'; c.fillRect(x + w - 8, y + w / 2 - 1, 3, 3); }
+  else { c.fillStyle = '#4e342e'; c.fillRect(x + 1, y + 1, w - 2, w - 2); c.fillStyle = hit ? '#d7ccc8' : '#a1887f'; c.fillRect(x + 3.5, y + 3.5, w - 7, w - 7);
+    c.strokeStyle = '#5d4037'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(x + 4, y + 4); c.lineTo(x + w - 4, y + w - 4); c.moveTo(x + w - 4, y + 4); c.lineTo(x + 4, y + w - 4); c.stroke(); }
+  const hp = B.grp ? B.grp.hp : B.hp, mx = B.grp ? B.grp.max : B.max;
+  if (hp < mx) { const k = clamp(hp / mx, 0, 1); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x + 3, y - 5, w - 6, 3); c.fillStyle = k > 0.5 ? '#ffca28' : '#ff7043'; c.fillRect(x + 3, y - 5, (w - 6) * k, 3);
+    if (k < 0.66) { c.strokeStyle = 'rgba(30,15,10,0.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 8, y + 5); c.lineTo(x + 14, y + 15); c.lineTo(x + 10, y + 24); if (k < 0.33) { c.moveTo(x + 22, y + 6); c.lineTo(x + 18, y + 18); c.lineTo(x + 25, y + 27); } c.stroke(); } }
+}
+let fogC = null, fogX = null;
+function drawFog(c) {
+  const k = 1 / 3, fw = Math.ceil(VW * k), fh = Math.ceil(VH * k);
+  if (!fogC) { fogC = document.createElement('canvas'); fogX = fogC.getContext('2d'); }
+  if (fogC.width !== fw || fogC.height !== fh) { fogC.width = fw; fogC.height = fh; }
+  const f = fogX, z = camZoom(); f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, fw, fh);
+  f.fillStyle = 'rgba(9,15,12,0.95)'; f.fillRect(0, 0, fw, fh); f.globalCompositeOperation = 'destination-out';
+  const hole = (wx, wy, r, soft) => { const s = worldToScreen(wx, wy), x = s.x * k, y = s.y * k, R = r * z * k; if (x < -R || y < -R || x > fw + R || y > fh + R) return;
+    const g = f.createRadialGradient(x, y, R * (1 - soft), x, y, R); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(x, y, R, 0, TAU); f.fill(); };
+  hole(HOUSE_CX, HOUSE_CY, CLEAR_R, 0.2);
+  for (const q of G.players) if (!q.dead) hole(q.x, q.y, SIGHT_R, 0.5);
+  if (G.spec && G.spec.free) hole(CAM.x, CAM.y, 160, 0.6);
+  c.save(); c.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(fogC, 0, 0, VW, VH); c.restore();
+}
+function drawDowned(c, q) {
+  const t = G.time, x = q.x, y = q.y;
+  circle(c, x, y, PR + 7 + Math.sin(t * 6) * 1.5, 'rgba(255,82,82,0.18)');
+  circle(c, x, y, PR, '#8a8f99'); for (const s of [-1, 1]) { const ex = x + s * 4, ey = y - 2; line(c, ex - 2, ey - 2, ex + 2, ey + 2, '#263238', 1.4); line(c, ex - 2, ey + 2, ex + 2, ey - 2, '#263238', 1.4); }
+  c.beginPath(); c.arc(x, y, PR + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q.downT / DOWN_T, 0, 1)); c.strokeStyle = '#ff5252'; c.lineWidth = 2; c.stroke();
+  if (q.revT > 0) { c.beginPath(); c.arc(x, y, PR + 9, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q.revT / REVIVE_T, 0, 1)); c.strokeStyle = '#69f0ae'; c.lineWidth = 3; c.stroke(); }
+  textOut(c, (q === G.me ? 'YOU' : q.name) + ' · ' + Math.ceil(q.downT) + 's', x, y - PR - 14, 7, '#ff8a80', 'center', '900');
+}
+function drawGrave(c, q) {
+  c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(q.x, q.y + 9, 10, 3.5, 0, 0, TAU); c.fill();
+  c.fillStyle = '#78909c'; rrect(c, q.x - 6, q.y - 10, 12, 19, 5); c.fill(); c.fillStyle = '#546e7a'; c.fillRect(q.x - 1, q.y - 6, 2, 8); c.fillRect(q.x - 3.5, q.y - 3.5, 7, 2);
+  textOut(c, q === G.me ? 'You' : q.name, q.x, q.y - 16, 6, '#b0bec5', 'center', '800');
+}
+function drawTag(c, q) {   // a bot's name and health over it (you have the HUD)
+  const x = q.x, y = q.y - PR - 12, w = 28, k = clamp(q.hp / q.maxHp, 0, 1);
+  textOut(c, q.name + (q.reviving ? ' · reviving' : ''), x, y - 5, 6.5, q.tag, 'center', '900');
+  c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x - w / 2, y, w, 3.2); c.fillStyle = k > 0.35 ? '#66bb6a' : '#ef5350'; c.fillRect(x - w / 2, y, w * k, 3.2);
+}
+// the three of you, each drawn in their own context (gears, shots: theirs)
+function eachP(fn) { const keep = G.player; for (const q of G.players) { if (q.dead) continue; useP(q); fn(q); } useP(keep); }
+function drawCoopPlayers(c) {
+  const keep = G.player;
+  for (const q of G.players) { if (q.dead) { drawGrave(c, q); continue; } if (q.down) { drawDowned(c, q); continue; }
+    useP(q); drawPlayer(c, q); if (q !== G.view || q.bot) { if (q.bot) drawTag(c, q); }
+    if (q.reviving) { c.setLineDash([3, 3]); line(c, q.x, q.y, q.reviving.x, q.reviving.y, 'rgba(105,240,174,0.7)', 1.5); c.setLineDash([]); } }
+  useP(keep);
+}
+// arrows at the screen's edge toward a downed teammate you can't see
+function drawCoopHud(c) {
+  const p = G.view;
+  for (const q of G.players) { if (!q.down || q === p) continue; const s = worldToScreen(q.x, q.y); if (s.x > 10 && s.y > 60 && s.x < VW - 10 && s.y < VH - 10) continue;
+    const a = Math.atan2(s.y - VH / 2, s.x - VW / 2), r = Math.min(VW, VH) / 2 - 26, x = VW / 2 + Math.cos(a) * r, y = clamp(VH / 2 + Math.sin(a) * r, 90, VH - 30);
+    c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#ff5252'; c.beginPath(); c.moveTo(12, 0); c.lineTo(-6, -8); c.lineTo(-6, 8); c.closePath(); c.fill(); c.restore();
+    textOut(c, q.name + ' ' + Math.ceil(q.downT) + 's', x, y + 16, 8, '#ff8a80', 'center', '900'); }
+  if (G.me.down) { textOut(c, `You're down · ${Math.ceil(G.me.downT)}s · crawl to a teammate`, VW / 2, VH - 150 - PADB, 11, '#ff8a80', 'center', '900'); }
+}
+// ---- the run
+function newCoopRun(weapon, botWeapons, hard) {
+  newRun(weapon, false, undefined, false, hard);
+  const me = G.player; me.name = 'You'; me.tag = '#90caf9'; me.idx = 0; me.own = {};
+  G.coop = true; G.me = me; G.view = me; G.players = [me]; G.spec = null;
+  G.target = scoreTarget(1); setRoster(buildRoster(1));   // (sized for three: the solo run's was built before it knew)
+  buildHouse();
+  me.x = HOUSE_CX; me.y = HOUSE_CY + 40;
+  botWeapons.forEach((w, k) => { const q = newPlayer(w, me.perm); Object.assign(q, { bot: true, name: BOT_NAMES[k], body: BOT_BODY[k], tag: BOT_TAG[k], idx: k + 1, own: ownInit(), picks: [],
+    aiS: { vx: 0, vy: 0, prevA: null, prevM: 0, cands: [], best: -1, tgt: null, pref: 0, thinkMs: 0 }, x: HOUSE_CX + (k ? 60 : -60), y: HOUSE_CY + 20 }); G.players.push(q); });
+  CAM.x = me.x; CAM.y = me.y;
+  G.intro = INTRO_T; G.blocks.forEach(B => B.t = 1);
+}
+
+function hudButtons() { const inRun = G && !G.over && !UI.bench && !UI.viewer; blockHud(); reviveHud(); specHud(); pauseBtn.style.display = inRun ? 'flex' : 'none'; labBtn.style.display = inRun && G.mode === 'creative' && !UI.labOpen ? 'flex' : 'none'; labBtn.style.top = (VH - 44 - PADB - (aiBar ? 84 : 0)) + 'px'; }
 
 function onCanvasTap(x, y, pid) {
   if (blockPick) { blockPickTap(x, y); return true; }   // (choosing a block's spot)
@@ -6121,6 +6753,7 @@ function showTitle() {
   const tiles = el('div', 'tiles'); s.appendChild(tiles);
   const tile = (ic, name, fn) => { const b = tap(el('button', 'tile', `<i>${ic}</i><b>${name}</b><small></small>`), fn); tiles.appendChild(b); return b; };
   const tAI = tile('◉', 'Watch AI', () => startGame(UI.selWeapon, false, true));
+  tile('⌂', 'House', () => showHouseSetup()).querySelector('small').textContent = 'co-op';
   tile('✎', 'Creative', () => startGame(UI.selWeapon, true)).querySelector('small').textContent = 'lab';
   tile('♪', 'Music', () => showMusicRoom()).querySelector('small').textContent = 'room';
   tile('⚗', 'Test', () => showTestBench()).querySelector('small').textContent = 'bench';
@@ -6128,6 +6761,29 @@ function showTitle() {
   function paintTiles() { tAI.querySelector('small').textContent = 'AI: ' + AI_SKILLS[SAVE.aiSkill]; }
   paintTiles(); pick(UI.selWeapon);
   showScreen(s);
+}
+// ---------- House Survival's setup: your weapon and each bot's, the difficulty, START ----------
+function showHouseSetup() {
+  const s = el('div', 'screen solid hsetup');
+  s.appendChild(el('div', 'h2', 'House Survival'));
+  s.appendChild(el('div', 'sub', 'You and two AI bots hold a house against hordes from the foggy forest. Enemies break doors and crates; walls hold. Go down and a teammate can revive you. The run ends when all three of you are out.'));
+  const best = el('div', 'best'), showBest = () => { const b = SAVE.rec[SAVE.hard ? 'houseHard' : 'houseNormal']; best.innerHTML = `🏆 Best on ${SAVE.hard ? 'Hard' : 'Normal'} · round <b>${b.round || 0}</b> · score <b>${b.score || 0}</b>`; };
+  s.appendChild(best); showBest();
+  const row = (label, color, get, set) => {
+    s.appendChild(el('div', 'slab', `<span style="color:${color}">${label}</span>`)); const tabs = el('div', 'wtabs');
+    for (const w of WEAPON_ORDER) { const t = el('button', 'wtab' + (get() === w ? ' sel' : '')); t.appendChild(iconCanvas('w_' + w, 26)); t.appendChild(el('span', '', w === 'flamethrower' ? 'Flame' : WEAPONS[w].name));
+      tap(t, () => { set(w); writeSave(); for (const x of tabs.children) x.classList.remove('sel'); t.classList.add('sel'); }); tabs.appendChild(t); }
+    s.appendChild(tabs); };
+  row('Your weapon', '#90caf9', () => UI.selWeapon, w => { UI.selWeapon = w; SAVE.weapon = w; });
+  row(BOT_NAMES[0] + ' (bot)', BOT_TAG[0], () => SAVE.botW[0], w => { SAVE.botW[0] = w; });
+  row(BOT_NAMES[1] + ' (bot)', BOT_TAG[1], () => SAVE.botW[1], w => { SAVE.botW[1] = w; });
+  s.appendChild(el('div', 'slab', 'Difficulty')); s.appendChild(modePicker(showBest));
+  const go = tap(el('button', 'btn gold play', 'START'), () => startHouse()); s.appendChild(go);
+  s.appendChild(tap(el('button', 'btn small', 'Back'), () => showTitle()));
+  showScreen(s);
+}
+function startHouse() {
+  AU.jb = null; audioInit(); newCoopRun(UI.selWeapon, SAVE.botW.slice(), undefined); clearScreen(); closeAiBar(); UI.freeCam = false; CAM.zoom = 1; hudButtons();
 }
 // ---------- music room: listen to the boss themes, mix them, play / stop / reset. Doesn't touch the game ----------
 const THEME_INFO = {
@@ -6324,16 +6980,17 @@ function renderAiBar() {
 function showGameOver() {
   hudButtons(); closeAiBar();
   const s = el('div', 'screen');
-  s.appendChild(el('div', 'title', G.ai ? 'AI RUN <span>OVER</span>' : 'GAME <span>OVER</span>'));
+  s.appendChild(el('div', 'title', G.ai ? 'AI RUN <span>OVER</span>' : G.coop ? 'HOUSE <span>FELL</span>' : 'GAME <span>OVER</span>'));
   const st = el('div', 'col'); st.style.maxWidth = '300px'; st.style.gap = '0';
   const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60);
-  const rows = [['Weapon', WEAPONS[G.player.weapon].name], ['Difficulty', G.hard ? 'Hard' : 'Normal'], ['Round reached', G.round], ['Total score', G.totalScore], ['Bosses defeated', G.bossesKilled], ['Kills', G.kills], ['Level', G.player.level], ['Damage dealt', Math.round(G.dmgDealt)], ['Time', `${mm}:${String(ss).padStart(2, '0')}`]];
+  const rows = [G.coop ? ['Team', G.players.map(q => (q.bot ? q.name : 'You') + ': ' + WEAPONS[q.weapon].name).join(' · ')] : ['Weapon', WEAPONS[G.player.weapon].name], ['Difficulty', (G.coop ? 'House · ' : '') + (G.hard ? 'Hard' : 'Normal')], ['Round reached', G.round], ['Total score', G.totalScore], ['Bosses defeated', G.bossesKilled], ['Kills', G.kills], ['Level', G.player.level], ['Damage dealt', Math.round(G.dmgDealt)], ['Time', `${mm}:${String(ss).padStart(2, '0')}`]];
   for (const [a, b] of rows) st.appendChild(el('div', 'stat', `<span>${a}</span><b>${b}</b>`));
   s.appendChild(st);
-  { const b = SAVE.rec[MODE_KEY(G.hard)]; s.appendChild(el('div', 'sub', G.ai ? '<br>AI runs don\'t count toward your records.' : `<br>Best on ${G.hard ? 'Hard' : 'Normal'}: round ${b.round} · score ${b.score}`)); }
+  { const b = SAVE.rec[recKey()]; s.appendChild(el('div', 'sub', G.ai ? '<br>AI runs don\'t count toward your records.' : `<br>Best${G.coop ? ' House Survival' : ''} on ${G.hard ? 'Hard' : 'Normal'}: round ${b.round} · score ${b.score}`)); }
   const r = el('div', 'row'); r.style.maxWidth = '300px';
   const wasAi = !!G.ai;
-  r.appendChild(tap(el('button', 'btn gold', wasAi ? 'Watch again' : 'Play again'), () => startGame(G.player.weapon, false, wasAi)));
+  const wasCoop = !!G.coop, myW = G.coop ? G.me.weapon : G.player.weapon;
+  r.appendChild(tap(el('button', 'btn gold', wasAi ? 'Watch again' : 'Play again'), () => wasCoop ? startHouse() : startGame(myW, false, wasAi)));
   r.appendChild(tap(el('button', 'btn', 'Menu'), () => { G = null; showTitle(); }));
   s.appendChild(r);
   showScreen(s);
@@ -6381,6 +7038,7 @@ function showChoice(title, sub, cards, onPick, aiIndex) {
   let done = false; const nodes = []; UI.lastChoice = { cards, onPick: c => { if (done) return; done = true; onPick(c); }, ai: aiIndex };
   cards.forEach(c => { const n = cardNode(c); nodes.push(n); tap(n, () => { if (done) return; done = true; onPick(c); }); col.appendChild(n); });
   s.appendChild(col);
+  if (G && G.coop) s.appendChild(teamPanel(G.player));   // House Survival: what your teammates have, and their last picks
   // when you're picking (normal play, or AI mode set to "You"), the AI marks its recommendation and can pick for you
   if (aiIndex === undefined && G) {
     let rec = 0; try { rec = aiPick(cards); } catch (_) {}
@@ -6401,15 +7059,15 @@ function showChoice(title, sub, cards, onPick, aiIndex) {
 function openLevelUp() {
   G.modal = 'levelup'; G.pendingLevels--; G.levelsGained++;
   J.active = false; J.dx = J.dy = 0;
-  const cards = makeLevelCards();
+  const cards = makeLevelCards(), q = G.player, who = G.coop && q.bot ? q.name + ': ' : '';
   const ai = G.ai && G.ai.levels === 'ai' ? aiPick(cards) : undefined;
-  showChoice('Level up!', `Level ${G.player.level}${G.pendingLevels ? ' · ' + G.pendingLevels + ' more' : ''}`, cards, c => { applyStatCard(c); G.modal = null; clearScreen(); }, ai);
+  showChoice(who + 'Level up!', `Level ${q.level}${G.pendingLevels ? ' · ' + G.pendingLevels + ' more' : ''}`, cards, c => choiceApply(q, c, applyStatCard), ai);
 }
 function openGearPull() {
   G.modal = 'gear'; J.active = false; J.dx = J.dy = 0; sfx('gift');
-  const cards = makeGearPull();
+  const cards = makeGearPull(), q = G.player, who = G.coop && q.bot ? q.name + ': ' : '';
   const ai = G.ai && G.ai.gears === 'ai' ? aiPick(cards) : undefined;
-  showChoice('Gear pull', `Gears ${G.player.gears.length}/3`, cards, c => { applyGearChoice(c); G.modal = null; clearScreen(); if (UI.labOpen) renderLab(); }, ai);
+  showChoice(who + 'Gear pull', `Gears ${q.gears.length}/3`, cards, c => choiceApply(q, c, applyGearChoice), ai);
 }
 
 // ---------- creative lab ----------
@@ -6679,7 +7337,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, ascend, ascStats, bossDrops, computeStats } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, ascend, ascStats, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goDown, revive, goOut, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT } };
 }
 boot();
 
@@ -7029,6 +7687,13 @@ function wikiShotIcon(name, size = 40) {
   return cv2;
 }
 const WIKI_RULES = () => [
+  ['House Survival (co-op)', ['From the title\'s <b>House</b> tile: you and two AI bots (<b>Rex</b> and <b>Nova</b>; you pick their weapons) hold a house in a clearing, against the usual rounds and bosses. The enemies come out of the forest all round, hidden in fog: you each see ' + SIGHT_R + ' around you, and the whole yard.',
+    'The house: <b>walls</b> stop everyone and every shot, and never break. <b>Doors</b> let the three of you and your shots through (shoot out at whoever\'s bashing them) but stop enemies and their shots, and <b>crates</b> stop everyone and every shot: enemies break both down (bosses fast). After every boss fight the house is patched up: broken doors and crates come back at full strength (stronger each round).',
+    'Enemies find their way round the walls. With a clear way to you they play their usual plan; otherwise they take a path: Tanks, Spikers, half the Walkers and the bosses go through doors and crates (breaking them), the rest look for an open way in if there is one. While someone\'s inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, facing in, until one of you comes near, the one they\'re after leaves the house, or 8 seconds pass. Each enemy goes for the nearest of you on your feet; nobody goes for the downed.',
+    `At 0 health you go <b>down</b> (Back From The Dead still comes first): you can crawl, not fight, and you bleed out over ${DOWN_T}s (paused while you're being revived). Stand next to a downed teammate and tap <b>Revive</b>: ${REVIVE_T}s and they're up with ${REVIVE_HP * 100}% health. You can't attack while you revive; stepping away stops it. The bots revive by themselves. Bleed out and you're out for good. The run ends when all three of you are down or out.`,
+    `Once you're out you <b>spectate</b>: follow either bot (◀ ▶) or a free camera (move it with the joystick), and zoom (− +). You make the bots' level-up, gear and spell choices from then on.`,
+    `<b>XP</b>: each orb remembers who killed its enemy. Whoever picks it up, the killer gets all of its XP and the other two half each. Each of you levels on your own, and picks your own cards (the bots pick their AI\'s best). Boss fights drop a set for each of you still in, locked to you: a level-up orb, a gear, a life orb (and the Staff\'s spell book). Nobody else can pick yours up. Hard\'s rare ascension orb stays one, for whoever gets there first.`,
+    `For three: score targets ×${COOP_TARGET}, ${COOP_ALIVE}× as many enemies out at once, bosses ×${COOP_BOSS_HP} health. Choice screens show your teammates\' weapons, levels, gears and last picks; in play, each bot just has its name and health over it.`]],
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen; only You\'s shots stop at the end of their range, in a puff of shadow.',
     `Up to ${roundAlive(WK.round, false)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). <b>Hard</b> keeps adding 3 a round after round 9, up to ${HARD_ALIVE_MAX} (${roundAlive(WK.round, true)} this round); if your device starts to lag, it eases those extra ones back until it runs smoothly.`,

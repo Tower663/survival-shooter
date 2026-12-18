@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.4.0
+
+### New mode: House Survival (co-op)
+- A new **House** tile on the title screen. You and two AI bots, **Rex** and **Nova**, hold a house in a forest clearing. You pick all three weapons, and the usual rounds and bosses come.
+- **The house:**
+  - **Walls** never break.
+  - **Doors** let you and your shots through but stop enemies and their shots. Each doorway is one door with one health bar.
+  - **Crates** stop everyone and every shot.
+  - Enemies break doors and crates down; bosses hit them hard. After each boss fight the house is patched up, and the doors come back stronger each round.
+- **The forest:** enemies spawn in the woods around the yard, hidden in fog. You see the yard and 250 around each of you.
+- **Enemy pathfinding:**
+  - With a clear way to you, an enemy plays its usual plan. Otherwise it follows a path around the walls.
+  - Tanks, Spikers, half the Walkers and bosses smash through doors and crates. Other enemies look for an open way in.
+  - While one of you is inside, Cutters and Corners go and hold the four ways out, up to 3 at each.
+  - An enemy stuck for a second smashes whatever it's up against.
+- **Down, revive, out:**
+  - At 0 health you go down: you can crawl but not fight, and you bleed out over 30s.
+  - Stand next to a downed teammate and tap **Revive**. After 3.5s they're up with 40% health. You can't attack while reviving.
+  - The bots revive automatically and come to you when you're down.
+  - Bleed out and you're out for good. The run ends when all three are down or out.
+- **Spectating:** once you're out, follow either bot or use a free camera, with zoom. You also make the bots' level-up, gear and spell choices.
+- **XP and loot:**
+  - Each XP orb gives all its XP to whoever made the kill and half to each teammate. Everyone levels separately.
+  - Every boss fight drops a set for each player: a level-up orb, a gear, a life orb, and a spell book for the Staff. Each set is locked to its owner.
+  - Hard mode's ascension orb is shared: whoever reaches it first takes it.
+- **Bots:**
+  - They run the game's AI, pick their own cards and gears, follow you around, and find their way around walls.
+  - Each bot has its name and health shown over it. Choice screens show the whole team's weapons, levels, gears and recent picks.
+- **Balance for three:** score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health.
+- Records are kept separately for House Survival.
+
+### Under the hood
+- Blocks are looked up through a grid, so the house's ~150 tiles stay fast.
+
 ## 1.3.1
 
 ### Ascension
