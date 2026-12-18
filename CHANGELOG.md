@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.5.0
+
+### Horde (replaces House Survival)
+- **HORDE** now has its own big button under PLAY on the title screen.
+- **Bots:** Rex thinks like the Low AI and loves the Sword; Nova thinks like the Best AI and loves the Railgun. A favourite is marked with a star when you pick weapons. It's only personality: you still choose every weapon.
+- **Falling and the altar:**
+  - The revive button is gone. A player at 0 health falls and kneels at the altar in the middle of the hall until the round ends.
+  - At the end of the round, every fallen player rises at the altar with 50% health.
+  - While you're down you spectate and make the bots' choices, as before.
+  - The run ends when all three have fallen.
+- **Everything breaks except the altar:**
+  - Walls have as much health as a board; crates a little less; doorways least.
+  - Breakers weigh up a door, a crate and a wall differently. Bosses barely care and smash through.
+  - At the end of every round, walls, doors, crates and the roof are rebuilt.
+- **The roof:** from outside you can't see into the house; from inside you can. Only the Titan's leap landing and the Storm's thunder break it, and light falls through the holes. Under an intact roof the Storm's rain and strikes can't reach you.
+- **The forest:**
+  - Trees have trunks that stop you and the enemies; bosses crash through, and shots pass.
+  - Leaves hide what's under them until one of you steps under, then that tree turns see-through.
+  - Enemies, the Shade and the Storm's spikes all come in from the forest.
+- **Mother Nature:** stay outside the house for 18 seconds (time in the forest counts double) and she rises from the ground behind whoever has been out longest. She's unkillable and never enters the house. She speeds up as she hunts, hits hard, and makes roots burst up under you. The screen edges turn green as a warning.
+- **The Block gear in Horde:** it can come up in gear pulls.
+  - It places wooden boards on the house's grid, with a wall's health. You and your shots pass through them; enemies must break them.
+  - Broken boards come back to their owner at the end of the round, never more than the gear gives.
+  - Rex and Nova use theirs to board up the gaps into the house.
+  - New gear icon: planks nailed across two posts.
+- **Inspect** in the pause menu now shows any of the three players.
+
+### Everywhere
+- **Ascension orbs are removed**, along with their stats, the lab controls and the stats-panel rings.
+- **Life orbs are removed.** Instead, winning a boss fight gives every player still standing **50% of their missing health back over 3 seconds**.
+- Boss drops are back to three items: the level-up orb in the middle, the gear on the right, and the Staff's spell book on the left.
+- **Gear cooldowns** no longer dim the icon; the ring and countdown stay.
+- **Titan:** while in the air during a leap it has no collision, so it no longer shoves things around its landing spot before it lands.
+- **Vector icons replace symbol characters**, which iOS can show as colour emoji. This covers the title tiles, settings, trophy, play, pause, stop, close, replay, check and star icons, and the stats panel's arrows.
+
 ## 1.4.0
 
 ### New mode: House Survival (co-op)
