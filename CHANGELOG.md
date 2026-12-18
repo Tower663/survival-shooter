@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.4
+- **Mute** is now in Settings and the pause menu, under Sound and Music. It's no longer on the title screen or the play screen, which leaves the top-right corner clear for the health bar.
+- **Roofs and treetops** fade out over about a third of a second when you go under them, and fade back when you leave.
+- **The altar in Horde boss fights:**
+  - The altar now has health during boss fights.
+  - The Titan, Monster and Robot no longer always know where you are. They spot you within 420 if you're on the same side of the house's walls, or hear you within 170 through them. They also keep track of you for a few seconds after spotting you or being hit.
+  - A boss that can't find anyone heads for the altar, smashing through the walls, and pounds it.
+  - If the altar breaks, the light goes out: the yard turns dark like the forest, the Bush can go anywhere including the house, and every boss knows where you are for the rest of the fight.
+  - The altar is mended and the light comes back when the round ends.
+
 ## 1.6.3
 - **Mute button** on the title screen (next to the settings cog) and in play (under the pause button). Muted, the game's audio is fully let go, so a video in picture-in-picture keeps playing. Your choice is remembered.
 - **Horde spectating:** a reset-zoom button between − and +.

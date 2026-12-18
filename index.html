@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.6.3">
+<meta name="application-version" content="1.6.4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -133,7 +133,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 /* title */
 .ttl{padding:16px 14px 12px;gap:0;justify-content:center}
 .ttl .title{font-size:30px;margin:4px 0 4px}
-.tmute{right:54px!important}.mutebtn.on{color:#ff8a80}
+.mutebtn{display:grid;grid-template-columns:22px 1fr;column-gap:8px;align-items:center;text-align:left;width:100%;margin-top:6px;padding:8px 12px;border-radius:12px;border:0;background:#241b36;color:#d8cfee;font-weight:800;font-size:14px;box-shadow:inset 0 0 0 1.5px #3a2c52}
+.mutebtn .si{grid-row:span 2;width:22px;height:22px}.mutebtn small{grid-column:2;font-size:10.5px;font-weight:700;color:#9d8fbb}.mutebtn.on{background:#4a1f2a;color:#ffcdd2;box-shadow:inset 0 0 0 1.5px #8e3b4a}
 .tgear{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:12px;border:0;background:#241b36;color:#d8cfee;font-size:19px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px #3a2c52}
 .best{font-size:11px;color:#a99cc4;background:#1c152a;border-radius:20px;padding:4px 11px;margin-bottom:8px}
 .best b{color:#ffd54f}
@@ -258,7 +259,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.6.3';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.6.4';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -3103,13 +3104,15 @@ function updateBoss(e, targ) {
   if (e.stun > 0) { e.stun -= DT; e.vx = e.vy = 0; return; }
   if (e.atkCd > 0) e.atkCd -= DT;
   e.lookWant = Math.atan2(p.y - e.y, p.x - e.x);   // (each boss can point its body elsewhere)
+  if (G.coop && altarUp() && altarSeeker(e) && !bossAware(e)) { bossSeekAltar(e); e.seeking = true; }   // (Horde: can't find you: the altar)
+  else { e.seeking = false;
   switch (e.boss) {
     case 'titan': updateTitan(e, targ); break;
     case 'monster': updateMonster(e, targ); break;
     case 'robot': updateRobot(e, targ); break;
     case 'ghost': updateGhost(e, targ); break;
     case 'shade': updateShade(e, targ); break;
-  }
+  } }
   if (G.coop && e.navT === G.tick && !(e.boss === 'robot' && e.bs.state !== 'walk')) e.lookWant = e.heading;
   if (G.coop && G.blocks.length && !e.ghost && !e.air && !leapingTitan(e) && e.boss !== 'storm') bossContactBlocks(e);   // (Horde, finding its way round the walls: it faces the way it's going)
   if (e.boss !== 'ghost' && e.boss !== 'shade') e.look = turnTo(e.look, e.lookWant, e.steer * DT * (e.boss === 'titan' && bs.state === 'trample' ? trampleTurn(e) : 1));   // Steering turns its body (faster mid-trample)
@@ -3896,10 +3899,9 @@ function setMuted(m) {
   try { if (navigator.audioSession) navigator.audioSession.type = m ? 'ambient' : 'playback'; } catch (_) {}
   if (AU.ctx) { try { if (m) AU.ctx.suspend(); else AU.ctx.resume(); } catch (_) {} }
   if (!m) audioInit();
-  for (const b of document.querySelectorAll('.mutebtn')) { b.innerHTML = svgI(m ? 'muted' : 'sound'); b.classList.toggle('on', !!m); b.setAttribute('aria-label', m ? 'Unmute' : 'Mute'); }
+  for (const b of document.querySelectorAll('.mutebtn')) { b.innerHTML = muteLabel(m); b.classList.toggle('on', !!m); }
 }
-const muteButton = cls => { const b = el('button', cls + ' mutebtn' + (SAVE.muted ? ' on' : ''), svgI(SAVE.muted ? 'muted' : 'sound')); b.setAttribute('aria-label', SAVE.muted ? 'Unmute' : 'Mute');
-  b.addEventListener('click', e => { e.stopPropagation(); setMuted(!SAVE.muted); }); return b; };
+const muteLabel = m => `${svgI(m ? 'muted' : 'sound')}<span>${m ? 'Muted: tap to unmute' : 'Mute all'}</span><small>${m ? 'other apps and videos keep playing' : 'lets a video or music elsewhere keep playing'}</small>`;
 
 function newRun(weapon, creative, seqOverride, ai, hard) {
   const perm = { hp: 0, ms: 0, dmg: 0, fr: 0, reach: 0, xp: 0 }; // every run starts even: no permanent upgrades
@@ -3938,6 +3940,7 @@ function heal(v, silent) { const p = G.player; if (p.hp <= 0) return; p.hp = Mat
 // ---------- damage pipeline (player -> enemies) ----------
 function hitEnemy(e, amt, o = {}) {
   if (e.dead || e.untouchable) return 0;   // (the Storm has no body to hit)
+  if (e.isBoss && G.coop && !o.dot) e.lastHitT = G.time;   // (Horde: hit, it knows where you are)
   if (e.boss === 'shade' && shadeEvade(e, o.fx, o.fy, o.dot)) return 0;   // You: dodged (its shots pass through it anyway)
   const p = G.player; let dmg = amt, crit = false;
   if (!o.raw) {
@@ -6105,7 +6108,6 @@ function tap(btn, fn) { btn.addEventListener('click', e => { e.stopPropagation()
 // ---------- HUD buttons ----------
 const pauseBtn = el('button', 'hbtn', svgI('pause')); pauseBtn.style.right = '6px'; pauseBtn.style.display = 'none'; uiRoot.appendChild(pauseBtn);
 tap(pauseBtn, () => togglePause());
-const muteBtn = muteButton('hbtn'); muteBtn.style.right = '6px'; muteBtn.style.top = '44px'; muteBtn.style.display = 'none'; uiRoot.appendChild(muteBtn);
 const labBtn = el('button', 'hbtn', 'LAB'); labBtn.style.right = '44px'; labBtn.style.fontSize = '10px'; labBtn.style.display = 'none'; uiRoot.appendChild(labBtn);
 labBtn.style.right = '6px';
 tap(labBtn, () => toggleLab());
@@ -6145,6 +6147,52 @@ const HOUSE_X0 = HOUSE_TX * TILE, HOUSE_Y0 = HOUSE_TY * TILE, HOUSE_CX = HOUSE_X
 const CLEAR_R = 700, SIGHT_R = 250;   // (the yard's radius from the house's middle; how far each of you sees into the fog)
 const REG_M = 9, REG_X0 = HOUSE_TX - REG_M, REG_Y0 = HOUSE_TY - REG_M, REG_W = HOUSE_COLS + 2 * REG_M, REG_H = HOUSE_ROWS + 2 * REG_M, REG_N = REG_W * REG_H;   // (pathfinding covers the house and the yard near it)
 const ALTAR = { x: HOUSE_CX, y: HOUSE_CY, r: 40 }, FALL_BACK = 0.5;   // (the altar in the hall; the fallen come back with this share of their health)
+// In a boss fight the altar has health. A boss (Titan, Monster, Robot) that can't find any of you goes for the altar,
+// round the walls and through them: it sees you within BOSS_SIGHT if you're on the same side of the house's walls
+// (inside or out), hears you within BOSS_HEAR through them, and knows where you are for a few seconds after that, or
+// after you hit it. Break the altar and the light goes out of the yard: the Bush can come anywhere, the house too, and
+// every boss knows where you are from then on, as in Play. It's mended (and the light comes back) when the round ends
+const BOSS_SIGHT = 420, BOSS_HEAR = 170, BOSS_AWARE_T = 3, ALTAR_HP = r => Math.round(8000 * dmgScale(r)), ALTAR_HIT = 6;
+const altarUp = () => !!(G && G.coop && G.altar && !G.altar.dead);
+const lightOut = () => !!(G && G.coop && G.altar && G.altar.dead);
+function bossAware(e) {
+  if (!altarUp()) return true;
+  if ((e.awareT || 0) > G.time) return true;
+  if (e.lastHitT !== undefined && G.time - e.lastHitT < 0.2) { e.awareT = G.time + BOSS_AWARE_T + 1; return true; }
+  const inE = inHouse(e.x, e.y);
+  for (const q of G.players) { if (q.dead) continue; const d = dist(e.x, e.y, q.x, q.y);
+    if (d < BOSS_HEAR + e.r || (d < BOSS_SIGHT && inHouse(q.x, q.y) === inE)) { if (!(e.awareT > 0)) e.alert = 0.6; e.awareT = G.time + BOSS_AWARE_T; return true; } }
+  return false;
+}
+function altarField() {   // the bosses' way to the altar round (and through) the walls
+  const H = houseCells(); if (H.altV === G.blkVer && H.altF) return H.altF;
+  H.altF = H.altF || new Float32Array(REG_N); H.altV = G.blkVer; dijkstra(H, H.altF, [[regIdx(ALTAR.x, ALTAR.y), 0]], (c, j) => COST_BIG[c] + (H.pen[j] ? 3 : 0)); return H.altF;
+}
+// can this boss drop what it's doing to go for the altar (not mid-leap, mid-throw or mid-beam)?
+const altarSeeker = e => (e.boss === 'titan' && (e.bs.state === 'walk' || e.bs.state === 'trample')) || e.boss === 'monster' || (e.boss === 'robot' && e.bs.state === 'walk');
+function bossSeekAltar(e) {
+  const A = ALTAR, bs = e.bs, d = dist(e.x, e.y, A.x, A.y), reach = e.r + A.r + 4;
+  if (e.boss === 'titan') { bs.state = 'walk'; bs.rush = false; bs.dashing = false; }
+  if (e.boss === 'robot') for (const dr of bs.drones) { dr.ang += 1.1 * DT; const R = e.r + 38 + Math.max(0, bs.drones.length - 6) * 4; dr.x = e.x + Math.cos(dr.ang) * R; dr.y = e.y + Math.sin(dr.ang) * R; }
+  let want = Math.atan2(A.y - e.y, A.x - e.x);
+  if (G.house && regIdx(e.x, e.y) >= 0 && lineBlockT(e.x, e.y, A.x, A.y, e.r * 0.8) >= 0) { const s = flowStep(altarField(), e); if (s) { if (s.B) tryBreak(e, s.B); want = Math.atan2(s.dy, s.dx); } }
+  if (d > reach - 2) { e.heading = turnTo(e.heading, want, e.steer * e.foot * DT); const sp = e.spd * (e.boss === 'robot' ? 1.6 : 1) * slowK(e); e.x += Math.cos(e.heading) * sp * DT; e.y += Math.sin(e.heading) * sp * DT; e.lookWant = e.heading; }
+  else { e.lookWant = Math.atan2(A.y - e.y, A.x - e.x); if ((e.altCd = (e.altCd || 0) - DT) <= 0) { e.altCd = 0.5; hitAltar(e, ALTAR_HIT * Math.max(5, e.dmg || 0)); } }
+}
+function hitAltar(e, dmg) {
+  const L = G.altar; if (!L || L.dead) return;
+  L.hp -= dmg; L.hitT = 0.15; burst(ALTAR.x + rand(-20, 20), ALTAR.y + rand(-20, 20), 5, '#b388ff', 120, 0.35, 2.5); sfx('thud', 0.4);
+  if (L.hp <= 0) altarFalls();
+}
+function altarFalls() {
+  const L = G.altar; L.hp = 0; L.dead = true;
+  banner('The altar is broken', 'The light is gone: the Bushes can get in', 2.6); sfx('boom', 0.9); G.shake = Math.max(G.shake, 0.5);
+  addFx({ kind: 'ring', x: ALTAR.x, y: ALTAR.y, r: 160, color: '#b388ff', dur: 0.8 }); burst(ALTAR.x, ALTAR.y, 30, '#6a5f86', 220, 0.8, 3.5);
+}
+function mendAltar() {   // (the round's end: whole again, the light back, and a Bush in the yard slinks off)
+  G.altar = { hp: ALTAR_HP(G.round), max: ALTAR_HP(G.round), dead: false, hitT: 0 };
+  const N = G.nature; if (N && N.st !== 'sink' && !inForest(N.x, N.y)) { N.st = 'sink'; N.t = BUSH_SINK; }
+}
 const KILL_XP = 1, TEAM_XP = 0.5;   // (each XP orb: the one who killed it gets all of it, the other two half each)
 const COOP_TARGET = 1.5, COOP_ALIVE = 1.5, COOP_BOSS_HP = 2.2;   // (three of you: longer rounds, more out at once, tougher bosses)
 const WALL_HP = r => 700 + 120 * r, CRATE_HP = r => 520 + 90 * r, DOOR_HP = r => 200 + 40 * r;   // (a wall tile and a board; a crate; a whole doorway)
@@ -6227,6 +6275,8 @@ function repairHouse() {
   if (H.roof.some(v => !v)) n++; H.roof.fill(1);
   if (H.cratesLost) { const k = scatterCrates(H.cratesLost); H.cratesLost -= k; }   // (the smashed crates turn up again, somewhere else)
   G.blkVer++; if (n) banner('The house is put right', null, 1.6);
+  if (G.altar && G.altar.dead) banner('The altar is mended', 'The light is back', 1.8);
+  mendAltar();
   for (const q of G.players) if (q.dead) riseAtAltar(q);
 }
 // ---- pathfinding: flow fields over the house and its yard, one Dijkstra each from all of you at once. Each tile then
@@ -6667,10 +6717,10 @@ function pathWaypoint(p, gx, gy) {
 // of the light BUSH_LEAVE s, then shrinks back into the brush. It never touches the enemies
 const BUSH_WARN = 5, BUSH_WAKE = 9, BUSH_R = 26, BUSH_EASY = 10, BUSH_RAMP = 10, BUSH_LEAVE = 3, BUSH_RISE = 0.8, BUSH_SINK = 0.8;
 const BUSH_DMG = r => 40 + 6 * r, BUSH_BITE_CD = 0.8, BUSH_EDGE = CLEAR_R + BUSH_R * 0.6;   // (its middle never comes closer to the house than this)
-const inForest = (x, y) => Math.hypot(x - HOUSE_CX, y - HOUSE_CY) > CLEAR_R;
+const inForest = (x, y) => lightOut() || Math.hypot(x - HOUSE_CX, y - HOUSE_CY) > CLEAR_R;   // (with the altar broken there's no light: it's all forest)
 function bushClamp(x, y) {   // (back out into the forest, and on the map)
   const dx = x - HOUSE_CX, dy = y - HOUSE_CY, d = Math.hypot(dx, dy) || 1;
-  if (d < BUSH_EDGE) { x = HOUSE_CX + dx / d * BUSH_EDGE; y = HOUSE_CY + dy / d * BUSH_EDGE; }
+  if (d < BUSH_EDGE && !lightOut()) { x = HOUSE_CX + dx / d * BUSH_EDGE; y = HOUSE_CY + dy / d * BUSH_EDGE; }
   return { x: clamp(x, 40, MAP - 40), y: clamp(y, 40, MAP - 40) };
 }
 const bushSpeedK = N => 1 + clamp((N.chase - BUSH_EASY) / BUSH_RAMP, 0, 1);   // (×1 for its first BUSH_EASY s of chasing, then up to ×2)
@@ -6779,10 +6829,17 @@ function drawHouseGround(c) {
   drawAltar(c);
 }
 function drawAltar(c) {
-  const { x, y, r } = ALTAR, t = G.time, glow = 0.5 + 0.5 * Math.sin(t * 2);
+  const { x, y, r } = ALTAR, t = G.time, L = G.altar, broken = L && L.dead, glow = broken ? 0 : 0.5 + 0.5 * Math.sin(t * 2);
+  if (L && L.hitT > 0) L.hitT -= RDT;
+  if (broken) { circle(c, x, y, r + 6, 'rgba(0,0,0,0.3)'); circle(c, x, y, r, '#3a3746'); circle(c, x, y, r - 7, '#2c2938');
+    c.strokeStyle = 'rgba(10,8,16,0.8)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 30, y - 12); c.lineTo(x - 6, y + 2); c.lineTo(x + 4, y - 20); c.moveTo(x - 6, y + 2); c.lineTo(x + 8, y + 28); c.moveTo(x + 4, y - 20); c.lineTo(x + 30, y - 6); c.stroke();
+    for (const [dx, dy] of [[-12, 6], [10, 10], [2, -8]]) { c.save(); c.translate(x + dx, y + dy); c.rotate(dx); c.fillStyle = '#4b4560'; c.fillRect(-4, -4, 8, 8); c.restore(); } }
+  else {
   circle(c, x, y, r + 6, 'rgba(0,0,0,0.25)'); circle(c, x, y, r, '#55516a'); circle(c, x, y, r - 7, '#433f57'); ring(c, x, y, r - 3.5, 'rgba(179,136,255,0.55)', 1.5);
   for (let i = 0; i < 8; i++) { const a = t * 0.2 + i * TAU / 8, rx = x + Math.cos(a) * (r - 3.5), ry = y + Math.sin(a) * (r - 3.5); circle(c, rx, ry, 2.2, `rgba(209,196,233,${0.4 + 0.5 * glow})`); }
   c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillStyle = `rgba(179,136,255,${0.35 + 0.35 * glow})`; c.fillRect(-7, -7, 14, 14); c.restore();
+  if (L && L.hitT > 0) circle(c, x, y, r, 'rgba(255,255,255,0.35)'); }
+  if (L && !broken && L.hp < L.max) { const k = clamp(L.hp / L.max, 0, 1), w = 64; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x - w / 2, y - r - 14, w, 5); c.fillStyle = k > 0.5 ? '#b388ff' : k > 0.25 ? '#ffb74d' : '#ff5252'; c.fillRect(x - w / 2, y - r - 14, w * k, 5); ring(c, x, y, r + 3, `rgba(255,82,82,${0.25 + 0.25 * Math.sin(t * 8)})`, 2); }
   // the fallen, kneeling at it till the round's end
   for (const q of G.players || []) { if (!q.dead || spiritOf(q)) continue; const s = altarSpot(q);   // (not till its spirit gets there)
     c.save(); c.globalAlpha = 0.55 + 0.2 * Math.sin(t * 3 + q.idx); circle(c, s.x, s.y, PR * 0.85, q.body || '#d6ecff'); ring(c, s.x, s.y - PR * 0.95, 5, '#fff59d', 1.5); c.restore();
@@ -6796,7 +6853,7 @@ function drawTrees(c) {   // trunks and their shadows, on the ground
 function drawCanopies(c) {   // the leaves, over everything: see-through over any of you under it
   for (const t of G.trees) { if (t.y < VIEW.y0 - 50 || t.x < VIEW.x0 - 50 || t.x > VIEW.x1 + 50) continue; if (t.y > VIEW.y1 + 50) break;
     let under = false; for (const q of G.players) if (!q.dead && d2(q.x, q.y, t.x, t.y) < (t.r + PR - 4) ** 2) { under = true; break; }
-    t.fade = lerp(t.fade, under ? 0.28 : 1, 0.15);
+    t.fade = lerp(t.fade, under ? 0.28 : 1, 1 - Math.exp(-RDT * 7));   // (fades, the same at any frame rate)
     c.globalAlpha = t.fade; circle(c, t.x, t.y, t.r, t.dark ? '#1b3a26' : '#21452c'); circle(c, t.x - t.r * 0.3, t.y - t.r * 0.25, t.r * 0.62, t.dark ? '#24502f' : '#2b5a36'); circle(c, t.x - t.r * 0.42, t.y - t.r * 0.38, t.r * 0.28, 'rgba(129,199,132,0.22)'); }
   c.globalAlpha = 1;
 }
@@ -6804,9 +6861,10 @@ function drawCanopies(c) {   // the leaves, over everything: see-through over an
 const roofOutside = () => { const v = G.spec && G.spec.free ? { x: CAM.x, y: CAM.y } : G.view; return !inHouse(v.x, v.y); };
 // a leaping Titan or a thrown enemy over a whole stretch of roof: above it (drawn over the roof from outside; unseen from inside)
 const roofHid = e => !!(G.coop && G.house && (leapingTitan(e) || e.thrown) && roofCovers(e.x, e.y));
-function drawRoof(c) {   // from outside (whoever you're watching), the roof hides the house; from inside it isn't drawn
+function drawRoof(c) {   // from outside (whoever you're watching), the roof hides the house; from inside it fades away
   const H = G.house; if (!H) return;
-  if (!roofOutside()) return;
+  H.roofA = lerp(H.roofA === undefined ? 1 : H.roofA, roofOutside() ? 1 : 0, 1 - Math.exp(-RDT * 7));
+  if (H.roofA < 0.01) return; c.save(); c.globalAlpha = H.roofA;
   for (let ty = 0; ty < HOUSE_ROWS; ty++) {
     const y = HOUSE_Y0 + ty * TILE; if (y > VIEW.y1 || y + TILE < VIEW.y0) continue;
     let x0 = -1;
@@ -6817,6 +6875,7 @@ function drawRoof(c) {   // from outside (whoever you're watching), the roof hid
         c.fillStyle = 'rgba(255,255,255,0.05)'; for (let k = x + ((ty * 13) % 16); k < x + w; k += 16) c.fillRect(k, y, 1, BLOCK_H); x0 = -1; } }
   }
   c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(HOUSE_X0, HOUSE_CY - 1.5, HOUSE_COLS * TILE, 3);   // (the ridge)
+  c.restore();
 }
 function drawHouseBlock(c, B) {
   const x = B.x - BLOCK_H, y = B.y - BLOCK_H, w = TILE, hit = B.hitT > 0 ? 1 : 0;
@@ -6844,7 +6903,7 @@ function drawFog(c) {
   f.fillStyle = 'rgba(9,15,12,0.95)'; f.fillRect(0, 0, fw, fh); f.globalCompositeOperation = 'destination-out';
   const hole = (wx, wy, r, soft) => { const s = worldToScreen(wx, wy), x = s.x * k, y = s.y * k, R = r * z * k; if (x < -R || y < -R || x > fw + R || y > fh + R) return;
     const g = f.createRadialGradient(x, y, R * (1 - soft), x, y, R); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(x, y, R, 0, TAU); f.fill(); };
-  hole(HOUSE_CX, HOUSE_CY, CLEAR_R, 0.2);
+  if (!lightOut()) hole(HOUSE_CX, HOUSE_CY, CLEAR_R, 0.2);   // (the yard's light: out once the altar's broken)
   for (const q of G.players) if (!q.dead) hole(q.x, q.y, SIGHT_R, 0.5);
   if (G.spec && G.spec.free) hole(CAM.x, CAM.y, 160, 0.6);
   c.save(); c.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(fogC, 0, 0, VW, VH);
@@ -6871,7 +6930,7 @@ function newCoopRun(weapon, botWeapons, hard) {
   const me = G.player; me.name = 'You'; me.tag = '#90caf9'; me.idx = 0; me.own = {};
   G.coop = true; COOP_RUN = true; G.me = me; G.view = me; G.players = [me]; G.spec = null; G.nature = null; G.natureSpikes = []; G.spirits = []; G.natureWakes = 0; SET.speed = 1;
   G.target = scoreTarget(1); setRoster(buildRoster(1));   // (sized for three: the solo run's was built before it knew)
-  buildHouse();
+  buildHouse(); mendAltar();
   me.x = HOUSE_CX; me.y = HOUSE_CY + 70;
   botWeapons.forEach((w, k) => { const q = newPlayer(w, me.perm); Object.assign(q, { bot: true, name: BOT_NAMES[k], body: BOT_BODY[k], tag: BOT_TAG[k], idx: k + 1, skill: BOT_SKILL[k], own: ownInit(), picks: [],
     aiS: { vx: 0, vy: 0, prevA: null, prevM: 0, cands: [], best: -1, tgt: null, pref: 0, thinkMs: 0 }, x: HOUSE_CX + (k ? 70 : -70), y: HOUSE_CY + 40 }); G.players.push(q); });
@@ -6879,7 +6938,7 @@ function newCoopRun(weapon, botWeapons, hard) {
   G.intro = INTRO_T; G.blocks.forEach(B => B.t = 1);
 }
 
-function hudButtons() { const inRun = G && !G.over && !UI.bench && !UI.viewer; blockHud(); specHud(); pauseBtn.style.display = inRun ? 'flex' : 'none'; muteBtn.style.display = inRun && !G.modal ? 'flex' : 'none'; labBtn.style.display = inRun && G.mode === 'creative' && !UI.labOpen ? 'flex' : 'none'; labBtn.style.top = (VH - 44 - PADB - (aiBar ? 84 : 0)) + 'px'; }
+function hudButtons() { const inRun = G && !G.over && !UI.bench && !UI.viewer; blockHud(); specHud(); pauseBtn.style.display = inRun ? 'flex' : 'none'; labBtn.style.display = inRun && G.mode === 'creative' && !UI.labOpen ? 'flex' : 'none'; labBtn.style.top = (VH - 44 - PADB - (aiBar ? 84 : 0)) + 'px'; }
 
 function onCanvasTap(x, y, pid) {
   if (blockPick) { blockPickTap(x, y); return true; }   // (choosing a block's spot)
@@ -6966,8 +7025,9 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
   useP(keep); showScreen(s);
 }
 function soundToggles() {
-  // each: on/off pill, then − volume +  (10% steps, 0-100%)
+  // each: on/off pill, then − volume +  (10% steps, 0-100%); and Mute all, under them
   const wrap = el('div', 'vols');
+  setTimeout(() => { const mb = el('button', 'mutebtn' + (SAVE.muted ? ' on' : ''), muteLabel(SAVE.muted)); tap(mb, () => setMuted(!SAVE.muted)); wrap.appendChild(mb); }, 0);
   const one = (label, onKey, volKey, setOn) => {
     const r = el('div', 'vrow');
     const pill = el('button', 'pill' + (SAVE[onKey] ? ' on' : ''), label), val = el('span', 'vval', SAVE[volKey] * 10 + '%');
@@ -7034,7 +7094,7 @@ function showTitle() {
   const s = el('div', 'screen solid ttl');
   UI.skillRow = () => { const sr = el('div', 'toggles'); sr.style.justifyContent = 'center'; sr.style.marginTop = '4px';
     AI_SKILLS.forEach((n, i) => { const b = el('button', 'pill' + (SAVE.aiSkill === i ? ' on' : ''), n); tap(b, () => { SAVE.aiSkill = i; writeSave(); for (const x of sr.querySelectorAll('.pill')) x.classList.remove('on'); b.classList.add('on'); paintTiles(); }); sr.appendChild(b); }); return sr; };
-  const gear = tap(el('button', 'tgear', svgI('gear')), () => showSettings(s)); s.appendChild(gear); s.appendChild(muteButton('tgear tmute'));
+  const gear = tap(el('button', 'tgear', svgI('gear')), () => showSettings(s)); s.appendChild(gear);
   s.appendChild(el('div', 'ver', 'v' + VERSION));
   s.appendChild(el('div', 'title', 'SURVIVAL<br><span>SHOOTER</span>'));
   const bestLine = el('div', 'best'); s.appendChild(bestLine);
@@ -7629,7 +7689,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -7980,14 +8040,15 @@ function wikiShotIcon(name, size = 40) {
 }
 const WIKI_RULES = () => [
   ['Horde (co-op)', [`The <b>HORDE</b> button under PLAY: you and two AI bots hold a house in a forest clearing against the usual rounds and bosses. <b>Rex</b> thinks like the Low AI and loves the Sword; <b>Nova</b> thinks like the Best AI and loves the Railgun (favourites are only for show: you pick every weapon). The enemies come out of the forest all round, hidden in fog: you each see ${SIGHT_R} around you, and the whole yard. Everything that comes from afar starts out there (the Storm's spikes come in from the trees all round the yard).`,
-    `The house: <b>walls</b> (${WALL_HP(WK.round)} health a tile this round), <b>crates</b> (${CRATE_HP(WK.round)}) and <b>doors</b> (each doorway is one door, ${DOOR_HP(WK.round)} for all its tiles) stop enemies, and enemies break them all; bosses hit them 6× as hard. Walls and crates stop you and every shot. <b>Crates</b> are scattered at random over the house and yard; they're never mended, but each one smashed turns up again somewhere else when the next round starts (never in a doorway, by the altar, near any of you, or anywhere that would shut a spot off). <b>doors let the three of you and your shots through</b> (shoot out at whoever's bashing them). Only the <b>altar</b> in the middle of the hall can't be broken.`,
+    `The house: <b>walls</b> (${WALL_HP(WK.round)} health a tile this round), <b>crates</b> (${CRATE_HP(WK.round)}) and <b>doors</b> (each doorway is one door, ${DOOR_HP(WK.round)} for all its tiles) stop enemies, and enemies break them all; bosses hit them 6× as hard. Walls and crates stop you and every shot. <b>Crates</b> are scattered at random over the house and yard; they're never mended, but each one smashed turns up again somewhere else when the next round starts (never in a doorway, by the altar, near any of you, or anywhere that would shut a spot off). <b>doors let the three of you and your shots through</b> (shoot out at whoever's bashing them). The <b>altar</b> in the middle of the hall can only be hurt in a boss fight.`,
+    `<b>The altar in a boss fight</b>: it has health (${ALTAR_HP(WK.round)} this round). Bosses in Horde don't always know where you are: the Titan, the Monster and the Robot see you within ${BOSS_SIGHT} if you're on the same side of the house's walls (both inside or both out), hear you within ${BOSS_HEAR} through them, and keep track of you for ${BOSS_AWARE_T}s after that or after you hit them. A boss that can't find any of you makes for the altar (round the walls, smashing through) and pounds it. If it breaks, <b>the light goes out</b>: the yard is dark like the forest, the Bush can come anywhere (the house too), and every boss knows where you are for the rest of the fight. The altar is mended, and the light comes back, when the round ends.`,
     'The <b>roof</b>: from outside you can\'t see in where it\'s whole; inside, you see the house. Only the Titan and the Storm break it, and light falls through the holes. The Titan\'s leap goes up through it where it jumps and comes down through it where it lands, and so does every enemy it throws; while they\'re in the air over a whole roof they\'re above it (seen over the roof from outside, unseen from inside). Under a whole roof the Storm\'s rain doesn\'t reach you and its thunder breaks the roof instead of hitting you; where it\'s open they come in.',
     `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way (6× as hard as other enemies). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You (your shadow) walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
     'At the <b>end of every round</b> (a boss fight won) it\'s all put right: walls, doors and roof back at full strength (stronger each round), every board from the Block gear repaired and every broken one back in its owner\'s hand.',
     'The <b>forest</b>: real trees. Their trunks stop you and the enemies (bosses are too big: they crash through; shots fly past them); their leaves hide what\'s under them, until one of you steps under a tree and it turns see-through. Your auto-aim works as always.',
     `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. Each enemy goes for the nearest of you, and only changes its mind for one of you a good deal nearer.`,
     `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out (the circle button resets it), and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All three fallen: the run's over.`,
-    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe. Spend ${BUSH_WAKE}s in the forest (back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
+    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light and it can go anywhere). Spend ${BUSH_WAKE}s in the forest (back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
     `<b>XP</b>: each orb remembers who killed its enemy. Whoever picks it up, the killer gets all of its XP and each of the others still standing half. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop a set for each of you, locked to you: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left). Nobody else can pick yours up.`,
     `For three: score targets ×${COOP_TARGET}, ${COOP_ALIVE}× as many enemies out at once, bosses ×${COOP_BOSS_HP} health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
