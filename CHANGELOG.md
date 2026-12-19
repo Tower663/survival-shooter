@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.10.0
+- **New gear, Skateboard (all modes, all weapons):** keep moving one way for 1.5s and a skateboard appears under you, giving +75 move speed. Gentle steering keeps you on it. A sharp turn or stopping knocks you off and the 1.5s starts again. Upgrades: +25 skate speed, or getting onto the board 0.25s quicker (down to 0.75s).
+- **Sentry rework (Horde):**
+  - It no longer copies your weapon or stats. It has its own plain gun: 2.5 shots a second, 360 range, 4 damage per shot that grows with the rounds like enemy health.
+  - Upgrades from more Sentry gear pulls: +30% damage, +25% fire rate, +20% range (up to +60%), or +1 sentry (up to 3).
+  - It now says "Sentry broken!" when destroyed, instead of "Crate smashed".
+- **Blocks (Horde)** are riveted steel crates instead of wooden planks, with a matching gear icon. They now say "Block broken!".
+- **Storm (Horde):**
+  - Each wave of spikes and each thunderbolt now targets a random teammate instead of always you, and a bolt hurts whoever it lands on.
+  - Under the roof you only see a bolt's warning circle on the floor. The thunderclouds show above the roof, or through it where it's broken.
+- **Ghost (Horde)** now appears inside the house instead of in the forest.
+- **The Bush** no longer has a name label.
+- **AI picks (Horde):** your level-up, gear or spell-book pick now waits until every AI teammate has made theirs. The bots also pick their shared gears and books live beside you instead of instantly out of sight.
+- Fixed: in Play, AI-controlled players placed Blocks with no cooldown.
+
 ## 1.9.3 (Horde)
 - **Wheelsman** now costs 30% of your weapon's base steering instead of a flat 90°/s, like the other traits' costs. It's taken off once at the start of the run, so steering level-ups win it back.
 
