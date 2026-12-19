@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.8.3">
+<meta name="application-version" content="1.8.4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -261,7 +261,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.8.3';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.8.4';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -4131,7 +4131,8 @@ function hurtPlayer(amt, src) {
     return true;
   }
   p.hp -= amt; p.flash = 0.12; if (!G.coop || p === G.view) G.hurtT = 0.25; G.dmgTaken += amt; adrenGain(amt);
-  { const k = src ? (src.kind || (src.isBoss ? src.boss : src.type) || '?') : '?'; G.dmgBy = G.dmgBy || {}; G.dmgBy[k] = (G.dmgBy[k] || 0) + amt; }
+  { const k = src ? (src.kind || (src.isBoss ? src.boss : src.type) || '?') : '?'; G.dmgBy = G.dmgBy || {}; G.dmgBy[k] = (G.dmgBy[k] || 0) + amt;
+    if (G.coop && p.name) { const m = G.dmgByP || (G.dmgByP = {}), o = m[p.name] || (m[p.name] = {}); o[k] = (o[k] || 0) + amt; } }   // (Horde: who's hurting whom, for the tests)
   if (hasGear('ctt') && p.ctt > 2) addFx({ kind: 'shatter', x: p.x, y: p.y, dur: 0.5 }); p.ctt = 0;
   addText(p.x + rand(-6, 6), p.y - 20, fmtDmg(amt), '#ff5252', 9, 0.6); sfx('hurt', 0.5);
   cactusHurt(amt);
@@ -5695,7 +5696,10 @@ function aiGather(p) {
     else lands.push({ x: B.x, y: B.y, t: Math.max(0.1, B.gap), r: bladeStand(B, G.player) * 0.8, dmg: B.dmg * 1.5 }); }
   for (const b of bosses) if (b.boss === 'titan' && b.bs.state === 'leap') lands.push({ x: b.bs.lx, y: b.bs.ly, t: Math.max(0.05, b.bs.t), r: TITAN_LEAP_R + PR + 12, dmg: bdmg(b, BOSS.titan.leap) + 45 });   // the Titan's landing   // You's shadow strikes and stars
   // You's sword: its reach is a circle that's about to be swung through
-  for (const b of G.bosses || []) if (!b.dead && b.boss === 'shade' && b.bs.state === 'fight' && b.bs.weapon === 'sword') { const S = shadeStats(b); lands.push({ x: b.x, y: b.y, t: Math.max(0.05, b.bs.cd), r: S.range + PR, dmg: S.dmg }); }
+  for (const b of G.bosses || []) if (!b.dead && b.boss === 'shade' && b.bs.state === 'fight' && b.bs.weapon === 'sword') { const S = shadeStats(b), t = Math.max(0.05, b.bs.cd), d = dist(b.x, b.y, p.x, p.y);
+    // (it lunges in to swing: the circle's where it'll be by then, toward you, at its thrust's reach)
+    const go = G.coop ? Math.min(Math.max(0, d - PR * 2), S.spd * SHADE_LUNGE * (t + 0.2)) : 0, k = d > 0 ? go / d : 0;
+    lands.push({ x: b.x + (p.x - b.x) * k, y: b.y + (p.y - b.y) * k, t, r: (G.coop ? S.range * THRUST_REACH : S.range) + PR, dmg: S.dmg }); }
   let boss = null; for (const b of bosses) if (!boss || b._aid < boss._aid) boss = b;
   if (aiSkill() === 0) {   // Low: only notices shots already flying and close, and never looks at where things will land
     for (let i = buls.length - 1; i >= 0; i--) if (buls[i].delay > 0 || d2(buls[i].x, buls[i].y, p.x, p.y) > 220 * 220) buls.splice(i, 1);
@@ -5753,6 +5757,8 @@ function aiThink() {
   if (G.coop) { const at = altarAttacker(p); if (at && at !== ALTAR && !(tgt && tgt.isBoss && G.phase === 'boss' && tgt._aid < 260)) { tgt = at; wEng = Math.max(wEng, 3.4); } }   // (Horde: whoever's at the altar first)
   // a ghost mid-dash: never something to walk up to
   if (tgt && (tgt.boss === 'ghost' || tgt.type === 'phantom') && tgt.gdash) { tgt = ens.find(e => !e.isBoss && e.type !== 'phantom') || null; wEng = 2.6; }
+  // Horde: an ordinary enemy behind a wall is no use to aim at when there's another in sight (unless it's at the altar)
+  if (G.coop && G.blocks.length && tgt && !tgt.isBoss && tgt !== altarAttacker(p) && !blockSight(p.x, p.y, tgt.x, tgt.y)) { const v = ens.find(e => !e.isBoss && e.type !== 'phantom' && e._aid < p.st.range + 150 && blockSight(p.x, p.y, e.x, e.y)); if (v) tgt = v; }
   AI.focus = null;
   // Shooters first: left alive they stack up into far more projectiles. Getting closest to one makes it the auto-aim target.
   // (melee in a boss fight only goes for Shooters that are close: chasing them across the arena leaves the boss alone)
@@ -5784,6 +5790,11 @@ function aiThink() {
       else if (d < S.best - 30 || tgt.hp < S.hp - 0.01) { S.best = Math.min(S.best, d); S.hp = tgt.hp; S.t = 0; S.bold = Math.max(0, S.bold - 0.5); }
       else { const dt = DT * AI_EVERY[SK]; S.t += dt; if (S.t > 3) S.bold = Math.min(1, S.bold + dt / 2); } }
     if (S.bold > 0) wEng *= 1 + 2 * S.bold; }
+  // Horde: never chase anything out into the forest (a boss there is drawn in to the house instead, where the team is),
+  // except the round's last few stragglers; and badly hurt, back off from a boss to the others instead of trading blows
+  AI.leash = G.coop && !(tgt && !tgt.isBoss && huntTarget(p));
+  if (AI.leash && tgt && Math.hypot(tgt.x - HOUSE_CX, tgt.y - HOUSE_CY) > CLEAR_R - 40) wEng *= 0.2;
+  if (G.coop && tgt && tgt.isBoss && hpF < BOT_LOW_HP && frz <= 0) { wEng *= 0.35; pref = Math.max(pref, tgt.r + 200); }
   AI.tgt = tgt; AI.pref = pref;
   // circling the Titan: along the ring at AI_TITAN_ORBIT, steered in or out to hold it, the way it's already getting
   // round (kept once it's behind the shield, so it doesn't turn back into it)
@@ -5886,7 +5897,7 @@ function aiThink() {
       // --- enemies: worst-case pursuit, frozen enemies can't hurt
       let crowd = 0, future = 0;
       for (const e of ens) {
-        const cs = aiChaseSpeed(e), contact = e.r + PR + 4, after = frz < AI_T;   // (mid-Hourglass: harmless till time runs again, then a threat)
+        const cs = aiChaseSpeed(e) * (G.coop && e.goAltar && !e.isBoss && altarTarget() && d2(e.x, e.y, ALTAR.x, ALTAR.y) < d2(e.x, e.y, p.x, p.y) && e._aid > HORDE_NEAR + 20 ? 0.35 : 1), contact = e.r + PR + 4, after = frz < AI_T;   // (mid-Hourglass: harmless till time runs again, then a threat)
         const hit = e.isBoss ? (titanRushing(e) ? bdmg(e, BOSS.titan.trample) * (e.hard ? TRAMPLE_HARD_DMG : 1) : e.dmg) : e.dmg;
         if (e.isBoss && e.boss === 'titan' && (e.bs.state === 'trample' || e.bs.rush) && frz <= 0) {   // (the whole trample: the next dash too)
           // a trampling Titan is fast but bends its path slowly: simulate it so a late sidestep (bullfighter style) reads as safe
@@ -5934,6 +5945,8 @@ function aiThink() {
       // --- position quality at the end of the horizon
       const ex = clamp(p.x + vx * AI_T, PR, MAP - PR), ey = clamp(p.y + vy * AI_T, PR, MAP - PR);
       if (G.blocks.length && (vx || vy)) { const t = lineBlockT(p.x + vx * 0.02, p.y + vy * 0.02, ex, ey, PR - 1, true); if (t >= 0 && !(cg && cg.wpD && t * Math.hypot(ex - p.x, ey - p.y) > cg.wpD - 4)) score -= 2 + 6 * (1 - t); }   // (walking into a block gets nowhere; doors open for you. Past a waypoint round the walls it doesn't count: it turns there)
+      if (G.coop && AI.leash) { const dfo = Math.hypot(ex - HOUSE_CX, ey - HOUSE_CY) - (CLEAR_R - 60); if (dfo > 0) score -= dfo / 25 * 1.5; }   // (Horde: the forest is no place to fight)
+      if (G.coop && tgt && G.blocks.length && Math.abs(ex - tgt.x) < st.range + 260 && Math.abs(ey - tgt.y) < st.range + 260 && !blockSight(ex, ey, tgt.x, tgt.y)) score -= BOT_LOS_W * Math.min(wEng, 3.4) / 2.6;   // (a wall in the way: no use, so no peeking round corners)
       if (cg) { const d = cg.wpD ? Math.sqrt(segDist2(p.x, p.y, ex, ey, cg.x, cg.y).d2) : Math.hypot(ex - cg.x, ey - cg.y); if (d > cg.r) score -= (d - cg.r) / 100 * cg.w;   // (a waypoint: reaching it on the way counts)
         if (cg.N) { const dn = Math.hypot(ex - cg.N.x, ey - cg.N.y); if (dn < 260) score -= (260 - dn) / 20; } }   // (the Bush: run)
       // map edges: walls cost space to dodge in, and corners are traps
@@ -6560,9 +6573,9 @@ function tryBreak(e, B) {
 // metal blocks in Play have no health: nothing breaks them
 function damageBlock(B, dmg) {
   if (!B || B.dead) return;
-  if (B.grp) { const g = B.grp; g.hp -= dmg; for (const b of G.blocks) if (b.grp === g) b.hitT = 0.15; if (g.hp <= 0) for (const b of G.blocks.filter(b => b.grp === g)) breakBlock(b); return; }
+  if (B.grp) { const g = B.grp; g.hp -= dmg; g.lastHitT = G.time; for (const b of G.blocks) if (b.grp === g) b.hitT = 0.15; if (g.hp <= 0) for (const b of G.blocks.filter(b => b.grp === g)) breakBlock(b); return; }
   if (B.hp === undefined) return;
-  B.hp -= dmg; B.hitT = 0.15; if (B.hp <= 0) breakBlock(B);
+  B.hp -= dmg; B.hitT = 0.15; B.lastHitT = G.time; if (B.hp <= 0) breakBlock(B);
 }
 const BOSS_SHOT_BLOCK = 3;   // (Horde: the Robot's lasers and You's shots hit a block for this many times their damage)
 // ---- how enemies get to you round the house. With a clear line to its target an enemy plays its own plan; otherwise
@@ -6932,7 +6945,7 @@ function botUnstick(q) {
 }
 // the round's last few enemies (HUNT_N or fewer left, none still to come, no boss fight): the bots know where every one
 // of them is and go after the nearest, wherever it's got to (stuck in the trees, wandering in the fog)
-const HUNT_N = 10, ALTAR_DEFEND_T = 4;   // (and the bots go to the altar's defence for this long after it's hit)
+const HUNT_N = 10, ALTAR_DEFEND_T = 4, BOT_LOW_HP = 0.35, BOT_LOS_W = 2.4;   // (and the bots go to the altar's defence for this long after it's hit)
 function huntList() {
   if (G._huntT === G.tick) return G._hunt; G._huntT = G.tick; G._hunt = null;
   if (G.phase === 'boss' || rosterLeft() > 0) return null;
@@ -6941,10 +6954,15 @@ function huntList() {
 }
 function huntTarget(p) { const L = huntList(); if (!L) return null; let best = null, bd = Infinity; for (const e of L) { const d = d2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; best = e; } } return best; }
 // the altar under attack (hit in the last ALTAR_DEFEND_T s, or an enemy at it): the one at it nearest this bot
+const RANGED_K = { shooter: 1, spiker: 1 };
 function altarAttacker(p) {
   if (!altarUp()) return null;
   if (G._atkT !== G.tick) { G._atkT = G.tick; G._atk = G.enemies.filter(e => !e.dead && !e.air && e.type !== 'dummy' && e.type !== 'phantom' && dist(e.x, e.y, ALTAR.x, ALTAR.y) < ALTAR.r + e.r + 70); if (!G._atk.length && G.time - (G.altar.lastHit || -99) < ALTAR_DEFEND_T) G._atk = null; }
-  const L = G._atk; if (L === null) return ALTAR; if (!L.length) return null;
+  let L = G._atk;
+  if (L === null) {   // (hit, nobody at it: something shooting at it from further off, in sight of it)
+    if (G._atkFarT !== G.tick) { G._atkFarT = G.tick; G._atkFar = G.enemies.filter(e => !e.dead && !e.air && !e.isBoss && RANGED_K[e.type] && dist(e.x, e.y, ALTAR.x, ALTAR.y) < 650 && blockSight(e.x, e.y, ALTAR.x, ALTAR.y)); }
+    if (!G._atkFar.length) return ALTAR; L = G._atkFar; }
+  if (!L.length) return null;
   let best = null, bd = Infinity; for (const e of L) { const d = d2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; best = e; } } return best;
 }
 // each bot picks its own role every BOT_ROLE_T s: follow you, guard the altar, or hunt the enemies round the house.
@@ -6964,14 +6982,15 @@ function botRole(p) {
 function huntNear(p) {   // (hunting: the nearest enemy round the house, never out in the forest)
   let best = null, bd = Infinity; for (const e of G.enemies) { if (e.dead || e.air || e.type === 'dummy' || e.type === 'phantom' || Math.hypot(e.x - HOUSE_CX, e.y - HOUSE_CY) > CLEAR_R + 60) continue; const d = d2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; best = e; } } return best;
 }
+function inClearing(o) { const dx = o.x - HOUSE_CX, dy = o.y - HOUSE_CY, d = Math.hypot(dx, dy), R = CLEAR_R - 90; return d <= R ? o : { x: HOUSE_CX + dx / d * R, y: HOUSE_CY + dy / d * R }; }
 function ownDrop(p) {   // (the boss drops: its own, or the shared XP orb, gear and book, for all of you)
   let best = null, bd = Infinity; for (const o of G.orbs.concat(G.pickups)) { if (o.own !== p && !o.boss) continue; const d = d2(o.x, o.y, p.x, p.y); if (d < bd) { bd = d; best = o; } } return best;
 }
 function traitGoal(p) {
-  if (p.trait === 'medic') { let t = null, bk = 0.7; for (const o of G.players) { if (o === p || o.dead) continue; const k = o.hp / o.maxHp; if (k < bk && dist(o.x, o.y, p.x, p.y) < 600) { bk = k; t = o; } } return t ? { x: t.x, y: t.y, r: MEDIC_R * 0.5 } : null; }
+  if (p.trait === 'medic') { let t = null, bk = 0.7; for (const o of G.players) { if (o === p || o.dead) continue; const k = o.hp / o.maxHp; if (k < bk && dist(o.x, o.y, p.x, p.y) < 600) { bk = k; t = o; } } if (!t) return null; const c = inClearing(t); return { x: c.x, y: c.y, r: MEDIC_R * 0.5 }; }
   if (p.trait === 'carpenter' && G.house) {   // (a block under attack, or badly hurt, near it: stand beside it, on the house's side)
     let best = null, bs = 0;
-    for (const B of G.blocks) { if (B.dead || B.kind === 'sentry' && B.own !== p) continue; const T = B.grp || B; if (T.hp === undefined || T.hp >= T.max * 0.8) continue; const d = dist(B.x, B.y, p.x, p.y); if (d > 650) continue;
+    for (const B of G.blocks) { if (B.dead || B.kind === 'sentry' && B.own !== p) continue; const T = B.grp || B; if (T.hp === undefined || T.hp >= T.max * 0.8 || underAttack(B)) continue; const d = dist(B.x, B.y, p.x, p.y); if (d > 650) continue;
       const sc = (1 - T.hp / T.max) * 2 + (B.hitT > 0 ? 1.5 : 0) - d / 500; if (sc > bs) { bs = sc; best = B; } }
     for (const sp of doorsGone()) { const d = dist(sp.x, sp.y, p.x, p.y); if (d > 650) continue; const sc = 2.6 - d / 500; if (sc > bs) { bs = sc; best = sp; } }   // (a broken door: rebuild it)
     if (!best) return null; const dx = HOUSE_CX - best.x, dy = HOUSE_CY - best.y, l = Math.hypot(dx, dy) || 1, o = inHouse(best.x, best.y) ? 0 : 1;
@@ -6983,7 +7002,7 @@ function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly):
   let a = null, r = 230, w = 1; const role = botRole(p);
   if (role === 'defend' && altarUp()) { a = ALTAR; r = clamp(p.st.range * 0.6, 100, 240); w = 2; }   // (guarding the altar)
   else if (role === 'hunt') { const e = huntNear(p); if (e) { a = e; r = clamp(p.st.range * 0.6, 40, 240); w = 2; } }   // (hunting round the house)
-  if (!a && !G.me.dead) a = G.me;   // (following you)
+  if (!a && !G.me.dead) a = inClearing(G.me);   // (following you, but not out into the forest)
   if (!a) { let bd = Infinity; for (const q of G.players) if (q !== p && !q.dead) { const d = d2(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; a = q; } } }
   if (!a) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = 380; }
   if (Math.hypot(p.x - HOUSE_CX, p.y - HOUSE_CY) > CLEAR_R + 60) w = Math.max(w, 2);   // (out in the forest: come back)
@@ -6992,6 +7011,9 @@ function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly):
   const mine = ownDrop(p); if (mine) { a = mine; r = 4; w = 3; }   // (its boss drops, by the altar)
   const hunt = huntTarget(p); if (hunt) { a = hunt; r = clamp(p.st.range * 0.6, 40, 240); w = 3; }   // (the last few: go and get them)
   else { const at = altarAttacker(p); if (at) { a = at; r = shortW(p.weapon) ? 24 : clamp(p.st.range * 0.55, 60, 260); w = 4; } }   // (the altar's under attack: go and get whoever's at it)
+  if (G.phase === 'boss' && p.hp < p.maxHp * BOT_LOW_HP) {   // (badly hurt in a boss fight: back to the others, a Medic first, so they fight it together)
+    let best = null, bs = -Infinity; for (const q of G.players) { if (q === p || q.dead) continue; const sc = q.hp / q.maxHp + (q.trait === 'medic' ? 1 : 0) - dist(q.x, q.y, p.x, p.y) / 800; if (sc > bs) { bs = sc; best = q; } }
+    const c = best ? inClearing(best) : ALTAR; a = c; r = best && best.trait === 'medic' ? MEDIC_R * 0.5 : 70; w = Math.max(w, 3.5); }
   const N = G.nature, chased = N && N.st !== 'sink' && N.tgt === p;
   if (chased || (p.outT || 0) > (hunt ? BUSH_WAKE - 1.5 : BUSH_WARN * 0.6)) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = CLEAR_R - 110; w = 4; }   // (the Bush: back into the light)
   const wp = pathWaypoint(p, a.x, a.y); return { x: wp.x, y: wp.y, r: wp.far ? 0 : r, w, wpD: wp.far ? Math.hypot(wp.x - p.x, wp.y - p.y) : 0, N: N && N.st !== 'sink' ? N : null };
@@ -7282,7 +7304,8 @@ const TRAITS = {
 };
 function applyTrait(p, id) { p.trait = TRAITS[id] ? id : 'none'; const c = TRAITS[p.trait].cost(p.weapon); for (const k in c) p.bonus[k] += c[k]; refreshStats(p); p.hp = p.maxHp; }
 // every tick: the Carpenters mend what's beside them, the Medics heal the nearest teammate beside them
-const DOOR_REBUILD_T = 5;   // (a Carpenter: a door from nothing, or rebuilt from its broken wood, in this many seconds)
+const DOOR_REBUILD_T = 5, CARP_HIT_T = 1;   // (and anything but a wall that's been hit in the last CARP_HIT_T s can't be mended: no stalling at a door)
+const underAttack = B => B.kind !== 'wall' && G.time - ((B.grp || B).lastHitT ?? -99) < CARP_HIT_T;   // (a Carpenter: a door from nothing, or rebuilt from its broken wood, in this many seconds)
 function doorsGone() { const H = G.house; return H ? H.specs.filter(s => s.kind === 'door' && s.gone) : []; }
 function rebuildDoors(q, done) {   // (a Carpenter within a tile of a broken door's wood: it goes back up, all of it at once, in DOOR_REBUILD_T s)
   for (const sp of doorsGone()) { const g = sp.grp; if (!g || done.has(g) || Math.abs(sp.x - q.x) > CARP_R || Math.abs(sp.y - q.y) > CARP_R) continue; done.add(g); q.mending = 0.2;
@@ -7308,7 +7331,7 @@ function updateTraits() {
     if (q.trait === 'carpenter') rebuildDoors(q, rebuilt);
     if (q.trait === 'carpenter' && G.blocks.length) { const seen = new Set();
       for (const B of blocksNear(q.x, q.y, q.x, q.y, CARP_R, [])) { if (B.dead || Math.abs(B.x - q.x) > CARP_R || Math.abs(B.y - q.y) > CARP_R) continue;
-        const T = B.grp || B; if (seen.has(T) || T.hp === undefined || T.hp >= T.max) continue; seen.add(T);
+        const T = B.grp || B; if (seen.has(T) || T.hp === undefined || T.hp >= T.max || underAttack(B)) continue; seen.add(T);
         T.hp = Math.min(T.max, T.hp + T.max * (B.kind === 'door' ? 1 / DOOR_REBUILD_T : CARP_RATE) * DT); if (Math.random() < 0.06) G.parts.push({ x: B.x + rand(-12, 12), y: B.y + rand(-12, 12), vx: 0, vy: -30, life: 0.5, max: 0.5, r: 1.8, c: '#a5d6a7' }); q.mending = 0.2; } }
     if (q.trait === 'medic') { let t = null, bd = MEDIC_R + PR;
       for (const o of G.players) { if (o === q || o.dead || o.hp >= o.maxHp) continue; const d = dist(o.x, o.y, q.x, q.y); if (d < bd) { bd = d; t = o; } }
@@ -8460,7 +8483,8 @@ const WIKI_RULES = () => [
   ['Horde (co-op)', [`The <b>HORDE</b> button under PLAY: you and two AI bots hold a house in a forest clearing against the usual rounds and bosses. <b>Rex</b> thinks like the Low AI and loves the Sword and Huntsman; <b>Nova</b> thinks like the Best AI and loves the Railgun and Carpenter (favourites are starred, and only for show: you pick every weapon and trait). The enemies come out of the forest all round, hidden in fog: you each see ${SIGHT_R} around you, and the whole yard. Everything that comes from afar starts out there (the Storm's spikes come in from the trees all round the yard).`,
     `The house: <b>walls</b> (${WALL_HP(WK.round)} health a tile this round), <b>crates</b> (${CRATE_HP(WK.round)}) and <b>doors</b> (each doorway is one door, ${DOOR_HP(WK.round)} for all its tiles) stop enemies, and enemies break them all; bosses hit them 6× as hard. Walls and crates stop you and every shot. <b>Crates</b> are scattered at random over the house and yard; they're never mended, but each one smashed turns up again somewhere else when the next round starts (never in a doorway, by the altar, near any of you, or anywhere that would shut a spot off). <b>doors let the three of you and your shots through</b> (shoot out at whoever's bashing them). The <b>altar</b> in the middle of the hall is what the enemies go for when they can't find you.`,
     `<b>The altar</b>: it has health (${ALTAR_HP(WK.round)} this round), all round long. Enemies and bosses only know about the ones of you they can <b>see</b> (the Ghost, its clones, the Storm and You always know where you are): within ${BOSS_SIGHT} with nothing solid in between (walls, crates, doors or boards; the roof doesn't hide you from the side). They remember you ${BOSS_AWARE_T}s after they last saw you, and know where you are when you hit them. One that knows about none of you makes for the altar (round the walls, smashing through) and hits it. Its health has <b>bars</b> (at ${ALTAR_BARS.map(f => f * 100 + '%').join(', ')}): damage that reaches one stops there, and the altar is <b>warded</b> for ${ALTAR_WARD_T}s, glowing gold: nothing hurts it, and every enemy knows where you are and comes for you. Then they can go for it again. Hits: an enemy for its contact damage once a second, a boss ${ALTAR_HIT}× harder twice a second. About once a second each one may (${HORDE_SWITCH * 100}% of the time) switch to whatever's closest of what it knows about, the altar included, and it always turns on one of you within ${HORDE_NEAR} of it. The Storm never goes for the altar, but its thunder still hurts it, and so does every enemy shot that hits it (bosses' for ${BOSS_SHOT_BLOCK}× their damage), and the Ghost and its clones hurt it when a dash goes through it. If it breaks, <b>the light goes out</b>: the yard is dark like the forest, the Bush can wake anywhere and comes into the house after you, round the walls or biting straight through them (and through crates, doors and boards), and every enemy knows where you are for the rest of the round. The altar is mended, and the light comes back, only when a new round starts.`,
-    `<b>Traits</b>: on the Horde screen each of you (Rex and Nova too) takes one. Its cost comes straight off your level-up bonuses, so level-ups in that stat win it back. <b>None</b>: nothing gained, nothing lost. <b>Carpenter</b>: within a tile of any block (walls, doors, crates, boards, sentries) you mend it, ${CARP_RATE * 100}% of its health a second (doors ${100 / DOOR_REBUILD_T}%), even while it's being hit, and you can still move and fight. A broken door leaves its wood on the ground: stand by it and you rebuild the door, from nothing to full in ${DOOR_REBUILD_T}s (only doors can be rebuilt); −30% movement speed. <b>Medic</b>: the nearest teammate within ${MEDIC_R} of you is healed ${MEDIC_RATE * 100}% of their max health a second (a green link shows it); −10% max health, damage (Power), and movement speed. <b>Huntsman</b>: the enemies you kill drop ${(HUNT_XP - 1) * 100}% more XP (shared, like all XP); −30% max health. <b>Destroyer</b>: ${DESTROY_K * 100}% more damage to bosses (and the Ghost\'s clones), ${DESTROY_K * 100}% less to every other enemy; no stats lost. A bot Carpenter goes to mend whatever's being broken nearby, a bot Medic stays by whoever's hurt, and a bot Huntsman goes hunting more, and a bot Destroyer goes for the bosses in a boss fight.`,
+    `<b>Rex and Nova</b>: each picks a job every few seconds: following you, guarding the altar, or hunting round the house (Rex leans to hunting, Nova to guarding). Whoever's at the altar comes first, even a Shooter or Spiker firing at it from further off. They fight from where they can see what they're shooting (no peeking round walls), never chase anything out into the forest (they wait in the light and draw a boss in to the house), and badly hurt in a boss fight they fall back to the others, a Medic first. An enemy that's after the altar isn't a threat to them unless they're nearer to it than the altar is.`,
+    `<b>Traits</b>: on the Horde screen each of you (Rex and Nova too) takes one. Its cost comes straight off your level-up bonuses, so level-ups in that stat win it back. <b>None</b>: nothing gained, nothing lost. <b>Carpenter</b>: within a tile of any block (walls, doors, crates, boards, sentries) you mend it, ${CARP_RATE * 100}% of its health a second (doors ${100 / DOOR_REBUILD_T}%); walls even while they're being hit, but anything else can't be mended till it's gone ${CARP_HIT_T}s without a hit, and you can still move and fight. A broken door leaves its wood on the ground: stand by it and you rebuild the door, from nothing to full in ${DOOR_REBUILD_T}s (only doors can be rebuilt); −30% movement speed. <b>Medic</b>: the nearest teammate within ${MEDIC_R} of you is healed ${MEDIC_RATE * 100}% of their max health a second (a green link shows it); −10% max health, damage (Power), and movement speed. <b>Huntsman</b>: the enemies you kill drop ${(HUNT_XP - 1) * 100}% more XP (shared, like all XP); −30% max health. <b>Destroyer</b>: ${DESTROY_K * 100}% more damage to bosses (and the Ghost\'s clones), ${DESTROY_K * 100}% less to every other enemy; no stats lost. A bot Carpenter goes to mend whatever's being broken nearby, a bot Medic stays by whoever's hurt, and a bot Huntsman goes hunting more, and a bot Destroyer goes for the bosses in a boss fight.`,
     `<b>Between rounds</b>: after each boss fight there's a ${BREATHER_T}s breather with nothing new coming (heal, board up, get into place), then <i>Here they come!</i> The boss drops (one level-up orb, one gear, and a spell book if any of you has the Staff) land by the altar, wherever the boss fell, so nothing's left out in the forest. The altar's health is under the round line at the top, with its ward marks; while it's under attack and off your screen, an arrow at the edge points to it.`,
     'The <b>roof</b>: from outside you can\'t see in where it\'s whole; inside, you see the house. Only the Titan and the Storm break it, and light falls through the holes. The Titan\'s leap goes up through it where it jumps and comes down through it where it lands, and so does every enemy it throws; while they\'re in the air over a whole roof they\'re above it (seen over the roof from outside, unseen from inside). Under a whole roof the Storm\'s rain doesn\'t reach you and its thunder breaks the roof instead of hitting you; where it\'s open they come in.',
     `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way: an ordinary enemy hits a block for ${ENEMY_BLOCK_K}× its contact damage (lunging at it), a boss 6×. Every enemy shot that hits a block hurts it too (Shooters\' bullets and Spikers\' spikes for their damage, the bosses\' shots ${BOSS_SHOT_BLOCK}×). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You copies one of you, picked at random (that one's weapon and stats), and rises out of that one's shadow, as in Play. It walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,

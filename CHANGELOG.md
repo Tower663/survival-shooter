@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.4 (Horde)
+- **Nova defends the altar properly.** Bots fight from spots where they can see their target, instead of peeking in and out of a side room. Enemies busy with the altar no longer scare them off, since those enemies only turn on a bot standing nearer to them than the altar is. In a test against a 10-enemy gang at the altar, Nova had the enemies in sight 93–100% of the time (down from 71–89% missing), and cleared the gang up to twice as fast.
+- **Bots stay out of the forest.** They no longer chase bosses or enemies into the trees. They wait in the light and draw a boss in to the house. The only exception is the round's last few stragglers.
+- **Bot AI improvements:**
+  - A badly hurt bot in a boss fight (under 35% health) backs off from the boss and goes to its teammates, a Medic first.
+  - Following you, or healing someone as a Medic, never pulls a bot into the forest.
+  - When something shoots the altar from a distance, bots go for that Shooter or Spiker instead of standing by the altar.
+  - Bots aim at an enemy they can see, not one behind a wall, unless that one is at the altar.
+  - Bots now read how far You's sword copy reaches when it lunges.
+  - In three 10-minute test runs, the bots spent no time in the forest and none of them died. The old AI had 6 bot deaths, two of them deep in the forest.
+- **Carpenter:** a door, crate, board or sentry that has been hit in the last second can't be mended, so a Carpenter can't keep a door up while it's being attacked. Walls still mend while being attacked, and broken doors can still be rebuilt.
+
 ## 1.8.3 (Horde)
 - **Favourite traits:** Rex's favourite trait is Huntsman and Nova's is Carpenter. Each is starred on the Horde screen, next to their favourite weapon.
 - **Carpenter rebuilds doors:**
