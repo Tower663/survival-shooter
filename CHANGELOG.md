@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10.2 (Horde)
+- **Carpenter bots rebuild broken doors.**
+  - A broken door within 900 is now their top job. Only staying alive and escaping the Bush come first.
+  - They stand in the doorway until the door is back up, shooting from there instead of wandering off to fight.
+  - In tests with two doors broken (7 door tiles), Brook rebuilt all of them in a quiet house and with a gang on the altar, and 4 of the 7 during Robot and Titan fights. Before this, he rebuilt none in any of those fights.
+- **Enemies and bosses target everyone fairly.** When a few of you are about as close (within 120 for enemies, 240 for bosses), they pick one at random, and stick with them while that player stays about as close. They no longer default to you.
+- Carpenter bots skip a broken door while the Bush is right next to it.
+
 ## 1.10.1 (Horde)
 - Fixed: Hose splashes were drawn once for every teammate, so with a big team they piled up and looked solid instead of see-through. They're now drawn once, at the right transparency.
 - AI teammates now pick level-ups, gears and spell books at random moments, each taking between about half a second and 3 seconds. They no longer go strictly top to bottom. Best AI tends to pick a little quicker, and Low AI a little slower.

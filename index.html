@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.10.1">
+<meta name="application-version" content="1.10.2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -261,7 +261,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.10.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.10.2';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -5829,6 +5829,7 @@ function aiThink() {
   // Horde: never chase anything out into the forest (a boss there is drawn in to the house instead, where the team is),
   // except the round's last few stragglers; and badly hurt, back off from a boss to the others instead of trading blows
   AI.leash = G.coop && !(tgt && !tgt.isBoss && huntTarget(p));
+  if (G.coop && p.carpWork) wEng *= 0.25;   // (a Carpenter at a broken door: it stays put and rebuilds, shooting from there)
   if (AI.leash && tgt && Math.hypot(tgt.x - HOUSE_CX, tgt.y - HOUSE_CY) > CLEAR_R - 40) wEng *= 0.2;
   if (G.coop && tgt && tgt.isBoss && hpF < BOT_LOW_HP && frz <= 0) { wEng *= 0.35; pref = Math.max(pref, tgt.r + 200); }
   AI.tgt = tgt; AI.pref = pref;
@@ -6224,7 +6225,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.10.1 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.10.1-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.10.2 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.10.2-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -6307,21 +6308,30 @@ const ENEMY_ALTAR_CD = 1;   // (an enemy at the altar hits it for its contact da
 const canSee = (e, q) => dist(e.x, e.y, q.x, q.y) < BOSS_SIGHT && (!G.blocks.length || lineBlockT(e.x, e.y, q.x, q.y, 0) < 0);
 const knowsAll = e => e.ghost || e.boss === 'storm' || e.boss === 'shade' || e.type === 'phantom';   // (the Ghost, its clones, the Storm and You always know where you are)
 // what an enemy is after (Horde, the altar standing): sets e.goAltar, or e.tp to the one of you it's after
+// Horde: which of the ones it knows of an enemy goes for: it keeps the one it's after if that one's still about as near
+// as the nearest; otherwise any of those about as near (FAIR_BAND, more for a boss), at random: you no more than a bot
+const FAIR_BAND = 120, FAIR_BAND_BOSS = 240;
+function fairPick(e, list, nd) {
+  if (!list.length) return null; const band = e.isBoss ? FAIR_BAND_BOSS : FAIR_BAND, ok = q => dist(e.x, e.y, q.x, q.y) <= nd + band;
+  if (e.tp && !e.tp.dead && list.includes(e.tp) && ok(e.tp)) return e.tp;
+  return pick(list.filter(ok));
+}
 function hordeThink(e) {
   if (!altarTarget() || knowsAll(e)) { e.goAltar = false; return; }   // (broken or warded: they know where you are)
   const hit = e.lastHitT !== undefined && G.time - e.lastHitT < 0.25;
   if (!hit && (e.htT = (e.htT || 0) - DT) > 0) return; e.htT = rand(0.8, 1.2);
   let near = null, nd = Infinity; const known = [];
   for (const q of G.players) { if (q.dead) continue; const d = dist(e.x, e.y, q.x, q.y); if (canSee(e, q)) { known.push(q); if (d < nd) { nd = d; near = q; } } }
+  const fair = () => fairPick(e, known, nd);   // (any of you about as near: you, or an AI player, alike)
   if (known.length) e.awareT = G.time + BOSS_AWARE_T;
   else if (hit) { for (const q of G.players) { if (q.dead) continue; const d = dist(e.x, e.y, q.x, q.y); if (d < nd) { nd = d; near = q; } } if (near) { known.push(near); e.awareT = G.time + BOSS_AWARE_T + 1; } }   // (hit: it knows where you are)
   else if (e.awareT > G.time && e.tp && !e.tp.dead) { known.push(e.tp); near = e.tp; nd = dist(e.x, e.y, near.x, near.y); }   // (it still remembers)
   if (!known.length) { e.goAltar = true; return; }
   const dA = dist(e.x, e.y, ALTAR.x, ALTAR.y);
-  if (nd < HORDE_NEAR) { e.goAltar = false; e.tp = near; return; }   // (one of you right by it)
-  if (Math.random() < HORDE_SWITCH) { if (dA < nd) e.goAltar = true; else { e.goAltar = false; e.tp = near; } return; }   // (now and then: the closest)
+  if (nd < HORDE_NEAR) { e.goAltar = false; e.tp = fair(); return; }   // (one of you right by it)
+  if (Math.random() < HORDE_SWITCH) { if (dA < nd) e.goAltar = true; else { e.goAltar = false; e.tp = fair(); } return; }   // (now and then: the closest)
   if (e.goAltar) return;   // (it keeps on for the altar)
-  if (!e.tp || !known.includes(e.tp)) e.tp = near;
+  if (!e.tp || !known.includes(e.tp)) e.tp = fair();
 }
 const bossAware = e => !e.goAltar;   // (for the test hooks)
 function altarField(k = 'big') {   // the way to the altar round (and through) the walls: for bosses and big ones, breakers, and the rest
@@ -6648,9 +6658,10 @@ function enemyTarget(e) {
   else e.goAltar = false;   // (broken or warded: they know where you are)   // (Horde, the altar standing: who it can see)
   let t = e.tp; if (t && t.dead) t = null;
   e.tpT = (e.tpT || 0) - DT;
-  if (!t || e.tpT <= 0) { e.tpT = rand(0.9, 1.4); let bd = t ? d2(e.x, e.y, t.x, t.y) * 0.45 : Infinity;   // (it changes its mind only for one of you a good deal nearer)
-    for (const q of G.players) { if (q.dead) continue; const d = d2(e.x, e.y, q.x, q.y); if (d < bd) { bd = d; t = q; } } }
-  return e.tp = t || G.me;
+  if (!t || e.tpT <= 0) { e.tpT = rand(0.9, 1.4); const live = G.players.filter(q => !q.dead);
+    if (!t) { let nd = Infinity; for (const q of live) nd = Math.min(nd, dist(e.x, e.y, q.x, q.y)); t = fairPick(e, live, nd); }   // (none yet: any of you about as near, at random)
+    else { let bd = d2(e.x, e.y, t.x, t.y) * 0.45; for (const q of live) { const d = d2(e.x, e.y, q.x, q.y); if (d < bd) { bd = d; t = q; } } } }   // (it changes its mind only for one of you a good deal nearer)
+  return e.tp = t || pick(G.players.filter(q => !q.dead)) || G.me;
 }
 // per player, the smoothed heading the Cutters and Corners read (as G.pdx...), and the Chaser nearest them
 function coopPlayerTrack() {
@@ -7030,8 +7041,10 @@ function traitGoal(p) {
     let best = null, bs = 0;
     for (const B of G.blocks) { if (B.dead || B.kind === 'sentry' && B.own !== p) continue; const T = B.grp || B; if (T.hp === undefined || T.hp >= T.max * 0.8 || underAttack(B)) continue; const d = dist(B.x, B.y, p.x, p.y); if (d > 650) continue;
       const sc = (1 - T.hp / T.max) * 2 + (B.hitT > 0 ? 1.5 : 0) - d / 500; if (sc > bs) { bs = sc; best = B; } }
-    for (const sp of doorsGone()) { const d = dist(sp.x, sp.y, p.x, p.y); if (d > 650) continue; const sc = 2.6 - d / 500; if (sc > bs) { bs = sc; best = sp; } }   // (a broken door: rebuild it)
+    let door = null, dd = 900; for (const sp of doorsGone()) { const d = dist(sp.x, sp.y, p.x, p.y); if (d < dd && !(G.nature && dist(sp.x, sp.y, G.nature.x, G.nature.y) < 140)) { dd = d; door = sp; } }   // (a broken door: rebuilding it comes first)
+    if (door) best = door;
     if (!best) return null; const dx = HOUSE_CX - best.x, dy = HOUSE_CY - best.y, l = Math.hypot(dx, dy) || 1, o = inHouse(best.x, best.y) ? 0 : 1;
+    if (best === door) return { x: door.x + dx / l * 6, y: door.y + dy / l * 6, r: 4, door: true };   // (a broken door: right in its doorway, which it can stand in)
     return { x: best.x + dx / l * TILE * (o ? 1.1 : 0.9), y: best.y + dy / l * TILE * (o ? 1.1 : 0.9), r: 8 };
   }
   return null;
@@ -7044,11 +7057,12 @@ function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly):
   if (!a) { let bd = Infinity; for (const q of G.players) if (q !== p && !q.dead) { const d = d2(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; a = q; } } }
   if (!a) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = 380; }
   if (Math.hypot(p.x - HOUSE_CX, p.y - HOUSE_CY) > CLEAR_R + 60) w = Math.max(w, 2);   // (out in the forest: come back)
-  { const tg = traitGoal(p); if (tg) { a = tg; r = tg.r; w = 3; } }   // (its trait's work: mending, healing)
+  const tg = traitGoal(p); if (tg && !tg.door) { a = tg; r = tg.r; w = 3; }   // (its trait's work: mending, healing)
   if (G.breatherT > 0) { a = ALTAR; r = 150; w = 2; }   // (the breather: back to the altar)
   const mine = ownDrop(p); if (mine) { a = mine; r = 4; w = 3; }   // (its boss drops, by the altar)
   const hunt = huntTarget(p); if (hunt) { a = hunt; r = clamp(p.st.range * 0.6, 40, 240); w = 3; }   // (the last few: go and get them)
   else { const at = altarAttacker(p); if (at) { a = at; r = shortW(p.weapon) ? 24 : clamp(p.st.range * 0.55, 60, 260); w = 4; } }   // (the altar's under attack: go and get whoever's at it)
+  p.carpWork = false; if (tg && tg.door) { a = tg; r = tg.r; p.carpWork = Math.hypot(tg.x - p.x, tg.y - p.y) < 160; w = p.carpWork ? 9 : 4.5; }   // (a Carpenter: a broken door before anything but its life and the Bush; it fights from the doorway)
   if (G.phase === 'boss' && p.hp < p.maxHp * BOT_LOW_HP) {   // (badly hurt in a boss fight: back to the others, a Medic first, so they fight it together)
     let best = null, bs = -Infinity; for (const q of G.players) { if (q === p || q.dead) continue; const sc = q.hp / q.maxHp + (q.trait === 'medic' ? 1 : 0) - dist(q.x, q.y, p.x, p.y) / 800; if (sc > bs) { bs = sc; best = q; } }
     const c = best ? inClearing(best) : ALTAR; a = c; r = best && best.trait === 'medic' ? MEDIC_R * 0.5 : 70; w = Math.max(w, 3.5); }
