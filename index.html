@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.10.0">
+<meta name="application-version" content="1.10.1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -261,7 +261,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.10.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.10.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -4458,7 +4458,7 @@ function render(dtReal) {
   own(() => drawForesight(c));   // (under the shots)
   drawEnemyBullets(c);
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss && !roofHid(e)) drawEnemy(c, e);
-  own(() => { drawLeaps(c); drawSplashes(c); });   // (Overkill: bodies in the air; all the Hose's splashes as one merged shape)
+  own(() => drawLeaps(c)); drawSplashes(c);   // (Overkill: bodies in the air; all the Hose's splashes as one merged shape: once, not once for each of you, or they'd stack up solid)
   if (G.coop) { if (storm) drawStormSky(c, storm, 'ground'); drawTraits(c); drawNature(c); drawRoof(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
   for (const f of G.fx) drawFx(c, f);
   drawParticles(c);
@@ -6224,7 +6224,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.10.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.10.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.10.1 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.10.1-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -6788,25 +6788,26 @@ function botAutoPick(q, cards, apply) { const c = cards[aiPick(cards)]; notePick
 function choiceApply(q, c, fn) { const keep = G.player; useP(q); if (G.coop) notePick(q, c); fn(c); useP(keep); G.modal = null; clearScreen(); if (UI.labOpen) renderLab(); }
 // ---- the team, shown on choice screens (not in play: no clutter)
 // while your level-up screen is up, Rex and Nova make theirs too, one at a time, where you can see them do it
-const BOT_PICK_GAP = 900;
+const BOT_PICK_T = [0.6, 2.6];   // (s: how long a bot takes over a pick, at random)
 const botPend = (q, kind) => kind === 'gear' ? q.gearQ || 0 : kind === 'spell' ? q.bookQ || 0 : q.own.pendingLevels || 0;
 function botsBehind(kind, cur) {   // (a teammate bot still to pick, as many times as you have so far)
   const mine = kind === 'gear' ? cur.gearQ || 0 : kind === 'spell' ? cur.bookQ || 0 : G.pendingLevels;
   return G.players.some(b => b.bot && b !== cur && botPend(b, kind) > mine);
 }
 function liveBotPicks(hold, cur, kind = 'levelup') {
-  const step = () => {
-    if (!hold.isConnected || !G || !G.coop || G.over) return;
-    const q = G.players.find(b => b.bot && b !== G.player && botPend(b, kind) > 0); if (!q) return;
+  // each bot thinks it over on its own clock: a random while (the Best AI a little quicker), so they pick in no set order
+  const think = q => (BOT_PICK_T[0] + Math.random() * (BOT_PICK_T[1] - BOT_PICK_T[0])) * (q.skill === 2 ? 0.75 : q.skill === 0 ? 1.2 : 1) * 1000 / Math.max(1, SET.speed);
+  const step = q => {
+    if (!hold.isConnected || !G || !G.coop || G.over || !G.players.includes(q) || botPend(q, kind) <= 0) return;
     const keep = G.player; useP(q);
     if (kind === 'gear') { q.gearQ--; botAutoPick(q, makeGearPull(), applyGearChoice); }
     else if (kind === 'spell') { q.bookQ--; botAutoPick(q, makeSpellBook(), applySpellChoice); }
     else { G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyStatCard(c); }
     useP(keep);
     hold.innerHTML = ''; hold.appendChild(teamPanel(cur)); const row = hold.querySelector('[data-n="' + q.name + '"]'); if (row) row.classList.add('justpicked'); sfx('ui', 0.35);
-    setTimeout(step, BOT_PICK_GAP);
+    setTimeout(() => step(q), think(q));
   };
-  setTimeout(step, BOT_PICK_GAP);
+  for (const q of G.players) if (q.bot && q !== G.player && botPend(q, kind) > 0) setTimeout(() => step(q), think(q));
 }
 function teamPanel(cur) {
   const box = el('div', 'team' + (G.players.length > 3 ? ' big' : '')); box.appendChild(el('div', 'tmh', 'Your team'));

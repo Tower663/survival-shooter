@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.1 (Horde)
+- Fixed: Hose splashes were drawn once for every teammate, so with a big team they piled up and looked solid instead of see-through. They're now drawn once, at the right transparency.
+- AI teammates now pick level-ups, gears and spell books at random moments, each taking between about half a second and 3 seconds. They no longer go strictly top to bottom. Best AI tends to pick a little quicker, and Low AI a little slower.
+
 ## 1.10.0
 - **New gear, Skateboard (all modes, all weapons):** keep moving one way for 1.5s and a skateboard appears under you, giving +75 move speed. Gentle steering keeps you on it. A sharp turn or stopping knocks you off and the 1.5s starts again. Upgrades: +25 skate speed, or getting onto the board 0.25s quicker (down to 0.75s).
 - **Sentry rework (Horde):**
