@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.3 (Horde)
+- **Wheelsman** now costs 30% of your weapon's base steering instead of a flat 90°/s, like the other traits' costs. It's taken off once at the start of the run, so steering level-ups win it back.
+
+## 1.9.2 (Horde)
+- **New trait, Maniac:** deals 30% more damage to ordinary enemies and 30% less to bosses and the Ghost's clones, the reverse of Destroyer. Maniac bots hunt more and go for ordinary enemies first in a boss fight.
+- **New trait, Wheelsman:** +30% fire rate and −90°/s steering. Both work like level-up bonuses. The fire rate does nothing for the Staff, whose cast rate is fixed.
+- **New favourite traits:** Rex Huntsman, Nova Destroyer, Gus Wheelsman, Ash Maniac, Brook Carpenter, Sage Medic.
+- **The trait picker** now shows two neat rows: four traits on top, three below. Seven names don't fit on one line at a readable size.
+
+## 1.9.1 (Horde)
+- **The breather after a boss fight** is 6 seconds, down from 12.
+- **Pick any AI players, or none.** Rex and Nova are now optional like the rest. On the Horde screen, tap any of Rex, Nova, Gus, Ash, Brook or Sage to add them, or leave them all off to play alone. A solo run plays at single-player strength. Older saves keep Rex and Nova switched on.
+- **Horde creative mode:**
+  - The Creative tile now opens a page where you choose Normal or Horde.
+  - Horde creative uses the Horde screen to pick your team, then starts with no rounds. Nothing comes unless you spawn it, though the Bush still wakes up.
+  - The lab has a new **Team** tab. Tap a teammate to take control of them: the joystick moves them, and every lab change (weapon, stats, gears, spells, health, level-ups) applies to them. Your own character stands still until you switch back.
+  - The Team tab can also add or remove AI players at any time.
+  - Anyone who falls comes back at the altar 2 seconds later.
+- **Carpenter:** two Carpenters at one broken door now rebuild it twice as fast. Their mending of blocks already stacked.
+
 ## 1.9.0 (Horde)
 - **Up to 4 more AI players.** On the Horde screen, tap a name to add that player. Each one gets their own weapon and trait row, with their favourites starred like Rex's and Nova's.
   - **Gus:** Average AI. Favourite weapon Gun, favourite trait None. Leans toward following you.
