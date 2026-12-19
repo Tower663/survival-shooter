@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.14.2
+- **Impossible:** removed the double spawning and the halved XP and score. Spawning is back to normal; enemies and bosses still have 3× health and 2× damage.
+- **Staff, Stars:** the bonus damage of 5% of the enemy's current health is now capped at 500.
+- **Staff, Spellblade:** the blade now cuts any enemy it touches, including while flying in, turning or coasting between thrusts. It used to only hurt enemies during its thrusts, so it could pass through enemies without damaging them. Each blade can hit the same enemy at most once every 0.35s.
+- **Fixed (Horde):** when an AI player took Arcane Mastery, its Super Spell choice opened on your screen. AI players now pick their own Super Spell, and only the player who took the gear gets one.
+- **Bush's Favor (Horde):**
+  - The pet now finds its way to you. If a wall is in the way, it follows the path you walked, through the doors you used. If it's completely lost, it pops back beside you.
+  - It only goes after enemies it can reach in a straight line, so it no longer runs into walls.
+
 ## 1.14.1 (Horde)
 - **Bush's Favor is now melee.** The pet is a young version of the forest Bush, brighter green with small thorn teeth.
   - It goes for the nearest enemy within 220 of you, never straying further, and bites it.
