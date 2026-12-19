@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.3
+- **Skateboard:**
+  - Its gear glows orange and reads "+75 speed" (or your upgraded amount) while you're riding.
+  - While you're building up to it, a ring shows how long until you're on.
+  - The speed belongs to the board, so your Move Speed stat doesn't show it.
+  - Nothing that copies your speed (the Bush, the Bush's Favor pet) copies the skate speed.
+- **AI players vs the Bush with the altar broken (Horde):** with the light out there's no safe place to retreat to, so a bot the Bush is chasing, or that's within 320 of it, now keeps running. It picks the clearest way out that leads furthest from the Bush. Before, it walked back to the house and stood still. In a 20-second chase test, Rex took 276–690 Bush damage instead of 1,012–1,150.
+
 ## 1.14.2
 - **Impossible:** removed the double spawning and the halved XP and score. Spawning is back to normal; enemies and bosses still have 3× health and 2× damage.
 - **Staff, Stars:** the bonus damage of 5% of the enemy's current health is now capped at 500.

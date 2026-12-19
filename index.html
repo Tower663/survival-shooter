@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.14.2">
+<meta name="application-version" content="1.14.3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.14.2';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.14.3';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -5337,6 +5337,7 @@ function gearTimer(g, p) {
     case 'mirror': return T(g.t, g.cd);
     case 'cactus': return T(g.cd, CACTUS_GAP);
     case 'bulletHell': { const b = p.bh; return !b ? null : b.state === 'on' ? T(b.t, 6, true) : T(b.t, 10); }   // (running, or till its next roll)
+    case 'skateboard': return !p.skOn && p.skT > 0 ? T(g.wind - p.skT, g.wind) : null;   // (winding up: how long till you're on the board; on it, it glows and shows its speed instead)
     case 'arcane': { if (p.super) return { left: Math.max(0, p.super.t), total: p.super.max || 1, on: true };
       const sp = p.spells.find(q => SPELLS[q.id] && SPELLS[q.id].super); return sp ? T(sp.cdT, superCd()) : null; }
   }
@@ -5379,14 +5380,15 @@ function drawHUD(c) {
     if (p.gears.length) {
       const gy = py + 10 + rows * rowH + 10;
       p.gears.forEach((g, i) => {
-        const gx = px + 16 + i * 100, glow = g.id === 'secondWind' && secondWindK(p) > 1;   // (Second Wind: glows while it's on)
+        const gx = px + 16 + i * 100, glow = g.id === 'secondWind' && secondWindK(p) > 1, skate = g.id === 'skateboard' && p.skOn;   // (Second Wind: glows while it's on; the Skateboard, orange, while you're riding it)
         if (glow) { const q = 0.5 + 0.5 * Math.sin(G.time * 8); circle(c, gx, gy, 14 + 2.5 * q, `rgba(255,82,82,${0.18 + 0.2 * q})`); circle(c, gx, gy, 11, `rgba(255,138,128,${0.35 + 0.25 * q})`); }
-        circle(c, gx, gy, 9, glow ? '#5c1f2e' : '#3a2c52'); drawIcon(c, 'g_' + g.id, gx, gy, 13); if (glow) ring(c, gx, gy, 10, '#ff8a80', 1.5);
+        if (skate) { const q = 0.5 + 0.5 * Math.sin(G.time * 10); circle(c, gx, gy, 14 + 2.5 * q, `rgba(255,171,64,${0.2 + 0.2 * q})`); circle(c, gx, gy, 11, `rgba(255,204,128,${0.35 + 0.25 * q})`); }
+        circle(c, gx, gy, 9, glow ? '#5c1f2e' : skate ? '#5a3410' : '#3a2c52'); drawIcon(c, 'g_' + g.id, gx, gy, 13); if (glow) ring(c, gx, gy, 10, '#ff8a80', 1.5); if (skate) ring(c, gx, gy, 10, '#ffab40', 1.5);
         drawGearTimer(c, gearTimer(g, p), gx, gy);
-        { let nm = GEARS[g.id].name + (g.ulv ? ' +' + g.ulv : ''); c.font = '600 8px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';   // (a long name is cut to its slot with …; same font as txt)
+        { let nm = skate ? '+' + g.spd + ' speed' : GEARS[g.id].name + (g.ulv ? ' +' + g.ulv : '');   /* (riding the Skateboard: its own speed, not your Move Speed's) */ c.font = '600 8px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';   // (a long name is cut to its slot with …; same font as txt)
           const room = (i < p.gears.length - 1 ? 100 - 13 : pw - (gx - px) - 2) - 13;   // (clear of the next gear's ring)
           if (c.measureText(nm).width > room) { while (nm.length > 3 && c.measureText(nm + '…').width > room) nm = nm.slice(0, -1); nm = nm.trimEnd() + '…'; }
-          txt(c, nm, gx + 13, gy, 8, glow ? '#ff8a80' : '#d8cfee', 'left', glow ? '800' : '600'); }
+          txt(c, nm, gx + 13, gy, 8, glow ? '#ff8a80' : skate ? '#ffcc80' : '#d8cfee', 'left', glow || skate ? '800' : '600'); }
       });
     }
     hudChevron(c, px + pw - 12, py + 10, false);
@@ -6292,7 +6294,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.14.2 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.14.2-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.14.3 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.14.3-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -7222,6 +7224,16 @@ function traitGoal(p) {
   }
   return null;
 }
+// the altar broken, the light out: running from the Bush. Of 16 ways out, 230 away, the one that ends furthest from it,
+// with a clear run (no walls; doors and Blocks you can pass), not off the map, and not straight past it
+function bushFlee(p, N) {
+  let best = null, bs = -Infinity;
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, x = clamp(p.x + Math.cos(a) * 230, 60, MAP - 60), y = clamp(p.y + Math.sin(a) * 230, 60, MAP - 60);
+    let sc = dist(x, y, N.x, N.y) - 0.6 * Math.max(0, BUSH_R + PR + 40 - Math.sqrt(segDist2(p.x, p.y, x, y, N.x, N.y).d2)) * 10;
+    if (G.blocks.length && lineBlockT(p.x, p.y, x, y, PR * 0.8, true) >= 0) sc -= 400;
+    if (sc > bs) { bs = sc; best = { x, y }; } }
+  return best || { x: p.x, y: p.y };
+}
 function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly): a waypoint round the walls toward it
   let a = null, r = 230, w = 1; const role = botRole(p);
   if (role === 'defend' && altarUp()) { a = ALTAR; r = clamp(p.st.range * 0.6, 100, 240); w = 2; }   // (guarding the altar)
@@ -7240,7 +7252,8 @@ function coopAiGoal(p) {   // where a bot wants to stay near (and how strongly):
     let best = null, bs = -Infinity; for (const q of G.players) { if (q === p || q.dead) continue; const sc = q.hp / q.maxHp + (q.trait === 'medic' ? 1 : 0) - dist(q.x, q.y, p.x, p.y) / 800; if (sc > bs) { bs = sc; best = q; } }
     const c = best ? inClearing(best) : ALTAR; a = c; r = best && best.trait === 'medic' ? MEDIC_R * 0.5 : 70; w = Math.max(w, 3.5); }
   const N = G.nature, chased = N && N.st !== 'sink' && N.tgt === p;
-  if (!bushFriend(p) && (chased || (p.outT || 0) > (hunt ? BUSH_WAKE - 1.5 : BUSH_WARN * 0.6))) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = CLEAR_R - 110; w = 4; }   // (the Bush: back into the light)
+  if (!bushFriend(p) && N && N.st !== 'sink' && lightOut() && (chased || dist(N.x, N.y, p.x, p.y) < 320)) { a = bushFlee(p, N); r = 0; w = 6; }   // (the light's out: there's nowhere safe, so keep moving, away from it)
+  else if (!bushFriend(p) && (chased || (p.outT || 0) > (hunt ? BUSH_WAKE - 1.5 : BUSH_WARN * 0.6))) { a = { x: HOUSE_CX, y: HOUSE_CY }; r = CLEAR_R - 110; w = 4; }   // (the Bush: back into the light)
   const wp = pathWaypoint(p, a.x, a.y); return { x: wp.x, y: wp.y, r: wp.far ? 0 : r, w, wpD: wp.far ? Math.hypot(wp.x - p.x, wp.y - p.y) : 0, N: N && N.st !== 'sink' ? N : null };
 }
 // the next point on a walking path (doors and boards open for you; walls and crates don't) from p toward (gx, gy), as
@@ -8533,7 +8546,7 @@ const WIKI_GEAR = {
   adrenaline: () => ['All weapons. Every bit of health you lose gives a burst of <b>+Damage, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost (upgrades: +1% each, up to 6%), fading evenly to nothing over <b>1s</b> (upgrades: +0.5s each, up to 2.5s).', 'Bursts <b>stack</b>: hits close together add up (two quick 10% hits: +60% at once, fading). Burning counts too, a little at a time. With Painless, the health draining away keeps a steady, smaller burst going instead of a spike.', 'Damage: everything you deal while it lasts (your weapon, spells, gears). The bars show it with ' + svgI('up', 'gold') + ', and a red flush round you.'],
   overload: () => ['All weapons. <b>Every hit</b> you land charges what it hits with Overpower stacks: <b>1 a hit</b> (upgrades: +0.5 each, up to 2.5), so the <b>higher your fire rate, the faster they build</b>. A hit on several enemies at once charges each of them; your gears\' hits (Chain Lightning, bombs, thorns...) charge too. Burning ticks add none (a Flamethrower\'s flames charge as they touch).', 'Each stack makes it take more damage from you, everything you deal to it: <b>+0.03% for every point of your weapon\'s Damage</b> (the Staff: its Power), worked out live at each hit (upgrades: +50% each, up to 0.09%). So the bonus <b>scales on your weapon damage</b>: at base, ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}% a stack`; }).join(', ') + '. Damage cards and gears that raise your Damage make every stack worth more.', 'Stacks stay until it dies. A fast weapon builds many small stacks, a heavy one a few big ones: hitting a boss steadily, the Gun (5 hits a second) and the Railgun (0.5) both add about +0.75% a second at base. A violet pip under it shows its charge (full at 200 stacks), and an <b>Overpower tag</b> over the enemy itself shows its stacks and the extra damage they give you right now: on every boss with stacks, the enemy you\'re shooting, and any other that has built up +10% or more. Its numbers turn a brighter colour for each +100%.'],
   painless: () => ['All weapons. <b>All damage you take</b> (hits, burning, everything) is dealt to you <b>evenly over 3s</b> instead of at once (upgrades: +1s each, up to 6s; or 10% of it never lands, up to 30%).', 'The hit still counts as a hit (its number is amber; Cactus still bursts), but the health drains away over the next seconds: shown in <b>amber</b> at the end of your health bar, and as an amber pip. Healing in that time still counts, so regeneration, Life Steal and pickups can outpace it.', 'It still kills: if what\'s draining takes you to 0, you die (Revive brings you back with nothing left to drain).'],
-  skateboard: () => [`All weapons. Move one way for <b>${SKATE_T}s</b> and you hop on a skateboard (it shows under you): <b>+${SKATE_SPD} move speed</b>, flat, on top of everything else.`, `You can steer on it, gently: up to about ${Math.round(SKATE_STEER * 180 / Math.PI)}°/s. A sharp turn (more than about ${Math.round(SKATE_BREAK * 180 / Math.PI)}° at once) or stopping throws you off, and the ${SKATE_T}s starts again.`, 'Upgrades: +25 skate speed; 0.25s quicker onto the board (down to 0.75s).'],
+  skateboard: () => [`All weapons. Move one way for <b>${SKATE_T}s</b> and you hop on a skateboard (it shows under you): <b>+${SKATE_SPD} move speed</b>, flat, on top of everything else.`, `Its speed is its own, like a vehicle\'s: your Move Speed stat doesn\'t show it (the gear does, glowing orange with +${SKATE_SPD} speed while you ride), and nothing that copies your speed copies it (the Bush, the Bush\'s Favor pet). You can steer on it, gently: up to about ${Math.round(SKATE_STEER * 180 / Math.PI)}°/s. A sharp turn (more than about ${Math.round(SKATE_BREAK * 180 / Math.PI)}° at once) or stopping throws you off, and the ${SKATE_T}s starts again.`, 'Upgrades: +25 skate speed; 0.25s quicker onto the board (down to 0.75s).'],
   bushfavor: () => ['<b>Horde only</b>, and found, not offered: it only ever turns up in a gear pull after time spent out in the forest.', `A young Bush, the forest\'s in small, follows you (at your move speed, a little more to catch up; it jumps back to you if left far behind). It goes for the nearest enemy within ${BPET_LEASH} of you, never straying further, and <b>bites</b> it: <b>${BPET_FR} bites a second</b>, each doing <b>${BPET_DMG}</b> damage that never grows with the rounds or your stats, and quicker at tougher things: +0.0025% bite rate per point of its target\'s max health (a 10,000-health boss: +25%). It walks through doors and Blocks like you, and round walls.`, 'And the Bush leaves you be: it never wakes for you, never chases you, never bites you. No upgrades.'],
   sentry: () => ['<b>Horde only</b>: it never comes up in Play. It can come up in Horde\'s gear pulls. All weapons. Gives you <b>1 sentry</b>.', '<b>Placing</b>: tap the <b>Sentry button</b> (above the Block button if you have both). The game <b>stops for up to 5s</b>: tap where it goes (on the house\'s grid, clear of other blocks and of the altar), then <b>Place</b>. Only you stop the game: Rex and Nova put theirs down straight away, in the hall round the altar.', `A turret with a door\'s health (${DOOR_HP(WK.round)} this round) and <b>its own plain gun</b>: it doesn\'t copy you, your weapon or your stats. It turns to the nearest enemy it can see within ${SENTRY_RANGE} and fires ${SENTRY_FR} bullets a second at ${SENTRY_SPD} px/s, each hitting one enemy for <b>${SENTRY_DMG}</b> × the round\'s enemy health growth (${(SENTRY_DMG * hpScale(WK.round)).toFixed(1)} this round). Walls and crates stop its shots.`, 'Upgrades (more Sentry gear pulls): <b>+30% sentry damage</b>; <b>+25% sentry fire rate</b>; <b>+20% sentry range</b> (up to +60%); <b>+1 sentry</b> (up to 3). They go for all your sentries.', 'You and your shots go through it, like a board; enemies have to break it, and their shots hurt it. A broken one comes back to your hand at the round\'s end.'],
   block: () => ['<b>Horde only</b>: it never comes up in Play, not even in the creative lab. It can come up in Horde\'s gear pulls. All weapons. Gives you <b>3 boards</b> (upgrades: +2 each, up to 9), one tile each.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap where you want it and a ghost board shows there, snapped to the house\'s grid, <b>green</b> if it fits (clear of other blocks, of you and of the altar), <b>red</b> if not. Then tap <b>Place</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the board. Only you stop the game: Rex and Nova put theirs down straight away.', `Blocks are steel, with half again a wall\'s health (${Math.round(WALL_HP(WK.round) * BLOCK_HP_K)} this round). <b>You and your shots go through them</b>, like doors; enemies have to break them, bosses fastest, and they stop enemy shots. A broken one comes back to your hand at the round\'s end (never more than the gear gives).`, 'Rex and Nova use theirs to board up the house: the gaps out of it first, then anything broken, then the open ways between rooms.'],
