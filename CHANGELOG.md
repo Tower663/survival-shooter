@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.14.1 (Horde)
+- **Bush's Favor is now melee.** The pet is a young version of the forest Bush, brighter green with small thorn teeth.
+  - It goes for the nearest enemy within 220 of you, never straying further, and bites it.
+  - 10 bites a second at 10 damage each. The bite rate still rises with the target's max health.
+  - It moves at your speed, a little faster when chasing or catching up.
+  - It walks through doors and Blocks like you do, and goes around walls.
+  - The gear icon now matches.
+
+## 1.14.0 (Horde)
+- **New secret gear, Bush's Favor:**
+  - It never appears in ordinary gear pulls. Only Nature's Favor (below) can offer it.
+  - A small Bush pet follows you at your move speed, and jumps back to you if it falls far behind.
+  - It fires thorns at the nearest enemy it can see within 300: 10 shots a second, 10 damage each. The damage never grows with rounds or stats.
+  - Its fire rate rises by 0.0025% per point of its target's max health, so a 10,000-health boss makes it fire 25% faster.
+  - With it, the Bush never wakes for you, never chases you and never bites you.
+  - It has no upgrades.
+  - It appears in the wiki only after you've had it once.
+- **Nature's Favor (hidden, nothing shows it):**
+  - While you're out in the forest, where the Bush can wake, it slowly builds, reaching full after 60 seconds.
+  - Back in the light, it drains in about 8 seconds.
+  - Each gear pull has a chance of including a Bush's Favor card, up to 50% at full Favor.
+
+## 1.13.0
+- **Big crowds run much faster.** Enemies now check only the neighbours close enough to touch them, and a Runner pack steers by a sample of its nearest members. Times are per game tick, measured in a test browser:
+
+| Scenario | Before | After |
+|---|---|---|
+| 500 Runners in a tight clump | 8.7 ms | 1.8 ms |
+| 1,000 Runners in a tight clump | 22.9 ms | 3.7 ms |
+| 500 Runners spread out | 2.4 ms | 1.5 ms |
+| 500 Walkers clumped | 2.9 ms | 1.0 ms |
+| Horde, all six AI players and 500 clumped Runners | 18.8 ms | about 10 ms |
+
+  In Horde, each AI player now pays attention to its nearest 40 enemies, plus every boss.
+- **Impossible:** twice as many enemies come. That applies to each round's total, how many are out at once, boss-fight enemies and the Monster's horde. Each enemy drops half the XP and is worth half the score, rounded up, so a round still takes the same score and gives about the same XP.
+- **Fixed (Horde):** the Staff's Strike spell drew its lightning from your staff even when an AI player cast it. It now comes from whoever cast it.
+
+## 1.12.3 (Horde)
+- **Fixed: a boss only hurt the player it was targeting.** Anyone else, including you, could stand in its way and take no damage. A boss's blows now land on every player they reach:
+  - Contact, and the Titan's trample dash. Each player has their own hit cooldown.
+  - The Titan's leap landing, which hurts, slows and shoves everyone under it.
+  - The Robot's beam, which hits everyone in its line once per beam.
+  - The Ghost's dashes, which hit everyone they pass through once per dash.
+  - You's rail shot, sword sweeps and thrusts.
+  - Projectiles from bosses (drone bolts, lasers, spikes) and the Storm's thunderbolts already hit anyone.
+
 ## 1.12.2 (Horde)
 - The Monster only releases Bombers on Hard and Impossible, with a 10% chance per group.
 
