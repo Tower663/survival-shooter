@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.9.0 (Horde)
+- **Up to 4 more AI players.** On the Horde screen, tap a name to add that player. Each one gets their own weapon and trait row, with their favourites starred like Rex's and Nova's.
+  - **Gus:** Average AI. Favourite weapon Gun, favourite trait None. Leans toward following you.
+  - **Ash:** Low AI. Favourite weapon Flamethrower, favourite trait Destroyer. Leans toward hunting.
+  - **Brook:** Average AI. Favourite weapon Hose, favourite trait Carpenter. Leans toward guarding the altar.
+  - **Sage:** Best AI. Favourite weapon Staff, favourite trait Medic. Leans toward staying with the team.
+- **The game scales with the team.** For each player past the first:
+  - Score targets go up 25%.
+  - Up to 25% more enemies are out at once, capped at twice as many.
+  - Bosses get 60% more health, except You, which already comes once for each player.
+  - A team of 3 plays exactly as before. The team panel goes compact when there are more than 3 players.
+- **Super Heal (Staff, Horde only)** now heals every other living player the same way it heals you: 100% at once, plus 100% more over time. It also goes off when any teammate is hurt, not only you.
+- Your choices for the extra players are saved.
+
 ## 1.8.4 (Horde)
 - **Nova defends the altar properly.** Bots fight from spots where they can see their target, instead of peeking in and out of a side room. Enemies busy with the altar no longer scare them off, since those enemies only turn on a bot standing nearer to them than the altar is. In a test against a 10-enemy gang at the altar, Nova had the enemies in sight 93–100% of the time (down from 71–89% missing), and cleared the gang up to twice as fast.
 - **Bots stay out of the forest.** They no longer chase bosses or enemies into the trees. They wait in the light and draw a boss in to the house. The only exception is the round's last few stragglers.
