@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.2 (Horde)
+- The Monster only releases Bombers on Hard and Impossible, with a 10% chance per group.
+
+## 1.12.1 (Horde)
+- **Bomber explosions** now deal set damage instead of always leaving Blocks a sliver:
+  - The block it runs into takes 120% of a wall's health. That smashes a wall tile, a doorway or a crate.
+  - Blocks from the Block gear now have 150% of a wall's health, so they survive one direct hit but not two.
+  - The tiles around take 80% of a wall's health.
+- **Bombers always give XP and score.** Blowing themselves up on contact now drops their XP orb too, not just their score.
+- **Monster (Horde):** each group it releases has a 10% chance of being a single Bomber, whatever the difficulty. That's rarer than its Hard-only Shooters and Spikers (25%). Like everything it releases, the Bomber gives no XP.
+- **Huntsman:** your kills now drop +30% XP, down from +50%.
+
 ## 1.12.0
 - **New difficulty, Impossible** (Play and Horde): a third button next to Normal and Hard.
   - It has every Hard boss change.

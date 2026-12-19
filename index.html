@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.12.0">
+<meta name="application-version" content="1.12.2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.12.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.12.2';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -587,7 +587,7 @@ GEARS.overload = { name: 'Overpower', desc: 'Every hit charges what it hits with
 function overloadCharge(e) { const og = gear('overload'); if (og) e.ovl = (e.ovl || 0) + og.rate; }   // (a hit's charge; a flame's touch too)
 // Block: metal blocks you place (the Block button by the bottom-right corner, or B). See the Blocks section.
 // Horde only: it never comes up in Play, not even in the creative lab
-GEARS.block = { name: 'Block', horde: true, desc: 'Horde only. Gives you 3 blocks. The Block button stops the game for 5s: tap where one goes, then Place: steel blocks on the house\'s grid, as tough as a wall, that you and your shots go through and enemies have to break (broken ones come back at the round\'s end).',
+GEARS.block = { name: 'Block', horde: true, desc: 'Horde only. Gives you 3 blocks. The Block button stops the game for 5s: tap where one goes, then Place: steel blocks on the house\'s grid, with half again a wall\'s health, that you and your shots go through and enemies have to break (broken ones come back at the round\'s end).',
   init: g => { g.count = 3; }, ups: g => g.count < 9 ? [{ t: '+2 blocks', f: g => g.count += 2 }] : [] };
 GEARS.sentry = { name: 'Sentry', horde: true, desc: 'Horde only. Gives you 1 sentry (upgrades: +1, up to 3). The Sentry button stops the game for 5s: tap where it goes, then Place. A turret with a door\'s health and its own plain gun (it doesn\'t copy you): 2.5 shots a second at the nearest enemy it can see within 360, each doing 4 damage (growing with the rounds, like the enemies\' health). Upgrades: more damage, fire rate or range, or +1 sentry (up to 3). You and your shots go through it; enemies have to break it. A broken one comes back at the round\'s end.',
   init: g => { g.count = 1; g.dmgK = 1; g.frK = 1; g.rangeK = 1; },
@@ -2940,7 +2940,7 @@ function placeSentryAt(x, y) {
 }
 function placeBlockAt(x, y) {
   if (blocksHeld() <= 0 || !blockSpotOk(x, y)) return false;
-  if (G.coop) { x = tileSnap(x); y = tileSnap(y); const hp = WALL_HP(G.round); G.blocks.push({ x, y, t: 0, kind: 'pblock', own: G.player, hp, max: hp, hitT: 0 }); G.blkVer = (G.blkVer || 0) + 1;
+  if (G.coop) { x = tileSnap(x); y = tileSnap(y); const hp = WALL_HP(G.round) * BLOCK_HP_K; G.blocks.push({ x, y, t: 0, kind: 'pblock', own: G.player, hp, max: hp, hitT: 0 }); G.blkVer = (G.blkVer || 0) + 1;
     addFx({ kind: 'ring', x, y, r: BLOCK_H * 1.8, color: '#d7ccc8', dur: 0.3 }); burst(x, y, 6, '#a1887f', 90, 0.3, 2); sfx('clank', 0.6); return true; }
   G.blocks.push({ x, y, t: 0 });
   addFx({ kind: 'ring', x, y, r: BLOCK_H * 1.8, color: '#cfd8dc', dur: 0.3 }); burst(x, y, 6, '#b0bec5', 90, 0.3, 2); sfx('clank', 0.7); return true;
@@ -3337,12 +3337,14 @@ function titanTrampleBlocks(e) {
 function titanDust(e) { G.parts.push({ x: e.x - Math.cos(e.heading) * e.r + rand(-10, 10), y: e.y - Math.sin(e.heading) * e.r + rand(-10, 10), vx: rand(-20, 20), vy: rand(-20, 20), life: 0.45, max: 0.45, r: 3.5, c: '#8d6e63' }); }
 // ---------- Monster ----------
 // one release event: a Tank, 1-2 Walkers or 2-4 Runners (taking turns); in Hard, sometimes Shooters or Spikers instead
+const MONSTER_BOMBER_P = 0.1;
 function monsterGroup(e, ang, cap) {
   const bs = e.bs;
   if (!bs.mix.length) bs.mix = shuffle(['walker', 'runner', 'tank']);
   let type = bs.mix.pop();
   if (e.hard && Math.random() < 0.25) type = pick(['shooter', 'spiker']);
-  let n = type === 'tank' ? 1 : type === 'walker' || type === 'shooter' || type === 'spiker' ? randi(1, 2) : randi(2, 4);
+  if (G.coop && e.hard && Math.random() < MONSTER_BOMBER_P) type = 'bomber';   // (Horde, Hard (and Impossible) only: now and then a Bomber, rarer than its Shooters and Spikers)
+  let n = type === 'tank' || type === 'bomber' ? 1 : type === 'walker' || type === 'shooter' || type === 'spiker' ? randi(1, 2) : randi(2, 4);
   if (cap !== undefined) n = Math.min(n, cap);
   const a = ang !== undefined ? ang + rand(-0.6, 0.6) : rand(0, TAU); sfx('blorp');
   for (let i = 0; i < n; i++) {
@@ -6242,7 +6244,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.12.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.12.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.12.2 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.12.2-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -6390,10 +6392,10 @@ function bossSeekAltar(e) {
 // ---- the Bomber (Horde only). Very rare, very fast, frail. It picks what it'll run into: a block of the house most of
 // the time (walls and sentries likeliest, then doors, Blocks, crates; the nearer the likelier, one it has a clear run
 // at), otherwise one of you. It goes off on touching any block, any of you or the altar, and when it's killed:
-// BOMB_DMG to every one of you within BOMB_R, and the altar. The block it ran into is smashed outright (a Block from the
-// Block gear is left with BOMB_LEAVE of its health instead); the tiles round that one take BOMB_SPLASH of their health
-// (Blocks never below BOMB_LEAVE). Killed away from the house, it only blasts what's within BOMB_R of it
-const BOMB_R = 64, BOMB_SPLASH = 0.5, BOMB_LEAVE = 0.12, BOMB_PLAYER_P = 0.3, BOMB_KIND_W = { wall: 3, sentry: 3, door: 1.2, pblock: 1, crate: 0.6 };
+// its damage to every one of you within BOMB_R, and the altar. The block it ran into takes BOMB_HIT_K of a wall's
+// health (a wall, doorway or crate goes; a Block, with BLOCK_HP_K of a wall's, holds once); the tiles round that one take
+// BOMB_SPLASH_K of a wall's health. Killed away from the house, it blasts the blocks within BOMB_R the same way
+const BOMB_R = 64, BOMB_HIT_K = 1.2, BOMB_SPLASH_K = 0.8, BOMB_PLAYER_P = 0.3, BOMB_KIND_W = { wall: 3, sentry: 3, door: 1.2, pblock: 1, crate: 0.6 };
 function bomberPick(e) {
   e.bT = null; e.bP = false;
   if (Math.random() < BOMB_PLAYER_P || !G.blocks.length) { e.bP = true; return; }
@@ -6420,19 +6422,19 @@ function updateBomber(e, p) {
   for (const q of G.players) if (!q.dead && d2(e.x, e.y, q.x, q.y) < (e.r + PR + 2) ** 2) { bomberGo(e, null); return; }
   if (altarUp() && dist(e.x, e.y, ALTAR.x, ALTAR.y) < e.r + ALTAR.r + 2) bomberGo(e, null);
 }
-function bomberGo(e, B) {   // (it went off on contact: no XP, but its score still counts toward the round)
+function bomberGo(e, B) {   // (it went off on contact: its XP drops and its score counts all the same, so a round never sticks)
   if (e.dead) return; e.dead = true; e.left = true;
-  if (G.phase === 'normal' && !e.xpless && !e.noScore && !SET.noScore && e.tier >= 0) { G.score += e.score; G.totalScore += e.score; e.scored = true; }
+  if (!e.xpless && e.tier >= 0) { dropOrb(e); if (G.phase === 'normal' && !e.noScore && !SET.noScore) { G.score += e.score; G.totalScore += e.score; e.scored = true; } }
   bomberBlast(e, B);
 }
 function bomberBlast(e, hitB) {
   if (e.blown) return; e.blown = true;
   const cx = hitB ? hitB.x : e.x, cy = hitB ? hitB.y : e.y, dmg = e.dmg, done = new Set();
-  if (hitB && !hitB.dead) { const T = hitB.grp || hitB; done.add(T);
-    if (hitB.kind === 'pblock') { const cut = T.hp - T.max * BOMB_LEAVE; if (cut > 0) damageBlock(hitB, cut); } else damageBlock(hitB, T.hp + 1e6); }   // (smashed; a Block holds on, just)
+  const W = WALL_HP(G.round);   // (its blast against blocks: BOMB_HIT_K of a wall's health to the one it ran into, BOMB_SPLASH_K of it to the tiles round)
+  if (hitB && !hitB.dead) { const T = hitB.grp || hitB; done.add(T); damageBlock(hitB, W * BOMB_HIT_K); }   // (a wall, door or crate goes; a Block, tougher, holds once)
   for (const B of G.blocks.slice()) { if (B.dead) continue; const T = B.grp || B; if (done.has(T)) continue;
     const near = hitB ? Math.abs(B.x - cx) < TILE * 1.05 && Math.abs(B.y - cy) < TILE * 1.05 : dist(B.x, B.y, cx, cy) < BOMB_R + BLOCK_H; if (!near) continue; done.add(T);
-    let cut = T.max * BOMB_SPLASH; if (B.kind === 'pblock') cut = Math.min(cut, T.hp - T.max * BOMB_LEAVE); if (cut > 0) damageBlock(B, cut); }
+    damageBlock(B, W * BOMB_SPLASH_K); }
   const keep = G.player;
   for (const q of G.players) { if (q.dead || dist(q.x, q.y, e.x, e.y) > BOMB_R + PR) continue; useP(q); if (playerTargetable()) hurtPlayer(dmg, e); }
   useP(keep);
@@ -6462,6 +6464,7 @@ function mendAltar() {   // (the round's end: whole again, the light back, and a
 const KILL_XP = 1, TEAM_XP = 0.5;   // (each XP orb: the one who killed it gets all of it, the other two half each)
 const coopN = () => (G && G.coopN) || 3;   // (how many of you: 3, plus up to 4 more)
 const coopTargetK = () => 1 + 0.25 * (coopN() - 1), coopAliveK = () => Math.min(2, 1 + 0.25 * (coopN() - 1)), coopBossK = () => 1 + 0.6 * (coopN() - 1);   // (3 of you: ×1.5, ×1.5, ×2.2)   // (three of you: longer rounds, more out at once, tougher bosses)
+const BLOCK_HP_K = 1.5;   // (a Block from the Block gear: steel, half again a wall's health)
 const WALL_HP = r => 700 + 120 * r, CRATE_HP = r => 520 + 90 * r, DOOR_HP = r => 200 + 40 * r;   // (a wall tile and a board; a crate; a whole doorway)
 const BOT_NAMES = ['Rex', 'Nova', 'Gus', 'Ash', 'Brook', 'Sage'], BOT_BODY = ['#ffcc80', '#a5d6a7', '#fff59d', '#ef9a9a', '#b2ebf2', '#e1bee7'], BOT_TAG = ['#ffb74d', '#81c784', '#fff176', '#ef5350', '#4dd0e1', '#ba68c8'];
 const BOT_EXTRA = 4;   // (Gus, Ash, Brook and Sage: up to four more, each one switched on or off on the Horde screen)
@@ -6588,7 +6591,7 @@ function repairHouse() {
     if (B) { B.max = blockHpOf(s); B.hp = B.max; continue; }
     const busy = G.enemies.some(e => !e.dead && !e.air && Math.abs(e.x - s.x) < BLOCK_H + e.r && Math.abs(e.y - s.y) < BLOCK_H + e.r) || (s.kind !== 'door' && G.players.some(q => !q.dead && Math.abs(q.x - s.x) < BLOCK_H + PR && Math.abs(q.y - s.y) < BLOCK_H + PR));
     if (busy) continue; G.blocks.push(houseBlock(s)); n++; }
-  for (const B of G.blocks) if (B.kind === 'pblock') { B.max = WALL_HP(G.round); B.hp = B.max; }
+  for (const B of G.blocks) if (B.kind === 'pblock') { B.max = WALL_HP(G.round) * BLOCK_HP_K; B.hp = B.max; }
   for (const q of G.players) { q.blkLost = 0; q.sntLost = 0; }
   if (H.roof.some(v => !v)) n++; H.roof.fill(1);
   if (H.cratesLost) { const k = scatterCrates(H.cratesLost); H.cratesLost -= k; }   // (the smashed crates turn up again, somewhere else)
@@ -7414,13 +7417,13 @@ function drawCoopPlayers(c) {
 // ---- the run
 // ---- Horde traits: each of you takes one at the start. Each costs some stats, taken straight off your level-up
 // bonuses (so the same level-ups win it back: +30% movement speed undoes Carpenter's -30%), and does something
-const CARP_RATE = 0.06, CARP_R = TILE * 1.5, MEDIC_RATE = 0.03, MEDIC_R = 70, HUNT_XP = 1.5;
+const CARP_RATE = 0.06, CARP_R = TILE * 1.5, MEDIC_RATE = 0.03, MEDIC_R = 70, HUNT_XP = 1.3;
 const TRAIT_ORDER = ['none', 'carpenter', 'medic', 'huntsman', 'destroyer', 'maniac', 'wheelsman'], DESTROY_K = 0.3, MANIAC_K = 0.3, WHEEL_FR = 30, WHEEL_STEER = 0.3;
 const TRAITS = {
   none: { name: 'None', short: 'Nothing gained, nothing lost', cost: () => ({}) },
   carpenter: { name: 'Carpenter', short: 'Mends blocks near you, rebuilds doors · −30% move speed', cost: w => ({ moveSpeed: -0.3 * WEAPONS[w].stats.moveSpeed }) },
   medic: { name: 'Medic', short: 'Heals the nearest teammate beside you · −10% health, damage, speed', cost: w => ({ health: -10, damage: -10, power: -10, moveSpeed: -0.1 * WEAPONS[w].stats.moveSpeed }) },
-  huntsman: { name: 'Huntsman', short: 'Your kills drop +50% XP · −30% max health', cost: () => ({ health: -30 }) },
+  huntsman: { name: 'Huntsman', short: 'Your kills drop +30% XP · −30% max health', cost: () => ({ health: -30 }) },
   destroyer: { name: 'Destroyer', short: '+30% damage to bosses · −30% to other enemies', cost: () => ({}) },
   maniac: { name: 'Maniac', short: '+30% damage to enemies · −30% to bosses', cost: () => ({}) },
   wheelsman: { name: 'Wheelsman', short: '+30% fire rate · −30% steering', cost: w => ({ fireRate: WHEEL_FR, steering: -WHEEL_STEER * WEAPONS[w].stats.steering }) },
@@ -8283,7 +8286,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -8423,7 +8426,7 @@ const WIKI_GEAR = {
   painless: () => ['All weapons. <b>All damage you take</b> (hits, burning, everything) is dealt to you <b>evenly over 3s</b> instead of at once (upgrades: +1s each, up to 6s; or 10% of it never lands, up to 30%).', 'The hit still counts as a hit (its number is amber; Cactus still bursts), but the health drains away over the next seconds: shown in <b>amber</b> at the end of your health bar, and as an amber pip. Healing in that time still counts, so regeneration, Life Steal and pickups can outpace it.', 'It still kills: if what\'s draining takes you to 0, you die (Revive brings you back with nothing left to drain).'],
   skateboard: () => [`All weapons. Move one way for <b>${SKATE_T}s</b> and you hop on a skateboard (it shows under you): <b>+${SKATE_SPD} move speed</b>, flat, on top of everything else.`, `You can steer on it, gently: up to about ${Math.round(SKATE_STEER * 180 / Math.PI)}°/s. A sharp turn (more than about ${Math.round(SKATE_BREAK * 180 / Math.PI)}° at once) or stopping throws you off, and the ${SKATE_T}s starts again.`, 'Upgrades: +25 skate speed; 0.25s quicker onto the board (down to 0.75s).'],
   sentry: () => ['<b>Horde only</b>: it never comes up in Play. It can come up in Horde\'s gear pulls. All weapons. Gives you <b>1 sentry</b>.', '<b>Placing</b>: tap the <b>Sentry button</b> (above the Block button if you have both). The game <b>stops for up to 5s</b>: tap where it goes (on the house\'s grid, clear of other blocks and of the altar), then <b>Place</b>. Only you stop the game: Rex and Nova put theirs down straight away, in the hall round the altar.', `A turret with a door\'s health (${DOOR_HP(WK.round)} this round) and <b>its own plain gun</b>: it doesn\'t copy you, your weapon or your stats. It turns to the nearest enemy it can see within ${SENTRY_RANGE} and fires ${SENTRY_FR} bullets a second at ${SENTRY_SPD} px/s, each hitting one enemy for <b>${SENTRY_DMG}</b> × the round\'s enemy health growth (${(SENTRY_DMG * hpScale(WK.round)).toFixed(1)} this round). Walls and crates stop its shots.`, 'Upgrades (more Sentry gear pulls): <b>+30% sentry damage</b>; <b>+25% sentry fire rate</b>; <b>+20% sentry range</b> (up to +60%); <b>+1 sentry</b> (up to 3). They go for all your sentries.', 'You and your shots go through it, like a board; enemies have to break it, and their shots hurt it. A broken one comes back to your hand at the round\'s end.'],
-  block: () => ['<b>Horde only</b>: it never comes up in Play, not even in the creative lab. It can come up in Horde\'s gear pulls. All weapons. Gives you <b>3 boards</b> (upgrades: +2 each, up to 9), one tile each.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap where you want it and a ghost board shows there, snapped to the house\'s grid, <b>green</b> if it fits (clear of other blocks, of you and of the altar), <b>red</b> if not. Then tap <b>Place</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the board. Only you stop the game: Rex and Nova put theirs down straight away.', `Boards have a wall\'s health (${WALL_HP(WK.round)} this round). <b>You and your shots go through them</b>, like doors; enemies have to break them, bosses fastest, and they stop enemy shots. A broken one comes back to your hand at the round\'s end (never more than the gear gives).`, 'Rex and Nova use theirs to board up the house: the gaps out of it first, then anything broken, then the open ways between rooms.'],
+  block: () => ['<b>Horde only</b>: it never comes up in Play, not even in the creative lab. It can come up in Horde\'s gear pulls. All weapons. Gives you <b>3 boards</b> (upgrades: +2 each, up to 9), one tile each.', '<b>Placing</b>: tap the <b>Block button</b> (by the bottom-right corner, with how many you have left; B on a keyboard). The game <b>stops for up to 5s</b>: tap where you want it and a ghost board shows there, snapped to the house\'s grid, <b>green</b> if it fits (clear of other blocks, of you and of the altar), <b>red</b> if not. Then tap <b>Place</b> (or the green ghost again) to put it down, or tap somewhere else to move it. <b>Cancel</b>, or the 5s running out, keeps the board. Only you stop the game: Rex and Nova put theirs down straight away.', `Blocks are steel, with half again a wall\'s health (${Math.round(WALL_HP(WK.round) * BLOCK_HP_K)} this round). <b>You and your shots go through them</b>, like doors; enemies have to break them, bosses fastest, and they stop enemy shots. A broken one comes back to your hand at the round\'s end (never more than the gear gives).`, 'Rex and Nova use theirs to board up the house: the gaps out of it first, then anything broken, then the open ways between rooms.'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
   boxing: () => [`Your Attack range becomes 50. Damage and Fire rate are each multiplied by 1 + ${BOXING_K * 100}% for every point of range lost (a multiplier, so level-ups don't water it down). Any range you gain later is lost too, and makes it stronger.`,
     'At base range: ' + WEAPON_ORDER.map(w => { const k = 1 + Math.max(0, WEAPONS[w].stats.range - 50) * BOXING_K; return `${WEAPONS[w].name} ×${k.toFixed(2)} each (×${(k * k).toFixed(1)} damage per second)`; }).join(', ') + '.'],
@@ -8443,8 +8446,8 @@ const footTxt = f => `${Math.round(f * 100)}% (bends its path at ${Math.round(EN
 const WIKI_ENEMY = {
   bomber: [`<b>Horde only</b>, and very rare (rarer than Shooters and Spikers: ${MIX_FIRST.bomber}% of the mix in round 1, up to ${MIX_LAST.bomber}%). A round black bomb with a fizzing fuse: very fast and very frail.`,
     `It picks what to run into: ${Math.round((1 - BOMB_PLAYER_P) * 100)}% of the time a block of the house that it has a clear run at (walls and sentries likeliest, then doors, Blocks, crates; nearer ones likelier), otherwise one of you (round the walls, like any enemy).`,
-    `It <b>blows up</b> on touching any block, any of you or the altar, and when it's killed: its blast damage to each of you within ${BOMB_R} and to the altar. The block it ran into is <b>smashed outright</b>, a whole wall tile or doorway; a Block from the Block gear holds on with ${BOMB_LEAVE * 100}% of its health. Every tile round that one loses ${BOMB_SPLASH * 100}% of its health (Blocks never below ${BOMB_LEAVE * 100}%). Killed out in the open, it only blasts what's within ${BOMB_R} of it.`,
-    'Going off on contact gives no XP, but its score still counts toward the round. Shoot it before it gets there.'],
+    `It <b>blows up</b> on touching any block, any of you or the altar, and when it's killed: its blast damage to each of you within ${BOMB_R} and to the altar. The block it ran into takes <b>${BOMB_HIT_K * 100}% of a wall\'s health</b> (${Math.round(WALL_HP(WK.round) * BOMB_HIT_K)} this round): enough to smash a wall tile, a whole doorway or a crate, but a Block from the Block gear (${BLOCK_HP_K * 100}% of a wall\'s health) holds on, until the next one. Every tile round it takes ${BOMB_SPLASH_K * 100}% of a wall\'s health. Killed out in the open, it blasts the blocks within ${BOMB_R} of it the same way.`,
+    'Going off on contact still drops its XP and counts its score, like a kill, so a round can\'t get stuck. In Horde on Hard (and Impossible) the Monster lets one out now and then too (XP-less, like all of its). Shoot it before it gets there.'],
   walker: [`The common enemy. <b>${ENEMY_PLANS.walker[0]}% Chasers, ${ENEMY_PLANS.walker[1]}% Cutters, ${ENEMY_PLANS.walker[2]}% Corners</b> (see Enemy behaviour in the guide: a Cutter has a pink edge, a Corner a cyan one).`, 'Spawns in groups of 1 or 2.'],
   runner: ['Fast and frail, and hunts in packs. Its high Footwork lets it cut back quickly.', `Each starts as a <b>blank</b> (a faint white edge): it closes in more slowly, drawing together with the Runners around it. Once a few have gathered (or after 1.5s) the pack picks <b>one plan for all of them</b> (a "!" over the one that calls it): <b>${ENEMY_PLANS.runner[0]}% Chasers, ${ENEMY_PLANS.runner[1]}% Cutters, ${ENEMY_PLANS.runner[2]}% Corners</b>. A straggler joins a pack that's already decided. Then each pack flocks only with itself.`, 'Spawns in groups of 4 to 8.'],
   tank: [`Slow and tough, and its low Footwork makes it run wide when you sidestep. <b>${ENEMY_PLANS.tank[0]}% Chasers, ${ENEMY_PLANS.tank[1]}% Cutters, ${ENEMY_PLANS.tank[2]}% Corners</b>: too slow to catch you up, it's at its best walling you in. Gets knocked back like a Walker despite its weight. 3× gift chance.`],
