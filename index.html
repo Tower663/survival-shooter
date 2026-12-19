@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.10.2">
+<meta name="application-version" content="1.12.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -106,6 +106,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .dbtn small{font-size:8px;font-weight:700;opacity:.75;white-space:nowrap}
 .dbtn.rec{border-color:#ffd54f}
 .dbtn.rec small{color:#ffd54f;opacity:1}
+.dbtn.imp{border-color:#b71c1c}.dbtn.imp b{color:#ff8a80}.dbtn.sel.imp{background:#4a1820;border-color:#ff5252;color:#ffcdd2}.dbtn.sel.imp small{color:#ffcdd2}
 .dbtn.sel{background:#ffd54f;color:#1a1226}
 .dbtn.sel small{color:#1a1226}
 .mcard{display:flex;align-items:center;gap:10px;width:100%;background:#1f1830;border:2px solid #2b2140;border-radius:14px;padding:7px 10px;color:#f2ecff;text-align:left}
@@ -261,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.10.2';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.12.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -295,10 +296,12 @@ const fmt = (v, dec) => v === Infinity ? '∞' : (dec ? v.toFixed(dec) : String(
 //          also compound ×HARD_WALL a round: the end of a Hard run is a wall
 const HARD_WALL_FROM = 20, HARD_WALL = 1.12;
 const isHard = () => !!(typeof G !== 'undefined' && G && G.hard);
+const isImp = () => !!(typeof G !== 'undefined' && G && G.imp);   // (Impossible: Hard's bosses, and IMP_HP× health and IMP_DMG× damage on every enemy's and boss's base)
+const IMP_HP = 3, IMP_DMG = 2;
 const roundGrow = r => r <= 11 ? 0.1 * (Math.max(1, r) - 1) : 1 + 0.05 * (r - 11);
 const hardScale = r => { r = Math.max(1, r); return r <= HARD_WALL_FROM ? 1 + 0.1 * (r - 1) : (1 + 0.1 * (HARD_WALL_FROM - 1)) * Math.pow(HARD_WALL, r - HARD_WALL_FROM); };
-const hpScale = (r, hard = isHard()) => hard ? hardScale(r) : 1 + roundGrow(r);                   // health
-const dmgScale = (r, hard = isHard()) => hard ? hardScale(r) : 1 + Math.min(1, roundGrow(r));    // damage (Normal caps at ×2)
+const hpScale = (r, hard = isHard(), imp = isImp()) => (hard ? hardScale(r) : 1 + roundGrow(r)) * (imp ? IMP_HP : 1);                   // health (Impossible: on 3× the base)
+const dmgScale = (r, hard = isHard(), imp = isImp()) => (hard ? hardScale(r) : 1 + Math.min(1, roundGrow(r))) * (imp ? IMP_DMG : 1);    // damage (Normal caps at ×2; Impossible: on 2× the base)
 const scoreTarget = r => (5000 + 1250 * (r - 1)) * (G && G.coop ? coopTargetK() : 1);   // (Horde: ×COOP_TARGET)
 // how many enemies at once. Normal stops growing at round 9 (70 out at once, 60 in a boss fight); Hard keeps climbing
 // a little each round after that, to HARD_ALIVE_MAX. On a device that starts to lag, Hard eases its extra back
@@ -401,12 +404,14 @@ const ENEMY = {
   shooter:  { name: 'Shooter', r: 11, hp: 12, dmg: 6, atk: 0.8, spd: 70, color: '#26a69a', pierce: 1, mass: 1.3, score: 40, tiers: [0.15, 0.65, 0.20], foot: 0.65 },
   // rare: red and spiky. Bursts into its spikes when it dies: 4, or 5 from round 4, 6 from round 7
   spiker:   { name: 'Spiker', r: 10, hp: 8, dmg: 5, atk: 1.0, spd: 60, color: '#d32f2f', pierce: 1, mass: 0.9, score: 35, tiers: [0.3, 0.6, 0.1], burst: 8, burstSpeed: 240, burstRange: 420, foot: 0.5 },
+  // Horde only, very rare: a fast, frail walking bomb. Runs at the house's blocks (walls and sentries most) or one of you, and blows up on contact or when it dies
+  bomber:   { name: 'Bomber', r: 9, hp: 5, dmg: 32, atk: 1.0, spd: 165, color: '#3e2723', pierce: 1, mass: 0.8, score: 30, tiers: [0.4, 0.6, 0], foot: 0.9, horde: true },
   // very rare, boss fights only: a small, bright solar-yellow medic. Keeps behind a boss, away from you, and heals it
   // the Ghost's clones (driven by the Ghost itself): look exactly like it
   phantom:  { name: 'Ghost', r: 30, hp: 1, dmg: 0, atk: 1.0, spd: 0, color: '#e8ecf8', pierce: 0, mass: 1, score: 0, tiers: [0, 0, 0], foot: 1 },
   dummy:    { name: 'Dummy', r: 16, hp: 1000, dmg: 0, atk: 0, spd: 60, color: '#8d6e63', pierce: 2, mass: 1e9, score: 0, tiers: [0, 0, 0], foot: 1 },
 };
-const BASIC_TYPES = ['walker', 'runner', 'tank', 'shooter', 'spiker'];
+const BASIC_TYPES = ['walker', 'runner', 'tank', 'shooter', 'spiker', 'bomber'];   // (the Bomber: Horde only)
 const XP_TIER = [ { v: 1, r: 3, c: '#4fc3f7', score: 0 }, { v: 3, r: 4.5, c: '#69f0ae', score: 5 }, { v: 8, r: 6, c: '#ffab40', score: 20 } ];
 const SHOOTER_RANGE = 350, CUTTER_DIST = 300, ROAMER_SIGHT = 220, SPAWN_DIST = 500;
 // Plans, after Pac-Man's ghosts: a Chaser (Blinky) comes straight at you; a Cutter (Pinky) heads for a spot ahead of
@@ -2659,6 +2664,7 @@ function updateEnemies(frozen) {
     if (SET.noAI && !e.air) { e.vx = e.vy = 0; e.look = Math.atan2(p.y - e.y, p.x - e.x); applyKnock(e); continue; } // AI off: no movement, no attacks
     if (e.air && e.thrown) { updateThrown(e); continue; }   // thrown by the Titan
     if (e.isBoss) { updateBoss(e, targ); continue; }
+    if (e.type === 'bomber') { updateBomber(e, p); continue; }
     if (p.invuln > 0 && !e.air) { e.vx = e.vy = 0; if (e.atkCd > 0) e.atkCd -= DT; continue; } // Back From The Dead: enemies freeze
     if (e.held) { e.vx = e.vy = 0; continue; }
     if (e.stun > 0) { e.stun -= DT; applyKnock(e); continue; }
@@ -3942,12 +3948,13 @@ const SET = { // creative toggles (defaults are the real game)
 };
 const SET_DEFAULT = JSON.parse(JSON.stringify(SET));
 const SAVE_KEY = 'survivalShooter.save.v1';
-const MODE_KEY = h => h ? 'hard' : 'normal';
+const MODE_KEY = (h, imp) => imp ? 'impossible' : h ? 'hard' : 'normal';
+const diffName = () => G && G.imp ? 'Impossible' : G && G.hard ? 'Hard' : 'Normal', saveDiff = () => SAVE.hard && SAVE.imp ? 'Impossible' : SAVE.hard ? 'Hard' : 'Normal';
 function loadSave() {
   // (records restart with this version of the game: rec holds them per difficulty, Normal and Hard)
-  const d = { rec: { normal: { score: 0, round: 0 }, hard: { score: 0, round: 0 }, houseNormal: { score: 0, round: 0 }, houseHard: { score: 0, round: 0 } }, botW: ['sword', 'railgun', 'gun', 'flamethrower', 'hose', 'staff'], traits: ['none', 'huntsman', 'destroyer', 'wheelsman', 'maniac', 'carpenter', 'medic'], team: [false, false, false, false, false, false], sfx: true, music: true, sfxVol: 5, musicVol: 5, hard: false, aiSkill: 2, weapon: 'gun', runs: 0 };
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { d.sfx = s.sfx !== false; d.music = s.music !== false; d.weapon = WEAPONS[s.weapon] ? s.weapon : 'gun'; d.runs = s.runs || 0; d.hard = s.hard === true;
-    if (s.rec) for (const k of ['normal', 'hard', 'houseNormal', 'houseHard']) d.rec[k] = Object.assign({ score: 0, round: 0 }, s.rec[k] || {});
+  const d = { imp: false, rec: { normal: { score: 0, round: 0 }, hard: { score: 0, round: 0 }, impossible: { score: 0, round: 0 }, houseNormal: { score: 0, round: 0 }, houseHard: { score: 0, round: 0 }, houseImpossible: { score: 0, round: 0 } }, botW: ['sword', 'railgun', 'gun', 'flamethrower', 'hose', 'staff'], traits: ['none', 'huntsman', 'destroyer', 'wheelsman', 'maniac', 'carpenter', 'medic'], team: [false, false, false, false, false, false], sfx: true, music: true, sfxVol: 5, musicVol: 5, hard: false, aiSkill: 2, weapon: 'gun', runs: 0 };
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { d.sfx = s.sfx !== false; d.music = s.music !== false; d.weapon = WEAPONS[s.weapon] ? s.weapon : 'gun'; d.runs = s.runs || 0; d.hard = s.hard === true; d.imp = d.hard && s.imp === true;
+    if (s.rec) for (const k of ['normal', 'hard', 'impossible', 'houseNormal', 'houseHard', 'houseImpossible']) d.rec[k] = Object.assign({ score: 0, round: 0 }, s.rec[k] || {});
     if (Array.isArray(s.botW) && s.botW.length <= 6 && s.botW.every(w => WEAPONS[w])) s.botW.forEach((w, k) => d.botW[k] = w);
     if (Array.isArray(s.traits) && s.traits.length <= 7 && s.traits.every(t => ['none', 'carpenter', 'medic', 'huntsman', 'destroyer', 'maniac', 'wheelsman'].includes(t))) s.traits.forEach((t, k) => d.traits[k] = t);
     if (Array.isArray(s.team) && s.team.length === BOT_NAMES.length) d.team = s.team.map(v => v === true);
@@ -3973,7 +3980,7 @@ function newRun(weapon, creative, seqOverride, ai, hard) {
   Object.assign(SET, SET_DEFAULT); COOP_RUN = false;
   if (creative) { SET.spawning = false; SET.noScore = true; }   // creative: score off by default (kills don't start the boss fight)
   G = {
-    mode: creative ? 'creative' : 'play', time: 0, tick: 0, eid: 0, player: newPlayer(weapon, perm), hard: hard !== undefined ? !!hard : !!SAVE.hard,
+    mode: creative ? 'creative' : 'play', time: 0, tick: 0, eid: 0, player: newPlayer(weapon, perm), hard: hard !== undefined ? !!hard : !!SAVE.hard, imp: (hard !== undefined ? !!hard : !!SAVE.hard) && !!SAVE.imp,
     enemies: [], bullets: [], flames: [], blocks: [], patches: [], bombs: [], eb: [], smoke: [], orbs: [], gifts: [], pickups: [], fx: [], parts: [], texts: [],
     water: [], leaps: [], minions: [], stars: [], warns: [], decoy: null, vortex: [], chaos: [], soulFx: [], blades: [], pendingSuper: false,
     round: 1, phase: 'normal', score: 0, totalScore: 0, target: scoreTarget(1), bossSpawns: {},
@@ -4106,6 +4113,7 @@ function killEnemy(e, reward) {
   }
   if (reward) G.kills++;
   if (e.type === 'spiker') spikerBurst(e);
+  if (e.type === 'bomber') bomberBlast(e, null);   // (killed: it goes off where it fell)
   const c = e.burn ? '#ff5722' : e.color;
   burst(e.x, e.y, e.type === 'tank' ? 10 : 6, c, 120, 0.45, e.type === 'runner' ? 2 : 3);
   if (e.burn && e.burn.t === Infinity) burst(e.x, e.y, 6, '#3e0d0d', 90, 0.6, 2);
@@ -4219,7 +4227,7 @@ function startBossPhase(forceTypes) {
   G.xplessTotal = xplessCount(G.round); G.xplessSpawned = 0; G.spawnT = 1.5;
   // whatever is left of this round's roster keeps its XP but can no longer score
   G.roster = []; for (const e of G.enemies) if (!e.dead && e.budget) { e.budget = false; e.noScore = true; }
-  const tag = G.hard ? ' · HARD' : '';
+  const tag = G.imp ? ' · IMPOSSIBLE' : G.hard ? ' · HARD' : '';
   if (n > 1) banner(teamName(n) + types.map(t => BOSS[t].name).join(' + '), types[0], 2.6);
   else banner(BOSS[types[0]].name + tag, types[0], 2.2);
 }
@@ -4231,24 +4239,25 @@ function endBossPhase() {
 }
 // basic enemies: mostly Walkers, some Runners and Tanks, and now and then a rare Shooter or Spiker. The mix hardens
 // over the rounds (from round 1 to round 15, then it holds): fewer Walkers, more Tanks, Shooters and Spikers
-const MIX_FIRST = { walker: 62, runner: 13, tank: 13, shooter: 6, spiker: 6 }, MIX_LAST = { walker: 44, runner: 14, tank: 20, shooter: 11, spiker: 11 }, MIX_ROUNDS = 15;
+const MIX_FIRST = { walker: 62, runner: 13, tank: 13, shooter: 6, spiker: 6, bomber: 2.5 }, MIX_LAST = { walker: 44, runner: 14, tank: 20, shooter: 11, spiker: 11, bomber: 5 }, MIX_ROUNDS = 15;
 // themed rounds: from round 6, every 4th round is a swarm round, half its enemies of one kind (Shooters first, then
 // Spikers, taking turns). Fewer of them are out at once (THEME_ALIVE), and XP is evened out (see roundXpMul), so the
 // round gives about what any round would and can always be finished (its roster still adds up to the score target)
 const THEME_FROM = 6, THEME_EVERY = 4, THEME_SHARE = 0.65, THEME_ALIVE = 0.7;   // (65% of picks: about 6 in 10 of the round's enemies)
-const roundTheme = r => !SET.spawnRare || r < THEME_FROM || (r - THEME_FROM) % THEME_EVERY ? null : ((r - THEME_FROM) / THEME_EVERY) % 2 ? 'spiker' : 'shooter';
-const THEME_NAME = { shooter: 'Shooter swarm', spiker: 'Spiker swarm' };
+const roundTheme = r => { if (!SET.spawnRare || r < THEME_FROM || (r - THEME_FROM) % THEME_EVERY) return null; const L = (G && G.coop) || COOP_RUN ? ['shooter', 'spiker', 'bomber'] : ['shooter', 'spiker']; return L[((r - THEME_FROM) / THEME_EVERY) % L.length]; };   // (Horde: a Bomber swarm too)
+const THEME_NAME = { shooter: 'Shooter swarm', spiker: 'Spiker swarm', bomber: 'Bomber swarm' };
 function mixFor(r, theme) {
   const k = clamp((Math.max(1, r) - 1) / (MIX_ROUNDS - 1), 0, 1), w = {};
   for (const t of BASIC_TYPES) w[t] = lerp(MIX_FIRST[t], MIX_LAST[t], k);
-  if (!SET.spawnRare) { w.walker += w.shooter + w.spiker; w.shooter = w.spiker = 0; }
+  if (!((G && G.coop) || COOP_RUN)) w.bomber = 0;   // (Horde only)
+  if (!SET.spawnRare) { w.walker += w.shooter + w.spiker + w.bomber; w.shooter = w.spiker = w.bomber = 0; }
   if (theme) { let rest = 0; for (const t of BASIC_TYPES) if (t !== theme) rest += w[t]; for (const t of BASIC_TYPES) w[t] = t === theme ? 100 * THEME_SHARE : w[t] / rest * 100 * (1 - THEME_SHARE); }
   return w;
 }
 function pickBasic(r = G ? G.round : 1, theme = null) { const w = mixFor(r, theme); return weighted(BASIC_TYPES, t => w[t]); }
 function groupSize(type) { return type === 'runner' ? randi(4, 8) : (type === 'walker' || type === 'shooter' || type === 'spiker') ? (Math.random() < 0.5 ? 1 : 2) : 1; }
 // XP per score of a mix (average group sizes, tiers, XP and score of each kind)
-const GROUP_AVG = { walker: 1.5, runner: 6, tank: 1, shooter: 1.5, spiker: 1.5 };
+const GROUP_AVG = { walker: 1.5, runner: 6, tank: 1, shooter: 1.5, spiker: 1.5, bomber: 1 };
 const typeXp = t => ENEMY[t].tiers.reduce((a, q, i) => a + q * XP_TIER[i].v, 0), typeScore = t => ENEMY[t].score + ENEMY[t].tiers.reduce((a, q, i) => a + q * XP_TIER[i].score, 0);
 function mixXpPerScore(w) { let x = 0, sc = 0; for (const t of BASIC_TYPES) { const n = w[t] * GROUP_AVG[t]; x += n * typeXp(t); sc += n * typeScore(t); } return sc > 0 ? x / sc : 0; }
 // a round's XP multiplier: the XP its roster gives, evened out to what round 1's mix would give for the same score.
@@ -4368,7 +4377,7 @@ function tickCoop() {
   if (!G.modal && !G.over && cp.bookQ > 0) { cp.bookQ--; openSpellBook(); }
 }
 // ---------- game over ----------
-const recKey = () => G.coop ? (G.hard ? 'houseHard' : 'houseNormal') : MODE_KEY(G.hard);
+const recKey = () => G.coop ? (G.imp ? 'houseImpossible' : G.hard ? 'houseHard' : 'houseNormal') : MODE_KEY(G.hard, G.imp);
 function gameOver() {
   if (G.over) return; G.over = true;
   if (G.ai) { const g = G; setTimeout(() => { if (G === g && !UI.bench) showGameOver(); }, 700); return; }   // AI runs don't touch your records
@@ -4642,6 +4651,13 @@ function statusList(o) {
   if (o.foresight > 0) L.push(['#ff5252', o.foresight / o.foresightMax]);
   return L;
 }
+function drawBomber(c, x, y, r, e, col) {   // a round black bomb with a cap, a fuse fizzing out the back, and a red band that blinks faster as it runs
+  const fl = 0.5 + 0.5 * Math.sin((e.fuse || 0) * (8 + 10 * Math.min(1, (e.fuse || 0) / 4)));
+  circle(c, x, y, r + 1.5, '#120c0a'); circle(c, x, y, r, col); circle(c, x - r * 0.35, y - r * 0.35, r * 0.32, 'rgba(255,255,255,0.18)');
+  c.strokeStyle = `rgba(255,${80 + 100 * fl},60,${0.55 + 0.45 * fl})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * 0.62, 0, TAU); c.stroke();
+  const ba = (e.heading || 0) + Math.PI, kx = x + Math.cos(ba) * r, ky = y + Math.sin(ba) * r; c.fillStyle = '#9e9e9e'; c.fillRect(kx - 2.5, ky - 2.5, 5, 5);
+  const tx = kx + Math.cos(ba + 0.5) * 6, ty = ky + Math.sin(ba + 0.5) * 6; line(c, kx, ky, tx, ty, '#d7ccc8', 1.5); circle(c, tx, ty, 2.2 + fl, `rgba(255,213,79,${0.7 + 0.3 * fl})`);
+}
 function drawEnemy(c, e) {
   const bk = e.bumpT > 0 ? Math.sin(e.bumpT / 0.18 * Math.PI) * 5 : 0;   // (lunging at a block or the altar)
   const r = e.r; const x = e.x + Math.cos(e.bumpA || 0) * bk, y = e.y - (e.z || 0) + Math.sin(e.bumpA || 0) * bk;
@@ -4656,6 +4672,7 @@ function drawEnemy(c, e) {
   if (e.speedLines > 0) { const a = e.slAng; for (let k = -1; k <= 1; k++) line(c, x - Math.cos(a) * (r + 4) + Math.sin(a) * k * 5, y - Math.sin(a) * (r + 4) - Math.cos(a) * k * 5, x - Math.cos(a) * (r + 16) + Math.sin(a) * k * 5, y - Math.sin(a) * (r + 16) - Math.cos(a) * k * 5, 'rgba(255,255,255,0.7)', 1.5); }
   if (e.type === 'shooter') drawShooterGun(c, x, y, r, e);                         // its gun, held underneath it, poking out along its aim
   if (e.type === 'spiker') drawSpikerBody(c, x, y, r, e, col);
+  else if (e.type === 'bomber') drawBomber(c, x, y, r, e, col);
   else { circle(c, x, y, r, col); }
   if (e.type === 'tank') ring(c, x, y, r, '#b0bec5', 1.5);
   if (e.monster) ring(c, x, y, r + 1.5, '#b388ff', 1.2);
@@ -5357,7 +5374,7 @@ function drawHUD(c) {
   }
   textOut(c, 'Score ' + G.totalScore, VW - 8, y + 24, 8, '#d8cfee', 'right');
   if (UI.freeCam) textOut(c, 'FREE CAMERA', VW / 2, y + 24, 8, '#ffd54f');
-  const nextTxt = (G.ai ? 'AI · ' : '') + (G.hard ? 'HARD · ' : '') + (G.phase === 'boss' ? 'Boss: ' : 'Next: ') + bossFight(G.seq, G.round).map(k => BOSS[k].name).join(' + ');   // the boss fight this round ends with
+  const nextTxt = (G.ai ? 'AI · ' : '') + (G.imp ? 'IMPOSSIBLE · ' : G.hard ? 'HARD · ' : '') + (G.phase === 'boss' ? 'Boss: ' : 'Next: ') + bossFight(G.seq, G.round).map(k => BOSS[k].name).join(' + ');   // the boss fight this round ends with
   textOut(c, nextTxt, 8, y + 24, 8, G.ai ? '#4fc3f7' : G.hard ? '#ff8a80' : '#a99cc4', 'left');
   HUD.bottom = y + 30;
   if (G.coop && G.altar) { drawAltarHud(c, y + 33); HUD.bottom = y + 46; }
@@ -5470,7 +5487,7 @@ function drawDebug(c) {
     `orbs ${G.orbs.length} gifts ${G.gifts.length} parts ${G.parts.length} fx ${G.fx.length} texts ${G.texts.length}`,
     `player ${p.x.toFixed(0)},${p.y.toFixed(0)} · hp ${p.hp.toFixed(1)}/${p.maxHp} · lv ${p.level} xp ${p.xp.toFixed(0)}/${xpNeed(p.level)} · target ${p.target ? p.target.type : '-'}`,
     b ? `boss ${b.boss}${b.hard ? ' hard' : ''} · hp ${b.hp.toFixed(0)}/${b.maxHp.toFixed(0)} · state ${b.bs.state || '-'} · t ${b.t.toFixed(1)}s` : `no boss · scale hp ×${hpScale(G.round).toFixed(2)} dmg ×${dmgScale(G.round).toFixed(2)}`,
-    `time ${G.time.toFixed(1)}s · freeze ${G.freeze.toFixed(1)} · ${G.hard ? 'HARD' : 'normal'} · order ${G.seq.join('>')}`,
+    `time ${G.time.toFixed(1)}s · freeze ${G.freeze.toFixed(1)} · ${diffName().toLowerCase()} · order ${G.seq.join('>')}`,
   ];
   const y0 = HUD.bottom + 2, h = lines.length * 10 + 6;
   c.fillStyle = 'rgba(0,0,0,0.6)'; rrect(c, 4, y0, VW - 8, h, 6); c.fill();
@@ -5483,7 +5500,7 @@ function drawIntro(c) {
   c.globalAlpha = clamp(a, 0, 1);
   const seq = G.seq, n = seq.length, w = Math.min(VW - 16, 352), h = 118, x0 = (VW - w) / 2, y0 = VH * 0.4;
   c.fillStyle = 'rgba(20,14,30,0.97)'; rrect(c, x0, y0, w, h, 14); c.fill(); c.strokeStyle = G.hard ? '#ff5252' : '#ffd54f'; c.lineWidth = 1.5; c.stroke();
-  txt(c, "This run's boss order" + (G.hard ? ' · HARD' : ''), VW / 2, y0 + 15, 11, G.hard ? '#ff8a80' : '#ffd54f', 'center', '800');
+  txt(c, "This run's boss order" + (G.imp ? ' · IMPOSSIBLE' : G.hard ? ' · HARD' : ''), VW / 2, y0 + 15, 11, G.hard ? '#ff8a80' : '#ffd54f', 'center', '800');
   seq.forEach((k, i) => {
     const cx = x0 + w * (i + 0.5) / n;
     drawBossMini(c, k, cx, y0 + 50, 15);
@@ -6225,7 +6242,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.10.2 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.10.2-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.12.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.12.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -6369,6 +6386,60 @@ function bossSeekAltar(e) {
   if (G.house && regIdx(e.x, e.y) >= 0 && lineBlockT(e.x, e.y, A.x, A.y, e.r * 0.8) >= 0) { const s = flowStep(altarField(), e); if (s) { if (s.B) tryBreak(e, s.B); want = Math.atan2(s.dy, s.dx); } }
   if (d > reach - 2) { e.heading = turnTo(e.heading, want, e.steer * e.foot * DT); const sp = e.spd * (e.boss === 'robot' ? 1.6 : 1) * slowK(e); e.x += Math.cos(e.heading) * sp * DT; e.y += Math.sin(e.heading) * sp * DT; e.lookWant = e.heading; }
   else { e.lookWant = Math.atan2(A.y - e.y, A.x - e.x); if (e.boss !== 'robot' && (e.altCd = (e.altCd || 0) - DT) <= 0) { e.altCd = 0.5; hitAltar(e, ALTAR_HIT * Math.max(5, e.dmg || 0)); } }
+}
+// ---- the Bomber (Horde only). Very rare, very fast, frail. It picks what it'll run into: a block of the house most of
+// the time (walls and sentries likeliest, then doors, Blocks, crates; the nearer the likelier, one it has a clear run
+// at), otherwise one of you. It goes off on touching any block, any of you or the altar, and when it's killed:
+// BOMB_DMG to every one of you within BOMB_R, and the altar. The block it ran into is smashed outright (a Block from the
+// Block gear is left with BOMB_LEAVE of its health instead); the tiles round that one take BOMB_SPLASH of their health
+// (Blocks never below BOMB_LEAVE). Killed away from the house, it only blasts what's within BOMB_R of it
+const BOMB_R = 64, BOMB_SPLASH = 0.5, BOMB_LEAVE = 0.12, BOMB_PLAYER_P = 0.3, BOMB_KIND_W = { wall: 3, sentry: 3, door: 1.2, pblock: 1, crate: 0.6 };
+function bomberPick(e) {
+  e.bT = null; e.bP = false;
+  if (Math.random() < BOMB_PLAYER_P || !G.blocks.length) { e.bP = true; return; }
+  const L = []; for (const B of G.blocks) { if (B.dead || !BOMB_KIND_W[B.kind]) continue; const d = dist(B.x, B.y, e.x, e.y); L.push([B, d]); }
+  L.sort((a, b) => a[1] - b[1]); const opts = [];
+  for (const [B, d] of L.slice(0, 30)) { const t = lineBlockT(e.x, e.y, B.x, B.y, e.r, true); if (t >= 0) { const hx = lerp(e.x, B.x, t), hy = lerp(e.y, B.y, t); if (Math.abs(hx - B.x) > BLOCK_H + e.r + 4 || Math.abs(hy - B.y) > BLOCK_H + e.r + 4) continue; }   // (a clear run at it)
+    opts.push([B, BOMB_KIND_W[B.kind] / (1 + d / 300)]); }
+  if (!opts.length) { e.bP = true; return; }
+  e.bT = weighted(opts, o => o[1])[0];
+}
+function updateBomber(e, p) {
+  if (e.held) { e.vx = e.vy = 0; return; }
+  if (e.stun > 0) { e.stun -= DT; applyKnock(e); return; }
+  if (e.bT === undefined || (e.bT && (e.bT.dead || !G.blocks.includes(e.bT)))) bomberPick(e);
+  const ox = e.x, oy = e.y; let dx, dy;
+  if (e.bT) { const B = e.bT; dx = B.x - e.x; dy = B.y - e.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; }   // (straight at its block)
+  else { const nv = coopNav(e, p); if (nv && !nv.hold) { dx = nv.dx; dy = nv.dy; } else { const l = dist(e.x, e.y, p.x, p.y) || 1; dx = (p.x - e.x) / l; dy = (p.y - e.y) / l; } }   // (one of you: the way round the walls)
+  e.heading = turnTo(e.heading, Math.atan2(dy, dx), e.steer * e.foot * DT); e.look = turnTo(e.look, e.heading, e.steer * DT);
+  const sp = e.spd * slowK(e); e.x += Math.cos(e.heading) * sp * DT; e.y += Math.sin(e.heading) * sp * DT; applyKnock(e);
+  e.x = clamp(e.x, e.r, MAP - e.r); e.y = clamp(e.y, e.r, MAP - e.r); e.vx = (e.x - ox) / DT; e.vy = (e.y - oy) / DT;
+  e.fuse = (e.fuse || 0) + DT;
+  // contact: the first block it touches, any of you, or the altar
+  for (const B of G.blocks) { if (B.dead || Math.abs(e.x - B.x) > BLOCK_H + e.r + 2 || Math.abs(e.y - B.y) > BLOCK_H + e.r + 2) continue; bomberGo(e, B); return; }
+  for (const q of G.players) if (!q.dead && d2(e.x, e.y, q.x, q.y) < (e.r + PR + 2) ** 2) { bomberGo(e, null); return; }
+  if (altarUp() && dist(e.x, e.y, ALTAR.x, ALTAR.y) < e.r + ALTAR.r + 2) bomberGo(e, null);
+}
+function bomberGo(e, B) {   // (it went off on contact: no XP, but its score still counts toward the round)
+  if (e.dead) return; e.dead = true; e.left = true;
+  if (G.phase === 'normal' && !e.xpless && !e.noScore && !SET.noScore && e.tier >= 0) { G.score += e.score; G.totalScore += e.score; e.scored = true; }
+  bomberBlast(e, B);
+}
+function bomberBlast(e, hitB) {
+  if (e.blown) return; e.blown = true;
+  const cx = hitB ? hitB.x : e.x, cy = hitB ? hitB.y : e.y, dmg = e.dmg, done = new Set();
+  if (hitB && !hitB.dead) { const T = hitB.grp || hitB; done.add(T);
+    if (hitB.kind === 'pblock') { const cut = T.hp - T.max * BOMB_LEAVE; if (cut > 0) damageBlock(hitB, cut); } else damageBlock(hitB, T.hp + 1e6); }   // (smashed; a Block holds on, just)
+  for (const B of G.blocks.slice()) { if (B.dead) continue; const T = B.grp || B; if (done.has(T)) continue;
+    const near = hitB ? Math.abs(B.x - cx) < TILE * 1.05 && Math.abs(B.y - cy) < TILE * 1.05 : dist(B.x, B.y, cx, cy) < BOMB_R + BLOCK_H; if (!near) continue; done.add(T);
+    let cut = T.max * BOMB_SPLASH; if (B.kind === 'pblock') cut = Math.min(cut, T.hp - T.max * BOMB_LEAVE); if (cut > 0) damageBlock(B, cut); }
+  const keep = G.player;
+  for (const q of G.players) { if (q.dead || dist(q.x, q.y, e.x, e.y) > BOMB_R + PR) continue; useP(q); if (playerTargetable()) hurtPlayer(dmg, e); }
+  useP(keep);
+  if (altarUp() && dist(e.x, e.y, ALTAR.x, ALTAR.y) < BOMB_R + ALTAR.r) hitAltar(e, dmg);
+  addFx({ kind: 'blast', x: e.x, y: e.y, r: BOMB_R, color: '#ff7043', dur: 0.4 }); addFx({ kind: 'flash', x: e.x, y: e.y, r: BOMB_R * 0.6, dur: 0.15 });
+  burst(e.x, e.y, 16, '#ffab40', 220, 0.5, 3); burst(e.x, e.y, 8, '#4e342e', 140, 0.7, 3.5);
+  if (inView(e.x, e.y, 40)) { sfx('boom', 0.8); G.shake = Math.max(G.shake, 0.3); }
 }
 function hitAltar(e, dmg) {
   const L = G.altar; if (!L || L.dead) return;
@@ -7433,7 +7504,7 @@ function togglePause() {
   G.modal = 'pause';
   const s = el('div', 'screen');
   s.appendChild(el('div', 'h2', 'Paused'));
-  const info = el('div', 'sub', `Round ${G.round}${G.hard ? ' · Hard' : ''} · next boss: ${bossFight(G.seq, G.round).map(k => BOSS[k].name).join(' + ')} · Score ${G.totalScore}`); s.appendChild(info);
+  const info = el('div', 'sub', `Round ${G.round}${G.hard ? ' · ' + diffName() : ''} · next boss: ${bossFight(G.seq, G.round).map(k => BOSS[k].name).join(' + ')} · Score ${G.totalScore}`); s.appendChild(info);
   const col = el('div', 'col'); col.style.maxWidth = '260px';
   col.appendChild(tap(el('button', 'btn gold', 'Resume'), () => togglePause()));
   col.appendChild(tap(el('button', 'btn', 'Inspect'), () => showInspect()));
@@ -7492,7 +7563,7 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
   // bosses
   const met = bossesMet(), next = bossFight(G.seq, G.round);
   add(el('div', 'slab', 'Bosses'));
-  add(wkCard(null, `Round ${G.round}${G.hard ? ' · Hard' : ''}`, G.phase === 'boss' ? 'Boss fight now' : 'Next boss fight: ' + next.map(k => BOSS[k].name).join(' + '),
+  add(wkCard(null, `Round ${G.round}${G.hard ? ' · ' + diffName() : ''}`, G.phase === 'boss' ? 'Boss fight now' : 'Next boss fight: ' + next.map(k => BOSS[k].name).join(' + '),
     [['Met so far', met.length ? met.map(k => BOSS[k].name).join(', ') : 'None yet'], ['Still to meet', BOSS_ORDER.length - met.length]]));
   useP(keep); showScreen(s);
 }
@@ -7517,17 +7588,19 @@ function soundToggles() {
 const MODE_INFO = {
   normal: 'Every boss as it is. Records are kept for each difficulty.',
   hard: 'Every boss gets harder: an unbreakable Titan shield, more Robot drones, a longer Storm with thunder and rain, predicted Ghost dashes and more.',
+  impossible: 'Hard\'s bosses, and every enemy and boss starts from 3× its health and 2× its damage, which the rounds then scale up from.',
 };
 function modePicker(onChange) {
   const box = el('div', ''); box.style.width = '100%'; box.style.maxWidth = '332px';
   const row = el('div', 'drow'), info = el('div', 'sub dinfo');
   const draw = () => {
     row.innerHTML = '';
-    for (const hard of [false, true]) {
-      const bt = el('button', 'dbtn' + (!!SAVE.hard === hard ? ' sel' : '') + (!hard ? ' rec' : ''), `<b>${hard ? 'Hard' : 'Normal'}</b><small>${hard ? 'tougher bosses' : svgI('star') + ' the intended game'}</small>`);
-      tap(bt, () => { SAVE.hard = hard; writeSave(); draw(); onChange && onChange(); }); row.appendChild(bt);
+    for (const k of ['normal', 'hard', 'impossible']) {
+      const on = MODE_KEY(SAVE.hard, SAVE.imp) === k, nm = { normal: 'Normal', hard: 'Hard', impossible: 'Impossible' }[k];
+      const bt = el('button', 'dbtn' + (on ? ' sel' : '') + (k === 'normal' ? ' rec' : '') + (k === 'impossible' ? ' imp' : ''), `<b>${nm}</b><small>${k === 'hard' ? 'tougher bosses' : k === 'impossible' ? '3× health, 2× damage' : svgI('star') + ' the intended game'}</small>`);
+      tap(bt, () => { SAVE.hard = k !== 'normal'; SAVE.imp = k === 'impossible'; writeSave(); draw(); onChange && onChange(); }); row.appendChild(bt);
     }
-    info.textContent = MODE_INFO[MODE_KEY(SAVE.hard)];
+    info.textContent = MODE_INFO[MODE_KEY(SAVE.hard, SAVE.imp)];
   };
   draw(); box.appendChild(row); box.appendChild(info); return box;
 }
@@ -7570,13 +7643,13 @@ function showTitle() {
   s.appendChild(el('div', 'ver', 'v' + VERSION));
   s.appendChild(el('div', 'title', 'SURVIVAL<br><span>SHOOTER</span>'));
   const bestLine = el('div', 'best'); s.appendChild(bestLine);
-  const showBest = () => { const b = SAVE.rec[MODE_KEY(SAVE.hard)]; bestLine.innerHTML = `${svgI('trophy', 'gold')} Best on ${SAVE.hard ? 'Hard' : 'Normal'} · round <b>${b.round || 0}</b> · score <b>${b.score || 0}</b>`; };
+  const showBest = () => { const b = SAVE.rec[MODE_KEY(SAVE.hard, SAVE.imp)]; bestLine.innerHTML = `${svgI('trophy', 'gold')} Best on ${saveDiff()} · round <b>${b.round || 0}</b> · score <b>${b.score || 0}</b>`; };
   showBest();
   // weapon: showcase + tab strip
   s.appendChild(el('div', 'slab', 'Weapon'));
   const showWrap = el('div', 'wshowwrap'); s.appendChild(showWrap);
   const tabs = el('div', 'wtabs'); s.appendChild(tabs);
-  const pick = w => { UI.selWeapon = w; SAVE.weapon = w; writeSave(); showWrap.innerHTML = ''; showWrap.appendChild(weaponShowcase(w)); for (const t of tabs.children) t.classList.toggle('sel', t.dataset.w === w); playBtn.innerHTML = `PLAY <small>${WEAPONS[w].name} · ${SAVE.hard ? 'Hard' : 'Normal'}</small>`; };
+  const pick = w => { UI.selWeapon = w; SAVE.weapon = w; writeSave(); showWrap.innerHTML = ''; showWrap.appendChild(weaponShowcase(w)); for (const t of tabs.children) t.classList.toggle('sel', t.dataset.w === w); playBtn.innerHTML = `PLAY <small>${WEAPONS[w].name} · ${saveDiff()}</small>`; };
   for (const w of WEAPON_ORDER) { const t = el('button', 'wtab'); t.dataset.w = w; t.appendChild(iconCanvas('w_' + w, 30)); t.appendChild(el('span', '', w === 'flamethrower' ? 'Flame' : WEAPONS[w].name)); tap(t, () => pick(w)); tabs.appendChild(t); }
   // difficulty
   s.appendChild(el('div', 'slab', 'Difficulty'));
@@ -7601,7 +7674,7 @@ function showHouseSetup(creative) {
   s.appendChild(el('div', 'h2', creative ? 'Horde · Creative' : 'Horde'));
   if (creative) s.appendChild(el('div', 'sub', 'No rounds: nothing comes unless you spawn it (the Bush still does). Pick your team, then use the lab: take over any teammate from its Team tab.'));
   if (!creative) s.appendChild(el('div', 'sub', 'You, alone or with up to six AI players, hold a house against hordes from the foggy forest. Enemies break through doors, crates and even walls. Fall and you\'re out till the round ends, then back at the altar. Linger in the forest and the Bush comes for you. The run ends when all of you fall.'));
-  const best = el('div', 'best'), showBest = () => { const b = SAVE.rec[SAVE.hard ? 'houseHard' : 'houseNormal']; best.innerHTML = `${svgI('trophy', 'gold')} Best on ${SAVE.hard ? 'Hard' : 'Normal'} · round <b>${b.round || 0}</b> · score <b>${b.score || 0}</b>`; };
+  const best = el('div', 'best'), showBest = () => { const b = SAVE.rec[SAVE.imp && SAVE.hard ? 'houseImpossible' : SAVE.hard ? 'houseHard' : 'houseNormal']; best.innerHTML = `${svgI('trophy', 'gold')} Best on ${saveDiff()} · round <b>${b.round || 0}</b> · score <b>${b.score || 0}</b>`; };
   if (!creative) s.appendChild(best); showBest();
   const row = (label, color, get, set, fav, par = s) => {
     par.appendChild(el('div', 'slab', `<span style="color:${color}">${label}</span>`)); const tabs = el('div', 'wtabs');
@@ -7840,10 +7913,10 @@ function showGameOver() {
   s.appendChild(el('div', 'title', G.ai ? 'AI RUN <span>OVER</span>' : G.coop ? 'HORDE <span>OVER</span>' : 'GAME <span>OVER</span>'));
   const st = el('div', 'col'); st.style.maxWidth = '300px'; st.style.gap = '0';
   const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60);
-  const rows = [G.coop ? ['Team', G.players.map(q => (q.bot ? q.name : 'You') + ': ' + WEAPONS[q.weapon].name).join(' · ')] : ['Weapon', WEAPONS[G.player.weapon].name], ['Difficulty', (G.coop ? 'Horde · ' : '') + (G.hard ? 'Hard' : 'Normal')], ['Round reached', G.round], ['Total score', G.totalScore], ['Bosses defeated', G.bossesKilled], ['Kills', G.kills], ['Level', G.player.level], ['Damage dealt', Math.round(G.dmgDealt)], ['Time', `${mm}:${String(ss).padStart(2, '0')}`]];
+  const rows = [G.coop ? ['Team', G.players.map(q => (q.bot ? q.name : 'You') + ': ' + WEAPONS[q.weapon].name).join(' · ')] : ['Weapon', WEAPONS[G.player.weapon].name], ['Difficulty', (G.coop ? 'Horde · ' : '') + diffName()], ['Round reached', G.round], ['Total score', G.totalScore], ['Bosses defeated', G.bossesKilled], ['Kills', G.kills], ['Level', G.player.level], ['Damage dealt', Math.round(G.dmgDealt)], ['Time', `${mm}:${String(ss).padStart(2, '0')}`]];
   for (const [a, b] of rows) st.appendChild(el('div', 'stat', `<span>${a}</span><b>${b}</b>`));
   s.appendChild(st);
-  { const b = SAVE.rec[recKey()]; s.appendChild(el('div', 'sub', G.ai ? '<br>AI runs don\'t count toward your records.' : `<br>Best${G.coop ? ' Horde' : ''} on ${G.hard ? 'Hard' : 'Normal'}: round ${b.round} · score ${b.score}`)); }
+  { const b = SAVE.rec[recKey()]; s.appendChild(el('div', 'sub', G.ai ? '<br>AI runs don\'t count toward your records.' : `<br>Best${G.coop ? ' Horde' : ''} on ${diffName()}: round ${b.round} · score ${b.score}`)); }
   const r = el('div', 'row'); r.style.maxWidth = '300px';
   const wasAi = !!G.ai;
   const wasCoop = !!G.coop, myW = G.coop ? G.me.weapon : G.player.weapon;
@@ -8111,7 +8184,7 @@ function labSpawn(b) {
   const mkPack = plan => { const sp = spawnPointAround(p.x, p.y, rand(300, 480)), k = Math.max(4, n()); for (let i = 0; i < k; i++) spawnEnemy('runner', sp.x + rand(-26, 26), sp.y + rand(-26, 26), { xpless, phaseId: G.bossPhaseId, mode: plan }); };
   lbtn(r, 'Walker', () => mk('walker', 'chase')); lbtn(r, 'Walker Cutter', () => mk('walker', 'cutter')); lbtn(r, 'Walker Corner', () => mk('walker', 'corner')); lbtn(r, 'Walker (mix)', () => mk('walker'));
   lbtn(r, 'Runner pack', () => mkPack()); lbtn(r, 'Runner Cutters', () => mkPack('cutter')); lbtn(r, 'Runner Corners', () => mkPack('corner'));
-  lbtn(r, 'Tank', () => mk('tank', 'chase')); lbtn(r, 'Tank Cutter', () => mk('tank', 'cutter')); lbtn(r, 'Tank Corner', () => mk('tank', 'corner')); lbtn(r, 'Tank (mix)', () => mk('tank')); lbtn(r, 'Shooter', () => mk('shooter')); lbtn(r, 'Spiker', () => mk('spiker'));
+  lbtn(r, 'Tank', () => mk('tank', 'chase')); lbtn(r, 'Tank Cutter', () => mk('tank', 'cutter')); lbtn(r, 'Tank Corner', () => mk('tank', 'corner')); lbtn(r, 'Tank (mix)', () => mk('tank')); lbtn(r, 'Shooter', () => mk('shooter')); if (G.coop) lbtn(r, 'Bomber', () => mk('bomber')); lbtn(r, 'Spiker', () => mk('spiker'));
   lsec(b, 'Bosses (as Hard if the Round tab says so)'); const rb = lrow(b, '');
   for (const k of BOSS_ALL) lbtn(rb, BOSS[k].name, () => { const sp = spawnPointAround(p.x, p.y, 320); const e = spawnBoss(k, sp.x, sp.y); banner(BOSS[k].name + (e.hard ? ' · HARD' : ''), k); renderLab(); });
   lsec(b, 'Erase (dummies stay)'); const re = lrow(b, '');
@@ -8129,7 +8202,7 @@ function labRound(b) {
   const r1 = lrow(b, 'Round'); lnum(r1, G.round, v => { G.round = Math.max(1, Math.round(v)); G.target = scoreTarget(G.round); setRoster(buildRoster(G.round)); renderLab(); }, 1, '60px');
   r1.appendChild(el('span', 'hint', `health +${Math.round((hpScale(G.round) - 1) * 100)}% · damage +${Math.round((dmgScale(G.round) - 1) * 100)}% · boss-fight enemies ${xplessCount(G.round)} · target ${G.target}`));
   lsec(b, 'Difficulty (bosses spawned from now on)'); const rh = lrow(b, '');
-  lbtn(rh, 'Normal', () => { G.hard = false; renderLab(); }, G.hard ? '' : 'on'); lbtn(rh, 'Hard', () => { G.hard = true; renderLab(); }, G.hard ? 'on' : '');
+  lbtn(rh, 'Normal', () => { G.hard = G.imp = false; renderLab(); }, G.hard ? '' : 'on'); lbtn(rh, 'Hard', () => { G.hard = true; G.imp = false; renderLab(); }, G.hard && !G.imp ? 'on' : ''); lbtn(rh, 'Impossible', () => { G.hard = G.imp = true; renderLab(); }, G.imp ? 'on' : '');
   lsec(b, "Run's boss order (each new one twice alone, then all so far together)"); const r3 = lrow(b, '');
   r3.appendChild(el('span', 'hint', G.seq.map(k => BOSS[k].name).join(' › ')));
   lbtn(r3, 'Shuffle', () => { G.seq = shuffle(BOSS_ORDER.slice()); renderLab(); });
@@ -8143,7 +8216,7 @@ function labRound(b) {
   lbtn(r5, 'Skip round', () => { if (G.phase === 'boss') { for (const b of G.phaseBosses) { b.dead = true; if (b.boss === 'ghost') ghostEnd(b); } refreshBosses(); endBossPhase(); } else { G.score = G.target; } renderLab(); });
   lbtn(r5, 'Kill all', () => { for (const e of G.enemies.slice()) if (!e.dead && e.type !== 'dummy') killEnemy(e, true); });
   lbtn(r5, 'Clear all', () => { for (const e of G.enemies) if (e.type !== 'dummy') { e.dead = true; } refreshBosses(); G.eb.length = 0; G.rainSlow = false; if (G.phase === 'boss') { G.phase = 'normal'; G.bossEntity = null; G.phaseBosses = []; } }, 'red');
-  b.appendChild(el('div', 'hint', `Phase: ${G.phase} · score ${G.score}/${G.target} · ${G.hard ? 'Hard' : 'Normal'}`));
+  b.appendChild(el('div', 'hint', `Phase: ${G.phase} · score ${G.score}/${G.target} · ${diffName()}`));
 }
 function labDebug(b) {
   lsec(b, 'Cheats'); const r1 = lrow(b, '');
@@ -8210,7 +8283,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -8368,6 +8441,10 @@ const WIKI_GEAR = {
 };
 const footTxt = f => `${Math.round(f * 100)}% (bends its path at ${Math.round(ENEMY_STEER * f)}°/s)`;
 const WIKI_ENEMY = {
+  bomber: [`<b>Horde only</b>, and very rare (rarer than Shooters and Spikers: ${MIX_FIRST.bomber}% of the mix in round 1, up to ${MIX_LAST.bomber}%). A round black bomb with a fizzing fuse: very fast and very frail.`,
+    `It picks what to run into: ${Math.round((1 - BOMB_PLAYER_P) * 100)}% of the time a block of the house that it has a clear run at (walls and sentries likeliest, then doors, Blocks, crates; nearer ones likelier), otherwise one of you (round the walls, like any enemy).`,
+    `It <b>blows up</b> on touching any block, any of you or the altar, and when it's killed: its blast damage to each of you within ${BOMB_R} and to the altar. The block it ran into is <b>smashed outright</b>, a whole wall tile or doorway; a Block from the Block gear holds on with ${BOMB_LEAVE * 100}% of its health. Every tile round that one loses ${BOMB_SPLASH * 100}% of its health (Blocks never below ${BOMB_LEAVE * 100}%). Killed out in the open, it only blasts what's within ${BOMB_R} of it.`,
+    'Going off on contact gives no XP, but its score still counts toward the round. Shoot it before it gets there.'],
   walker: [`The common enemy. <b>${ENEMY_PLANS.walker[0]}% Chasers, ${ENEMY_PLANS.walker[1]}% Cutters, ${ENEMY_PLANS.walker[2]}% Corners</b> (see Enemy behaviour in the guide: a Cutter has a pink edge, a Corner a cyan one).`, 'Spawns in groups of 1 or 2.'],
   runner: ['Fast and frail, and hunts in packs. Its high Footwork lets it cut back quickly.', `Each starts as a <b>blank</b> (a faint white edge): it closes in more slowly, drawing together with the Runners around it. Once a few have gathered (or after 1.5s) the pack picks <b>one plan for all of them</b> (a "!" over the one that calls it): <b>${ENEMY_PLANS.runner[0]}% Chasers, ${ENEMY_PLANS.runner[1]}% Cutters, ${ENEMY_PLANS.runner[2]}% Corners</b>. A straggler joins a pack that's already decided. Then each pack flocks only with itself.`, 'Spawns in groups of 4 to 8.'],
   tank: [`Slow and tough, and its low Footwork makes it run wide when you sidestep. <b>${ENEMY_PLANS.tank[0]}% Chasers, ${ENEMY_PLANS.tank[1]}% Cutters, ${ENEMY_PLANS.tank[2]}% Corners</b>: too slow to catch you up, it's at its best walling you in. Gets knocked back like a Walker despite its weight. 3× gift chance.`],
@@ -8376,7 +8453,7 @@ const WIKI_ENEMY = {
 };
 // in a run: what the next one of that boss would bring
 const spawnLine = (k, f) => G && G.bossSpawns && G.mode !== 'viewer' ? ` (your next one: ${f((G.bossSpawns[k] || 0) + 1)})` : '';
-const ENEMY_WIKI_ORDER = ['walker', 'runner', 'tank', 'shooter', 'spiker'];
+const ENEMY_WIKI_ORDER = ['walker', 'runner', 'tank', 'shooter', 'spiker', 'bomber'];
 function wikiBoss(k) {
   const H = WK.hard, sc = wsc(), d = BOSS[k], dm = v => wn(v * sc, 1), rd = WK.round;
   const hard = s => `<span class="${H ? '' : 'wkoff'}"><b>Hard:</b> ${s}</span>`;
@@ -8595,14 +8672,15 @@ const WIKI_RULES = () => [
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen; only You\'s shots stop at the end of their range, in a puff of shadow.',
     `Up to ${roundAlive(WK.round, false)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). <b>Hard</b> keeps adding 3 a round after round 9, up to ${HARD_ALIVE_MAX} (${roundAlive(WK.round, true)} this round); if your device starts to lag, it eases those extra ones back until it runs smoothly.`,
-    (() => { const w = mixFor(WK.round, null); return `The mix hardens from round 1 to round ${MIX_ROUNDS}: this round ${BASIC_TYPES.map(t => Math.round(w[t]) + '% ' + ENEMY[t].name + 's').join(', ')} (round 1: ${BASIC_TYPES.map(t => MIX_FIRST[t] + '%').join(' / ')}).`; })(),
-    `<b>Swarm rounds</b>: from round ${THEME_FROM}, every ${THEME_EVERY}th round (${THEME_FROM}, ${THEME_FROM + THEME_EVERY}, ${THEME_FROM + 2 * THEME_EVERY}...) is mostly one kind of enemy (about 6 in 10), Shooters and Spikers taking turns: a Shooter swarm first, then a Spiker swarm. Only ${Math.round(THEME_ALIVE * 100)}% as many are out at once. The round still adds up to its score target, and its XP is evened out so it gives about what any other round would (every round's XP is evened out this way as the mix changes: ×${wn(roundXpMul(WK.round, roundTheme(WK.round)), 2)} this round).`,
+    (() => { const w = mixFor(WK.round, null); return `The mix hardens from round 1 to round ${MIX_ROUNDS}: this round ${BASIC_TYPES.filter(t => w[t] > 0).map(t => Math.round(w[t]) + '% ' + ENEMY[t].name + 's').join(', ')} (round 1: ${BASIC_TYPES.map(t => MIX_FIRST[t] + '%').join(' / ')}).`; })(),
+    `<b>Swarm rounds</b>: from round ${THEME_FROM}, every ${THEME_EVERY}th round (${THEME_FROM}, ${THEME_FROM + THEME_EVERY}, ${THEME_FROM + 2 * THEME_EVERY}...) is mostly one kind of enemy (about 6 in 10), Shooters and Spikers taking turns: a Shooter swarm first, then a Spiker swarm (<b>Horde</b>: then a <b>Bomber swarm</b>, the three in turn). Only ${Math.round(THEME_ALIVE * 100)}% as many are out at once. The round still adds up to its score target, and its XP is evened out so it gives about what any other round would (every round's XP is evened out this way as the mix changes: ×${wn(roundXpMul(WK.round, roundTheme(WK.round)), 2)} this round).`,
     'Reaching the target starts the boss fight. Killing every boss of the fight starts the next round.']],
   ['Boss order', [`Each run shuffles the ${BOSS_ORDER.length} bosses into an order. Each new boss fights <b>alone twice</b>, then <b>every boss met so far teams up</b>: A, A, B, B, A+B, C, C, A+B+C, D, D, A+B+C+D, and so on. Once all of them are in, every fight is the full team.`,
     `During a boss fight, ${xplessCount(WK.round, false)} basic enemies with no XP spawn over time this round (20 + 5 per round, at most 60; <b>Hard</b>: +3 a round after round 9, up to ${HARD_XPLESS_MAX}, so ${xplessCount(WK.round, true)} this round).`,
     'In <b>Normal</b>, the bosses of a team-up come with <b>80% of their health</b> (a team-up is a lot to take on at once; the Storm\'s time is unchanged). Hard keeps them at full health.',
     `Winning a boss fight (every boss of it down) gives each of you still standing <b>${RECOVER_K * 100}% of your missing health back</b>, over ${RECOVER_T} seconds.`,
     'Bosses are the same every time they come (no more Enhanced or Super). <b>Hard mode</b> changes each boss (see Bosses), and keeps its own records.',
+    `<b>Impossible</b> (in Play and Horde): everything Hard does to the bosses, and every enemy and boss starts from <b>${IMP_HP}× its base health</b> and <b>${IMP_DMG}× its base damage</b>; the rounds then scale up from there, as on Hard. It keeps its own records too.`,
     'Every boss fight drops one level-up orb (an instant level) and one gear pickup, where its last boss falls: a team-up of three still drops just one of each. They land round that spot: the level-up orb in the middle, the gear on the right and the Staff\'s spell book on the left.']],
   ['Scaling', [`Every enemy's and boss's health and damage grow +10% a round (nothing in round 1).`,
     `<b>Normal</b>: +100% by round 11; after that, +5% a round. Damage stops growing at +100%. This round: health ×${wn(hpScale(WK.round, false))}, damage ×${wn(dmgScale(WK.round, false))}.`,
@@ -8679,7 +8757,8 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
         const rows = [['Health', wn(d.hp * whp(), 1)], ['Contact damage', wn(d.dmg * wsc(), 1)], ['Attack rate', wn(d.atk, 2) + '/s' + (sh ? ' (and shots)' : '')], ['Move speed', d.spd + ' px/s'], ['Steering', ENEMY_STEER + '°/s'], ['Footwork', footTxt(d.foot)], ['Size (radius)', d.r], ['Pierce cost', d.pierce], ['Weight', d.mass], ['Score', d.score + ' + tier bonus'], ['XP tiers', d.tiers.map(x => Math.round(x * 100) + '%').join(' / ')]];
         if (k === 'spiker') { rows.push(['Spike damage', wn(d.burst * wsc(), 1)]); rows.push(['Spikes', spikerSpikes(WK.round) + ' <small>(4; 5 from round 4; 6 from round 7)</small>']); }
         if (sh) rows.push(['Bullet damage', wn(d.dmg * wsc(), 1)]);
-        add(card(wikiEnemyIcon(k, 40), d.name, sh || k === 'spiker' ? 'Rare basic enemy' : 'Basic enemy', rows, WIKI_ENEMY[k]));
+        if (k === 'bomber') { rows.splice(1, 1, ['Blast damage', wn(d.dmg * wsc(), 1) + ' <small>(to each of you within ' + BOMB_R + ', and the altar)</small>']); }
+        add(card(wikiEnemyIcon(k, 40), d.name, k === 'bomber' ? 'Horde only · very rare' : sh || k === 'spiker' ? 'Rare basic enemy' : 'Basic enemy', rows, WIKI_ENEMY[k]));
       }
       add(el('div', 'slab', 'Horde only'));
       add(card(hordeIcon('bush', 40), 'The Bush', 'Horde only · not an enemy, can\'t be hurt', [['Bite', wn(BUSH_DMG(WK.round), 1) + ' <small>(every ' + BUSH_BITE_CD + 's at most)</small>'], ['Wakes', BUSH_WAKE + 's in the forest'], ['Speed', 'yours, then up to ×2 <small>(after ' + BUSH_EASY + 's, over ' + BUSH_RAMP + 's)</small>'], ['Leaves', BUSH_LEAVE + 's after you\'re all in the light']],

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.12.0
+- **New difficulty, Impossible** (Play and Horde): a third button next to Normal and Hard.
+  - It has every Hard boss change.
+  - Every enemy and boss starts from 3× its base health and 2× its base damage. Hard's round-by-round scaling then builds on that.
+  - It keeps its own records, and shows as IMPOSSIBLE on the HUD and boss banners.
+- **Bomber swarm (Horde):** swarm rounds now rotate between Shooter, Spiker and Bomber swarms, starting at round 6 and coming every 4th round. In a Bomber swarm, about 6 in 10 of the round's enemies are Bombers.
+
+## 1.11.0 (Horde)
+- **New enemy, the Bomber (Horde only):** a round black bomb with a fizzing fuse. Very fast (165 px/s) and very frail (5 health).
+  - **Rarity:** rarer than Shooters and Spikers, at 2.5% of the mix in round 1 rising to 5%.
+  - **Targets:** about 70% of the time it runs at a block it has a clear path to. Walls and sentries are its likeliest targets, then doors, Blocks and crates, and nearer blocks are likelier. The rest of the time it goes for one of you.
+  - **Explosion:** it blows up when it touches any block, any player or the altar, and also when it's killed. The blast deals heavy damage (32, growing each round) to everyone within 64, and to the altar.
+  - **Block damage:** the block it hits is smashed outright, whether a wall tile or a whole doorway. A Block from the Block gear survives with 12% of its health. Every tile around it loses half its health, but Blocks never drop below 12%.
+  - **Score:** when it blows itself up you get no XP, but its score still counts toward the round.
+  - In the Horde creative lab's Spawn tab, and in the wiki's Enemies tab.
+
 ## 1.10.2 (Horde)
 - **Carpenter bots rebuild broken doors.**
   - A broken door within 900 is now their top job. Only staying alive and escaping the Bush come first.
