@@ -1,5 +1,67 @@
 # Changelog
 
+## 1.20.3
+- **Leviathan's Contract:** the eel now gains +1 segment for every 1 Power the contract takes (was every 6), and can grow to 60 segments (was 45).
+
+## 1.20.2
+- **Leviathan's Contract, now a cosmic eel:**
+  - No more legs.
+  - A thin fin runs down its back and flares into the tail.
+  - New face: one smooth rounded head with glowing eyes and gill slits. Its mouth gapes open with needle teeth during a dash.
+  - New eel-shaped icon.
+  - It starts with 10 segments (was 5), still +1 for every 6 Power the contract takes, now up to 45.
+  - The whole body now follows the exact path the head swam, so every part of it moves together, with a ripple running down it. In testing, the head, middle and tail of a 23-segment eel all moved the same distance; before, the tail moved much less.
+  - Smoother dash: it speeds up into the dash and eases back out over 0.5s, turning onto its target as it gathers speed. Its speed eases instead of jumping.
+  - If its target is too close to turn onto, it swims out to 300 away and comes back around, so it no longer circles a target without attacking.
+  - Scream and cosmic dust are removed.
+
+## 1.20.1
+- **Puddles:** an enemy standing in a puddle takes 5% more damage from every source.
+- **Leviathan's Contract, redone:**
+  - **New look:** a cosmic dragon with a see-through nebula body full of twinkling stars, a glowing rim, spines down its back, four clawed legs, a finned tail, and a horned, whiskered head. New icon to match.
+  - **Size:** bigger, with its segments spread further apart.
+  - **Segments:** +1 for every 6 Power the contract takes (was 3).
+  - **Movement:** it passes through everything (walls, enemies and bosses).
+  - **Guarding:** it always goes for the enemy nearest you. With nothing near you, it coils around you.
+  - **Dash:** now its only attack. Everything it goes through takes 2.4 damage per segment (+50% on the first) plus 5% of its current health (no cap) and is knocked aside. The whips, chomp and contact damage are gone.
+  - **Scream (from 10 segments):** a shockwave from its head every 6s when enemies are within 150. It deals 3 damage per segment, knocks enemies back, and stuns them for 1s, bosses included.
+  - **Cosmic dust (from 15 segments):** every segment fires one mote in a random direction at the same time, every 2.5s, getting faster with more segments (25 segments: every 1.1s).
+
+## 1.20.0
+- **Shattered Missiles:** Break stacks now add +10% each (was +50%). Keeping every missile on one boss now deals about 5× the normal damage, down from about 22×.
+- **Infinite Chaos:** cooldown is now 20s (other Super Spells stay at 30s). Arcane Mastery's cooldown upgrades still reduce it.
+- **New weapon-only gears:**
+  - **The Split (Gun):**
+    - Each enemy a bullet hits sprays 3 pieces of shrapnel out of its far side, each dealing 30% of the damage that bullet did.
+    - A bullet that pierces splits again on every enemy it hits.
+    - Shrapnel pierces once and can't split again.
+    - No upgrades.
+  - **Ricochet (Railgun):**
+    - A slug that pierces an enemy turns toward the nearest enemy it hasn't hit and carries on for the rest of its range.
+    - This repeats until it runs out of Pierce or range.
+    - No upgrades.
+  - **Hellfire (Flamethrower):**
+    - While an enemy is burning, superheat never cools and has no cap. It keeps building at +100% a second while your flames are on the enemy.
+    - Superheat only builds from your flames hitting. When the burn ends, superheat drops back to the normal cap and cools as usual.
+    - No upgrades.
+  - **Shield moved to the Sword:** the Shield gear is now Sword-only.
+  - **Puddles (Hose):**
+    - Splashes leave puddles that merge into one shape, like Stinky's smoke.
+    - Puddles soak enemies standing in them with 1.5s of Wet a second.
+    - They last 5s and shrink as they dry.
+    - Upgrade: +1.5s puddle time.
+  - **Leviathan's Contract (Staff):**
+    - Halves your Power. This is the very last change to Power, after cards, gears and Soul Stealer.
+    - In exchange, a cosmic leviathan swims around you and flies over walls.
+    - Length: 5 segments, +1 for every 3 Power the contract takes (up to 40).
+    - It goes for the nearest enemy within 340 of you, attacking in a fixed cycle: dash, left tail whip, dash, right tail whip, dash, chomp.
+      - Dash: 2.4 damage per segment to everything it passes through, +50% on the first enemy hit.
+      - Tail whips: 2 damage per segment to everything the coil sweeps, knocking those enemies outward.
+      - Chomp: 10% of the target's current health (at least 3 per segment).
+    - Its whole body deals 0.5 damage per segment on contact, at most once every 0.5s per enemy.
+    - No upgrades.
+  - All six have icons and wiki entries, and the AI players can take them.
+
 ## 1.19.0
 - **Infinite Chaos, reworked:**
   - The ball now bounces forever and remembers only the last enemy it hit.

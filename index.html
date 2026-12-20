@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.19.0">
+<meta name="application-version" content="1.20.3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.19.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.20.3';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -595,7 +595,7 @@ GEARS.bushfavor = { name: "Bush's Favor", horde: true, secret: true, desc: 'Hord
 // Shield: a shield before you that follows your aim round at SHIELD_TURN of your Steering, but is dragged along once
 // SHIELD_LAG behind (like the Titan's: it can't end up at your back). What comes at you from within its arc loses SHIELD_DR
 const SHIELD_DR = 0.75, SHIELD_TURN = 0.4, SHIELD_LAG = 35 * DEG, SHIELD_ARC = 60 * DEG, SHIELD_ARC_MAX = 105 * DEG;
-GEARS.shield = { name: 'Shield', desc: 'A shield in front of you that slowly follows your aim (turning with your Steering, never more than 35° behind). Hits from within its arc deal 75% less damage.',
+GEARS.shield = { name: 'Shield', weapons: ['sword'], desc: 'A shield in front of you that slowly follows your aim (turning with your Steering, never more than 35° behind). Hits from within its arc deal 75% less damage.',
   init: g => { g.arc = SHIELD_ARC; g.turnK = 1; },
   ups: g => { const o = [{ t: '+30% shield turning', f: g => g.turnK += 0.3 }]; if (g.arc < SHIELD_ARC_MAX - 0.01) o.push({ t: '+15° shield width', f: g => g.arc = Math.min(SHIELD_ARC_MAX, g.arc + 15 * DEG) }); return o; } };
 function shieldTick(p, g) { if (p.shA === undefined) p.shA = p.aim || 0; p.shA = turnTo(p.shA, p.aim, p.st.steering * DEG * SHIELD_TURN * (g.turnK || 1) * DT);
@@ -609,6 +609,48 @@ const SHOTGUN_BASE = 50;
 GEARS.shotgun = { name: 'Shotgun', desc: 'Deal up to 100% more damage the closer an enemy is: all of it up close, fading to none at your Reach + 50 away.',
   init: g => { g.max = 100; g.ext = 0; }, ups: g => [{ t: '+25% max bonus', f: g => g.max += 25 }, { t: '+25 shotgun distance', f: g => g.ext += 25 }] };
 const shotgunR = (p, g) => p.st.reach + SHOTGUN_BASE + (g.ext || 0);
+// ---- weapon-only gears ----
+// The Split (Gun): each enemy a bullet hits sprays SPLIT_N shrapnel out of its far side, in a SPLIT_CONE cone on along the
+// bullet's way, each SPLIT_K of the damage that hit did. A bullet that pierces does it again on each enemy. Shrapnel
+// pierces once (two enemies), never the enemy it came out of, and never splits again
+const SPLIT_N = 3, SPLIT_K = 0.3, SPLIT_CONE = 50 * DEG, SPLIT_SPD = 520, SPLIT_RANGE = 170;
+GEARS.split = { name: 'The Split', weapons: ['gun'], desc: 'Gun only. Every enemy your bullets hit bursts 3 shrapnel out of its far side, each dealing 30% of the damage that bullet did to it. Shrapnel pierces once. Bullets that pierce split again on every enemy. No upgrades.' };
+function splitShot(b, e, dealt) {
+  const a0 = Math.atan2(b.vy, b.vx);
+  for (let k = 0; k < SPLIT_N; k++) { const a = a0 + (k - (SPLIT_N - 1) / 2) * SPLIT_CONE / (SPLIT_N - 1) + rand(-4, 4) * DEG, x = e.x + Math.cos(a0) * (e.r + 2), y = e.y + Math.sin(a0) * (e.r + 2);
+    G.bullets.push({ x, y, vx: Math.cos(a) * SPLIT_SPD, vy: Math.sin(a) * SPLIT_SPD, r: 2, dmg: dealt * SPLIT_K, pierce: 2, range: SPLIT_RANGE, trav: 0, kind: 'shrap', hit: [e.id] }); }
+}
+// Ricochet (Railgun): a slug that goes through an enemy (pierces it) turns there for the nearest enemy it hasn't hit, and
+// flies on at it for whatever's left of its range
+GEARS.ricochet = { name: 'Ricochet', weapons: ['railgun'], desc: 'Railgun only. A slug that pierces an enemy bounces from it to the nearest enemy it hasn\'t hit yet, flying on for the rest of its range. No upgrades.' };
+// Hellfire (Flamethrower): superheat never cools and has no ceiling while the enemy keeps burning (it only builds while
+// your flames are on it, as ever); once its burn goes out, it's back to the usual (most +200%) and cools as usual
+GEARS.hellfire = { name: 'Hellfire', weapons: ['flamethrower'], desc: 'Flamethrower only. Superheat no longer cools or caps while an enemy burns: keep your flames on it and its burn grows without end (+100% a second). It only builds under your flames; once the burn goes out it\'s back to normal. No upgrades.' };
+// Puddles (Hose): each splash leaves a puddle that soaks whatever stands in it (PUDDLE_WET s of Wet a second), shrinking
+// away over its time (PUDDLE_T s, upgradable). Puddles that overlap are drawn as one
+const PUDDLE_T = 5, PUDDLE_WET = 1.5, PUDDLE_DMG = 0.05, PUDDLE_MAX = 140, _qPd = [];
+GEARS.puddles = { name: 'Puddles', weapons: ['hose'], desc: 'Hose only. Your splashes leave puddles on the ground that soak (Wet) any enemy standing in them, and it takes 5% more damage from everything while it does. They last 5s, shrinking as they dry.',
+  init: g => { g.dur = PUDDLE_T; }, ups: g => [{ t: '+1.5s puddle time', f: g => g.dur += 1.5 }] };
+function addPuddle(x, y, r, dur) {
+  const L = G.puddles || (G.puddles = []);
+  for (const q of L) if (d2(q.x, q.y, x, y) < (q.r * 0.55) ** 2) { q.t = 0; q.max = Math.max(q.max, dur); q.r = Math.max(q.r, r); return; }   // (much the same spot: that one's refilled)
+  if (L.length >= PUDDLE_MAX) L.shift(); L.push({ x, y, r, t: 0, max: dur, seed: Math.random() * TAU });
+}
+const puddleR = q => q.r * Math.max(0, 1 - q.t / q.max) ** 0.6;   // (it dries from the edge in)
+function updatePuddles() {
+  const L = G.puddles; if (!L || !L.length) return;
+  for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; q.t += DT; if (q.t >= q.max) { L.splice(i, 1); continue; } const r = puddleR(q);
+    for (const e of gridQuery(q.x, q.y, r + 60, _qPd)) if (!e.dead && !e.air && !e.untouchable && e.puddleT !== G.tick && d2(e.x, e.y, q.x, q.y) < (r + e.r * 0.5) ** 2) { e.puddleT = G.tick; soak(e, PUDDLE_WET * DT); } }
+}
+function drawPuddles(c) {
+  const L = G.puddles; if (!L || !L.length) return;
+  for (const [col, grow] of [['rgba(41,182,246,0.16)', 1.08], ['rgba(79,195,247,0.2)', 0.9]]) { c.beginPath(); let any = false;
+    for (const q of L) { const r = puddleR(q) * grow; if (r < 1 || !inView(q.x, q.y, r)) continue; const wob = 1 + 0.04 * Math.sin(G.time * 2 + q.seed); c.moveTo(q.x + r * wob, q.y); c.arc(q.x, q.y, r * wob, 0, TAU); any = true; }
+    if (any) { c.fillStyle = col; c.fill(); } }
+  for (const q of L) { const r = puddleR(q); if (r < 6 || !inView(q.x, q.y, r)) continue; const u = (G.time * 0.7 + q.seed) % 1; ring(c, q.x + Math.cos(q.seed) * r * 0.3, q.y + Math.sin(q.seed) * r * 0.3, r * 0.15 + u * r * 0.35, `rgba(225,245,254,${0.25 * (1 - u)})`, 1); }   // (a ripple now and then)
+}
+// Leviathan's Contract (Staff): half your Power, given to a cosmic leviathan (see updateLeviathans)
+GEARS.leviathan = { name: "Leviathan's Contract", weapons: ['staff'], desc: 'Staff only. Lose half your Power (after everything else). A huge cosmic eel guards you, passing through everything, and dashes through whatever comes near you: damage plus 5% of their current health, and knockback. 10 segments, +1 for every Power the contract took; the longer it is, the harder it hits. No upgrades.' };
 GEARS.trap = { name: 'Trap', horde: true, desc: 'Horde only. Gives you 3 traps: spike plates for the house\'s floor (the Trap button stops the game for 5s to place one). Anyone walks over them; an enemy stepping onto one is stabbed once (it\'s safe while it stays on it), wearing the trap down. Nothing an enemy does hurts a trap. Worn-out traps come back to your hand at the end of the round.',
   init: g => { g.count = 3; g.dmgK = 1; g.useK = 1; },
   ups: g => { const o = [{ t: '+30% trap damage', f: g => g.dmgK = (g.dmgK || 1) + 0.3 }, { t: '+50% trap wear', f: g => g.useK = (g.useK || 1) + 0.5 }]; if (g.count < 6) o.push({ t: '+1 trap', f: g => g.count++ }); return o; } };
@@ -1144,6 +1186,7 @@ function computeStats(p, b) {
   st.damage = base.damage * (1 + dmgPct / 100) * dmgMul;
   if (base.power !== undefined) { st.power = base.power * (1 + (b.power + pm.dmg * 2) / 100) * dmgMul;
     st.soulPower = soulPower(p); st.power += st.soulPower;   // (Soul Stealer: its own Power, added after the cards and multipliers)
+    if (ids.has('leviathan')) { st.levLost = st.power * LEV_LOSS; st.power -= st.levLost; }   // (Leviathan's Contract: half of it all, the very last change to Power)
     if (base.damage === undefined) st.damage = st.power; }   // (the Staff: gears that scale on damage use its Power)
   st.fireRate = base.fireRate * (1 + frPct / 100) * frMul;
   st.frFactor = (1 + frPct / 100) * frMul;
@@ -1422,17 +1465,25 @@ function fireRail(p, st) {
     let len = obl ? Math.max(st.range, 1100) : st.range;
     const ax = p.x + Math.cos(a) * 18, ay = p.y + Math.sin(a) * 18;
     if (G.blocks.length) { const t = lineBlockT(ax, ay, ax + Math.cos(a) * len, ay + Math.sin(a) * len, 2, true); if (t >= 0) { len *= t; blockSpark(ax + Math.cos(a) * len, ay + Math.sin(a) * len); } }   // (a block stops the slug, Obliterate's too)
-    const bx = ax + Math.cos(a) * len, by = ay + Math.sin(a) * len;
-    const hits = enemiesOnSegment(ax, ay, bx, by, 4);
-    let budget = st.pierce, endT = 1, stopE = null; const done = new Set();
-    for (const h of hits) {
-      const e = h.e; done.add(e); const cost = pierceCost(e, ax, ay); const dealt = hitEnemy(e, st.damage, { far: h.t * len, fx: ax, fy: ay });
-      if (obl) { addFx({ kind: 'shards', x: e.x, y: e.y, dur: 0.4 }); }
-      if (!e.dead && !e.isBoss) { const kb = 260 / knockRoot(e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; e.speedLines = 0.3; e.slAng = a; }
-      if (!obl) { if ((e.isBoss && !e.noPierce) || e.stopAll) budget = 0; else budget -= cost; }
-      if (budget <= 0) { endT = h.t; stopE = e; break; }
+    const ric = hasGear('ricochet'); let budget = st.pierce, sx = ax, sy = ay, sa = a, left = len, trav = 0; const done = new Set();
+    for (let leg = 0; leg < 40 && left > 1; leg++) {   // (one leg without Ricochet; with it, a new leg from each enemy it goes through)
+      const bx = sx + Math.cos(sa) * left, by = sy + Math.sin(sa) * left, hits = enemiesOnSegment(sx, sy, bx, by, 4).filter(h => !done.has(h.e));
+      let endT = 1, turn = null;
+      for (const h of hits) {
+        const e = h.e; done.add(e); const cost = pierceCost(e, sx, sy); hitEnemy(e, st.damage, { far: trav + h.t * left, fx: sx, fy: sy });
+        if (obl) { addFx({ kind: 'shards', x: e.x, y: e.y, dur: 0.4 }); }
+        if (!e.dead && !e.isBoss) { const kb = 260 / knockRoot(e); e.kx += Math.cos(sa) * kb; e.ky += Math.sin(sa) * kb; e.speedLines = 0.3; e.slAng = sa; }
+        if (!obl) { if ((e.isBoss && !e.noPierce) || e.stopAll) budget = 0; else budget -= cost; }
+        if (budget <= 0) { endT = h.t; break; }
+        if (ric) { const rest = left * (1 - h.t); let nb = null, nd = rest * rest; const hx = lerp(sx, bx, h.t), hy = lerp(sy, by, h.t);   // (Ricochet: on to the nearest enemy it hasn't hit, within what range it has left)
+          for (const o of gridQuery(hx, hy, Math.min(rest, 900) + 60, _q2)) { if (o.dead || o.air || o.untouchable || done.has(o)) continue; const d = d2(o.x, o.y, hx, hy); if (d < nd && (!G.blocks.length || lineBlockT(hx, hy, o.x, o.y, 2, true) < 0)) { nd = d; nb = o; } }
+          if (nb) { endT = h.t; turn = { x: hx, y: hy, a: Math.atan2(nb.y - hy, nb.x - hx) }; break; } }
+      }
+      addFx({ kind: 'rail', x: sx, y: sy, x2: lerp(sx, bx, endT), y2: lerp(sy, by, endT), dur: 0.2, red: obl });
+      if (!turn || budget <= 0) break;
+      trav += left * endT; left -= left * endT; sx = turn.x; sy = turn.y; sa = turn.a;
+      if (G.blocks.length) { const t = lineBlockT(sx, sy, sx + Math.cos(sa) * left, sy + Math.sin(sa) * left, 2, true); if (t >= 0) left *= t; }
     }
-    addFx({ kind: 'rail', x: ax, y: ay, x2: lerp(ax, bx, endT), y2: lerp(ay, by, endT), dur: 0.2, red: obl });
   }
   p.charge = 0; sfx('rail');
 }
@@ -1460,7 +1511,7 @@ function updateFlames() {
       const list = gridQuery(f.x, f.y, r + 60, _q2);
       for (let j = 0; j < list.length && f.left > 0; j++) {
         const e = list[j]; if (e.dead || e.air || f.hit.has(e)) continue;
-        if (d2(e.x, e.y, f.x, f.y) <= (e.r + r) ** 2) { f.hit.add(e); if (!e.noPierce) f.left--; let k = 1; if (titanBlocks(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) { e.shieldHit = 0.15; f.left = 0; if (e.hard) continue; k = 1 - TITAN_BLOCK; } if (e.boss === 'shade' && shadeEvade(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) continue; e.heatHit = G.time; ignite(e, f.dps * k * cttMult(G.player), 3); overloadCharge(e); }   // (flames hitting the Titan's shield go out: a quarter gets through, none in Hard)
+        if (d2(e.x, e.y, f.x, f.y) <= (e.r + r) ** 2) { f.hit.add(e); if (!e.noPierce) f.left--; let k = 1; if (titanBlocks(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) { e.shieldHit = 0.15; f.left = 0; if (e.hard) continue; k = 1 - TITAN_BLOCK; } if (e.boss === 'shade' && shadeEvade(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) continue; e.heatHit = G.time; if (hasGear('hellfire')) e.hell = true; ignite(e, f.dps * k * cttMult(G.player), 3); overloadCharge(e); }   // (flames hitting the Titan's shield go out: a quarter gets through, none in Hard)
       }
       if (f.left <= 0) land = true;
     }
@@ -1603,7 +1654,7 @@ function updateBullets() {
       for (const h of hits) {
         const e = h.e; b.hit.push(e.id);
         const cost = pierceCost(e, px, py);
-        if (b.onHit) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); b.onHit(b, e, px, py); } else hitEnemy(e, b.dmg, { far: b.trav - step * (1 - h.t), fx: px, fy: py });
+        if (b.onHit) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); b.onHit(b, e, px, py); } else { const dealt = hitEnemy(e, b.dmg, { far: b.trav - step * (1 - h.t), fx: px, fy: py }); if (b.kind === 'gun' && dealt > 0 && hasGear('split')) splitShot(b, e, dealt); }   // (The Split: shrapnel out of its far side)
         if (b.keepOnKill && e.dead) b.home = null;   // (Shattered Missiles: a kill doesn't stop it; it finds another)
         else if ((e.isBoss && !e.noPierce) || e.stopAll) b.pierce = 0; else b.pierce -= cost;
         if (b.pierce <= 0) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); dead = true; break; }
@@ -1667,6 +1718,7 @@ function waterHit(w, e, fx, fy) {
     hitEnemy(o, waterDmg(o, w.dmg) * 0.5, { fx: w.x, fy: w.y, batch: true }); soak(o, HOSE_WET_HIT * 0.5);
   }
   addFx({ kind: 'splash', x: w.x, y: w.y, r: w.splash, dur: 0.3, seed: Math.random() * TAU });   // (shows where it hit and how far the splash reaches)
+  const pg = gear('puddles'); if (pg && !w.shade) addPuddle(w.x, w.y, w.splash * 1.15, pg.dur);   // (Puddles)
 }
 function updateWater() {
   const W = G.water; if (!W.length) return; let keep = 0;
@@ -1709,6 +1761,7 @@ function drawWater(c, list = G.water, shadow) {
 const SPELL_MAX = 6, CORRUPT_PCT = 0.002, BARRIER_R = 32;
 const SPELL_START = ['fireball', 'strike', 'icicle', 'missiles', 'stars', 'spellblade'];
 // Super Spell numbers the spell texts use (the rest are with the Super Spells, below)
+const CHAOS_CD = 20;   // (Infinite Chaos: its own, shorter cooldown than the other Super Spells)
 const CHAOS_DMG = 0.12, CHAOS_SPD = 160, CHAOS_VMAX = 700, CHAOS_ACC = 0.08, CHAOS_STEP = 6, CHAOS_HOP = 300, CHAOS_MAX = 4, CHAOS_BOSS_K = 0.35, CHAOS_ROAM = 900,   /* (one ball a cast: a horde-killer; bosses take 35%) */ SHEAL_T = 10, SOUL_POWER = 0.006, SOUL_BOSS = 0.6;
 const SPELLS = {
   fireball: { name: 'Fireball', type: 'off', color: '#ff7043',
@@ -1788,13 +1841,13 @@ const SPELLS = {
     desc: 'Super Spell. Charges 1.5s, then fires a thick blue arcane beam along your aim for 4s: 500% Power a second to everything in it, pushing ordinary enemies back; bosses in it are slowed 75%. Your steering is halved while it runs.',
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt ? 1.5 : 0, cast: castSuper },
   shattered: { name: 'Shattered Missiles', type: 'off', super: true, color: '#ea80fc',
-    desc: 'Super Spell. For 4s reality breaks open in front of you and pours out homing missiles, 3 at once, 7 times a second (21 a second), 45% Power each. Each hit leaves a Break stack: every stack makes the next missiles hit that enemy 50% harder (this use only). A missile that kills its enemy keeps going. Your steering is halved while it runs.',
+    desc: 'Super Spell. For 4s reality breaks open in front of you and pours out homing missiles, 3 at once, 7 times a second (21 a second), 45% Power each. Each hit leaves a Break stack: every stack makes the next missiles hit that enemy 10% harder (this use only). A missile that kills its enemy keeps going. Your steering is halved while it runs.',
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt ? 1.5 : 0, cast: castSuper },
   obliteration: { name: 'Obliteration Beam', type: 'off', super: true, color: '#ff8a80',
     desc: 'Super Spell. Marks the thickest crowd in range (radius 130); 1.5s later a laser strikes down from the sky on it: 2000% Power to everything inside, ordinary enemies stunned 2.5s, bosses slowed 75% for 2s.',
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt ? 1.5 : 0, cast: castSuper },
   chaos: { name: 'Infinite Chaos', type: 'off', super: true, color: '#ff4081',
-    desc: `Super Spell. Shoots a ball of chaos that bounces for ever, very weakly (${CHAOS_DMG * 100}% Power a hit; bosses take ${CHAOS_BOSS_K * 100}%). It only remembers the last enemy it hit: from each it goes for a random other one within ${CHAOS_HOP}, and anything in its way takes the bounce instead. Faster with every hit (up to ${CHAOS_VMAX} px/s). With nobody in range it flies straight on till someone is; ${CHAOS_ROAM} px without a hit and it's gone. Up to ${CHAOS_MAX} at once.`,
+    desc: `Super Spell. Shoots a ball of chaos that bounces for ever, very weakly (${CHAOS_DMG * 100}% Power a hit; bosses take ${CHAOS_BOSS_K * 100}%). It only remembers the last enemy it hit: from each it goes for a random other one within ${CHAOS_HOP}, and anything in its way takes the bounce instead. Faster with every hit (up to ${CHAOS_VMAX} px/s). With nobody in range it flies straight on till someone is; ${CHAOS_ROAM} px without a hit and it's gone. Up to ${CHAOS_MAX} at once. Its cooldown is ${CHAOS_CD}s, not the usual 30s.`,
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt ? 1.5 : 0, cast: castSuper },
   superheal: { name: 'Super Heal', type: 'def', super: true, color: '#00e676',
     desc: `Super Spell. Goes when Heal would (never at full health; 25% likelier below half): heals <b>100%</b> of your max health at once, and another <b>100%</b> over the next ${SHEAL_T}s. <b>Horde only</b>: it heals all the rest of you the same way, the bots too (and goes when any of you is hurt).`,
@@ -2166,7 +2219,8 @@ const SUPER_CD = 30, SUPERS = ['infinity', 'shattered', 'obliteration', 'chaos',
 const INF_CHARGE = 1.5, INF_FIRE = 4, INF_LEN = 640, INF_W = 22, INF_DPS = 5, SHAT_T = 4, SHAT_RATE = 7, SHAT_N = 3, OBL_CHARGE = 1.5, OBL_R = 130, OBL_MULT = 20;
 const basicCount = p => p.spells.filter(s => !SPELLS[s.id].super).length;
 const superOf = p => p.spells.find(s => SPELLS[s.id].super);
-function superCd() { const g = gear('arcane'); return SUPER_CD - (g ? g.cdCut : 0); }
+const superBaseCd = id => id === 'chaos' ? CHAOS_CD : SUPER_CD;
+function superCd(id) { const g = gear('arcane'); return Math.max(5, superBaseCd(id) - (g ? g.cdCut : 0)); }
 const superK = () => { const g = gear('arcane'); return g ? g.dmgK : 1; };
 const STAR_PCT_CAP = 500;   // (Stars: the 5%-of-current-health part never more than this)
 function openSuperPick() {
@@ -2178,7 +2232,7 @@ function openSuperPick() {
   showChoice('Arcane Mastery', 'Your Super Spell', cards, c => { applySpellChoice(c); G.modal = null; clearScreen(); if (UI.labOpen) renderLab(); }, ai);
 }
 function castSuper(p, s, x) {
-  s.cdT = superCd(); const P = p.st.damage * superK();
+  s.cdT = superCd(s.id); const P = p.st.damage * superK();
   if (s.id === 'chaos') { const tip = staffTip(p); chaosBall(tip.x, tip.y, spellAim(p, x), P * CHAOS_DMG, x.tgt); sfx('shadesplit', 0.7); return; }
   if (s.id === 'superheal') {   // 100% at once, and 100% more over SHEAL_T seconds
     const v = Math.min(p.maxHp - p.hp, p.maxHp); heal(v); p.superRegen = { hps: p.maxHp / SHEAL_T, t: SHEAL_T, max: SHEAL_T };
@@ -2285,7 +2339,7 @@ function drawChaos(c) {
 }
 // Shattered Missiles' Break: each of its missiles that hits an enemy leaves a Break stack on it, and each stack makes this
 // use's next missiles hit it SHAT_BREAK harder (+50% a stack, adding up). Stacks belong to the one use: the next starts afresh
-const SHAT_BREAK = 0.5;
+const SHAT_BREAK = 0.1;
 function shardHit(b, e, fx, fy) {
   const n = b.brk ? b.brk.get(e) || 0 : 0; hitEnemy(e, b.dmg * (1 + SHAT_BREAK * n), { fx, fy });
   if (b.brk && !e.dead) { b.brk.set(e, n + 1); e.brkT = 0.6; e.brkN = n + 1; if ((n + 1) % 5 === 0 && inView(e.x, e.y, 0)) addText(e.x, e.y - e.r - 12, 'BREAK ×' + (n + 1), '#ea80fc', 9, 0.6); }
@@ -2750,10 +2804,10 @@ function updateEnemies(frozen) {
     if (e.flash > 0) e.flash -= DT; if (e.alert > 0) e.alert -= DT; if (e.bumpT > 0) e.bumpT -= DT; if (e.speedLines > 0) e.speedLines -= DT;
     // burning & DoT numbers continue even while time is frozen (player effects)
     // Flamethrower superheat: rises while flame projectiles keep hitting, cools when they stop
-    if (e.heatHit !== undefined) { if (G.time - e.heatHit < 0.15) e.heat = Math.min(1, (e.heat || 0) + DT / 2); else e.heat = Math.max(0, (e.heat || 0) - DT / 3); }
+    if (e.heatHit !== undefined) { const hell = e.hell && e.burn; if (G.time - e.heatHit < 0.15) e.heat = hell ? (e.heat || 0) + DT / 2 : Math.min(Math.max(1, e.heat || 0), (e.heat || 0) + DT / 2); else if (!hell) e.heat = Math.max(0, Math.min(e.heat || 0, 1) - DT / 3); }   // (Hellfire: while it burns, no cooling and no ceiling)
     if (e.burn) {
       const b = e.burn; hitEnemy(e, b.dps * DT * (1 + SUPERHEAT * (e.heat || 0)), { dot: true, burn: true }); if (e.dead) continue;
-      b.t -= DT; if (b.t <= 0) e.burn = null;
+      b.t -= DT; if (b.t <= 0) { e.burn = null; if (e.hell) { e.hell = false; e.heat = Math.min(e.heat || 0, 1); } }   // (its burn's out: Hellfire's heat is gone too)
       else { b.spread -= DT; if (b.spread <= 0) { b.spread = 0.5; spreadFire(e); } }
     }
     tickStatus(e); if (e.dead) continue;
@@ -4195,6 +4249,7 @@ function hitEnemy(e, amt, o = {}) {
     const sgg = gear('shotgun'); if (sgg && p) { const d = Math.max(0, Math.hypot(e.x - p.x, e.y - p.y) - e.r - PR); dmg *= 1 + sgg.max / 100 * clamp(1 - d / shotgunR(p, sgg), 0, 1); }   // (the Shotgun: closer, harder)
   }
   if (o.chain && e.wet > 0) dmg *= 1.5;   // (a soaked enemy conducts)
+  if (e.puddleT !== undefined && G.tick - e.puddleT <= 1) dmg *= 1 + PUDDLE_DMG;   // (standing in a Puddle: a little more from everything)
   if (e.gdash) dmg *= 1 - GHOST_DASH_DR;   // the Ghost (or a clone) mid-dash takes 25% less
   // the Titan's shield: 75% of a hit from its front is stopped (all of it in Hard). Damage over time ignores it
   if (!o.dot && !o.sky && titanBlocks(e, o.fx, o.fy)) {   // (from the sky: no shield faces up)
@@ -4504,7 +4559,7 @@ function tick() {
   updateWeapons(p);
   updatePlayerStatus(p);
   updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(p); updateDecoy(); updateVortex(); updateChaos(); updateSoulFx(); updateBlades();
-  updateGearsActive(p); updateSmoke();
+  updateGearsActive(p); updateSmoke(); updatePuddles(); updateLeviathans();
   const frozen = G.freeze > 0; if (frozen) G.freeze = Math.max(0, G.freeze - DT);
   G.rainSlow = false;   // (the Storm's rain sets it again while you stand in it)
   updateEnemies(frozen);
@@ -4531,7 +4586,7 @@ function tickCoop() {
     updateGearsActive(q); updateSmoke(); updatePlayerBurn(); updateLeaps();
     if (G.over) { useP(me); return; }
   }
-  useP(me); updateFields();
+  useP(me); updateFields(); updatePuddles(); updateLeviathans();
   const frozen = G.freeze > 0; if (frozen) G.freeze = Math.max(0, G.freeze - DT);
   G.rainSlow = false;
   updateEnemies(frozen); resolveCollisions(frozen);
@@ -4617,7 +4672,7 @@ function render(dtReal) {
   c.save(); c.translate(VW / 2 + sx, VH / 2 + sy); c.scale(z, z); c.translate(-CAM.x, -CAM.y);
   if (G.coop) { drawHouseGround(c); drawDoorWood(c); drawTrees(c); } else drawGround(c);
   if (storm) drawStormGround(c, storm);
-  own(() => drawPatches(c));
+  drawPuddles(c); own(() => drawPatches(c));
   drawTelegraphs(c); own(() => drawStarsWorld(c));
   drawOrbs(c); drawGiftsWorld(c); drawBlocks(c);
   // shadows for flying things
@@ -4631,6 +4686,7 @@ function render(dtReal) {
   drawOverpowerTags(c);
   own(() => { drawMinions(c); drawBombs(c); });
   if (G.coop) drawCoopPlayers(c); else drawPlayer(c, p);
+  drawLeviathans(c);   // (Leviathan's Contract: over everything on the ground)
   if (G.ai && G.ai.vision) drawAiVision(c, p);
   own(() => { drawVortex(c); drawBullets(c); drawFlames(c); drawWater(c); drawSuperWorld(c); drawChaos(c); drawSoulFx(c); drawBlades(c); });
   { const sw = G.eb.filter(b => b.kind === 'swater'); if (sw.length) drawWater(c, sw.sort((a, b) => a.seq - b.seq), true); }   // You's hose: one seamless shadow stream
@@ -5322,6 +5378,7 @@ function drawBullets(c, list = G.bullets) {
     if (b.kind === 'missile') { line(c, b.x, b.y, b.x - ux * 12, b.y - uy * 12, b.shard ? 'rgba(234,128,252,0.55)' : 'rgba(206,147,216,0.45)', 4); circle(c, b.x, b.y, 3, b.shard ? '#ffffff' : '#f3e5f5'); continue; }
     if (b.kind === 'corrupt') { circle(c, b.x, b.y, b.r + 3, 'rgba(106,27,154,0.35)'); circle(c, b.x, b.y, b.r, '#1a0626'); ring(c, b.x, b.y, b.r, '#ab47bc', 1.4); circle(c, b.x - 2, b.y - 2, 1.8, '#ce93d8'); continue; }
     if (b.kind === 'thorn') { c.beginPath(); c.moveTo(b.x + ux * 5, b.y + uy * 5); c.lineTo(b.x - ux * 5 - uy * 2, b.y - uy * 5 + ux * 2); c.lineTo(b.x - ux * 5 + uy * 2, b.y - uy * 5 - ux * 2); c.closePath(); c.fillStyle = '#9ccc65'; c.fill(); continue; }   // Cactus thorn
+    if (b.kind === 'shrap') { line(c, b.x, b.y, b.x - ux * 6, b.y - uy * 6, 'rgba(255,183,77,0.55)', 2); circle(c, b.x, b.y, 1.8, '#ffe0b2'); continue; }   // (The Split's shrapnel)
     let col = b.color;
     if (hasGear('fromAfar') && b.trav > 200) col = '#ffe082';
     line(c, b.x, b.y, b.x - ux * 10, b.y - uy * 10, rgba(b.color === '#ff6e40' || b.color === '#80deea' ? b.color : '#fff59d', 0.35), 3);
@@ -5483,7 +5540,7 @@ function gearTimer(g, p) {
     case 'bulletHell': { const b = p.bh; return !b ? null : b.state === 'on' ? T(b.t, 6, true) : T(b.t, 10); }   // (running, or till its next roll)
     case 'skateboard': return !p.skOn && p.skT > 0 ? T(g.wind - p.skT, g.wind) : null;   // (winding up: how long till you're on the board; on it, it glows and shows its speed instead)
     case 'arcane': { if (p.super) return { left: Math.max(0, p.super.t), total: p.super.max || 1, on: true };
-      const sp = p.spells.find(q => SPELLS[q.id] && SPELLS[q.id].super); return sp ? T(sp.cdT, superCd()) : null; }
+      const sp = p.spells.find(q => SPELLS[q.id] && SPELLS[q.id].super); return sp ? T(sp.cdT, superCd(sp.id)) : null; }
   }
   return null;
 }
@@ -5761,6 +5818,21 @@ function drawIcon(c, id, x, y, s) {
     case 'g_overload': drawOverpowerGlyph(c); break;   // Overpower: a golden pyramid, its capstone charged with power
     case 'g_shield': { c.fillStyle = '#546e7a'; c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(9, -8, 9, -6); c.quadraticCurveTo(9, 5, 0, 10); c.quadraticCurveTo(-9, 5, -9, -6); c.quadraticCurveTo(-9, -8, 0, -10); c.fill();
       c.fillStyle = '#90a4ae'; c.beginPath(); c.moveTo(0, -7.5); c.quadraticCurveTo(6.5, -6, 6.5, -4.5); c.quadraticCurveTo(6.5, 3.5, 0, 7.5); c.quadraticCurveTo(-6.5, 3.5, -6.5, -4.5); c.quadraticCurveTo(-6.5, -6, 0, -7.5); c.fill(); circle(c, 0, -0.5, 2.6, '#eceff1'); break; }
+    case 'g_split': { circle(c, -3, 0, 5, '#ffcc80'); ring(c, -3, 0, 5, '#8d6e63', 1.2); line(c, -10, 0, -8, 0, '#fff59d', 2);
+      for (const a of [-0.45, 0, 0.45]) { const x = 2 + Math.cos(a) * 4, y = Math.sin(a) * 4; line(c, x, y, x + Math.cos(a) * 6, y + Math.sin(a) * 6, '#ffb74d', 1.6); circle(c, x + Math.cos(a) * 7, y + Math.sin(a) * 7, 1.3, '#ffe0b2'); } break; }
+    case 'g_ricochet': { c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,229,255,0.35)'; c.lineWidth = 4; c.beginPath(); c.moveTo(-10, 7); c.lineTo(-2, -4); c.lineTo(4, 5); c.lineTo(10, -8); c.stroke();
+      c.strokeStyle = '#e0f7fa'; c.lineWidth = 1.6; c.stroke(); for (const [x, y] of [[-2, -4], [4, 5]]) circle(c, x, y, 2.2, '#ef5350'); break; }
+    case 'g_hellfire': { c.fillStyle = '#b71c1c'; c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(8, -2, 6, 5); c.quadraticCurveTo(4, 10, 0, 10); c.quadraticCurveTo(-5, 10, -7, 4); c.quadraticCurveTo(-8, -2, -3, -5); c.quadraticCurveTo(-2, -1, 0, -10); c.fill();
+      c.fillStyle = '#ff6d00'; c.beginPath(); c.moveTo(0, -5); c.quadraticCurveTo(5, 1, 3, 6); c.quadraticCurveTo(0, 9, -3, 6); c.quadraticCurveTo(-4, 2, 0, -5); c.fill(); circle(c, 0, 5, 2.2, '#ffe082'); break; }
+    case 'g_puddles': { c.fillStyle = 'rgba(41,182,246,0.55)'; c.beginPath(); c.ellipse(-2, 4, 9, 4.5, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(5, 1, 5, 2.8, 0, 0, TAU); c.fill(); ring(c, -2, 4, 4, 'rgba(225,245,254,0.7)', 1);
+      c.fillStyle = '#81d4fa'; c.beginPath(); c.moveTo(-1, -10); c.quadraticCurveTo(3, -4, 2, -2); c.quadraticCurveTo(0, 0, -2, -2); c.quadraticCurveTo(-4, -4, -1, -10); c.fill(); break; }
+    case 'g_leviathan': { c.save(); c.lineCap = 'round'; c.lineJoin = 'round';   // (a cosmic eel in an S: glowing rim, nebula body, stars, a rounded head with a glowing eye)
+      const path = () => { c.beginPath(); c.moveTo(-8.5, 7.5); c.bezierCurveTo(-1.5, 10, -10, 1, -3, -1); c.bezierCurveTo(4, -3, 1, -7, 6, -7); };
+      path(); c.strokeStyle = 'rgba(124,77,255,0.45)'; c.lineWidth = 8; c.stroke();
+      const gr = c.createLinearGradient(-10, 9, 6, -7); gr.addColorStop(0, '#00b0ff'); gr.addColorStop(0.5, '#d500f9'); gr.addColorStop(1, '#304ffe'); path(); c.strokeStyle = gr; c.lineWidth = 5; c.stroke();
+      for (const [x, y] of [[-7, 8], [-6, 3], [-2, -1], [2, -4]]) circle(c, x, y, 0.6, '#ffffff');
+      c.fillStyle = '#3d5afe'; c.beginPath(); c.ellipse(7.5, -7.5, 4.2, 3.2, -0.3, 0, TAU); c.fill(); c.strokeStyle = '#ce93d8'; c.lineWidth = 0.9; c.stroke();
+      circle(c, 8.6, -8.6, 1.2, '#00e5ff'); circle(c, 8.8, -8.7, 0.5, '#ffffff'); line(c, 9, -6.4, 11.3, -7.2, 'rgba(10,4,30,0.9)', 0.9); c.restore(); break; }
     case 'g_shotgun': { c.save(); c.rotate(-0.5); c.fillStyle = '#6d4c41'; rrect(c, -10, -1, 7, 5, 1.5); c.fill(); c.fillStyle = '#455a64'; rrect(c, -4, -2.5, 14, 2.4, 1); c.fill(); rrect(c, -4, 0.2, 14, 2.4, 1); c.fill(); c.restore();
       for (const [x, y] of [[7, -7], [10, -3], [4, -9.5]]) circle(c, x, y, 1.3, '#ffcc80'); break; }
     case 'g_car': { c.save(); c.rotate(-0.35); c.fillStyle = '#b71c1c'; rrect(c, -11, -6.5, 22, 13, 4); c.fill(); c.fillStyle = '#e53935'; rrect(c, -10, -5.5, 20, 11, 3.5); c.fill();
@@ -6382,6 +6454,7 @@ function aiUtility(p, bonus, gears, spells) {
   const ca = g('cactus'); if (ca) dps += (ca.base + 3) * ca.dmg * (0.4 + 0.2 * ca.pierce) * 0.35;   // (about one hit a second when it matters; a few thorns of each burst land)
   const dg = g('drones'); if (dg) dps += dg.count * 0.25 * dmg * 0.25 * fr;
   const bg = g('boomerang'); if (bg) dps += bg.count * bg.dmg * (1 + bg.bounces * 0.7) / 1.4;
+  if (has('leviathan')) dps += LEV_AI_DPS * levSegs(st.levLost || 0);   // (its leviathan: about this much a second per segment)
   const sgn = g('shotgun'); if (sgn) dps *= 1 + sgn.max / 100 * (w === 'sword' ? 0.75 : shortW(w) ? 0.45 : 0.12) * Math.min(1.5, (st.reach + SHOTGUN_BASE + sgn.ext) / 120);   // (most of a close-range weapon's hits are up close)
   const sg = g('stinky'); if (sg) dps += (sg.lv ? 20 : 10) * (sg.lv ? 2.2 : 1.6) * (shortW(w) ? 1.6 : 1);
   let ehp = st.health;
@@ -6419,7 +6492,7 @@ function aiCardValue(c) {
   return aiUtility(p, p.bonus, gears) - u0 + (AI_KEEN[c.id] || 0) * 0.25;
 }
 // gears the AI is keen on beyond what its model says they're worth (none at the moment)
-const AI_KEEN = { sentry: 3, trap: 2 };   // (Horde: the bots like a sentry)
+const AI_KEEN = { sentry: 3, trap: 2, split: 0.3, ricochet: 0.3, hellfire: 0.4, puddles: 0.3 };   // (Horde: the bots like a sentry)
 function aiPick(cards) {
   const vals = cards.map(c => { const v = aiCardValue(c); c._aiv = v; return v; }), order = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a]);
   const SK = aiSkill();
@@ -6451,7 +6524,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.19.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.19.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.20.3 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.20.3-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -6818,6 +6891,120 @@ function drawBushPets(c) {   // (a young Bush: the forest Bush in small, a brigh
     c.fillStyle = '#5d4030'; for (const sg of [-1, 1]) { const a = sg * m, px = Math.cos(a) * R * 0.62, py = Math.sin(a) * R * 0.62, ta = a - sg * Math.PI / 2 + sg * 0.4, w = 1.8;   // (one small thorn tooth on each lip)
       c.beginPath(); c.moveTo(px - Math.cos(a) * w, py - Math.sin(a) * w); c.lineTo(px + Math.cos(ta) * 4.5, py + Math.sin(ta) * 4.5); c.lineTo(px + Math.cos(a) * w, py + Math.sin(a) * w); c.closePath(); c.fill(); }
     c.restore(); }
+}
+// ---- Leviathan's Contract: a cosmic eel, see-through like a galaxy, its head and LEV body segments trailing it far
+// apart. It swims through the air round its owner and passes through everything (walls, enemies). It guards its owner:
+// it goes for whatever is nearest them. Its one attack is the dash: a smooth surge through its target (it speeds up into
+// it and eases out of it), everything it goes through taking LEV_DASH a segment (the first +50%) plus LEV_DASH_PCT of
+// its current health, and thrown aside. Its body follows the exact path its head swam (a trail), so all of it moves
+// together, with a gentle ripple running down it
+const LEV_LOSS = 0.5, LEV_SEG0 = 10, LEV_PER = 1, LEV_SEG_MAX = 60, LEV_GAP = 24, LEV_HEAD_R = 17, LEV_W = 14, LEV_TAIL_W = 2.5;
+const LEV_SPD = 300, LEV_TURN = 3.4, LEV_DASH_SPD = 1100, LEV_DASH_T = 0.5, LEV_DASH_TURN = 7, LEV_REST = 0.45, LEV_RANGE = 360, LEV_LEASH = 760;
+const LEV_DASH = 2.4, LEV_DASH_PCT = 0.05, LEV_DASH_KB = 300, LEV_AI_DPS = 5, LEV_WAVE = 5, _qLv = [];
+const levSegs = lost => Math.min(LEV_SEG_MAX, LEV_SEG0 + Math.floor(lost / LEV_PER));
+const levOk = e => e && !e.dead && !e.untouchable && !e.haunt;
+function levReset(L, x, y) { L.x = x; L.y = y; L.trail = [{ x, y }]; L.tlen = 0; }
+function updateLeviathans() {
+  for (const q of G.coop ? G.players : [G.player]) {
+    if (!q || q.dead || !q.gearIds || !q.gearIds.has('leviathan') || q.weapon !== 'staff') { if (q) q.lev = null; continue; }
+    const want = levSegs(q.st.levLost || 0);
+    let L = q.lev; if (!L) { L = q.lev = { a: 0, segs: [], st: 'cruise', rest: 0.8, tgt: null, hit: new Set(), orb: Math.random() * TAU, spd: LEV_SPD, ph: 0 }; levReset(L, q.x - 60, q.y + 30);
+      for (let k = 1; k < 60; k++) L.trail.push({ x: L.x - k * 12, y: L.y }); }   // (laid out straight behind it at first)
+    while (L.segs.length < want) L.segs.push({ x: L.x, y: L.y });
+    if (L.segs.length > want) L.segs.length = want;
+    const n = L.segs.length;
+    if (Math.hypot(L.x - q.x, L.y - q.y) > LEV_LEASH) { burst(L.x, L.y, 12, '#b388ff', 120, 0.4, 2); levReset(L, q.x - 40, q.y + 30); for (let k = 1; k < 60; k++) L.trail.push({ x: L.x - Math.cos(L.a) * k * 12, y: L.y - Math.sin(L.a) * k * 12 }); L.st = 'cruise'; L.tgt = null; burst(L.x, L.y, 12, '#80d8ff', 120, 0.4, 2); }   // (left far behind: it folds through space back to you)
+    // guarding you: the enemy nearest YOU within LEV_RANGE
+    if (L.st === 'cruise' && (!levOk(L.tgt) || G.tick % 12 === 0)) { let best = null, bd = LEV_RANGE * LEV_RANGE;
+      for (const e of gridQuery(q.x, q.y, LEV_RANGE, _qLv)) { if (!levOk(e) || e.type === 'dummy' && G.mode !== 'creative') continue; const d = d2(e.x, e.y, q.x, q.y); if (d < bd) { bd = d; best = e; } }
+      for (const b of G.bosses || []) { if (!levOk(b)) continue; const d = Math.max(0, dist(b.x, b.y, q.x, q.y) - b.r) ** 2; if (d < bd) { bd = d; best = b; } }
+      L.tgt = best; }
+    if (L.st === 'cruise' && L.tgt && dist(L.tgt.x, L.tgt.y, q.x, q.y) > LEV_RANGE + 100) L.tgt = null;
+    const T = levOk(L.tgt) ? L.tgt : null;
+    let tx, ty, turn = LEV_TURN, spd;
+    if (L.st === 'cruise') {
+      L.rest -= DT;
+      if (!T) { L.orb += DT * 0.7; tx = q.x + Math.cos(L.orb) * 120; ty = q.y + Math.sin(L.orb) * 120; spd = LEV_SPD * 0.7; turn = LEV_TURN * 0.7; }   // (nothing near you: it circles round you)
+      else { const d = Math.hypot(T.x - L.x, T.y - L.y), ta = Math.atan2(T.y - L.y, T.x - L.x); tx = T.x; ty = T.y; spd = LEV_SPD;
+        if (!L.out && (d < 110 || (d < 230 && Math.abs(angDiff(L.a, ta)) > 0.6))) L.out = true;   // (too close to turn onto it: it swims on out to 300, then comes round for a run)
+        if (L.out && d > 300) L.out = false;
+        if (L.out) { tx = L.x + Math.cos(L.a) * 120 + (L.x - T.x) * 0.5; ty = L.y + Math.sin(L.a) * 120 + (L.y - T.y) * 0.5; }
+        else if (L.rest <= 0 && d < 340 && Math.abs(angDiff(L.a, ta)) < 0.6) { L.st = 'dash'; L.dt = 0; L.hit.clear(); L.first = true; sfx('whoosh', 0.4); } } }
+    if (L.st === 'dash') {   // the dash: it surges up to LEV_DASH_SPD and eases back down (a smooth swell, sin-shaped), steering onto its target as it gathers speed
+      L.dt += DT; const u = Math.min(1, L.dt / LEV_DASH_T); spd = LEV_SPD + (LEV_DASH_SPD - LEV_SPD) * Math.sin(Math.PI * u); turn = u < 0.4 ? LEV_DASH_TURN : 0.6;
+      if (T && u < 0.4) { tx = T.x; ty = T.y; } else { tx = L.x + Math.cos(L.a) * 100; ty = L.y + Math.sin(L.a) * 100; }
+      for (const e of levTouching(L.x, L.y, LEV_HEAD_R + 6)) if (!L.hit.has(e)) { L.hit.add(e);
+        hitEnemy(e, LEV_DASH * n * (L.first ? 1.5 : 1) + LEV_DASH_PCT * e.hp, { raw: true, sentry: true, fx: L.x, fy: L.y }); L.first = false; burst(e.x, e.y, 5, '#b388ff', 130, 0.3, 2);
+        if (!e.dead && !e.isBoss && e.type !== 'dummy') { const side = Math.sign(angDiff(L.a, Math.atan2(e.y - L.y, e.x - L.x))) || 1, ka = L.a + side * 0.9, kb = LEV_DASH_KB / knockRoot(e); e.kx += Math.cos(ka) * kb; e.ky += Math.sin(ka) * kb; e.speedLines = 0.3; e.slAng = ka; } }   // (thrown off to the side it's on)
+      if (u >= 1) { L.st = 'cruise'; L.rest = LEV_REST; }
+    }
+    L.spd += (spd - L.spd) * Math.min(1, DT * (L.st === 'dash' ? 30 : 4));   // (its speed eases, never jumps)
+    L.a = turnTo(L.a, Math.atan2(ty - L.y, tx - L.x), turn * DT); L.x += Math.cos(L.a) * L.spd * DT; L.y += Math.sin(L.a) * L.spd * DT;
+    // the trail its head swam (newest first), long enough for the whole body
+    const tr = L.trail; tr[0].x = L.x; tr[0].y = L.y; if (tr.length < 2 || Math.hypot(tr[0].x - tr[1].x, tr[0].y - tr[1].y) >= 4) tr.unshift({ x: L.x, y: L.y });   // (tr[0] is always its head; a fixed point is laid every 4 px)
+    const need = n * LEV_GAP + 40; let acc = 0; for (let k = 1; k < tr.length; k++) { acc += Math.hypot(tr[k].x - tr[k - 1].x, tr[k].y - tr[k - 1].y); if (acc > need) { tr.length = k + 1; break; } }
+    // each segment at its distance down that path, rippling gently side to side (more towards the tail)
+    L.ph += DT * (LEV_WAVE + L.spd / 120);
+    let k = 1, run = 0, prev = tr[0];
+    for (let i = 0; i < n; i++) { const want = i * LEV_GAP; let x = prev.x, y = prev.y, dx = 1, dy = 0;
+      while (k < tr.length) { const nx = tr[k], d = Math.hypot(nx.x - prev.x, nx.y - prev.y); if (run + d >= want) { const f = d ? (want - run) / d : 0; x = prev.x + (nx.x - prev.x) * f; y = prev.y + (nx.y - prev.y) * f; dx = prev.x - nx.x; dy = prev.y - nx.y; break; } run += d; prev = nx; k++; }
+      if (k >= tr.length) { const last = tr[tr.length - 1], b4 = tr[Math.max(0, tr.length - 2)], dd = Math.hypot(last.x - b4.x, last.y - b4.y) || 1, over = want - run; x = last.x - (b4.x - last.x) / dd * over; y = last.y - (b4.y - last.y) * over / dd; dx = b4.x - last.x; dy = b4.y - last.y; }   // (past the trail's end: straight on behind)
+      const dl = Math.hypot(dx, dy) || 1, amp = i === 0 ? 0 : Math.min(9, 2 + i * 0.5) * (L.st === 'dash' ? 0.4 : 1), wv = Math.sin(L.ph - i * 0.55) * amp;
+      L.segs[i].x = x - dy / dl * wv; L.segs[i].y = y + dx / dl * wv; }
+  }
+}
+function levTouching(x, y, r) {   // enemies within r of a point (bosses too)
+  const out = [];
+  for (const e of gridQuery(x, y, r + 60, _qLv)) if (levOk(e) && (e.type !== 'dummy' || G.mode === 'creative') && d2(e.x, e.y, x, y) < (e.r + r) ** 2) out.push(e);
+  for (const b of G.bosses || []) if (levOk(b) && !out.includes(b) && d2(b.x, b.y, x, y) < (b.r + r) ** 2) out.push(b);
+  return out;
+}
+const levWidth = (i, n) => { const u = i / Math.max(1, n - 1); return i === 0 ? LEV_W : u < 0.12 ? lerp(LEV_W, LEV_W * 1.05, u / 0.12) : lerp(LEV_W * 1.05, LEV_TAIL_W, Math.pow((u - 0.12) / 0.88, 1.1)); };
+function drawLeviathans(c) {   // a cosmic eel: a long see-through nebula body full of stars, a glowing rim, a thin fin running all down its back into the tail, and a rounded eel's head with glowing eyes and gills
+  for (const q of G.coop ? G.players : [G.player]) { const L = q && q.lev; if (!L || q.dead) continue; const S = L.segs, n = S.length, t = G.time;
+    if (n < 2 || !inView(L.x, L.y, 80 + n * LEV_GAP)) continue;
+    const P = S, Lp = [], Rp = [], ang = [];
+    for (let i = 0; i < n; i++) { const a = Math.atan2(P[Math.max(0, i - 1)].y - P[Math.min(n - 1, i + 1)].y, P[Math.max(0, i - 1)].x - P[Math.min(n - 1, i + 1)].x); ang.push(a);
+      const w = levWidth(i, n), nx = Math.cos(a + Math.PI / 2), ny = Math.sin(a + Math.PI / 2); Lp.push({ x: P[i].x + nx * w, y: P[i].y + ny * w }); Rp.push({ x: P[i].x - nx * w, y: P[i].y - ny * w }); }
+    const tail = P[n - 1], ta = ang[n - 1];
+    const smooth = (pts, first) => { if (first) c.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) { const m = { x: (pts[i - 1].x + pts[i].x) / 2, y: (pts[i - 1].y + pts[i].y) / 2 }; c.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, m.x, m.y); } };
+    const body = () => { c.beginPath(); smooth(Lp, true); c.lineTo(tail.x - Math.cos(ta) * 8, tail.y - Math.sin(ta) * 8); smooth(Rp.slice().reverse(), false); c.lineTo(Rp[0].x, Rp[0].y); c.closePath(); };
+    c.save();
+    // the fin: a thin ribbon flowing along one side of its back, rippling, flaring into the tail
+    { const F = []; for (let i = 1; i < n; i++) { const g = P[i], a = ang[i], w = levWidth(i, n), fl = (3 + 5 * Math.min(1, i / (n * 0.6))) * (0.7 + 0.3 * Math.sin(t * 5 - i * 0.6)); F.push({ x: g.x + Math.cos(a + Math.PI / 2) * (w + fl), y: g.y + Math.sin(a + Math.PI / 2) * (w + fl) }); }
+      F.push({ x: tail.x - Math.cos(ta - 0.35) * 30, y: tail.y - Math.sin(ta - 0.35) * 30 }, { x: tail.x - Math.cos(ta + 0.35) * 30, y: tail.y - Math.sin(ta + 0.35) * 30 });
+      c.beginPath(); c.moveTo(Lp[1].x, Lp[1].y); smooth(F, false); for (let i = n - 1; i >= 1; i--) c.lineTo(Rp[i].x, Rp[i].y); c.closePath(); c.fillStyle = 'rgba(234,128,252,0.18)'; c.fill(); c.strokeStyle = 'rgba(234,128,252,0.45)'; c.lineWidth = 1; c.stroke(); }
+    // the body: a glow, then the nebula itself (see-through), then a rim
+    c.globalAlpha = 0.22; body(); c.strokeStyle = '#7c4dff'; c.lineWidth = 10; c.lineJoin = 'round'; c.stroke(); c.globalAlpha = 1;
+    const gr = c.createLinearGradient(P[0].x, P[0].y, tail.x, tail.y); gr.addColorStop(0, 'rgba(48,79,254,0.5)'); gr.addColorStop(0.35, 'rgba(124,77,255,0.42)'); gr.addColorStop(0.7, 'rgba(213,0,249,0.36)'); gr.addColorStop(1, 'rgba(0,176,255,0.3)');
+    body(); c.fillStyle = gr; c.fill(); c.strokeStyle = 'rgba(206,147,216,0.75)'; c.lineWidth = 1.6; c.stroke();
+    // its galaxy: drifting nebula clouds and twinkling stars inside it, and a faint glowing line down its middle
+    c.save(); body(); c.clip();
+    for (let i = 0; i < n; i++) { const g = P[i], w = levWidth(i, n);
+      circle(c, g.x + Math.sin(i * 3.1 + t * 0.6) * w * 0.4, g.y + Math.cos(i * 2.3 + t * 0.5) * w * 0.4, w * 0.75, i % 3 ? 'rgba(255,128,171,0.13)' : 'rgba(128,216,255,0.15)');
+      for (let k = 0; k < 3; k++) { const h = Math.sin((i * 7 + k * 13) * 12.9898) * 43758.5453, u = h - Math.floor(h), v = (h * 7.3) - Math.floor(h * 7.3), tw = 0.5 + 0.5 * Math.sin(t * (2 + k) + i * 1.7 + k);
+        circle(c, g.x + (u - 0.5) * w * 1.6, g.y + (v - 0.5) * w * 1.6, 0.6 + 0.8 * tw, `rgba(255,255,255,${0.45 + 0.5 * tw})`); } }
+    c.beginPath(); smooth(P, true); c.strokeStyle = 'rgba(128,216,255,0.25)'; c.lineWidth = 2; c.stroke();
+    c.restore();
+    // the head: a long rounded eel's head, eyes set high and glowing, gill slits behind, a wide mouth that gapes in a dash
+    const R = LEV_HEAD_R, open = L.st === 'dash' ? Math.sin(Math.PI * Math.min(1, L.dt / LEV_DASH_T)) : 0; c.translate(L.x, L.y); c.rotate(L.a);
+    const head = () => { c.beginPath(); c.moveTo(R * 1.55, 0); c.bezierCurveTo(R * 1.45, -R * 0.55, R * 0.45, -R * 0.98, -R * 0.45, -R * 0.88); c.bezierCurveTo(-R * 1.25, -R * 0.78, -R * 1.25, R * 0.78, -R * 0.45, R * 0.88); c.bezierCurveTo(R * 0.45, R * 0.98, R * 1.45, R * 0.55, R * 1.55, 0); c.closePath(); };   // (one smooth rounded eel's head, blunt snout forward)
+    const hg = c.createLinearGradient(-R * 1.2, 0, R * 1.6, 0); hg.addColorStop(0, 'rgba(98,60,230,0.85)'); hg.addColorStop(0.6, 'rgba(61,90,254,0.82)'); hg.addColorStop(1, 'rgba(48,79,254,0.88)');
+    c.globalAlpha = 0.3; head(); c.strokeStyle = '#7c4dff'; c.lineWidth = 8; c.stroke(); c.globalAlpha = 1;   // (its glow)
+    head(); c.fillStyle = hg; c.fill();
+    c.save(); head(); c.clip();
+    circle(c, -R * 0.3, R * 0.1, R * 0.7, 'rgba(255,128,171,0.14)'); circle(c, R * 0.6, -R * 0.2, R * 0.5, 'rgba(128,216,255,0.14)');   // (a little nebula in it)
+    for (const [x, y, r] of [[-R * 0.55, -R * 0.3, 0.9], [-R * 0.15, R * 0.45, 0.8], [R * 0.2, -R * 0.05, 1], [-R * 0.85, R * 0.2, 0.7], [R * 1.05, R * 0.2, 0.7]]) circle(c, x, y, r * (0.8 + 0.4 * Math.sin(t * 3 + x)), 'rgba(255,255,255,0.9)');
+    if (open > 0.04) {   // (a dash: its mouth gapes from the snout back, needle teeth along both jaws)
+      const m = R * 0.55 * open; c.fillStyle = 'rgba(12,5,34,0.92)'; c.beginPath(); c.moveTo(R * 0.35, 0); c.quadraticCurveTo(R * 1.1, -m * 0.9, R * 1.8, -m); c.lineTo(R * 1.8, m); c.quadraticCurveTo(R * 1.1, m * 0.9, R * 0.35, 0); c.fill();
+      c.fillStyle = 'rgba(224,247,250,0.9)'; for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) { const u = 0.3 + k * 0.2, x = R * (0.35 + 1.45 * u), y = sg * m * Math.min(1, u * 1.4) * 0.95; c.beginPath(); c.moveTo(x - R * 0.06, y); c.lineTo(x, y - sg * R * 0.16); c.lineTo(x + R * 0.06, y); c.closePath(); c.fill(); } }
+    else { c.strokeStyle = 'rgba(12,5,34,0.7)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(R * 0.75, -R * 0.36); c.quadraticCurveTo(R * 1.3, -R * 0.12, R * 1.55, 0); c.quadraticCurveTo(R * 1.3, R * 0.12, R * 0.75, R * 0.36); c.stroke(); }   // (its mouth, shut: a long curve round the snout)
+    c.restore();
+    head(); c.strokeStyle = 'rgba(206,147,216,0.85)'; c.lineWidth = 1.5; c.stroke();
+    for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) { const x = -R * (0.2 + k * 0.24); c.strokeStyle = 'rgba(206,147,216,0.6)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x + R * 0.5, sg * R * 0.2, R * 0.55, sg > 0 ? 2.0 : -2.5, sg > 0 ? 2.5 : -2.0); c.stroke(); }   // (gill slits, curved)
+    for (const sg of [-1, 1]) { circle(c, R * 0.5, sg * R * 0.44, R * 0.22, 'rgba(0,229,255,0.3)'); circle(c, R * 0.52, sg * R * 0.44, R * 0.13, '#80deea'); circle(c, R * 0.56, sg * R * 0.42, R * 0.06, '#ffffff'); }   // (its eyes, glowing)
+    c.restore();
+  }
 }
 function updateSentries() {
   for (const B of G.blocks) {
@@ -8613,7 +8800,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, updateChaos, chaosBall, shardHit, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, chaosBall, shardHit, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -8696,7 +8883,7 @@ const WIKI_WEAPON = {
 };
 const WIKI_SPELL = {
   infinity: ['<b>When</b>: off cooldown and a target in range (weight 1.5). The beam is 640 long and 44 wide, from your staff\'s tip, and turns with your aim (at half your steering). Ordinary enemies are shoved along it at 170 px/s (less for heavy ones). The Titan\'s shield blocks it from the front like any hit.'],
-  shattered: ['<b>When</b>: off cooldown and a target in range (weight 1.5). 84 missiles over 4s: 28 volleys of 3, each volley fanning out up to 70° from your aim (its 3 missiles 16° apart), each missile homing on one of the 4 nearest enemies (turning 420°/s, up to 520 px/s).', '<b>Break</b>: every missile that hits an enemy leaves a Break stack on it, and each stack makes the rest of this use\'s missiles hit it <b>+' + SHAT_BREAK * 100 + '% harder</b> (they add up: the 10th hit on the same enemy deals ×' + (1 + SHAT_BREAK * 9) + '). Kept up on one boss, the 84 missiles deal about 22 times what they would without it. The stacks are for that use only: the next one starts from none. Every 5th stack shows BREAK ×N over it.'],
+  shattered: ['<b>When</b>: off cooldown and a target in range (weight 1.5). 84 missiles over 4s: 28 volleys of 3, each volley fanning out up to 70° from your aim (its 3 missiles 16° apart), each missile homing on one of the 4 nearest enemies (turning 420°/s, up to 520 px/s).', '<b>Break</b>: every missile that hits an enemy leaves a Break stack on it, and each stack makes the rest of this use\'s missiles hit it <b>+' + SHAT_BREAK * 100 + '% harder</b> (they add up: the 10th hit on the same enemy deals ×' + (1 + SHAT_BREAK * 9).toFixed(1) + '). Kept up on one boss, the 84 missiles deal about 5 times what they would without it. The stacks are for that use only: the next one starts from none. Every 5th stack shows BREAK ×N over it.'],
   chaos: [`<b>When</b>: off cooldown and a target in range (weight 1.5). It doesn\'t hold the cast: your other spells go on while it bounces.`, `It <b>bounces for ever</b>. All it remembers is the last enemy it hit: from there it picks a <b>random</b> enemy within ${CHAOS_HOP} other than that one and flies straight at it, and if it touches another enemy on the way, that one takes the bounce instead (and is now the one it remembers). So two bosses within ${CHAOS_HOP} of each other keep it going between them for good. Each hit: <b>${CHAOS_DMG * 100}% Power</b> (bosses ${CHAOS_BOSS_K * 100}% of that), never more, and ${CHAOS_ACC * 100}% faster, from ${CHAOS_SPD} up to ${CHAOS_VMAX} px/s. It moves in steps of ${CHAOS_STEP} at most, so it can\'t pass through an enemy without hitting it.`, `With no enemy in range it flies straight on the way it was going until one comes in range (a draining ring round it shows how far it has left); <b>${CHAOS_ROAM} px</b> without a hit, or the edge of the world, and it\'s gone. Up to ${CHAOS_MAX} balls at once (a new cast past that ends the oldest). The Titan\'s shield blocks it from the front like any hit.`],
   superheal: [`<b>When</b>: off cooldown and you're hurt (weight 1.2; 1.5 below half health; never at full health). It doesn't hold the cast. The second 100% comes in smoothly over ${SHEAL_T}s (a green pip under you counts it down), on top of anything else healing you.`],
   soul: [`Passive: it never takes a cast, so it never holds your other spells. Every kill of an enemy that gives XP counts, however it dies, bosses included. XP-less enemies (a boss fight's, the Monster's, Ghost clones) have no soul to steal. Only while you have it: souls from before you took it aren't counted. Arcane Mastery's upgrades for it: +25% Power from souls (all of it, past and future); it has no cooldown to cut. Your Inspect tab shows your souls and the Power they give.`],
@@ -8733,7 +8920,12 @@ const WIKI_STAT = {
 };
 const WIKI_CAR = () => [`The Skateboard\'s evolution, from a rare EVOLVE card in a gear pull. Same gear, same slot: everything it was upgraded with carries over (the +25s, the quicker start), and its base boost goes from +${SKATE_SPD} to <b>+${CAR_SPD} move speed</b>.`, `You get going the same way: move one way for the wind-up and you\'re in the car (it shows under you). Steer gently; a sharp turn or stopping leaves it. While you drive: you take <b>${CAR_ARMOR * 100}% less damage</b> from everything (not upgradable), and each enemy you run into takes <b>${CAR_DMG}</b> × the round\'s enemy health growth (${Math.round(CAR_DMG * whp())} this round) and is shoved aside, once every ${CAR_HIT_GAP}s each. Bosses are hit but not shoved; flyers and Ghosts can\'t be rammed. Its speed is its own, like the Skateboard\'s.`, 'Upgrades: +25 car speed; 0.25s quicker into the car (down to 0.75s); +30% ram damage.'];
 const WIKI_GEAR = {
-  shield: () => ['All weapons. A steel shield in front of you (an arc ±' + Math.round(SHIELD_ARC / DEG) + '° round where it points). It follows your aim round at <b>' + SHIELD_TURN * 100 + '% of your Steering</b> (a Gun\'s 360°/s: ' + Math.round(360 * SHIELD_TURN) + '°/s), so it trails a quick turn; but it\'s dragged along once ' + Math.round(SHIELD_LAG / DEG) + '° behind your aim, like the Titan\'s, so it can never end up at your back.', 'Any hit that comes from within its arc (an enemy\'s blow, a shot, a blast) deals <b>' + SHIELD_DR * 100 + '% less damage</b>. Hits with nowhere they come from (the Storm\'s thunder from above, You\'s waves) and burning get round it.', 'Upgrades: +30% shield turning; +15° shield width (up to ±' + Math.round(SHIELD_ARC_MAX / DEG) + '°).'],
+  split: () => ['Gun only. Each enemy a bullet hits bursts <b>' + SPLIT_N + ' shrapnel</b> out of its far side, fanned ' + Math.round(SPLIT_CONE / DEG) + '° on along the bullet\'s way, each dealing <b>' + SPLIT_K * 100 + '%</b> of the damage that bullet did to it (after everything: crits, From Afar and the rest). A bullet that pierces does it again on each enemy it goes through. Shrapnel flies ' + SPLIT_SPD + ' px/s for ' + SPLIT_RANGE + ' px, <b>pierces once</b> (two enemies), never hits the enemy it came out of, and never splits again.', 'No upgrades.'],
+  ricochet: () => ['Railgun only. A slug that goes <b>through</b> an enemy (pierces it, with Pierce to spare) turns there and flies at the <b>nearest enemy it hasn\'t hit yet</b> that it can see, for whatever is left of its range; and again from that one, and so on, till its Pierce or range runs out. With no other enemy within the range it has left, it flies straight on as usual. Bosses still stop a slug (unless it has Obliterate).', 'No upgrades.'],
+  hellfire: () => ['Flamethrower only. <b>Superheat</b> usually builds over 2s under your flames to at most +' + SUPERHEAT * 100 + '% on the burn, and cools over 3s once they stop. With Hellfire, while the enemy is <b>burning</b> it never cools and has <b>no ceiling</b>: it keeps building at +100% a second for as long as your flames are on it (10s: ×21). It only builds from your flames hitting it, never from the burn itself, and the burn still runs out as usual (3s after your flames last touched it); when it does, the heat drops back to the usual at most and cools as normal.', 'No upgrades.'],
+  puddles: () => ['Hose only. Every splash leaves a <b>puddle</b> where it lands, a little wider than the splash. An enemy standing in one is soaked: <b>' + PUDDLE_WET + 's of Wet a second</b> (Wet slows: 10%, +6% a second of it, up to 70%), and takes <b>' + PUDDLE_DMG * 100 + '% more damage</b> from everything (yours, your team\'s, burns, all of it) while it stands there. Puddles last <b>' + PUDDLE_T + 's</b>, drying from the edge in; a splash on the same spot tops its puddle back up. Puddles that overlap merge into one.', 'Upgrades: +1.5s puddle time.'],
+  leviathan: () => ['Staff only. <b>The contract</b>: you lose <b>half your Power</b>. It is the very last change to it, after cards, gears and Soul Stealer (so 48 Power becomes 24, and the 24 lost feeds the eel). Your spells all hit with what\'s left.', `<b>The leviathan</b>: a huge cosmic eel, see-through like a galaxy, that swims through the air round you and <b>passes through everything</b>: walls, enemies, bosses. <b>${LEV_SEG0} segments</b> (its head is one), <b>+1 for every ${LEV_PER} Power</b> the contract takes (up to ${LEV_SEG_MAX}); every hit is so much a segment, so <b>the longer it is, the harder it hits</b>. Its whole body follows the path its head swims, rippling as it goes. It <b>guards you</b>: it always goes for the enemy nearest <i>you</i> within ${LEV_RANGE}, and with nothing near you it circles you. It cruises at ${LEV_SPD} px/s and folds back beside you if it's ever ${LEV_LEASH} away.`, `<b>Dash</b>, its one attack, ${LEV_REST}s apart: a smooth surge through its target, speeding up to ${LEV_DASH_SPD} px/s and easing back out over ${LEV_DASH_T}s. Everything it goes through takes <b>${LEV_DASH} a segment</b> (the first +50%) <b>plus ${LEV_DASH_PCT * 100}% of its current health</b> (no cap, bosses too) and is thrown aside.`, 'No upgrades.'],
+  shield: () => ['Sword only. A steel shield in front of you (an arc ±' + Math.round(SHIELD_ARC / DEG) + '° round where it points). It follows your aim round at <b>' + SHIELD_TURN * 100 + '% of your Steering</b> (a Gun\'s 360°/s: ' + Math.round(360 * SHIELD_TURN) + '°/s), so it trails a quick turn; but it\'s dragged along once ' + Math.round(SHIELD_LAG / DEG) + '° behind your aim, like the Titan\'s, so it can never end up at your back.', 'Any hit that comes from within its arc (an enemy\'s blow, a shot, a blast) deals <b>' + SHIELD_DR * 100 + '% less damage</b>. Hits with nowhere they come from (the Storm\'s thunder from above, You\'s waves) and burning get round it.', 'Upgrades: +30% shield turning; +15° shield width (up to ±' + Math.round(SHIELD_ARC_MAX / DEG) + '°).'],
   shotgun: () => ['All weapons. Each hit deals up to <b>+100% damage</b>, the more the closer its enemy: all of it when it\'s touching you, fading evenly to nothing at your <b>Reach + ' + SHOTGUN_BASE + '</b> away (edge to edge). With the Gun\'s Reach of 50 that\'s 100 px; the Sword\'s 100, 150. Reach cards make it reach further.', 'Upgrades: +25% max bonus; +25 shotgun distance.'],
   arcane: () => ['Staff only. A 7th spell slot that holds one <b>Super Spell</b>: when you take it, pick 1 of 3, drawn at random from the 6 (Arcane Ray, Shattered Missiles, Obliteration Beam, Infinite Chaos, Super Heal, Soul Stealer). See Spells.', `Each has a ${SUPER_CD}s cooldown, except Soul Stealer (passive). Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls; none for Super Heal); −3s cooldown (down to ${SUPER_CD - 12}s; none for Soul Stealer).`],
   salt: () => ['Hose only. Ordinary enemies take <b>double damage</b> from your water (hits and splashes).', 'Each hit <b>knocks ordinary enemies back</b>, from your very first drop (no fire rate needed): 12 at the Hose\'s base 12/s, +4 for every 1/s faster, up to 40. Heavier enemies fly less far. Without Salt Water, the Hose doesn\'t push.', 'Bosses take its <b>full slow</b> instead of half, up to 50%.'],
@@ -9086,7 +9278,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
       add(el('div', 'sub', `The Staff's spells. It knows up to ${SPELL_MAX}: one offensive spell to start, then a spell book per boss fight. Right after each cast it picks and holds the next spell: a random one you know, weighted by the moment (the weights below), never the one it just cast unless it's the only one. Power is the Staff's own stat (it has no Damage).`));
       for (const id of SPELL_ORDER) { const S = SPELLS[id], sp = { id }; if (S.init) S.init(sp);
         if (id === SUPERS[0]) add(el('div', 'slab', 'Super Spells (Arcane Mastery)')), add(el('div', 'sub', `The Staff-only gear Arcane Mastery adds a 7th spell slot for one Super Spell: you pick 1 of 3, drawn at random from these 6, when you take it. A Super Spell joins the picks whenever it\'s off its ${SUPER_CD}s cooldown and can go. Arcane Ray, Shattered Missiles and Obliteration Beam hold the cast while they charge or run (nothing else goes, and the icon, ringed gold, stays over your head); Infinite Chaos and Super Heal go at once; Soul Stealer is passive. You can\'t copy them.`));
-        add(card(iconCanvas('s_' + id, 36), S.name, (S.super ? 'Super Spell · ' : '') + SPELL_TYPE[S.type] + (S.rare ? ' · rare' : '') + (SPELL_START.includes(id) ? ' · can be your first spell' : ''), S.super ? [['Cooldown', S.passive ? 'none (passive)' : SUPER_CD + 's']] : spellRows(sp), [S.desc].concat(WIKI_SPELL[id] || []))); }
+        add(card(iconCanvas('s_' + id, 36), S.name, (S.super ? 'Super Spell · ' : '') + SPELL_TYPE[S.type] + (S.rare ? ' · rare' : '') + (SPELL_START.includes(id) ? ' · can be your first spell' : ''), S.super ? [['Cooldown', S.passive ? 'none (passive)' : superBaseCd(id) + 's']] : spellRows(sp), [S.desc].concat(WIKI_SPELL[id] || []))); }
     } else if (WK.tab === 'enemies') {
       add(el('div', 'sub', `True stats in round ${WK.round}. Speed varies ±10% per enemy. Every enemy turns its body, eyes and aim at its Steering (${ENEMY_STEER}°/s, ±10%); Footwork is how fast it bends its path, as a share of that.`));
       for (const k of ENEMY_WIKI_ORDER) {
