@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.19.0
+- **Infinite Chaos, reworked:**
+  - The ball now bounces forever and remembers only the last enemy it hit.
+  - Each bounce goes to a random enemy within 300, other than that last one. Anything it runs into on the way takes the bounce instead.
+  - Two bosses close together keep it going indefinitely.
+  - With nobody in range, it flies straight on until someone is. If it travels 900 px without a hit, or reaches the map edge, it's gone.
+  - It's now very weak: 12% Power a hit (bosses take 35% of that), and damage no longer grows with speed. Speed goes up to 700 px/s.
+  - The old fuse, memory of 10 enemies and wear-out are gone.
+- **Shattered Missiles, Break stacks:**
+  - Each missile hit leaves a Break stack, and each stack makes later missiles from the same use hit that enemy 50% harder. The stacks add up.
+  - All 84 missiles on one boss now deal about 22× what they did before.
+  - Stacks last for that use only.
+  - Every 5th stack shows BREAK ×N.
+- **Nature's Favor:**
+  - Now shown as a green bar for each player in the Team panel on the gear-pull and level-up screens.
+  - The Horde creative lab's Team tab has bars too, with Fill and Empty buttons.
+  - Explained in the wiki's Horde section.
+  - It now fades very slowly: full to nothing takes 5 minutes (was 8 seconds).
+  - Bush's Favor now always appears in the wiki's gear list.
+
 ## 1.18.1
 - **Staff, Missiles:**
   - Missiles now come out of the staff's tip.
