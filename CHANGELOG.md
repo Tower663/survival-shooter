@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.21.1
+- **Bush's Favor in Horde Creative:**
+  - Fixed: Bush's Favor could never come up in a gear pull in Creative, because the Nature's Favor roll skipped Creative entirely, so filling the bar in the lab did nothing.
+  - It now works in Creative the same as in a normal game.
+  - Nature's Favor sets the chance that one card in a gear pull is Bush's Favor: 25% at half, about 50% at full (measured over 4000 pulls).
+  - As before, it can't come up while you already have all 3 gears (there's no room for it).
+
 ## 1.21.0
 - **Horde, Team panel on the level-up and gear screens, simplified:**
   - Each teammate is now a tile with their name above their weapon icon.
