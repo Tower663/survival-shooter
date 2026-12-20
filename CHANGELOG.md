@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.16.0
+- **Gear evolution: Skateboard → Car (all modes):**
+  - With the Skateboard, each upgrade card it would get has a 20% chance to be an orange EVOLVE card instead.
+  - Taking it turns the Skateboard into the **Car**, in the same gear slot.
+  - Its base boost goes from +75 to **+100** move speed, and every Skateboard upgrade carries over.
+  - You get going the same way: move one way to start driving, and a sharp turn or stopping leaves the car.
+  - While driving, you take **50% less damage** (not upgradable).
+  - Enemies you drive into take ram damage and are shoved aside, once every 0.5s each. The damage is 25, scaled by the round's enemy health growth.
+  - Car upgrades: +25 car speed, 0.25s quicker into the car, or +30% ram damage.
+  - The Car has its own icon, a car drawn under you while driving, a wiki entry, and an Evolve button in the Creative gear lab.
+  - AI players take the evolution when it's offered.
+
+## 1.15.0 (Horde)
+- **New gear, Trap (Horde only):**
+  - Gives you 3 spike plates to place on floor tiles with the new Trap button. Placing one stops the game for 5 seconds, like Blocks and Sentries.
+  - Everyone can walk over a trap, enemies included. An enemy is stabbed once as it steps on, for 30 damage scaled by the round's enemy health growth. It isn't stabbed again while it stays on, so traps work best in doorways rather than around the altar.
+  - Each stab wears the trap down. After 30 stabs it's worn out. Nothing enemies do can damage a trap, including their shots.
+  - Worn-out traps come back to your hand at the end of the round.
+  - Upgrades: +30% damage, +50% stabs before wearing out, or +1 trap (up to 6).
+  - AI players put theirs on the floor beside doors and gaps in the walls.
+- **Medkit gift (Horde):** it now fully heals every living player, not just whoever picked it up.
+- **You (Horde):** one You spawns for every two living players, rounded down, with at least one. Each copies a random living player.
+
 ## 1.14.3
 - **Skateboard:**
   - Its gear glows orange and reads "+75 speed" (or your upgraded amount) while you're riding.
