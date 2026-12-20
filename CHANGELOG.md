@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.18.0
+- **Horde creative: Repair map** button in the lab's Team tab.
+  - Does what the start of a round does: walls, doors, roof and altar mended, and fallen players brought back at the altar.
+  - Blocks and Sentries go back to full health, and broken Blocks, Sentries and Traps go back in hand.
+- **Level-up:** after each level-up card (yours or a bot's), you can't be hurt for 0.5s, shown by a fading golden ring.
+- **Staff, Missiles:**
+  - Missiles now go out one after another at 10 per second instead of all at once.
+  - The upgrade gives +3 missiles (up to 15) instead of +1.
+  - A burst always finishes before your next cast: 15 missiles take 1.4s, under the Staff's base 1.67s between casts. With a higher Fire Rate, they go out faster to fit.
+- **The Bush and the Bush's Favor pet:** no more shadow underneath them.
+- **Bush's Favor pet:**
+  - Drawn on top of the doors, Blocks and Sentries it walks through.
+  - It uses the same paths through the house as the AI players.
+  - If it catches on a corner, it steps sideways.
+  - The ring around it is gone.
+  - In a 90-second walk around the house past Blocks, it was stuck 0.0s (was 6.8s) and never fell more than 59 behind (was 418).
+
 ## 1.17.0
 - **New gear, Shield (all weapons):**
   - A steel shield in front of you (±60°) that follows your aim at 40% of your Steering.

@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.17.0">
+<meta name="application-version" content="1.18.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.17.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.18.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -1316,7 +1316,7 @@ function updatePlayer(p) {
   if (p.skOn && sk && sk.car) carRam(p, sk);
   const shg = gear('shield'); if (shg) shieldTick(p, shg);   // (the Car: rams what's in the way)
   if (p.flash > 0) p.flash -= DT; if (p.muzzle > 0) p.muzzle--;
-  if (p.invuln > 0) p.invuln -= DT; if (p.reviveCd > 0) p.reviveCd -= DT;
+  if (p.invuln > 0) p.invuln -= DT; if (p.reviveCd > 0) p.reviveCd -= DT; if (p.lvlInv > 0) p.lvlInv -= DT;
   if (hasGear('ctt')) p.ctt = Math.min(60, p.ctt + DT);
   const rj = gear('rejuv');
   if (rj) {
@@ -1713,9 +1713,9 @@ const SPELLS = {
     ups: s => { const o = [{ t: '+25% icicle damage', f: s => s.mult *= 1.25 }]; if (s.count < 4) o.push({ t: '+1 icicle', f: s => s.count++ }); if (s.pierce < 6) o.push({ t: 'Icicles pierce +1', f: s => s.pierce++ }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castIcicle },
   missiles: { name: 'Missiles', type: 'off', color: '#ce93d8',
-    desc: '3 homing bolts that fan out and curve onto the nearest enemies: 60% Power each.',
+    desc: '3 homing bolts, fired one after another at 10 a second, that fan out and curve onto the nearest enemies: 60% Power each.',
     init: s => { s.mult = 0.6; s.count = 3; },
-    ups: s => { const o = [{ t: '+25% missile damage', f: s => s.mult *= 1.25 }]; if (s.count < 8) o.push({ t: '+1 missile', f: s => s.count++ }); return o; },
+    ups: s => { const o = [{ t: '+25% missile damage', f: s => s.mult *= 1.25 }]; if (s.count < MISSILE_MAX) o.push({ t: '+3 missiles', f: s => s.count = Math.min(MISSILE_MAX, s.count + 3) }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castMissiles },
   stars: { name: 'Stars', type: 'off', color: '#fff59d',
     desc: '1 to 3 stars fall onto enemies. Each blast is a random size and does 60% to 140% Power plus 5% of each enemy\'s current health (at most 500), knocking them back.',
@@ -1821,6 +1821,7 @@ function updateStaff(p, st, fr, t, range) {
   if (!p.spells.length) { if (!G.modal && !(G.intro > 0) && !G.over && !UI.viewer) openSpellStart(); return; }
   // like the Bomb gear's queue, the next spell is picked right after each cast (from the chances at that moment, or
   // its usual weights if nothing could go then) and held over your head, idle or not, until it can be cast
+  if (p.misQ) missileTick(p);   // (a Missiles burst still going out)
   if (G.pendingSuper && !G.modal) { G.pendingSuper = false; if (hasGear('arcane')) { openSuperPick(); return; } }
   if (p.super) { updateSuper(p); return; }   // a Super Spell charging or running holds the cast
   if (!p.spellNext || !spellOf(p, p.spellNext)) p.spellNext = rollNext(p, spellCtx(p, range, t));
@@ -1874,10 +1875,21 @@ function castIcicle(p, s, x) {
   for (let i = 0; i < s.count; i++) { const a = a0 + fan(p, i, s.count); G.bullets.push(spellBolt(p, a, { vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 4, dmg: p.st.damage * s.mult, pierce: s.pierce, range: p.st.range + 80, kind: 'icicle', onHit: (b, e, fx, fy) => { hitEnemy(e, b.dmg, { fx, fy }); if (e.isBoss) chill(e, 0.5, ICICLE_T); else freezeEnemy(e, ICICLE_T); } })); }
   sfx('shatter', 0.4);
 }
+// Missiles: fired one by one, MISSILE_RATE a second (quicker if your fire rate's so high the next cast would come first:
+// the burst always ends within MISSILE_FIT of the cast's cooldown). MISSILE_MAX: 15 at 10/s is 1.4s, under the Staff's
+// base 1.67s between casts
+const MISSILE_RATE = 10, MISSILE_MAX = 15, MISSILE_FIT = 0.9;
 function castMissiles(p, s, x) {
-  const a0 = spellAim(p, x), n = s.count;
-  for (let i = 0; i < n; i++) { const a = a0 + (n > 1 ? (i / (n - 1) - 0.5) * 140 * DEG : 0); G.bullets.push(spellBolt(p, a, { vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: p.st.damage * s.mult, pierce: 1, range: 650, kind: 'missile', home: x.tgt, turn: 330 * DEG, acc: 600, vmax: 480 })); }
-  sfx('zap', 0.5);
+  const n = s.count, cd = 1 / Math.max(0.01, p.st.fireRate), gap = n > 1 ? Math.min(1 / MISSILE_RATE, cd * MISSILE_FIT / (n - 1)) : 0;
+  p.misQ = { n, i: 0, t: 0, gap, mult: s.mult, tgt: x.tgt, a0: spellAim(p, x) }; missileTick(p);
+}
+function missileTick(p) {   // (the burst going out: each missile along the fan, aimed at the target if it's still there)
+  const Q = p.misQ; if (!Q) return; if (p.dead || p.hp <= 0) { p.misQ = null; return; }
+  Q.t -= DT; if (Q.t > 0) return;
+  while (Q.t <= 0 && Q.i < Q.n) { const T = Q.tgt && !Q.tgt.dead ? Q.tgt : null, a0 = T ? Math.atan2(T.y - p.y, T.x - p.x) : Q.a0, k = Q.n > 1 ? ((Q.i * 0.618) % 1) - 0.5 : 0, a = a0 + k * 140 * DEG;   // (spread over the fan, not in order)
+    G.bullets.push(spellBolt(p, a, { vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: p.st.damage * Q.mult, pierce: 1, range: 650, kind: 'missile', home: T, turn: 330 * DEG, acc: 600, vmax: 480 }));
+    if (Q.i % 2 === 0 && (!G.coop || inView(p.x, p.y, 0))) sfx('zap', 0.35); Q.i++; Q.t += Q.gap; if (Q.gap <= 0) Q.t = 1; }
+  if (Q.i >= Q.n) p.misQ = null;
 }
 function castStars(p, s, x) {
   const near = enemiesNear(p.x, p.y, p.st.range + 40); if (!near.length) return; const n = randi(1, s.max);
@@ -3110,8 +3122,9 @@ function drawBlockAt(c, bx, by, h, alpha, edge) {
   c.restore();
 }
 function drawBlocks(c) {
-  if (G.coop) { for (const T of G.traps || []) if (inView(T.x, T.y, BLOCK_H * 2)) drawTrap(c, T); drawSentryShots(c); drawBushPets(c); }
+  if (G.coop) { for (const T of G.traps || []) if (inView(T.x, T.y, BLOCK_H * 2)) drawTrap(c, T); drawSentryShots(c); }
   for (const B of G.blocks) { if (!inView(B.x, B.y, BLOCK_H * 2)) continue; if (B.kind) { drawHouseBlock(c, B); continue; } /* (the house's walls, doors and crates) */ const k = Math.min(1, B.t / 0.12); drawBlockAt(c, B.x, B.y, BLOCK_H * (1.25 - 0.25 * k), 1); }
+  if (G.coop) drawBushPets(c);   // (Bush's Favor pets: over the doors, Blocks and Sentries they walk through)
   const b = blockPick; if (b && b.x !== null) { const pulse = 0.55 + 0.15 * Math.sin(performance.now() / 120); if (b.kind === 'trap') drawTrap(c, { x: b.x, y: b.y, uses: 1, max: 1, stab: 0 }, pulse); else if (b.kind === 'sentry') { c.save(); c.globalAlpha = pulse; drawSentry(c, { x: b.x, y: b.y, aim: -Math.PI / 2, own: G.player, hp: 1, max: 1 }); c.restore(); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else drawBlockAt(c, b.x, b.y, BLOCK_H, pulse, b.ok ? '#00e676' : '#ff1744'); }   // (the ghost: green fits, red doesn't)
 }
 // a shot stopped by a block: a spark where it struck
@@ -3976,6 +3989,8 @@ function makeLevelCards() {
   }
   return cards;
 }
+const LVL_INV = 0.5;   // (after a level-up's card: this long untouchable)
+function applyLevelCard(c) { applyStatCard(c); const p = G.player; p.lvlInv = Math.max(p.lvlInv || 0, LVL_INV); }
 function applyStatCard(c) {
   const p = G.player, oldMax = p.maxHp; p.bonus[c.stat] += c.gain; refreshStats(p);
   if (c.stat === 'health') p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - oldMax));   // (what it really adds)
@@ -4286,7 +4301,7 @@ function updateAdrenPainless(p) {
 // ---------- damage to the player ----------
 function hurtPlayer(amt, src) {
   const p = G.player;
-  if (p.invuln > 0 || SET.invincible || p.hp <= 0 || playerPhased(p)) return false;   // (teleporting: untouchable)
+  if (p.invuln > 0 || p.lvlInv > 0 || SET.invincible || p.hp <= 0 || playerPhased(p)) return false;   // (teleporting, or just levelled up: untouchable)
   if (carOn(p)) amt *= 1 - CAR_ARMOR;   // (driving the Car: half damage)
   if (shieldBlocks(p, src)) { amt *= 1 - SHIELD_DR; p.shHit = 0.15; if (!G.coop || inView(p.x, p.y, 0)) sfx('clank', 0.3); }   // (the Shield: 75% off what comes from in front of it)
   if (hasGear('painless')) {   // Painless: it lands as a hit, but the health drains away over the next few seconds
@@ -4306,7 +4321,7 @@ function hurtPlayer(amt, src) {
   return true;
 }
 function hurtPlayerDot(amt, src) {   // damage over time (burning): no flash, sound or number per frame; numbers are batched
-  const p = G.player; if (p.invuln > 0 || SET.invincible || p.hp <= 0 || playerPhased(p)) return;
+  const p = G.player; if (p.invuln > 0 || p.lvlInv > 0 || SET.invincible || p.hp <= 0 || playerPhased(p)) return;
   if (carOn(p)) amt *= 1 - CAR_ARMOR;
   if (hasGear('painless')) { painTake(amt); cactusHurt(amt, true); return; }   // (Painless: burning drains through it too)
   p.hp -= amt; G.dmgTaken += amt; adrenGain(amt); { const k = (src && src.kind) || '?'; G.dmgBy = G.dmgBy || {}; G.dmgBy[k] = (G.dmgBy[k] || 0) + amt; }
@@ -5172,6 +5187,7 @@ function drawPlayer(c, p) {
     if (p.shHit > 0) { c.beginPath(); c.arc(x, y, R, a - A, a + A); c.strokeStyle = 'rgba(236,239,241,0.6)'; c.lineWidth = 7; c.stroke(); }
     c.beginPath(); c.arc(x, y, R, a - A, a + A); c.strokeStyle = '#37474f'; c.lineWidth = 5; c.stroke();
     c.beginPath(); c.arc(x, y, R, a - A, a + A); c.strokeStyle = p.shHit > 0 ? '#ffffff' : '#90a4ae'; c.lineWidth = 3; c.stroke(); circle(c, x + Math.cos(a) * R, y + Math.sin(a) * R, 2, '#eceff1'); c.lineCap = 'butt'; } }
+  if (p.lvlInv > 0) { const k = p.lvlInv / LVL_INV; ring(c, x, y, PR + 4 + (1 - k) * 6, `rgba(255,241,118,${0.8 * k})`, 2); }   // (just levelled up: a golden ring, fading as it runs out)
   // weapon layer (under body for barrels)
   c.save(); c.translate(x, y); c.rotate(a);
   if (w === 'gun') { c.fillStyle = '#9e9e9e'; c.fillRect(PR - 4, -2.5, 12, 5); if (p.muzzle > 0) circle(c, PR + 10, 0, 4, '#fffde7'); }
@@ -6414,7 +6430,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.17.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.17.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.18.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.18.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -6734,29 +6750,31 @@ function updateBushPets() {   // (Bush's Favor: each owner's young Bush keeps be
     if (!bushFriend(q)) { q.bpet = null; continue; }
     const P = q.bpet || (q.bpet = { x: q.x - 30, y: q.y + 14, cd: 0, face: 0, t: 0, bite: 0, tgt: null });
     P.t += DT; if (P.bite > 0) P.bite -= DT; if (q.dead) { P.tgt = null; q.btrail = []; continue; }
-    // your trail (where you've walked, newest last): its way back to you round walls, through the doors you used
-    const TR = q.btrail || (q.btrail = []), lt = TR[TR.length - 1]; if (lt && Math.hypot(lt.x - q.x, lt.y - q.y) > 120) TR.length = 0;   /* (you jumped: an old trail's no use) */
-    if (!lt || Math.hypot(lt.x - q.x, lt.y - q.y) > 14) { TR.push({ x: q.x, y: q.y }); if (TR.length > 90) TR.shift(); }
     if (Math.hypot(P.x - q.x, P.y - q.y) > 420) { P.x = q.x - 20; P.y = q.y + 10; P.tgt = null; }   // (left far behind, or you jumped: it's straight back beside you)
-    const clear = (x, y) => !G.blocks.length || lineBlockT(P.x, P.y, x, y, BPET_R * 0.7, true) < 0;   // (a straight run with nothing solid in the way)
-    // its prey: the nearest enemy to it that's within BPET_LEASH of you (it never strays further from you than that)
+    const clear = (x, y) => !G.blocks.length || lineBlockT(P.x, P.y, x, y, BPET_R - 1, true) < 0;   // (a straight run with nothing solid in the way, for all of it)
+    // its prey: the nearest enemy to it that's within BPET_LEASH of you (it never strays further from you than that) and it can get to
     let tgt = P.tgt && !P.tgt.dead && !P.tgt.air && !P.tgt.haunt && dist(P.tgt.x, P.tgt.y, q.x, q.y) < BPET_LEASH + 40 ? P.tgt : null;
-    if (!tgt || G.tick % 10 === 0) { let bd = Infinity;
-      for (const e of gridQuery(q.x, q.y, BPET_LEASH, _nb)) { if (e.dead || e.air || e.type === 'dummy' || e.haunt || dist(e.x, e.y, q.x, q.y) > BPET_LEASH) continue; const dd = d2(e.x, e.y, P.x, P.y); if (dd < bd && clear(e.x, e.y)) { bd = dd; tgt = e; } }   // (only one it has a clear run at)
-      if (G.bosses) for (const b of G.bosses) { if (b.dead || b.air || b.haunt || dist(b.x, b.y, q.x, q.y) > BPET_LEASH + b.r) continue; const dd = d2(b.x, b.y, P.x, P.y); if (dd < bd && clear(b.x, b.y)) { bd = dd; tgt = b; } } }
+    if (!tgt || G.tick % 10 === 0) { let bd = Infinity; const reach = (x, y) => clear(x, y) || !G.blocks.length || lineBlockT(q.x, q.y, x, y, PR - 2, true) < 0;   // (in its sight, or in yours: it finds the way round)
+      for (const e of gridQuery(q.x, q.y, BPET_LEASH, _nb)) { if (e.dead || e.air || e.type === 'dummy' || e.haunt || dist(e.x, e.y, q.x, q.y) > BPET_LEASH) continue; const dd = d2(e.x, e.y, P.x, P.y); if (dd < bd && reach(e.x, e.y)) { bd = dd; tgt = e; } }
+      if (G.bosses) for (const b of G.bosses) { if (b.dead || b.air || b.haunt || dist(b.x, b.y, q.x, q.y) > BPET_LEASH + b.r) continue; const dd = d2(b.x, b.y, P.x, P.y); if (dd < bd && reach(b.x, b.y)) { bd = dd; tgt = b; } } }
     P.tgt = tgt;
     let tx, ty, stop;
     if (tgt) { tx = tgt.x; ty = tgt.y; stop = tgt.r + BPET_R * 0.6; }   // (at it)
     else { const side = (q.idx % 2 ? 1 : -1), ha = Math.hypot(q.vx || 0, q.vy || 0) > 20 ? Math.atan2(q.vy, q.vx) : (q.aim || 0);   // (no prey: just behind you, to one side)
       tx = q.x - Math.cos(ha) * 26 - Math.sin(ha) * 18 * side; ty = q.y - Math.sin(ha) * 26 + Math.cos(ha) * 18 * side; stop = 3;
-      if (!clear(tx, ty)) { if (clear(q.x, q.y)) { tx = q.x; ty = q.y; stop = PR + BPET_R; }   // (a wall between it and its spot: straight to you, if it can)
-        else { let wp = null; for (let i = TR.length - 1; i >= 0; i--) if (clear(TR[i].x, TR[i].y)) { wp = TR[i]; break; }   // (or along your trail: the newest bit of it in sight)
-          if (wp) { tx = wp.x; ty = wp.y; stop = 2; } else if (Math.hypot(q.x - P.x, q.y - P.y) > 90) { burst(P.x, P.y, 5, '#66bb6a', 70, 0.3, 2); P.x = q.x - Math.cos(ha) * 20; P.y = q.y - Math.sin(ha) * 20; burst(P.x, P.y, 5, '#66bb6a', 70, 0.3, 2); } } } }   // (lost: it pops back beside you)
-    const dx = tx - P.x, dy = ty - P.y, d = Math.hypot(dx, dy);
-    if (!tgt && d > 420) { P.x = tx; P.y = ty; }   // (left far behind: it catches up at once)
-    else if (d > stop) { const sp = Math.min((d - stop) / DT, q.st.moveSpeed * playerSpeedK(q) * (tgt || d > 60 ? 1.2 : 1)); P.x += dx / d * sp * DT; P.y += dy / d * sp * DT; P.moving = true; } else P.moving = false;   // (your speed, a touch more to catch up)
+      if (G.blocks.length && lineBlockT(q.x, q.y, tx, ty, BPET_R - 1, true) >= 0) { tx = q.x; ty = q.y; stop = PR + BPET_R; } }   // (that spot's through a wall from you: to you instead)
+    // the way there: the house's walking paths (doors, Blocks and Sentries open to it, like to you; walls and crates not)
+    const wp = G.blocks.length ? pathWaypoint(P, tx, ty) : { x: tx, y: ty }, gx = wp.far ? wp.x : tx, gy = wp.far ? wp.y : ty, st0 = wp.far ? 0 : stop;
+    const dx = gx - P.x, dy = gy - P.y, d = Math.hypot(dx, dy);
+    if (!tgt && Math.hypot(tx - P.x, ty - P.y) > 420) { P.x = tx; P.y = ty; }   // (left far behind: it catches up at once)
+    else if (d > st0 + 0.5) { const sp = Math.min((d - st0) / DT, q.st.moveSpeed * playerSpeedK(q) * (tgt || d > 60 || wp.far ? 1.2 : 1)); P.x += dx / d * sp * DT; P.y += dy / d * sp * DT; P.moving = true; } else P.moving = false;   // (your speed, a touch more to catch up)
     if (d > 2) P.face = turnTo(P.face, Math.atan2(dy, dx), 14 * DT);
-    if (G.blocks.length) pushOutBlocks(P, BPET_R, true);   // (doors and Blocks it walks through, like you; walls it goes round)
+    // stuck on a corner (barely moved while it means to): a step sideways along the wall
+    P.lx = P.lx === undefined ? P.x : P.lx; P.ly = P.ly === undefined ? P.y : P.ly;
+    if (G.blocks.length) { pushOutBlocks(P, BPET_R, true);   // (doors, Blocks and Sentries it walks through, like you; walls it goes round)
+      const mv = Math.hypot(P.x - P.lx, P.y - P.ly); P.stuck = P.moving && d - st0 > 4 && mv < 0.3 ? (P.stuck || 0) + DT : 0;
+      if (P.stuck > 0.25) { const a = Math.atan2(dy, dx) + (P.side || (P.side = Math.random() < 0.5 ? 1 : -1)) * Math.PI / 2; P.x += Math.cos(a) * 3; P.y += Math.sin(a) * 3; pushOutBlocks(P, BPET_R, true); if (P.stuck > 1) { P.side = -P.side; P.stuck = 0; } } }
+    P.lx = P.x; P.ly = P.y;
     P.cd -= DT;
     if (tgt && dist(P.x, P.y, tgt.x, tgt.y) <= tgt.r + BPET_R + 4) {   // (close enough: bite)
       while (P.cd <= 0) { const fr = BPET_FR * (1 + BPET_FR_HP * (tgt.maxHp || 0)); P.cd += 1 / fr; P.bite = 0.07;   // (quicker at tougher things: +0.0025% bite rate per point of its max health)
@@ -6768,7 +6786,7 @@ function updateBushPets() {   // (Bush's Favor: each owner's young Bush keeps be
 function drawBushPets(c) {   // (a young Bush: the forest Bush in small, a brighter green, its little thorn teeth snapping)
   for (const q of G.players) { const P = q.bpet; if (!P || q.dead || !inView(P.x, P.y, 20)) continue;
     const R = BPET_R, x = P.x, y = P.y + (P.moving ? Math.sin(P.t * 16) * 1.2 : 0), t = P.t;
-    c.save(); c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(x, P.y + R * 0.75, R * 1.05, R * 0.38, 0, 0, TAU); c.fill();
+    c.save();
     c.translate(x, y); c.rotate(P.face);
     const open = P.bite > 0 ? 0.85 : P.tgt ? 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(t * 22)) : 0.1 + 0.25 * (0.5 + 0.5 * Math.sin(t * 4)), m = 0.12 + open * 0.75;
     const edge = a => R * (1 + 0.05 * Math.sin(a * 6 + t * 3));
@@ -6778,7 +6796,7 @@ function drawBushPets(c) {   // (a young Bush: the forest Bush in small, a brigh
     circle(c, -R * 0.35, -R * 0.35, R * 0.33, '#3f8a46'); circle(c, -R * 0.1, R * 0.4, R * 0.2, '#36793d');   // (fresh leaves)
     c.fillStyle = '#5d4030'; for (const sg of [-1, 1]) { const a = sg * m, px = Math.cos(a) * R * 0.62, py = Math.sin(a) * R * 0.62, ta = a - sg * Math.PI / 2 + sg * 0.4, w = 1.8;   // (one small thorn tooth on each lip)
       c.beginPath(); c.moveTo(px - Math.cos(a) * w, py - Math.sin(a) * w); c.lineTo(px + Math.cos(ta) * 4.5, py + Math.sin(ta) * 4.5); c.lineTo(px + Math.cos(a) * w, py + Math.sin(a) * w); c.closePath(); c.fill(); }
-    c.restore(); ring(c, x, y, R + 2, (q.tag || '#90caf9') + '88', 1); }
+    c.restore(); }
 }
 function updateSentries() {
   for (const B of G.blocks) {
@@ -7124,7 +7142,7 @@ function notePick(q, c) {
 const spectating = () => !!(G && G.coop && G.me.dead);
 function botLevels(q) {   // (in q's context)
   while (G.pendingLevels > 0) {
-    G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyStatCard(c);
+    G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyLevelCard(c);
   }
 }
 function botAutoPick(q, cards, apply) { const c = cards[aiPick(cards)]; notePick(q, c); apply(c); }
@@ -7146,7 +7164,7 @@ function liveBotPicks(hold, cur, kind = 'levelup') {
     const keep = G.player; useP(q);
     if (kind === 'gear') { q.gearQ--; botAutoPick(q, makeGearPull(), applyGearChoice); }
     else if (kind === 'spell') { q.bookQ--; botAutoPick(q, makeSpellBook(), applySpellChoice); }
-    else { G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyStatCard(c); }
+    else { G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyLevelCard(c); }
     useP(keep);
     hold.innerHTML = ''; hold.appendChild(teamPanel(cur)); const row = hold.querySelector('[data-n="' + q.name + '"]'); if (row) row.classList.add('justpicked'); sfx('ui', 0.35);
     setTimeout(() => step(q), think(q));
@@ -7522,7 +7540,7 @@ function drawNature(c) {
   const N = G.nature; if (!N || !inView(N.x, N.y, 70)) return;
   const R = BUSH_R, t = N.phase, grow = N.st === 'rise' ? 1 - N.t / BUSH_RISE : N.st === 'sink' ? N.t / BUSH_SINK : 1, k = grow < 1 ? 1 - (1 - grow) * (1 - grow) : 1;
   const x = N.x, y = N.y;
-  c.save(); c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x, y + R * 0.75, R * 1.05 * k, R * 0.38 * k, 0, 0, TAU); c.fill();
+  c.save();
   c.translate(x, y); c.scale(k, k); c.rotate(N.face);
   // the mouth: opening and shutting as it chases (faster as it gains), wide open as it bites; slowly while it waits
   const rate = N.st === 'hunt' ? 9 * bushSpeedK(N) : 3, open = N.bite > 0 ? 0.85 : 0.1 + 0.6 * (0.5 + 0.5 * Math.sin(t * rate));
@@ -8281,7 +8299,7 @@ function openLevelUp() {
   J.active = false; J.dx = J.dy = 0;
   const cards = makeLevelCards(), q = G.player, who = G.coop && q.bot ? q.name + ': ' : '';
   const ai = G.ai && G.ai.levels === 'ai' ? aiPick(cards) : undefined;
-  showChoice(who + 'Level up!', `Level ${q.level}${G.pendingLevels ? ' · ' + G.pendingLevels + ' more' : ''}`, cards, c => choiceApply(q, c, applyStatCard), ai);
+  showChoice(who + 'Level up!', `Level ${q.level}${G.pendingLevels ? ' · ' + G.pendingLevels + ' more' : ''}`, cards, c => choiceApply(q, c, applyLevelCard), ai);
 }
 function openGearPull() {
   G.modal = 'gear'; J.active = false; J.dx = J.dy = 0; sfx('gift');
@@ -8338,6 +8356,8 @@ function labTeam(b) {
   lsec(b, 'AI players'); const ra = lrow(b, '');
   BOT_NAMES.forEach((nm, k) => { const q = G.players.find(o => o.slot === k); lbtn(ra, (q ? '− ' : '+ ') + nm, () => { if (q) removeBot(q); else addBot(k); renderLab(); }, q ? 'on' : ''); });
   b.appendChild(el('div', 'hint', 'Add or remove an AI player any time (it comes in at the altar with its weapon and trait from the Horde screen). Nothing comes unless you spawn it in the Spawn tab, but the Bush still wakes if you linger in the forest. Anyone who falls is back at the altar 2s later.'));
+  lsec(b, 'Map'); const rr = lrow(b, ''); lbtn(rr, 'Repair map', () => { repairHouse(); renderLab(); }, 'gold');
+  b.appendChild(el('div', 'hint', 'Puts everything right, as at the start of a round: walls, doors, roof and altar mended (a tile with someone on it goes up as soon as they step off), the fallen back up at the altar, Blocks and Sentries back to full health, broken Blocks, Sentries and Traps back in hand.'));
 }
 function labDummy(b) {
   const ds = dummies(); if (UI.dummySel >= ds.length) UI.dummySel = Math.max(0, ds.length - 1);
@@ -8568,7 +8588,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -8659,7 +8679,7 @@ const WIKI_SPELL = {
   fireball: ['<b>When</b>: you have a target in range (weight 1). Never pierces; the blast has radius 55.', '<b>Upgrades</b>: +25% damage; +1 fireball (up to 4, fanned by the Staff\'s Spread).'],
   strike: ['<b>When</b>: you have a target in range (weight 1). Each chain jumps up to 140 to an enemy not yet struck. It leaves from your staff, so the Titan\'s shield blocks it from the front like any other hit.', '<b>Upgrades</b>: +25% damage; +1 chain (up to 6).'],
   icicle: ['<b>When</b>: you have a target in range (weight 1). A frozen enemy can\'t move or attack. Bosses are slowed 50% for 3s instead (stacking with other slows). Flies 520 px/s.', '<b>Upgrades</b>: +25% damage; +1 icicle (up to 4); pierce +1 (up to 6). Its pierce works like any shot\'s: each enemy costs its own pierce value (Walker 2, Runner 1, Tank 3...).'],
-  missiles: ['<b>When</b>: you have a target in range (weight 1). They fan out wide, speed up from 200 to 480 px/s and turn 330°/s; if their enemy dies they find the nearest other.', '<b>Upgrades</b>: +25% damage; +1 missile (up to 8).'],
+  missiles: ['<b>When</b>: you have a target in range (weight 1). They go out one after another, ' + MISSILE_RATE + ' a second (3 take 0.2s), fanning out wide, speed up from 200 to 480 px/s and turn 330°/s; if their enemy dies they find the nearest other.', 'A burst always ends before your next cast could start: up to ' + MISSILE_MAX + ' missiles (1.4s, under the Staff\'s base ' + (1 / WEAPONS.staff.stats.fireRate).toFixed(2) + 's between casts), and if your Fire Rate is so high that the next cast would come sooner, they go out faster to fit.', '<b>Upgrades</b>: +25% damage; +3 missiles (up to ' + MISSILE_MAX + ').'],
   stars: ['<b>When</b>: you have a target in range (weight 0.8). Each lands 0.6s after the cast (a ring shows where), with a blast of radius 40 to 85.', '<b>Upgrades</b>: +25% damage; +1 star at most (up to 6).'],
   corruption: ['<b>When</b>: you have a target in range (weight 0.12; 0.5 in boss fights). Books offer it less often too. Flies 150 px/s; the hit itself is 20% Power.', 'Every hit adds a stack; it never wears off.'],
   heal: ['<b>When</b>: below full health (weight 0.8; 1 below half health).', '<b>Upgrades</b>: +5% healing (up to 35%).'],
