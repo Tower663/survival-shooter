@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.21.0
+- **Horde, Team panel on the level-up and gear screens, simplified:**
+  - Each teammate is now a tile with their name above their weapon icon.
+  - The icon turns gold once they've made this screen's pick, and what they took appears beside it: the stat for a level-up, the gear for a gear pull (or the stat, if they took one there).
+  - While they're still picking, a pulsing "…" shows instead.
+  - The HP, level, trait and "Picked:" text lines are gone.
+- **Nature's Favor bar:** removed from the Team panel. It now appears only in the Horde Creative lab's Team tab.
+- **AI fix, Robot attacking the Altar from range:**
+  - The bots treated the Altar itself as the thing to defend, so the close-range ones (Flamethrower, Hose, Sword) huddled at the Altar while the Robot lasered it from 280 away.
+  - A Robot firing at the Altar now counts as its attacker, so they go after it.
+  - In testing, the Flamethrower bot's average distance from the Robot's edge dropped from about 115 to about 65, and it stayed in flame range almost the whole fight.
+
 ## 1.20.5
 - **Leviathan's Contract:** the ripples now look like a boat's wake instead of rings.
   - Wake lines peel off both sides of the eel's head and spread outward behind it in a V. A straight run leaves a clean V, and turns curve it.

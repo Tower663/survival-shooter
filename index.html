@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.20.5">
+<meta name="application-version" content="1.21.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -49,7 +49,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .specbar .b{pointer-events:auto;height:38px;min-width:44px;padding:0 12px;border-radius:10px;border:0;background:rgba(20,14,30,.86);color:#d8cfee;font-weight:800;font-size:14px}
 .specbar .b.on{background:#5e35b1;color:#fff}
 .specbar .srow.wide{align-self:stretch;justify-content:space-between}.specbar .sg{display:flex;gap:6px}.specbar .srow.wide .b{min-width:36px;padding:0 7px}.specbar .srow.wide .b.sfree{padding:0 10px}.specbar .sg{gap:5px}
-.team .tm.justpicked{animation:jp .9s ease-out}@keyframes jp{0%{background:rgba(255,213,79,.35)}100%{background:transparent}}.team .choosing{color:#ffd54f;font-weight:800}
+.team .tm.justpicked{animation:jp .9s ease-out}@keyframes jp{0%{background:rgba(255,213,79,.35)}100%{background:transparent}}.team .tmr{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center}.team .tt{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;padding:3px 4px;border-radius:10px}.team .tt.justpicked{animation:jp .9s ease-out}.team .tt.dead{opacity:.45;filter:grayscale(1)}.team .ttn{font-size:11px;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.team .tti{display:flex;align-items:center;gap:5px}.team .ttw{padding:3px;border-radius:9px;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);display:flex;transition:border-color .25s,box-shadow .25s,background .25s}.team .ttw.done{border-color:#ffd54f;box-shadow:0 0 9px rgba(255,213,79,.55);background:rgba(255,213,79,.14)}.team .ttp{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:rgba(255,255,255,.05)}.team .ttp.wait{border:1px dashed rgba(255,255,255,.25);background:none;color:#a99cc4;font-weight:800;animation:ttw 1s ease-in-out infinite}@keyframes ttw{50%{opacity:.35}}.team .choosing{color:#ffd54f;font-weight:800}
 .hsetup .trow{justify-content:center;flex-wrap:nowrap;gap:4px;margin:6px 0 2px}.hsetup .tgrid .trow+.trow{margin-top:5px}.hsetup .trow .pill{font-size:11px;padding:5px 7px;flex:0 1 auto;white-space:nowrap;min-width:0;position:relative}.hsetup .trow .pill .fav{position:absolute;top:-5px;right:5px;font-size:9px;color:#ffd54f;font-style:normal;display:flex;filter:drop-shadow(0 0 2px #000)}.hsetup .tnote{font-size:11px;color:#a99cc4;text-align:center;margin-bottom:4px}
 .specbar .snm{min-width:96px;text-align:center;font-weight:800;color:#fff;font-size:14px}
 .hsetup{gap:4px}
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.20.5';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.21.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -6524,7 +6524,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.20.5 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.20.5-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.21.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.21.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -7375,6 +7375,8 @@ function notePick(q, c) {
   else if (c.type === 'spellNew') t = 'New spell: ' + SPELLS[c.id].name; else if (c.type === 'spellUp') t = SPELLS[c.id].name + ' upgrade';
   else if (c.type === 'new') t = 'New gear: ' + GEARS[c.id].name; else if (c.type === 'evolve') t = 'Skateboard → Car'; else t = gearName(c.g || { id: c.id }) + ' upgrade';
   (q.picks || (q.picks = [])).push(t); if (q.picks.length > 4) q.picks.shift();
+  q.lastKind = G.modal || q.pickKind || null;   // (which screen it was for: shown beside their tile)
+  q.lastC = { label: t, icon: c.type === 'stat' ? statIcon(q.weapon, c.stat) : c.type === 'spellNew' || c.type === 'spellUp' ? 's_' + c.id : c.type === 'evolve' ? 'g_car' : c.g ? gearIcon(c.g) : 'g_' + c.id };
 }
 const spectating = () => !!(G && G.coop && G.me.dead);
 function botLevels(q) {   // (in q's context)
@@ -7398,30 +7400,31 @@ function liveBotPicks(hold, cur, kind = 'levelup') {
   const think = q => (BOT_PICK_T[0] + Math.random() * (BOT_PICK_T[1] - BOT_PICK_T[0])) * (q.skill === 2 ? 0.75 : q.skill === 0 ? 1.2 : 1) * 1000 / Math.max(1, SET.speed);
   const step = q => {
     if (!hold.isConnected || !G || !G.coop || G.over || !G.players.includes(q) || botPend(q, kind) <= 0) return;
-    const keep = G.player; useP(q);
+    const keep = G.player; useP(q); q.pickKind = kind;
     if (kind === 'gear') { q.gearQ--; botAutoPick(q, makeGearPull(), applyGearChoice); }
     else if (kind === 'spell') { q.bookQ--; botAutoPick(q, makeSpellBook(), applySpellChoice); }
     else { G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyLevelCard(c); }
     useP(keep);
-    hold.innerHTML = ''; hold.appendChild(teamPanel(cur)); const row = hold.querySelector('[data-n="' + q.name + '"]'); if (row) row.classList.add('justpicked'); sfx('ui', 0.35);
+    hold.innerHTML = ''; hold.appendChild(teamPanel(cur, kind)); const row = hold.querySelector('[data-n="' + q.name + '"]'); if (row) row.classList.add('justpicked'); sfx('ui', 0.35);
     setTimeout(() => step(q), think(q));
   };
   for (const q of G.players) if (q.bot && q !== G.player && botPend(q, kind) > 0) setTimeout(() => step(q), think(q));
 }
 const natBar = q => { const k = clamp(q.natFav || 0, 0, 1), has = (q.gears || []).some(g => g.id === 'bushfavor');   // (Nature's Favor: a little leafy bar, and the chance it gives)
   return el('div', 'nfb', `<span class="nfl">Nature's Favor</span><span class="nft"><i style="width:${Math.round(k * 100)}%"></i></span><span class="nfv">${has ? "Bush's Favor ✓" : Math.round(k * 100) + '%'}</span>`); };
-function teamPanel(cur) {
-  const box = el('div', 'team' + (G.players.length > 3 ? ' big' : '')); box.appendChild(el('div', 'tmh', 'Your team'));
-  if (cur) { const r = el('div', 'tm nfme'); r.appendChild(el('div', 'tmn', `<b style="color:${cur.tag || '#d6ecff'}">${cur === G.me ? 'You' : cur.name}</b>`)); r.appendChild(natBar(cur)); box.appendChild(r); }   // (whoever's choosing: just their bar)
+// the team on a choice screen: each of the others as a tile, their name over their weapon's icon. The icon turns gold once
+// they've made this screen's pick (level-up or gear), and what they took sits beside it: the stat, the gear, the spell
+const pendOf = (q, kind) => kind === 'gear' ? q.gearQ || 0 : kind === 'spell' ? q.bookQ || 0 : q === G.player ? G.pendingLevels : (q.own && q.own.pendingLevels) || 0;
+function teamPanel(cur, kind) {
+  const box = el('div', 'team'); box.appendChild(el('div', 'tmh', 'Your team')); const row = el('div', 'tmr'); box.appendChild(row);
   for (const q of G.players) {
-    if (q === cur) continue; const r = el('div', 'tm'); r.dataset.n = q.name; r.appendChild(iconCanvas('w_' + q.weapon, 26));
-    const tx = el('div', 'tmx'), st = q.dead ? ' <i>fallen</i>' : ` <span>${Math.ceil(q.hp)}/${Math.round(q.maxHp)}</span>`;
-    tx.appendChild(el('div', 'tmn', `<b style="color:${q.tag}">${q.name}</b> · ${WEAPONS[q.weapon].name}${q.trait && q.trait !== 'none' ? ' · ' + TRAITS[q.trait].name : ''} · Lv ${q.level}${st}`));
-    const gr = el('div', 'tmg'); for (const g of q.gears) { const ic = iconCanvas(gearIcon(g), 18); ic.title = gearName(g); gr.appendChild(ic); }
-    for (let k = q.gears.length; k < 3; k++) gr.appendChild(el('span', 'tme', '')); tx.appendChild(gr); tx.appendChild(natBar(q));
-    const pend = q.bot && q !== G.player ? q.own.pendingLevels || 0 : 0, pg = q.bot && q !== G.player ? (q.gearQ || 0) + (q.bookQ || 0) : 0;
-    tx.appendChild(el('div', 'tmp', (pend ? '<b class="choosing">Choosing a level-up…</b> ' : pg ? '<b class="choosing">Choosing a gear…</b> ' : '') + (q.picks && q.picks.length ? 'Picked: ' + q.picks.slice(-2).reverse().join(' · ') : pend ? '' : 'No picks yet')));
-    r.appendChild(tx); box.appendChild(r);
+    if (q === cur) continue; const t = el('div', 'tt' + (q.dead ? ' dead' : '')); t.dataset.n = q.name;
+    t.appendChild(el('div', 'ttn', `<b style="color:${q.tag || '#d6ecff'}">${q === G.me ? 'You' : q.name}</b>`));
+    const done = kind ? pendOf(q, kind) <= 0 : true, pick = q.lastC && (!kind || q.lastKind === kind) ? q.lastC : null;
+    const ic = el('div', 'tti'), w = el('div', 'ttw' + (kind && done ? ' done' : '')); w.appendChild(iconCanvas('w_' + q.weapon, 26)); ic.appendChild(w);
+    if (kind && !done) ic.appendChild(el('div', 'ttp wait', '…'));
+    else if (pick) { const pc = el('div', 'ttp'); const cv = iconCanvas(pick.icon, 22); cv.title = pick.label; pc.appendChild(cv); ic.appendChild(pc); }
+    t.appendChild(ic); row.appendChild(t);
   }
   return box;
 }
@@ -7600,7 +7603,7 @@ function altarAttacker(p) {
   if (G._atkT !== G.tick) { G._atkT = G.tick; G._atk = G.enemies.filter(e => !e.dead && !e.air && e.type !== 'dummy' && e.type !== 'phantom' && dist(e.x, e.y, ALTAR.x, ALTAR.y) < ALTAR.r + e.r + 70); if (!G._atk.length && G.time - (G.altar.lastHit || -99) < ALTAR_DEFEND_T) G._atk = null; }
   let L = G._atk;
   if (L === null) {   // (hit, nobody at it: something shooting at it from further off, in sight of it)
-    if (G._atkFarT !== G.tick) { G._atkFarT = G.tick; G._atkFar = G.enemies.filter(e => !e.dead && !e.air && !e.isBoss && RANGED_K[e.type] && dist(e.x, e.y, ALTAR.x, ALTAR.y) < 650 && blockSight(e.x, e.y, ALTAR.x, ALTAR.y)); }
+    if (G._atkFarT !== G.tick) { G._atkFarT = G.tick; G._atkFar = G.enemies.filter(e => !e.dead && !e.air && (e.isBoss ? e.boss === 'robot' && e.goAltar : RANGED_K[e.type]) && dist(e.x, e.y, ALTAR.x, ALTAR.y) < 650 && blockSight(e.x, e.y, ALTAR.x, ALTAR.y)); }   // (a Robot lasering it from off: that's who to go for, not the altar itself)
     if (!G._atkFar.length) return ALTAR; L = G._atkFar; }
   if (!L.length) return null;
   let best = null, bd = Infinity; for (const e of L) { const d = d2(e.x, e.y, p.x, p.y); if (d < bd) { bd = d; best = e; } } return best;
@@ -7702,7 +7705,7 @@ function pathWaypoint(p, gx, gy) {
 // up to twice your speed over the next BUSH_RAMP s. Out of the forest (once the light's out) it only manages
 // BUSH_OUT_K of your speed and never gains: run and it can't catch you. Its bite hurts. With nobody left in the forest it waits at the edge
 // of the light BUSH_LEAVE s, then shrinks back into the brush. It never touches the enemies
-// Nature's Favor (Horde: a bar for each of you on the Team panel, explained in the wiki): out in the forest, where the Bush wakes, it grows by
+// Nature's Favor (Horde: hidden in play, a bar for each of you in Creative's lab Team tab, explained in the wiki): out in the forest, where the Bush wakes, it grows by
 // 1/NAT_FAV_T a second (full after NAT_FAV_T s); out of it, it drains by 1/NAT_FAV_DRAIN a second. Each gear pull's chance
 // of a Bush's Favor card is NAT_FAV_MAX × it (up to 50%)
 const NAT_FAV_T = 60, NAT_FAV_DRAIN = 300, NAT_FAV_MAX = 0.5;   // (it fades very slowly: full to nothing over 5 minutes out of the forest)
@@ -8516,7 +8519,7 @@ function showChoice(title, sub, cards, onPick, aiIndex) {
   UI.lastChoice = { cards, onPick: c => { if (done) return; done = true; finish(c); }, ai: aiIndex };
   cards.forEach(c => { const n = cardNode(c); nodes.push(n); tap(n, () => { if (done) return; done = true; finish(c); }); col.appendChild(n); });
   s.appendChild(col);
-  if (G && G.coop) { const hold = el('div'); hold.appendChild(teamPanel(G.player)); s.appendChild(hold); if (['levelup', 'gear', 'spell'].includes(G.modal)) liveBotPicks(hold, G.player, G.modal); }   // Horde: what your teammates have, and their picks as they make them
+  if (G && G.coop) { const hold = el('div'); hold.appendChild(teamPanel(G.player, ['levelup', 'gear', 'spell'].includes(G.modal) ? G.modal : null)); s.appendChild(hold); if (['levelup', 'gear', 'spell'].includes(G.modal)) liveBotPicks(hold, G.player, G.modal); }   // Horde: what your teammates have, and their picks as they make them
   // when you're picking (normal play, or AI mode set to "You"), the AI marks its recommendation and can pick for you
   if (aiIndex === undefined && G) {
     let rec = 0; try { rec = aiPick(cards); } catch (_) {}
@@ -9223,7 +9226,7 @@ const WIKI_RULES = () => [
     `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. Rex and Nova each pick a role for themselves every ${BOT_ROLE_T.join(' to ')}s: follow you, guard the altar, or hunt the enemies round the house (never out in the forest). The pick leans on the situation (you low on health: follow; the altar below half: guard) and on who they are: Rex likes to hunt, Nova to guard the altar. In the breather between rounds they head back to the altar for their boss drops. They always know when the altar's under attack (an enemy at it, or hit in the last ${ALTAR_DEFEND_T}s) and go straight for whoever's at it. A bot that's been trying to get somewhere and got nowhere for ${BOT_STUCK_T}s walks straight at its next waypoint for a moment to break free. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. With the altar standing, each enemy goes for one of you it can see (or the altar: see below); with it broken, the nearest of you, changing its mind only for one of you a good deal nearer. Enemy shots in Horde never vanish early: they fly on until they're well out in the forest, off every one of your screens, heading away.`,
     `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out (the circle button resets it), and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All three fallen: the run's over.`,
     `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light, and it comes anywhere, the house too, biting through walls, crates, doors and boards to get at you, though out of the forest it only manages ${BUSH_OUT_K * 100}% of your speed and never speeds up: run and it can't catch you). Spend ${BUSH_WAKE}s in the forest (back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
-    `<b>Nature\'s Favor</b>: each of you has it, shown as a green bar under your name on the Team panel (on the gear-pull and level-up screens). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
+    `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too, so you all level up together. While your level-up screen is up, Rex and Nova make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. Rex and Nova pick theirs straight away, without stopping the game.`,
     `<b>Your team</b>: on the Horde screen tap any AI player's name to add them (none: you play alone), up to six, each with a favourite weapon and trait: <b>Rex</b> (Low AI, the Sword, Huntsman), <b>Nova</b> (Best AI, the Railgun, Destroyer), <b>Gus</b> (Average AI, the Gun, Wheelsman), <b>Ash</b> (Low AI, the Flamethrower, Maniac), <b>Brook</b> (Average AI, the Hose, Carpenter) and <b>Sage</b> (Best AI, the Staff, Medic). Rex and Ash lean to hunting, Nova and Brook to guarding the altar, Gus sticks with you, Sage stays with the team. <b>Creative</b>: the Creative tile asks Normal or Horde; Horde's lab has no rounds (nothing comes unless you spawn it, though the Bush still wakes), and its <b>Team</b> tab lets you take over any teammate: the joystick and every lab change go to them while you stand still, till you switch back. It can add or remove AI players too, and the fallen are back at the altar in 2s. The game grows with the team: for each of you past the first, score targets +25%, enemies out at once +25% (up to twice as many), and bosses +60% health (You doesn't: there's one for every two of you standing instead). For three: score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
