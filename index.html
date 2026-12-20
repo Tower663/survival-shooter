@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.20.3">
+<meta name="application-version" content="1.20.5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.20.3';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.20.5';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -650,7 +650,7 @@ function drawPuddles(c) {
   for (const q of L) { const r = puddleR(q); if (r < 6 || !inView(q.x, q.y, r)) continue; const u = (G.time * 0.7 + q.seed) % 1; ring(c, q.x + Math.cos(q.seed) * r * 0.3, q.y + Math.sin(q.seed) * r * 0.3, r * 0.15 + u * r * 0.35, `rgba(225,245,254,${0.25 * (1 - u)})`, 1); }   // (a ripple now and then)
 }
 // Leviathan's Contract (Staff): half your Power, given to a cosmic leviathan (see updateLeviathans)
-GEARS.leviathan = { name: "Leviathan's Contract", weapons: ['staff'], desc: 'Staff only. Lose half your Power (after everything else). A huge cosmic eel guards you, passing through everything, and dashes through whatever comes near you: damage plus 5% of their current health, and knockback. 10 segments, +1 for every Power the contract took; the longer it is, the harder it hits. No upgrades.' };
+GEARS.leviathan = { name: "Leviathan's Contract", weapons: ['staff'], desc: 'Staff only. Lose half your Power (after everything else). A huge cosmic eel guards you, passing through everything, and dashes through whatever comes near you: damage plus 5% of their current health, and knockback. Its whole body hurts what it touches (half a dash hit), and its wake through space nudges enemies away (far more in a dash). 10 segments, +1 for every Power the contract took; the longer it is, the harder it hits. No upgrades.' };
 GEARS.trap = { name: 'Trap', horde: true, desc: 'Horde only. Gives you 3 traps: spike plates for the house\'s floor (the Trap button stops the game for 5s to place one). Anyone walks over them; an enemy stepping onto one is stabbed once (it\'s safe while it stays on it), wearing the trap down. Nothing an enemy does hurts a trap. Worn-out traps come back to your hand at the end of the round.',
   init: g => { g.count = 3; g.dmgK = 1; g.useK = 1; },
   ups: g => { const o = [{ t: '+30% trap damage', f: g => g.dmgK = (g.dmgK || 1) + 0.3 }, { t: '+50% trap wear', f: g => g.useK = (g.useK || 1) + 0.5 }]; if (g.count < 6) o.push({ t: '+1 trap', f: g => g.count++ }); return o; } };
@@ -6524,7 +6524,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.20.3 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.20.3-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.20.5 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.20.5-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -6900,7 +6900,11 @@ function drawBushPets(c) {   // (a young Bush: the forest Bush in small, a brigh
 // together, with a gentle ripple running down it
 const LEV_LOSS = 0.5, LEV_SEG0 = 10, LEV_PER = 1, LEV_SEG_MAX = 60, LEV_GAP = 24, LEV_HEAD_R = 17, LEV_W = 14, LEV_TAIL_W = 2.5;
 const LEV_SPD = 300, LEV_TURN = 3.4, LEV_DASH_SPD = 1100, LEV_DASH_T = 0.5, LEV_DASH_TURN = 7, LEV_REST = 0.45, LEV_RANGE = 360, LEV_LEASH = 760;
-const LEV_DASH = 2.4, LEV_DASH_PCT = 0.05, LEV_DASH_KB = 300, LEV_AI_DPS = 5, LEV_WAVE = 5, _qLv = [];
+const LEV_DASH = 2.4, LEV_DASH_PCT = 0.05, LEV_DASH_KB = 300, LEV_AI_DPS = 7, LEV_WAVE = 5, _qLv = [];
+// its whole body, moving, hurts what it touches (LEV_TOUCH_K of a dash hit, without the first-hit bonus; each enemy at most
+// every LEV_TOUCH_CD s), and it sends ripples through space round it that nudge enemies away (LEV_RIP_* swimming; far
+// bigger and stronger, LEV_RIPD_*, in a dash)
+const LEV_TOUCH_K = 0.5, LEV_TOUCH_CD = 0.5, LEV_RIP_R = 34, LEV_RIP_PUSH = 14, LEV_RIPD_R = 80, LEV_RIPD_PUSH = 48, LEV_WAKE_STEP = 7, LEV_WAKE_LIFE = 1.3;
 const levSegs = lost => Math.min(LEV_SEG_MAX, LEV_SEG0 + Math.floor(lost / LEV_PER));
 const levOk = e => e && !e.dead && !e.untouchable && !e.haunt;
 function levReset(L, x, y) { L.x = x; L.y = y; L.trail = [{ x, y }]; L.tlen = 0; }
@@ -6908,7 +6912,7 @@ function updateLeviathans() {
   for (const q of G.coop ? G.players : [G.player]) {
     if (!q || q.dead || !q.gearIds || !q.gearIds.has('leviathan') || q.weapon !== 'staff') { if (q) q.lev = null; continue; }
     const want = levSegs(q.st.levLost || 0);
-    let L = q.lev; if (!L) { L = q.lev = { a: 0, segs: [], st: 'cruise', rest: 0.8, tgt: null, hit: new Set(), orb: Math.random() * TAU, spd: LEV_SPD, ph: 0 }; levReset(L, q.x - 60, q.y + 30);
+    let L = q.lev; if (!L) { L = q.lev = { a: 0, segs: [], st: 'cruise', rest: 0.8, tgt: null, hit: new Set(), orb: Math.random() * TAU, spd: LEV_SPD, ph: 0, touch: new Map(), wake: 0 }; levReset(L, q.x - 60, q.y + 30);
       for (let k = 1; k < 60; k++) L.trail.push({ x: L.x - k * 12, y: L.y }); }   // (laid out straight behind it at first)
     while (L.segs.length < want) L.segs.push({ x: L.x, y: L.y });
     if (L.segs.length > want) L.segs.length = want;
@@ -6951,6 +6955,21 @@ function updateLeviathans() {
       if (k >= tr.length) { const last = tr[tr.length - 1], b4 = tr[Math.max(0, tr.length - 2)], dd = Math.hypot(last.x - b4.x, last.y - b4.y) || 1, over = want - run; x = last.x - (b4.x - last.x) / dd * over; y = last.y - (b4.y - last.y) * over / dd; dx = b4.x - last.x; dy = b4.y - last.y; }   // (past the trail's end: straight on behind)
       const dl = Math.hypot(dx, dy) || 1, amp = i === 0 ? 0 : Math.min(9, 2 + i * 0.5) * (L.st === 'dash' ? 0.4 : 1), wv = Math.sin(L.ph - i * 0.55) * amp;
       L.segs[i].x = x - dy / dl * wv; L.segs[i].y = y + dx / dl * wv; }
+    const dashing = L.st === 'dash', dk = dashing ? Math.sin(Math.PI * Math.min(1, L.dt / LEV_DASH_T)) : 0;
+    L.wake = (L.wake || 0) + (dk - (L.wake || 0)) * Math.min(1, DT * 6);   // (how much of a dash it's in, eased)
+    // its wake, like a boat's: a crest laid down off its head every LEV_WAKE_STEP px it swims, each spreading out sideways from
+    // where it was laid at a fixed share of the speed it had (so a straight run leaves a clean V, a turn a curving one), fading
+    const W = L.wk || (L.wk = []); L.wkD = (L.wkD || 0) + L.spd * DT;
+    if (L.wkD >= LEV_WAKE_STEP) { L.wkD = 0; L.wkN = (L.wkN || 0) + 1; W.push({ x: L.x - Math.cos(L.a) * LEV_HEAD_R * 0.6, y: L.y - Math.sin(L.a) * LEV_HEAD_R * 0.6, nx: -Math.sin(L.a), ny: Math.cos(L.a), t: 0, v: L.spd * (0.36 + 0.14 * L.wake), d: L.wake, id: L.wkN }); }
+    for (let i = W.length - 1; i >= 0; i--) if ((W[i].t += DT) > LEV_WAKE_LIFE * (1 + 0.4 * W[i].d)) W.splice(i, 1);
+    if (W.length > 400) W.splice(0, W.length - 400);
+    // every 3rd tick: its body's touch, and the ripples' push, segment by segment
+    if (G.tick % 3 === 0 && n) { const now = G.time, pushR = lerp(LEV_RIP_R, LEV_RIPD_R, dk), push = lerp(LEV_RIP_PUSH, LEV_RIPD_PUSH, dk), seen = new Set();
+      for (let i = 0; i < n; i += i < 4 || n < 25 ? 1 : 2) { const g = L.segs[i], w = levWidth(i, n);
+        for (const e of levTouching(g.x, g.y, w + pushR)) { const dx = e.x - g.x, dy = e.y - g.y, d = Math.hypot(dx, dy) || 1;
+          if (d < e.r + w + 2) { const t0 = L.touch.get(e); if (t0 === undefined || now - t0 >= LEV_TOUCH_CD) { L.touch.set(e, now); hitEnemy(e, (LEV_DASH * n + LEV_DASH_PCT * e.hp) * LEV_TOUCH_K, { raw: true, sentry: true, fx: g.x, fy: g.y }); } }   // (touching it: hurt)
+          if (!seen.has(e) && !e.dead && !e.isBoss && e.type !== 'dummy') { seen.add(e); const k = push * clamp(1 - (d - e.r - w) / pushR, 0.2, 1) / knockRoot(e); e.kx += dx / d * k; e.ky += dy / d * k; } } }   // (near it: nudged away, once a tick each)
+      if (L.touch.size > 400) L.touch.clear(); }
   }
 }
 function levTouching(x, y, r) {   // enemies within r of a point (bosses too)
@@ -6962,7 +6981,17 @@ function levTouching(x, y, r) {   // enemies within r of a point (bosses too)
 const levWidth = (i, n) => { const u = i / Math.max(1, n - 1); return i === 0 ? LEV_W : u < 0.12 ? lerp(LEV_W, LEV_W * 1.05, u / 0.12) : lerp(LEV_W * 1.05, LEV_TAIL_W, Math.pow((u - 0.12) / 0.88, 1.1)); };
 function drawLeviathans(c) {   // a cosmic eel: a long see-through nebula body full of stars, a glowing rim, a thin fin running all down its back into the tail, and a rounded eel's head with glowing eyes and gills
   for (const q of G.coop ? G.players : [G.player]) { const L = q && q.lev; if (!L || q.dead) continue; const S = L.segs, n = S.length, t = G.time;
-    if (n < 2 || !inView(L.x, L.y, 80 + n * LEV_GAP)) continue;
+    if (n < 2 || !inView(L.x, L.y, 120 + n * LEV_GAP)) continue;
+    if (L.wk && L.wk.length > 1) {   // its wake through the fabric of space: each side's crests joined into a line (two lines a side, the inner one slower), fading with age
+      const W = L.wk, buckets = 4;
+      for (const [fk, col, wd] of [[1, 'rgba(206,147,216,', 1.7], [0.6, 'rgba(128,216,255,', 1.3]]) for (let bi = 0; bi < buckets; bi++) {
+        c.beginPath(); let any = false;
+        for (const sg of [-1, 1]) for (let i = 1; i < W.length; i++) { const a0 = W[i - 1], a1 = W[i]; if (a1.id !== a0.id + 1) continue; const life = LEV_WAKE_LIFE * (1 + 0.4 * a1.d), u = a1.t / life; if (Math.min(bi, buckets - 1) !== Math.min(buckets - 1, Math.floor(u * buckets))) continue;
+          const pos = q => { const off = LEV_HEAD_R * 0.8 + q.v * q.t * fk + Math.sin(q.t * 9 + q.id * 0.7 + fk * 3) * (1 + 2 * q.d) * Math.min(1, q.t * 4); return [q.x + q.nx * off * sg, q.y + q.ny * off * sg]; };
+          const [x0, y0] = pos(a0), [x1, y1] = pos(a1); if (!inView(x1, y1, 20)) continue; c.moveTo(x0, y0); c.lineTo(x1, y1); any = true; }
+        if (!any) continue; const al = (0.62 * (1 - (bi + 0.5) / buckets)) * (fk === 1 ? 1 : 0.75) * (0.75 + 0.5 * (L.wake || 0));
+        c.strokeStyle = col + al.toFixed(3) + ')'; c.lineWidth = wd * (1 + 0.6 * (L.wake || 0)); c.lineCap = 'round'; c.stroke(); }
+      c.lineCap = 'butt'; }
     const P = S, Lp = [], Rp = [], ang = [];
     for (let i = 0; i < n; i++) { const a = Math.atan2(P[Math.max(0, i - 1)].y - P[Math.min(n - 1, i + 1)].y, P[Math.max(0, i - 1)].x - P[Math.min(n - 1, i + 1)].x); ang.push(a);
       const w = levWidth(i, n), nx = Math.cos(a + Math.PI / 2), ny = Math.sin(a + Math.PI / 2); Lp.push({ x: P[i].x + nx * w, y: P[i].y + ny * w }); Rp.push({ x: P[i].x - nx * w, y: P[i].y - ny * w }); }
@@ -8924,7 +8953,7 @@ const WIKI_GEAR = {
   ricochet: () => ['Railgun only. A slug that goes <b>through</b> an enemy (pierces it, with Pierce to spare) turns there and flies at the <b>nearest enemy it hasn\'t hit yet</b> that it can see, for whatever is left of its range; and again from that one, and so on, till its Pierce or range runs out. With no other enemy within the range it has left, it flies straight on as usual. Bosses still stop a slug (unless it has Obliterate).', 'No upgrades.'],
   hellfire: () => ['Flamethrower only. <b>Superheat</b> usually builds over 2s under your flames to at most +' + SUPERHEAT * 100 + '% on the burn, and cools over 3s once they stop. With Hellfire, while the enemy is <b>burning</b> it never cools and has <b>no ceiling</b>: it keeps building at +100% a second for as long as your flames are on it (10s: ×21). It only builds from your flames hitting it, never from the burn itself, and the burn still runs out as usual (3s after your flames last touched it); when it does, the heat drops back to the usual at most and cools as normal.', 'No upgrades.'],
   puddles: () => ['Hose only. Every splash leaves a <b>puddle</b> where it lands, a little wider than the splash. An enemy standing in one is soaked: <b>' + PUDDLE_WET + 's of Wet a second</b> (Wet slows: 10%, +6% a second of it, up to 70%), and takes <b>' + PUDDLE_DMG * 100 + '% more damage</b> from everything (yours, your team\'s, burns, all of it) while it stands there. Puddles last <b>' + PUDDLE_T + 's</b>, drying from the edge in; a splash on the same spot tops its puddle back up. Puddles that overlap merge into one.', 'Upgrades: +1.5s puddle time.'],
-  leviathan: () => ['Staff only. <b>The contract</b>: you lose <b>half your Power</b>. It is the very last change to it, after cards, gears and Soul Stealer (so 48 Power becomes 24, and the 24 lost feeds the eel). Your spells all hit with what\'s left.', `<b>The leviathan</b>: a huge cosmic eel, see-through like a galaxy, that swims through the air round you and <b>passes through everything</b>: walls, enemies, bosses. <b>${LEV_SEG0} segments</b> (its head is one), <b>+1 for every ${LEV_PER} Power</b> the contract takes (up to ${LEV_SEG_MAX}); every hit is so much a segment, so <b>the longer it is, the harder it hits</b>. Its whole body follows the path its head swims, rippling as it goes. It <b>guards you</b>: it always goes for the enemy nearest <i>you</i> within ${LEV_RANGE}, and with nothing near you it circles you. It cruises at ${LEV_SPD} px/s and folds back beside you if it's ever ${LEV_LEASH} away.`, `<b>Dash</b>, its one attack, ${LEV_REST}s apart: a smooth surge through its target, speeding up to ${LEV_DASH_SPD} px/s and easing back out over ${LEV_DASH_T}s. Everything it goes through takes <b>${LEV_DASH} a segment</b> (the first +50%) <b>plus ${LEV_DASH_PCT * 100}% of its current health</b> (no cap, bosses too) and is thrown aside.`, 'No upgrades.'],
+  leviathan: () => ['Staff only. <b>The contract</b>: you lose <b>half your Power</b>. It is the very last change to it, after cards, gears and Soul Stealer (so 48 Power becomes 24, and the 24 lost feeds the eel). Your spells all hit with what\'s left.', `<b>The leviathan</b>: a huge cosmic eel, see-through like a galaxy, that swims through the air round you and <b>passes through everything</b>: walls, enemies, bosses. <b>${LEV_SEG0} segments</b> (its head is one), <b>+1 for every ${LEV_PER} Power</b> the contract takes (up to ${LEV_SEG_MAX}); every hit is so much a segment, so <b>the longer it is, the harder it hits</b>. Its whole body follows the path its head swims, rippling as it goes. It <b>guards you</b>: it always goes for the enemy nearest <i>you</i> within ${LEV_RANGE}, and with nothing near you it circles you. It cruises at ${LEV_SPD} px/s and folds back beside you if it's ever ${LEV_LEASH} away.`, `<b>Dash</b>, its one attack, ${LEV_REST}s apart: a smooth surge through its target, speeding up to ${LEV_DASH_SPD} px/s and easing back out over ${LEV_DASH_T}s. Everything it goes through takes <b>${LEV_DASH} a segment</b> (the first +50%) <b>plus ${LEV_DASH_PCT * 100}% of its current health</b> (no cap, bosses too) and is thrown aside.`, `<b>Its body</b>: all of it, moving, hurts whatever it touches: <b>${LEV_TOUCH_K * 100}% of a dash hit</b> (${LEV_DASH * LEV_TOUCH_K} a segment plus ${LEV_DASH_PCT * LEV_TOUCH_K * 100}% of current health, without the first-hit bonus), each enemy at most every ${LEV_TOUCH_CD}s.`, `<b>Its wake</b>: as it swims it leaves a wake through the fabric of space, like a boat's, that nudges enemies gently away (out to ${LEV_RIP_R} from it); in a dash they swell, out to ${LEV_RIPD_R}, and push about three times as hard. Bosses aren\'t moved.`, 'No upgrades.'],
   shield: () => ['Sword only. A steel shield in front of you (an arc ±' + Math.round(SHIELD_ARC / DEG) + '° round where it points). It follows your aim round at <b>' + SHIELD_TURN * 100 + '% of your Steering</b> (a Gun\'s 360°/s: ' + Math.round(360 * SHIELD_TURN) + '°/s), so it trails a quick turn; but it\'s dragged along once ' + Math.round(SHIELD_LAG / DEG) + '° behind your aim, like the Titan\'s, so it can never end up at your back.', 'Any hit that comes from within its arc (an enemy\'s blow, a shot, a blast) deals <b>' + SHIELD_DR * 100 + '% less damage</b>. Hits with nowhere they come from (the Storm\'s thunder from above, You\'s waves) and burning get round it.', 'Upgrades: +30% shield turning; +15° shield width (up to ±' + Math.round(SHIELD_ARC_MAX / DEG) + '°).'],
   shotgun: () => ['All weapons. Each hit deals up to <b>+100% damage</b>, the more the closer its enemy: all of it when it\'s touching you, fading evenly to nothing at your <b>Reach + ' + SHOTGUN_BASE + '</b> away (edge to edge). With the Gun\'s Reach of 50 that\'s 100 px; the Sword\'s 100, 150. Reach cards make it reach further.', 'Upgrades: +25% max bonus; +25 shotgun distance.'],
   arcane: () => ['Staff only. A 7th spell slot that holds one <b>Super Spell</b>: when you take it, pick 1 of 3, drawn at random from the 6 (Arcane Ray, Shattered Missiles, Obliteration Beam, Infinite Chaos, Super Heal, Soul Stealer). See Spells.', `Each has a ${SUPER_CD}s cooldown, except Soul Stealer (passive). Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls; none for Super Heal); −3s cooldown (down to ${SUPER_CD - 12}s; none for Soul Stealer).`],

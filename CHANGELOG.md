@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.20.5
+- **Leviathan's Contract:** the ripples now look like a boat's wake instead of rings.
+  - Wake lines peel off both sides of the eel's head and spread outward behind it in a V. A straight run leaves a clean V, and turns curve it.
+  - The lines ripple slightly and fade as they age.
+  - In a dash the wake is wider, brighter and lasts longer.
+  - The push on enemies is unchanged.
+
+## 1.20.4
+- **Leviathan's Contract:**
+  - The eel's whole body now hurts whatever it touches while it moves.
+    - Each touch deals 50% of a dash hit: 1.2 per segment plus 2.5% of current health, without the first-hit bonus.
+    - Each enemy can be hit this way at most once every 0.5s.
+  - It sends ripples through space around its body as it swims.
+    - The rings overlap seamlessly, and more appear the longer it is.
+    - They nudge enemies gently away, out to 34 from the body.
+    - In a dash, they grow to reach 80 and push about three times as hard.
+    - Bosses aren't moved.
+
+## 1.20.4
+- **New app icon:**
+  - Same scene as before: the player firing its gun at enemies.
+  - Redrawn in a polished icon style: glossy, shaded orbs with bold outlines, angry purple and orange enemies, bullets with glowing trails, a muzzle flash and an impact burst, on a deep violet arena lit blue and pink.
+  - New versions for every size: 512 and 192 (Android and PWA), 180 (iOS Home Screen), a maskable 512 with everything inside the safe zone, and a 32px favicon.
+
 ## 1.20.3
 - **Leviathan's Contract:** the eel now gains +1 segment for every 1 Power the contract takes (was every 6), and can grow to 60 segments (was 45).
 
