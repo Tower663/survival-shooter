@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.21.2
+- **Leviathan's Contract:** +1 segment for every 0.5 Power the contract takes (was every 1), still up to 60 segments. At the base 8 Power it now starts with 18 segments.
+- **Bush's Favor pet:**
+  - Bites get quicker by +0.005% per point of the target's max health (was +0.0025%).
+  - Each bite also deals 0.1% of the target's max health on top of its 10 damage.
+  - Against a 10,000-health boss: 15 bites a second for 20 each, about 300 damage a second (was 125).
+
 ## 1.21.1
 - **Bush's Favor in Horde Creative:**
   - Fixed: Bush's Favor could never come up in a gear pull in Creative, because the Nature's Favor roll skipped Creative entirely, so filling the bar in the lab did nothing.
