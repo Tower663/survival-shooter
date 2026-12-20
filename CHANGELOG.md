@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.18.1
+- **Staff, Missiles:**
+  - Missiles now come out of the staff's tip.
+  - The burst is paced on the Staff's true fire rate at that moment, including Second Wind and Adrenaline Rush, so every missile is out before the next cast.
+  - Any missiles still waiting when the next cast starts go out at once.
+- **Aim Assist with the Flamethrower and Hose:**
+  - Instead of holding on its target, the aim sweeps back and forth across the crowd around it (enemies in range within 50° of its line, plus 9° on each side, up to 40° each way), as fast as your Steering allows.
+  - Against a lone enemy, it wavers 9° on either side.
+  - In a test against a fan of 9 enemies, the Flamethrower dealt 28% more damage in total. The Hose hit 8 enemies instead of 3 and dealt 30% more.
+
 ## 1.18.0
 - **Horde creative: Repair map** button in the lab's Team tab.
   - Does what the start of a round does: walls, doors, roof and altar mended, and fallen players brought back at the altar.

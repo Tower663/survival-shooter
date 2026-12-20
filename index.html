@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.18.0">
+<meta name="application-version" content="1.18.1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.18.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.18.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -550,7 +550,7 @@ const GEARS = {
               ups: g => { const o = [{ t: '+15% crit damage', f: g => g.bonus += 15 }]; if (g.chance < 100) o.push({ t: '+15% crit chance', f: g => g.chance = Math.min(100, g.chance + 15) }); return o; } },
   drones:   { name: 'Drone Support', desc: 'An orbiting drone fires laser bullets with 25% of your damage and fire rate.', init: g => { g.count = 1; },
               ups: g => g.count < 8 ? [{ t: '+1 drone', f: g => g.count++ }] : [] },
-  aim:      { name: 'Aim Assist', desc: 'Leads moving targets and sticks to one target. Widens your sight: you see 25% further.', weapons: ['gun', 'flamethrower', 'hose'] },   // (the Railgun is instant and the Sword is point-blank: leading does nothing for them)
+  aim:      { name: 'Aim Assist', desc: 'Leads moving targets and sticks to one target (the Flamethrower and Hose sweep across the crowd round it). Widens your sight: you see 25% further.', weapons: ['gun', 'flamethrower', 'hose'] },   // (the Railgun is instant and the Sword is point-blank: leading does nothing for them)
   bulletHell:{ name: 'Bullet Hell', desc: 'Every 10s: 15% chance (25% in boss fights), +1% per nearby enemy (up to +25%), of +5.0/s fire rate for 6s.', weapons: ['gun'] },
   obliterate:{ name: 'Obliterate', desc: 'Pierces everything, bosses too. Pierce converts to +4% damage each.', weapons: ['railgun'] },
   primordial:{ name: 'Primordial Fire', desc: 'Ignited enemies burn forever.', weapons: ['flamethrower'] },
@@ -1366,6 +1366,7 @@ function updateWeapons(p) {
       if (w === 'gun') ap = leadPoint(p, t, WEAPONS.gun.speed);
       else if (w === 'flamethrower') ap = leadPoint(p, t, 260);
       else if (w === 'hose') ap = leadPoint(p, t, Math.min(HOSE_SPEED_CAP, HOSE_SPEED * (1 + hoseBonus(st.fireRate))));
+      if (w === 'flamethrower' || w === 'hose') ap = aimSweep(p, t, ap, range);   // (sweeping across the crowd round it, not fixed on it)
       else ap = { x: t.x, y: t.y };
     } else ap = { x: t.x, y: t.y };
     p.aimPt = ap; desired = Math.atan2(ap.y - p.y, ap.x - p.x);
@@ -1390,6 +1391,19 @@ function updateWeapons(p) {
     case 'sword': updateSword(p, st, fr, t, range); break;
     case 'hose': { const n = fire(180); for (let k = 0; k < n; k++) fireHose(p, st, fr); break; }   // (like the Flamethrower, it keeps spraying as it turns)
   }
+}
+// Aim Assist, with the Flamethrower or Hose: instead of holding on its target it sweeps to and fro across the crowd round
+// it: every enemy within range and SWEEP_CONE of its line, plus SWEEP_MIN either side, up to SWEEP_MAX either side. Back and
+// forth as quickly as your Steering lets it (SWEEP_STEER of it), so the spray spreads over all of them
+const SWEEP_CONE = 50 * DEG, SWEEP_MIN = 9 * DEG, SWEEP_MAX = 40 * DEG, SWEEP_STEER = 0.85, SWEEP_HZ = 1.6, _swq = [];
+function aimSweep(p, t, ap, range) {
+  const base = Math.atan2(ap.y - p.y, ap.x - p.x), S = p.swp || (p.swp = { lo: 0, hi: 0, ph: 0, at: -99 });
+  if (G.tick - S.at >= 8 || S.t !== t) { S.at = G.tick; S.t = t; let lo = 0, hi = 0;
+    for (const e of gridQuery(p.x, p.y, range + 40, _swq)) { if (e.dead || e.air || e.untouchable || e.type === 'dummy' || edgeDist(p, e) > range) continue; const o = angDiff(base, Math.atan2(e.y - p.y, e.x - p.x)); if (Math.abs(o) > SWEEP_CONE) continue; if (o < lo) lo = o; if (o > hi) hi = o; }
+    S.lo = Math.max(-SWEEP_MAX, lo - SWEEP_MIN); S.hi = Math.min(SWEEP_MAX, hi + SWEEP_MIN); }
+  const mid = (S.lo + S.hi) / 2, amp = (S.hi - S.lo) / 2, w = Math.min(TAU * SWEEP_HZ, p.st.steering * DEG * SWEEP_STEER / Math.max(amp, 0.05));
+  S.ph += w * DT; const a = base + mid + amp * Math.sin(S.ph), d = Math.hypot(ap.x - p.x, ap.y - p.y);
+  return { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
 }
 // Spread: each shot strays somewhere within a cone that wide around its line (extra Projectiles still fan 6° apart)
 const spreadOff = st => (st.spread || 0) * DEG * (Math.random() - 0.5);
@@ -1821,7 +1835,7 @@ function updateStaff(p, st, fr, t, range) {
   if (!p.spells.length) { if (!G.modal && !(G.intro > 0) && !G.over && !UI.viewer) openSpellStart(); return; }
   // like the Bomb gear's queue, the next spell is picked right after each cast (from the chances at that moment, or
   // its usual weights if nothing could go then) and held over your head, idle or not, until it can be cast
-  if (p.misQ) missileTick(p);   // (a Missiles burst still going out)
+  p.staffFr = fr; if (p.misQ) missileTick(p);   // (a Missiles burst still going out, paced on this moment's true fire rate)
   if (G.pendingSuper && !G.modal) { G.pendingSuper = false; if (hasGear('arcane')) { openSuperPick(); return; } }
   if (p.super) { updateSuper(p); return; }   // a Super Spell charging or running holds the cast
   if (!p.spellNext || !spellOf(p, p.spellNext)) p.spellNext = rollNext(p, spellCtx(p, range, t));
@@ -1879,16 +1893,20 @@ function castIcicle(p, s, x) {
 // the burst always ends within MISSILE_FIT of the cast's cooldown). MISSILE_MAX: 15 at 10/s is 1.4s, under the Staff's
 // base 1.67s between casts
 const MISSILE_RATE = 10, MISSILE_MAX = 15, MISSILE_FIT = 0.9;
-function castMissiles(p, s, x) {
-  const n = s.count, cd = 1 / Math.max(0.01, p.st.fireRate), gap = n > 1 ? Math.min(1 / MISSILE_RATE, cd * MISSILE_FIT / (n - 1)) : 0;
-  p.misQ = { n, i: 0, t: 0, gap, mult: s.mult, tgt: x.tgt, a0: spellAim(p, x) }; missileTick(p);
+function castMissiles(p, s, x) {   // (p.staffFr: the Staff's true fire rate this moment, Second Wind and Adrenaline Rush in)
+  if (p.misQ) { p.misQ.t = -1e9; missileTick(p); }   // (one still going out: the rest go at once)
+  const n = s.count, cd = 1 / Math.max(0.01, p.staffFr || p.st.fireRate);
+  p.misQ = { n, i: 0, t: 0, cd, mult: s.mult, tgt: x.tgt, a0: spellAim(p, x) }; missileTick(p);
 }
 function missileTick(p) {   // (the burst going out: each missile along the fan, aimed at the target if it's still there)
   const Q = p.misQ; if (!Q) return; if (p.dead || p.hp <= 0) { p.misQ = null; return; }
   Q.t -= DT; if (Q.t > 0) return;
   while (Q.t <= 0 && Q.i < Q.n) { const T = Q.tgt && !Q.tgt.dead ? Q.tgt : null, a0 = T ? Math.atan2(T.y - p.y, T.x - p.x) : Q.a0, k = Q.n > 1 ? ((Q.i * 0.618) % 1) - 0.5 : 0, a = a0 + k * 140 * DEG;   // (spread over the fan, not in order)
-    G.bullets.push(spellBolt(p, a, { vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: p.st.damage * Q.mult, pierce: 1, range: 650, kind: 'missile', home: T, turn: 330 * DEG, acc: 600, vmax: 480 }));
-    if (Q.i % 2 === 0 && (!G.coop || inView(p.x, p.y, 0))) sfx('zap', 0.35); Q.i++; Q.t += Q.gap; if (Q.gap <= 0) Q.t = 1; }
+    const tip = staffTip(p); G.bullets.push(spellBolt(p, a, { x: tip.x, y: tip.y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: p.st.damage * Q.mult, pierce: 1, range: 650, kind: 'missile', home: T, turn: 330 * DEG, acc: 600, vmax: 480 }));   // (out of the staff's tip)
+    if (Q.i % 2 === 0 && (!G.coop || inView(p.x, p.y, 0))) sfx('zap', 0.35); Q.i++;
+    // the next one: 10 a second, or sooner if the rest wouldn't all be out before the next cast (the time to it, as it stands:
+    // the cooldown left, or the whole of it if this is the cast's own tick, when it hasn't been set yet)
+    const left = Q.n - Q.i; if (left > 0) { const until = Math.max(0, (Q.i === 1 ? Q.cd : Math.min(p.cd > 0 ? p.cd : Q.cd, 1 / Math.max(0.01, p.staffFr || p.st.fireRate))) * MISSILE_FIT); Q.t += Math.max(DT * 0.5, Math.min(1 / MISSILE_RATE, until / left)); } }
   if (Q.i >= Q.n) p.misQ = null;
 }
 function castStars(p, s, x) {
@@ -6430,7 +6448,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.18.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.18.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.18.1 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.18.1-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -8588,7 +8606,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -8742,7 +8760,7 @@ const WIKI_GEAR = {
   ctt: () => ['Builds up to +50% damage over 60s. Taking any damage (even burning) resets it to 0.', 'Upgrade (no limit): +12.5% to the maximum.'],
   crit: () => ['Each hit (not damage over time) has a 30% chance to deal 30% more.', 'Upgrades: +15% crit damage; +15% crit chance (up to 100%).'],
   drones: () => ['A drone orbits you (radius 30) and fires at the nearest enemy within 320: bullets at 600 px/s that deal 25% of your Damage, at 25% of your Fire rate, pierce 1, 340 range.', 'With more than one, they take turns round the ring: one evenly spaced stream, each drone still firing at 25% of your Fire rate (3 drones: a shot every third of a drone\'s gap).', 'Upgrade: +1 drone (up to 8).'],
-  aim: () => ['Gun, Flamethrower and Hose only (the Railgun\'s slug is instant, the Sword is point-blank and the Staff\'s spells find their own way, so leading does nothing for them). Leads moving targets (aims where they\'ll be when the shot arrives) and sticks to one target: it only switches to an enemy less than half as far away.', 'It also <b>widens your sight</b>: the camera pulls back so you see <b>25% further</b> every way (a set amount, never upgraded). Enemies still come in from beyond the edge of what you can see.'],
+  aim: () => ['Gun, Flamethrower and Hose only (the Railgun\'s slug is instant, the Sword is point-blank and the Staff\'s spells find their own way, so leading does nothing for them). Leads moving targets (aims where they\'ll be when the shot arrives) and sticks to one target: it only switches to an enemy less than half as far away.', 'With the <b>Flamethrower</b> or <b>Hose</b> it doesn\'t hold on its target: it <b>sweeps to and fro</b> across the crowd round it (every enemy in range within ' + Math.round(SWEEP_CONE / DEG) + '° of its line, plus ' + Math.round(SWEEP_MIN / DEG) + '° either side, at most ' + Math.round(SWEEP_MAX / DEG) + '° either side), as quickly as your Steering allows (up to ' + SWEEP_HZ + ' times a second), spreading the flames or water over all of them. On a lone enemy it just wavers ' + Math.round(SWEEP_MIN / DEG) + '° either side of it.', 'It also <b>widens your sight</b>: the camera pulls back so you see <b>25% further</b> every way (a set amount, never upgraded). Enemies still come in from beyond the edge of what you can see.'],
   bulletHell: () => ['Every 10s it rolls: 15% chance (25% in boss fights), +1% for every enemy within 250 (up to +25%). On success: +5 fire rate (multiplied by your fire-rate bonuses) for 6s, then a 10s cooldown before rolling again.'],
   obliterate: () => ['The Railgun pierces everything, bosses too, and its line is at least 1100 long. Every point of Pierce is converted into +4% damage.'],
   primordial: () => ['Anything you ignite burns forever.'],
