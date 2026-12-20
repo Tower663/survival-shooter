@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.17.0
+- **New gear, Shield (all weapons):**
+  - A steel shield in front of you (±60°) that follows your aim at 40% of your Steering.
+  - It never falls more than 35° behind your aim, like the Titan's shield, so it can't end up at your back.
+  - Hits from within its arc deal 75% less damage.
+  - Upgrades: +30% shield turning, or +15° shield width (up to ±105°).
+- **New gear, Shotgun (all weapons):**
+  - Each hit deals up to +100% damage the closer the enemy is: the full bonus when touching you, fading to none at your Reach + 50.
+  - Upgrades: +25% max bonus, or +25 shotgun distance.
+- **Horde, placed Blocks, Sentries and Traps:** ones that broke during a round go back into your hand at the start of the next round instead of being rebuilt (this changes 1.16.1). Ones still standing are repaired to full.
+
+## 1.16.1
+- **Horde, rebuilding the house at the start of a round:**
+  - Fixed: a wall or door tile with an enemy or player standing on it was skipped and stayed missing for the whole round.
+  - Now that tile goes back up as soon as the way is clear. If someone is still on it after 3 seconds, it goes up anyway; a player in a wall gap is moved inside first.
+  - A Block, Sentry or Trap placed on a broken house tile goes back to its owner's hand when the tile is rebuilt.
+- **Horde, placeable gears are repaired each round like the house:**
+  - Broken Blocks, Sentries and Traps are rebuilt where they were, at full health.
+  - Damaged Sentries are healed, and Traps are back to full use.
+  - If a spot has been taken, that piece goes back to its owner's hand instead.
+- **Staff, Spellblade:** its first thrust always goes for the enemy nearest you when you cast it. After that, it picks targets as before.
+- **Horde, Storm:**
+  - Its rain falls only outside and where the roof is broken; under an intact roof, there's no rain and no slow.
+  - The rain's slow is now worked out for each player separately, by where they stand.
+  - Rain is no longer drawn over intact roof tiles.
+
 ## 1.16.0
 - **Gear evolution: Skateboard → Car (all modes):**
   - With the Skateboard, each upgrade card it would get has a 20% chance to be an orange EVOLVE card instead.
