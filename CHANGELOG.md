@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.22.0
+- **Horde, the island:**
+  - The map is now an island: a sandy beach around its edge and animated sea beyond, with waves rolling in and foam at the shoreline.
+  - Trees no longer grow on the beach.
+- **Horde, the Well:**
+  - A stone well appears somewhere deep in the forest, in a different spot each run.
+  - Stand within 95 of it and it brings up an XP orb every 0.3s until its reserve is empty (110 XP, +20 per round).
+  - It refills at the start of each new round.
+- **Horde, small side door:** the top-left room now has a one-tile door in its west wall, with a narrow path leading to it so you can find it with the roof on.
+- **Bombers:**
+  - Now explode only when actually touching a block (the nearest point of its square within the Bomber's radius).
+  - No more early blasts off a block's corner a few pixels away.
+  - If touching the block it was heading for, that's the block it hits.
+- **New card, the Dice (all modes):**
+  - Shows up in 12% of gear pulls once you have a gear, even with all 3 slots full.
+  - Pick one of your gears to give up, or the empty slot if you have fewer than 3. You then get a fresh gear pull.
+  - In Creative, with no cap, it shows 3 of your gears at random.
+  - Giving up the Block, Sentry or Trap gear removes everything of it you've placed.
+  - AI players use it too, giving up the gear they'd miss least.
+- **Skateboard:**
+  - The +25 speed upgrade can be taken once only (shared with the Car).
+  - Steering on the board now scales with your Steering stat (40% of it).
+  - A fully upgraded Skateboard always offers its evolution.
+- **Car:** ram damage now scales with your speed: (Move Speed + the car's own) ÷ 250. A Gun at base speed does the same as before; +150 Move Speed does 1.6×.
+- **Horde Creative:** the Round tab is back in the lab.
+- **Carpenter AI:**
+  - When nothing is near, it now mends any damaged wall or block, not just badly damaged ones.
+  - It finishes one before moving to the next, and stands on a free tile beside it.
+  - It gives up for 20s on any it can't reach.
+  - Mending reach is now 2 tiles (was 1.5).
+  - With every wall at 88%, it fully mended 13 walls in 40s (was 0).
+
 ## 1.21.2
 - **Leviathan's Contract:** +1 segment for every 0.5 Power the contract takes (was every 1), still up to 60 segments. At the base 8 Power it now starts with 18 segments.
 - **Bush's Favor pet:**
