@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.28.2
+- Monster Mash icon: bigger eyes, no eyebrows.
+
 ## 1.28.1
 - New Monster Mash icon: a lumpy potato monster with blank glowing eyes, scowling brows and a fanged grin.
 
