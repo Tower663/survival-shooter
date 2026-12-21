@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.28.1
+- New Monster Mash icon: a lumpy potato monster with blank glowing eyes, scowling brows and a fanged grin.
+
+## 1.28.0
+- Staff: basic spells' damage upgrades are capped: +25% damage (Fireball, Strike, Icicle, Missiles, Stars, Spellblade) and +30% (Vortex) twice at most, Gust's +50% once; Barrier's +25% health twice at most.
+- Wiki/lab gear order: all weapons, then gears for several weapons (most first), then single-weapon gears (in weapon order), then Horde only; newest last within each.
+- New icons: Leviathan's Contract (a contract seal like Arcane Mastery's circle: the eel coiled round a gold star inside a ring of wave runes); Monster Mash softened (scalloped fringe, rounded eyes, curved mouth).
 ## 1.27.0
 - Wiki and in-game descriptions rewritten to be shorter and plainer: Monster Mash, Adrenaline Rush, Painless, Overpower, Skateboard, Car, Aim Assist, The Split, Ricochet, Hellfire, Arcane Mastery, Leviathan's Contract, Block, Bush's Favor, Trap, Sentry, Dice, Relinquish.
 - Wiki: Relinquish moved to Spells; Monster Mash listed last among gears; stale "Infinite Chaos" mentions fixed.

@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.27.0">
+<meta name="application-version" content="1.28.1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.27.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.28.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -690,13 +690,15 @@ const gearSecret = id => !!GEARS[id].secret;   // (never in an ordinary gear pul
 const gearAllowed = (id, w) => { const g = GEARS[id]; if (g.weapons && !g.weapons.includes(w)) return false; if (g.no && g.no.includes(w)) return false; return true; };
 // lab listing: gears for every weapon first, then weapon-only gears in title-screen weapon order, creative-only ones last
 const gearWeapons = id => WEAPON_ORDER.filter(w => gearAllowed(id, w));
+// the wiki's and lab's order: all weapons, then gears for some weapons (most first), then one weapon's own (in title-screen
+// weapon order), then Horde-only, then creative-lab-only; within each, oldest first (so the newest come last)
+const gearRank = id => gearCreativeOnly(id) ? 4 : gearHordeOnly(id) ? 3 : gearWeapons(id).length === WEAPON_ORDER.length ? 0 : gearWeapons(id).length > 1 ? 1 : 2;
 const GEAR_LAB_ORDER = GEAR_ORDER.slice().sort((a, b) => {
-  if ((a === 'mash') !== (b === 'mash')) return a === 'mash' ? 1 : -1;   // (the newest gear: at the very end of the list)
-  if (gearHordeOnly(a) !== gearHordeOnly(b)) return gearHordeOnly(a) ? 1 : -1;
-  if (gearCreativeOnly(a) !== gearCreativeOnly(b)) return gearCreativeOnly(a) ? 1 : -1;
+  const ra = gearRank(a), rb = gearRank(b); if (ra !== rb) return ra - rb;
   const A = gearWeapons(a), B = gearWeapons(b);
-  if (A.length !== B.length) return B.length - A.length;             // all weapons first, then fewer
-  return WEAPON_ORDER.indexOf(A[0]) - WEAPON_ORDER.indexOf(B[0]) || GEAR_ORDER.indexOf(a) - GEAR_ORDER.indexOf(b);
+  if (ra === 1 && A.length !== B.length) return B.length - A.length;
+  if (ra === 1 || ra === 2) { const d = WEAPON_ORDER.indexOf(A[0]) - WEAPON_ORDER.indexOf(B[0]); if (d) return d; }
+  return GEAR_ORDER.indexOf(a) - GEAR_ORDER.indexOf(b);
 });
 const gearGroupName = id => { const ws = gearWeapons(id), miss = WEAPON_ORDER.filter(w => !ws.includes(w)); return gearHordeOnly(id) ? 'Horde only' : gearCreativeOnly(id) ? 'Creative lab only' : !miss.length ? 'All weapons' : ws.length > 2 && miss.length <= 2 ? 'All but the ' + miss.map(w => WEAPONS[w].name).join(' and ') : ws.map(w => WEAPONS[w].name).join(', ') + ' only'; };
 
@@ -1789,27 +1791,27 @@ const SPELLS = {
   fireball: { name: 'Fireball', type: 'off', color: '#ff7043',
     desc: 'Bursts on the first enemy it hits: 220% Power to it and it burns for 5s; the blast does half that to those around and burns them 2.5s.',
     init: s => { s.mult = 2.2; s.count = 1; },
-    ups: s => { const o = [{ t: '+25% fireball damage', f: s => s.mult *= 1.25 }]; if (s.count < 4) o.push({ t: '+1 fireball', f: s => s.count++ }); return o; },
+    ups: s => { const o = dmgUp(s, '+25% fireball damage', 1.25); if (s.count < 4) o.push({ t: '+1 fireball', f: s => s.count++ }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castFireball },
   strike: { name: 'Strike', type: 'off', color: '#ffee58',
     desc: 'A yellow lightning bolt from your staff: 300% Power, chaining on to 3 more enemies close by, 15% less each jump. Stuns ordinary enemies 0.25s.',
     init: s => { s.mult = 3; s.chains = 3; },
-    ups: s => { const o = [{ t: '+25% strike damage', f: s => s.mult *= 1.25 }]; if (s.chains < 6) o.push({ t: '+1 chain', f: s => s.chains++ }); return o; },
+    ups: s => { const o = dmgUp(s, '+25% strike damage', 1.25); if (s.chains < 6) o.push({ t: '+1 chain', f: s => s.chains++ }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castStrike },
   icicle: { name: 'Icicle', type: 'off', color: '#b3e5fc',
     desc: 'An ice bolt with pierce 3 (each enemy costs its own pierce value, like any shot): 120% Power, and it freezes what it hits for 3s. Bosses aren\'t frozen: they\'re slowed 50% for 3s.',
     init: s => { s.mult = 1.2; s.count = 1; s.pierce = 3; },
-    ups: s => { const o = [{ t: '+25% icicle damage', f: s => s.mult *= 1.25 }]; if (s.count < 4) o.push({ t: '+1 icicle', f: s => s.count++ }); if (s.pierce < 6) o.push({ t: 'Icicles pierce +1', f: s => s.pierce++ }); return o; },
+    ups: s => { const o = dmgUp(s, '+25% icicle damage', 1.25); if (s.count < 4) o.push({ t: '+1 icicle', f: s => s.count++ }); if (s.pierce < 6) o.push({ t: 'Icicles pierce +1', f: s => s.pierce++ }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castIcicle },
   missiles: { name: 'Missiles', type: 'off', color: '#ce93d8',
     desc: '3 homing bolts, fired one after another at 10 a second, that fan out and curve onto the nearest enemies: 60% Power each.',
     init: s => { s.mult = 0.6; s.count = 3; },
-    ups: s => { const o = [{ t: '+25% missile damage', f: s => s.mult *= 1.25 }]; if (s.count < MISSILE_MAX) o.push({ t: '+3 missiles', f: s => s.count = Math.min(MISSILE_MAX, s.count + 3) }); return o; },
+    ups: s => { const o = dmgUp(s, '+25% missile damage', 1.25); if (s.count < MISSILE_MAX) o.push({ t: '+3 missiles', f: s => s.count = Math.min(MISSILE_MAX, s.count + 3) }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castMissiles },
   stars: { name: 'Stars', type: 'off', color: '#fff59d',
     desc: '1 to 3 stars fall onto enemies. Each blast is a random size and does 60% to 140% Power (double to bosses), knocking them back.',
     init: s => { s.max = 3; s.mult = 1; },
-    ups: s => { const o = [{ t: '+25% star damage', f: s => s.mult *= 1.25 }]; if (s.max < 6) o.push({ t: '+1 star at most', f: s => s.max++ }); return o; },
+    ups: s => { const o = dmgUp(s, '+25% star damage', 1.25); if (s.max < 6) o.push({ t: '+1 star at most', f: s => s.max++ }); return o; },
     weight: x => x.tgt ? 0.8 : 0, cast: castStars },
   corruption: { name: 'Corruption', type: 'off', color: '#6a1b9a', rare: true,
     desc: 'A slow, weak cursed ball. What it hits is corrupted forever: 0.1% of its max health a second, per stack, smoothly. Very rare; likelier in boss fights. No upgrades.',
@@ -1822,7 +1824,7 @@ const SPELLS = {
   barrier: { name: 'Barrier', type: 'def', color: '#80deea',
     desc: 'A bubble round you for 5s that stops enemy shots, until its health (20 + 100% Power + 10% of your max health) runs out. Only with enemy shots near; likelier the more there are.',
     init: s => { s.hpK = 1; s.dur = 5; },
-    ups: s => { const o = [{ t: '+25% barrier health', f: s => s.hpK += 0.25 }]; if (s.dur < 8) o.push({ t: 'Barrier lasts +1s', f: s => s.dur++ }); return o; },
+    ups: s => { const o = s.hpK < 1.5 ? [{ t: '+25% barrier health', f: s => s.hpK += 0.25 }] : []; if (s.dur < 8) o.push({ t: 'Barrier lasts +1s', f: s => s.dur++ }); return o; },
     weight: x => x.shots && !G.player.barrier ? Math.min(2.5, 0.25 + 0.2 * x.shots) : 0, cast: castBarrier },
   teleport: { name: 'Teleport', type: 'def', color: '#b388ff',
     desc: 'Charges 0.5s (the spot it picked glows), then you fly there, up to 300 away, untouchable on the way and phasing through enemies. It picks the safest spot it can. Only at half health or less, and only with a real threat on you (2+ enemies close, 3+ enemy shots near, or a boss within 200); likelier the more there is.',
@@ -1832,12 +1834,12 @@ const SPELLS = {
   vortex: { name: 'Vortex', type: 'both', color: '#7e57c2',
     desc: 'Opens a swirling vortex on the thickest crowd in range for 2.5s: ordinary enemies within 100 are dragged toward its middle (hardest at its edge, gently near the middle; quick Runners can run out of it), taking 25% Power a second; bosses in it are slowed 30%. It bunches them up for your blasts.',
     init: s => { s.dur = 2.5; s.R = 100; s.mult = 0.25; },
-    ups: s => { const o = [{ t: '+30% vortex damage', f: s => s.mult *= 1.3 }]; if (s.dur < 4) o.push({ t: 'Vortex lasts +0.5s', f: s => s.dur += 0.5 }); if (s.R < 175) o.push({ t: '+25 vortex radius', f: s => s.R += 25 }); return o; },
+    ups: s => { const o = dmgUp(s, '+30% vortex damage', 1.3); if (s.dur < 4) o.push({ t: 'Vortex lasts +0.5s', f: s => s.dur += 0.5 }); if (s.R < 175) o.push({ t: '+25 vortex radius', f: s => s.R += 25 }); return o; },
     weight: x => x.mid >= 3 && x.tgt ? Math.min(1.6, 0.5 + 0.1 * x.mid) : 0, cast: castVortex },
   gust: { name: 'Gust', type: 'def', color: '#e0f7fa',
     desc: 'A blast of wind in a 100° cone (range 130) toward the nearest enemy: 40% Power, and it throws ordinary enemies back. Only with enemies close; likelier the more.',
     init: s => { s.push = 1; s.range = 130; s.mult = 0.4; },
-    ups: s => { const o = [{ t: '+30% gust knockback', f: s => s.push += 0.3 }, { t: '+50% gust damage', f: s => s.mult *= 1.5 }]; if (s.range < 250) o.push({ t: '+30 gust range', f: s => s.range += 30 }); return o; },
+    ups: s => { const o = [{ t: '+30% gust knockback', f: s => s.push += 0.3 }, ...dmgUp(s, '+50% gust damage', 1.5, 1)]; if (s.range < 250) o.push({ t: '+30 gust range', f: s => s.range += 30 }); return o; },
     weight: x => x.close ? Math.min(2, 0.4 + 0.2 * x.close) : 0, cast: castGust },
   decoy: { name: 'Decoy', type: 'def', color: '#d6ecff',
     desc: 'Leaves a fake you where you stand for 3s: ordinary enemies within 320 of it chase it instead of you. Only with 3 or more enemies near; likelier the more.',
@@ -1857,7 +1859,7 @@ const SPELLS = {
   spellblade: { name: 'Spellblade', type: 'off', color: '#40c4ff',
     desc: 'Conjures a magic sword where you stand. It thrusts 3 times, each at a random nearby enemy, flying right through it and out the far side, then it\'s gone. 100% Power a hit to everything it passes through; the first enemy each thrust strikes takes +50%.',
     init: s => { s.mult = 1; s.count = 1; s.len = 50; },
-    ups: s => { const o = [{ t: '+25% blade damage', f: s => s.mult *= 1.25 }]; if (s.count < 3) o.push({ t: '+1 spellblade', f: s => s.count++ }); if (s.len < 95) o.push({ t: '+15 blade length', f: s => s.len += 15 }); return o; },
+    ups: s => { const o = dmgUp(s, '+25% blade damage', 1.25); if (s.count < 3) o.push({ t: '+1 spellblade', f: s => s.count++ }); if (s.len < 95) o.push({ t: '+15 blade length', f: s => s.len += 15 }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castSpellblade },
   infinity: { name: 'Arcane Ray', type: 'off', super: true, color: '#40c4ff',
     desc: 'Super Spell. Charges 1.5s, then fires a thick blue arcane beam along your aim for 4s: 500% Power a second to everything in it, pushing ordinary enemies back; bosses in it are slowed 75%. Your steering is halved while it runs.',
@@ -1881,6 +1883,9 @@ const SPELLS = {
 const SPELL_ORDER = Object.keys(SPELLS), BASIC_ORDER = SPELL_ORDER.filter(id => !SPELLS[id].super);
 const SPELL_TYPE = { off: 'Offensive', def: 'Defensive', both: 'Offensive & Defensive', util: 'Utility' };
 const spellOf = (p, id) => p.spells.find(s => s.id === id);
+// a basic spell's damage upgrade: only SPELL_DMG_UPS of them each (Gust's bigger one: once), so they never outgrow the Super Spells
+const SPELL_DMG_UPS = 2;
+const dmgUp = (s, t, k, max = SPELL_DMG_UPS) => (s.dup || 0) < max ? [{ t, f: s => { s.dup = (s.dup || 0) + 1; s.mult *= k; } }] : [];
 function learnSpell(id, p = G.player) { if (spellOf(p, id)) return spellOf(p, id); const s = { id, lv: 0 }; if (SPELLS[id].init) SPELLS[id].init(s); p.spells.push(s); if (!p.spellNext) p.spellNext = id; return s; }
 function upgradeSpell(s, opt) { opt.f(s); s.ulv = (s.ulv || 0) + 1; }
 const _qS = [], _qS2 = [];
@@ -5888,14 +5893,15 @@ function drawIcon(c, id, x, y, s) {
     case 'gearPickup': case 'cog': { c.fillStyle = '#5d4037'; for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * TAU / 8); c.fillRect(-1.8, -9, 3.6, 4); c.restore(); } circle(c, 0, 0, 6.5, '#5d4037'); circle(c, 0, 0, 2.5, '#ffd54f'); break; }
     // gears
     case 'g_tickle': c.beginPath(); c.moveTo(-8, 4); c.quadraticCurveTo(-4, -8, 0, 2); c.quadraticCurveTo(4, -8, 8, 4); c.strokeStyle = '#ffd54f'; c.lineWidth = 2.5; c.stroke(); circle(c, 0, 6, 2, '#ffd54f'); break;
-    case 'g_mash': {   // (a red, square-ish monster head: a dark fringe of hair, a stitched scar, blank eyes, a straight mouth; flat, no outlines)
-      const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
-      rr(-10, -10, 20, 21, 5); c.fillStyle = '#e53935'; c.fill();
-      c.save(); rr(-10, -10, 20, 21, 5); c.clip(); c.fillStyle = '#c62828'; c.fillRect(4, -10, 7, 22);   // (a touch of shade down its right side)
-      c.fillStyle = '#4a1414'; c.beginPath(); c.moveTo(-11, -11); c.lineTo(11, -11); c.lineTo(11, -4); for (let i = 0; i <= 6; i++) c.lineTo(10 - i * 3.4, i % 2 ? -3 : -5.5); c.lineTo(-11, -4); c.closePath(); c.fill(); c.restore();   // (its hair, a ragged fringe)
-      c.fillStyle = '#ffcdd2'; c.fillRect(-6, -1.4, 4.5, 3.2); c.fillRect(1.5, -1.4, 4.5, 3.2);   // (blank eyes)
-      c.fillStyle = '#4a1414'; c.fillRect(-5, 6, 10, 1.6);   // (mouth)
-      c.fillStyle = 'rgba(74,20,20,0.75)'; c.fillRect(3, -3, 5.5, 0.9); for (const x of [4, 5.8, 7.6]) c.fillRect(x - 0.4, -3.8, 0.8, 2.4);   // (a stitched scar on its brow)
+    case 'g_mash': {   // (a lumpy potato monster: blank glowing eyes under a heavy brow, a toothy grin, a few potato eyes; flat, no outlines)
+      const blob = () => { c.beginPath(); c.moveTo(-9, -3); c.bezierCurveTo(-10, -10, -2, -12, 3, -10.5); c.bezierCurveTo(9, -9.5, 11, -4, 10, 1); c.bezierCurveTo(11, 7, 5, 11.5, -1, 11); c.bezierCurveTo(-7, 11, -11, 5, -9, -3); c.closePath(); };
+      blob(); c.fillStyle = '#b07a45'; c.fill();
+      c.save(); blob(); c.clip(); c.fillStyle = '#946232'; c.beginPath(); c.ellipse(6, 5, 7, 9, -0.4, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,236,179,0.25)'; c.beginPath(); c.ellipse(-4, -6, 4, 2.2, -0.4, 0, TAU); c.fill(); c.restore();   // (shade and a shine)
+      c.fillStyle = '#6d4322'; for (const [x, y, r] of [[-6.5, 5, 0.9], [6.5, -6.5, 0.8], [7.5, 4.5, 0.9], [-2, -8.5, 0.7]]) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }   // (potato eyes)
+      c.fillStyle = '#6d4322'; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 6.8, -3.4); c.quadraticCurveTo(sx * 3.5, -3.2, sx * 0.9, -1.2); c.quadraticCurveTo(sx * 1.2, 0.2, sx * 2.2, -0.2); c.quadraticCurveTo(sx * 4.5, -1.4, sx * 6.8, -1.6); c.closePath(); c.fill(); }   // (scowling brows, slanting in)
+      c.fillStyle = '#fff59d'; c.beginPath(); c.ellipse(-3.6, 1.4, 2.2, 1.4, 0.3, 0, TAU); c.fill(); c.beginPath(); c.ellipse(3.6, 1.4, 2.2, 1.4, -0.3, 0, TAU); c.fill();   // (blank, glowing eyes)
+      c.fillStyle = '#3e2414'; c.beginPath(); c.moveTo(-5, 4.6); c.quadraticCurveTo(0, 9.8, 5, 4.6); c.quadraticCurveTo(0, 6.2, -5, 4.6); c.fill();   // (its grin)
+      c.fillStyle = '#fffde7'; for (const x of [-2.8, 0.9]) { c.beginPath(); c.moveTo(x, 5.4); c.quadraticCurveTo(x + 0.95, 7.8, x + 1.9, 5.5); c.closePath(); c.fill(); }   // (two blunt fangs)
       break; }
     case 'g_bigshot': circle(c, 0, 0, 7, '#ff7043'); circle(c, 0, 0, 3, '#ffe0b2'); break;
     case 'g_stinky': circle(c, 0, 0, 8, 'rgba(118,255,3,0.35)'); circle(c, -3, 2, 2.5, '#76ff03'); circle(c, 3, -2, 2, '#76ff03'); circle(c, 2, 4, 1.5, '#76ff03'); break;
@@ -5915,25 +5921,17 @@ function drawIcon(c, id, x, y, s) {
       c.fillStyle = '#ff6d00'; c.beginPath(); c.moveTo(0, -5); c.quadraticCurveTo(5, 1, 3, 6); c.quadraticCurveTo(0, 9, -3, 6); c.quadraticCurveTo(-4, 2, 0, -5); c.fill(); circle(c, 0, 5, 2.2, '#ffe082'); break; }
     case 'g_puddles': { c.fillStyle = 'rgba(41,182,246,0.55)'; c.beginPath(); c.ellipse(-2, 4, 9, 4.5, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(5, 1, 5, 2.8, 0, 0, TAU); c.fill(); ring(c, -2, 4, 4, 'rgba(225,245,254,0.7)', 1);
       c.fillStyle = '#81d4fa'; c.beginPath(); c.moveTo(-1, -10); c.quadraticCurveTo(3, -4, 2, -2); c.quadraticCurveTo(0, 0, -2, -2); c.quadraticCurveTo(-4, -4, -1, -10); c.fill(); break; }
-    case 'g_leviathan': { c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.translate(-1, 0.5); c.scale(0.86, 0.86);   // (a cosmic serpent coiled round a glowing galaxy, crest blazing gold, head reared with horns and a burning eye)
-      const R = 8, cy = 1.5, A0 = 0.35 * Math.PI, A1 = 1.82 * Math.PI, N = 26, P = k => { const t = k / N, a = A0 + (A1 - A0) * t; return [Math.cos(a) * R, cy + Math.sin(a) * R, t, a]; };
-      const halo = c.createRadialGradient(0, cy, 0, 0, cy, 14); halo.addColorStop(0, 'rgba(213,0,249,0.55)'); halo.addColorStop(0.55, 'rgba(48,79,254,0.25)'); halo.addColorStop(1, 'rgba(48,79,254,0)'); c.fillStyle = halo; c.fillRect(-14, -13, 28, 28);
-      c.save(); c.translate(0, cy); for (let i = 0; i < 2; i++) { c.rotate(Math.PI); c.beginPath(); for (let u = 0; u <= 1.001; u += 0.1) { const r = 0.6 + u * 4.2, a = u * 3.2; u ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); } c.strokeStyle = 'rgba(255,224,255,0.8)'; c.lineWidth = 1.1; c.stroke(); } c.restore();   // (the galaxy at its heart)
-      circle(c, 0, cy, 1.6, '#ffffff');
-      const col = t => t < 0.5 ? `rgb(${Math.round(0 + 213 * t * 2)},${Math.round(176 - 176 * t * 2)},${Math.round(255 - 6 * t * 2)})` : `rgb(${Math.round(213 - 165 * (t - 0.5) * 2)},${Math.round(0 + 79 * (t - 0.5) * 2)},${Math.round(249 + 5 * (t - 0.5) * 2)})`;
-      for (let k = 0; k < N; k++) { const [x0, y0, t] = P(k), [x1, y1] = P(k + 1), w = 1.2 + 3.6 * t; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.strokeStyle = 'rgba(124,77,255,0.35)'; c.lineWidth = w + 2.4; c.stroke(); }
-      for (let k = 0; k < N; k++) { const [x0, y0, t] = P(k), [x1, y1] = P(k + 1), w = 1.2 + 3.6 * t; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.strokeStyle = col(t); c.lineWidth = w; c.stroke(); }
-      for (let k = 4; k < N - 2; k += 3) { const [x, y, t, a] = P(k), w = 1.2 + 3.6 * t, ox = Math.cos(a), oy = Math.sin(a), tx = -Math.sin(a), ty = Math.cos(a), h = 1.2 + 2 * t;   // (its crest, along the outside of the coil)
-        c.beginPath(); c.moveTo(x + ox * w * 0.4 - tx * 1, y + oy * w * 0.4 - ty * 1); c.lineTo(x + ox * (w * 0.5 + h) - tx * 1.4, y + oy * (w * 0.5 + h) - ty * 1.4); c.lineTo(x + ox * w * 0.4 + tx * 1, y + oy * w * 0.4 + ty * 1); c.closePath(); c.fillStyle = '#ffd54f'; c.fill(); }
-      for (const k of [3, 8, 13, 18, 22]) { const [x, y] = P(k); circle(c, x, y, 0.55, '#ffffff'); }   // (stars inside it)
-      const [hx, hy, , ha] = P(N), dir = ha + Math.PI / 2 - 1.05, fx = Math.cos(dir), fy = Math.sin(dir), sx = -fy, sy = fx;   // (the head, reared up and out)
-      c.save(); c.translate(hx + fx * 1.5, hy + fy * 1.5); c.rotate(dir); c.scale(1.2, 1.2);
-      c.fillStyle = 'rgba(255,213,79,0.9)'; c.beginPath(); c.moveTo(-3.5, -3); c.lineTo(-6, -6.5); c.lineTo(-3.8, -4.8); c.lineTo(-4.5, -8); c.lineTo(-1.5, -3.5); c.closePath(); c.fill();   // (a frill behind the head)
-      c.fillStyle = '#ffca28'; for (const [s, L] of [[-1, 6.5], [-1, 4.5]]) { c.beginPath(); c.moveTo(L === 6.5 ? -1 : 1, s * 2.4); c.lineTo(-L, s * (L === 6.5 ? 5.5 : 4.6)); c.lineTo(L === 6.5 ? -2.5 : -0.5, s * 1.2); c.closePath(); c.fill(); }   // (two horns, swept back off its brow)
-      c.fillStyle = '#3d5afe'; c.beginPath(); c.moveTo(-3, -3.2); c.quadraticCurveTo(3, -3.6, 5.5, -0.6); c.lineTo(5.5, 0.6); c.quadraticCurveTo(3, 3.6, -3, 3.2); c.closePath(); c.fill();
-      c.fillStyle = '#1a0b3d'; c.beginPath(); c.moveTo(5.6, 0); c.lineTo(1.8, 1.1); c.lineTo(5.6, 1.6); c.closePath(); c.fill();   // (jaws, parted)
-      const eg = c.createRadialGradient(1.5, -1.4, 0, 1.5, -1.4, 2.6); eg.addColorStop(0, '#ffffff'); eg.addColorStop(0.35, '#18ffff'); eg.addColorStop(1, 'rgba(24,255,255,0)'); c.fillStyle = eg; c.beginPath(); c.arc(1.5, -1.4, 2.6, 0, TAU); c.fill();
-      c.restore(); c.restore(); break; }
+    case 'g_leviathan': {   // Leviathan's Contract: a contract seal, like Arcane Mastery's circle: wave runes round a ring, and inside it the eel coiled round a gold star, its eye burning
+      circle(c, 0, 0, 10, 'rgba(41,98,255,0.3)'); ring(c, 0, 0, 9, '#4dd0e1', 1.4); ring(c, 0, 0, 6.8, 'rgba(178,235,242,0.7)', 0.8);
+      c.lineCap = 'round'; for (let i = 0; i < 8; i++) { const u = i * TAU / 8 + TAU / 16; c.beginPath(); c.arc(Math.cos(u) * 7.9, Math.sin(u) * 7.9, 0.9, u + 0.6, u + 0.6 + Math.PI); c.strokeStyle = '#b2ebf2'; c.lineWidth = 0.9; c.stroke(); }   // (wave runes)
+      const A0 = -0.35 * Math.PI, A1 = 1.45 * Math.PI, R = 4.4, N = 18;   // (the eel: tail thin, body thickening round to its head)
+      for (let k = 0; k < N; k++) { const t0 = k / N, t1 = (k + 1) / N, a0 = A0 + (A1 - A0) * t0, a1 = A0 + (A1 - A0) * t1; c.beginPath(); c.moveTo(Math.cos(a0) * R, Math.sin(a0) * R); c.lineTo(Math.cos(a1) * R, Math.sin(a1) * R);
+        c.strokeStyle = t0 < 0.5 ? '#7c4dff' : '#3d5afe'; c.lineWidth = 0.8 + 2.4 * t0; c.stroke(); }
+      const ha = A1, hx = Math.cos(ha) * R, hy = Math.sin(ha) * R; c.save(); c.translate(hx, hy); c.rotate(ha + Math.PI / 2);
+      c.fillStyle = '#3d5afe'; c.beginPath(); c.ellipse(1.2, 0, 2.8, 1.9, 0, 0, TAU); c.fill(); c.fillStyle = '#ffd54f'; c.beginPath(); c.moveTo(-0.5, -1.4); c.lineTo(-2.8, -3); c.lineTo(0.4, -1.8); c.closePath(); c.fill();
+      circle(c, 1.8, -0.6, 0.8, '#18ffff'); c.restore();
+      c.beginPath(); for (let i = 0; i < 8; i++) { const u = i * TAU / 8 - Math.PI / 2, r = i % 2 ? 0.8 : 2.4; i ? c.lineTo(Math.cos(u) * r, Math.sin(u) * r) : c.moveTo(Math.cos(u) * r, Math.sin(u) * r); } c.closePath(); c.fillStyle = '#ffd54f'; c.fill();   // (the star it's bound to)
+      break; }
     case 'g_shotgun': { c.save(); c.rotate(-0.5); c.fillStyle = '#6d4c41'; rrect(c, -10, -1, 7, 5, 1.5); c.fill(); c.fillStyle = '#455a64'; rrect(c, -4, -2.5, 14, 2.4, 1); c.fill(); rrect(c, -4, 0.2, 14, 2.4, 1); c.fill(); c.restore();
       for (const [x, y] of [[7, -7], [10, -3], [4, -9.5]]) circle(c, x, y, 1.3, '#ffcc80'); break; }
     case 'g_relinquish': { c.save(); c.rotate(0.15); c.fillStyle = '#ede7f6'; c.beginPath(); c.moveTo(-8, -10); c.lineTo(6, -10); c.lineTo(9, -7); c.lineTo(9, 10); c.lineTo(1, 10); c.lineTo(-1, 7); c.lineTo(-3, 10); c.lineTo(-8, 10); c.closePath(); c.fill();
@@ -6634,7 +6632,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.27.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.27.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.28.1 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.28.1-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -9186,21 +9184,21 @@ const WIKI_SPELL = {
   superheal: [`<b>When</b>: off cooldown and you're hurt (weight 1.2; 1.5 below half health; never at full health). It doesn't hold the cast. The second 100% comes in smoothly over ${SHEAL_T}s (a green pip under you counts it down), on top of anything else healing you.`],
   soul: [`Passive: it never takes a cast, so it never holds your other spells. Every kill of an enemy that gives XP counts, however it dies, bosses included. XP-less enemies (a boss fight's, the Monster's, Ghost clones) have no soul to steal. Only while you have it: souls from before you took it aren't counted. Arcane Mastery's upgrades for it: +25% Power from souls (all of it, past and future); it has no cooldown to cut. Your Inspect tab shows your souls and the Power they give.`],
   obliteration: ['<b>When</b>: off cooldown and a target in range (weight 1.5). It picks the spot covering the most enemies (bosses count 3×). From the sky, so no shield stops it. You keep moving while it charges, but cast nothing else.'],
-  fireball: ['<b>When</b>: you have a target in range (weight 1). Never pierces; the blast has radius 55.', '<b>Upgrades</b>: +25% damage; +1 fireball (up to 4, fanned by the Staff\'s Spread).'],
-  strike: ['<b>When</b>: you have a target in range (weight 1). Each chain jumps up to 140 to an enemy not yet struck. Every ordinary enemy it strikes is <b>stunned ' + STRIKE_STUN + 's</b> (bosses aren\'t; not upgradable). It leaves from your staff, so the Titan\'s shield blocks it from the front like any other hit.', '<b>Upgrades</b>: +25% damage; +1 chain (up to 6).'],
-  icicle: ['<b>When</b>: you have a target in range (weight 1). A frozen enemy can\'t move or attack. Bosses are slowed 50% for 3s instead (stacking with other slows). Flies 520 px/s.', '<b>Upgrades</b>: +25% damage; +1 icicle (up to 4); pierce +1 (up to 6). Its pierce works like any shot\'s: each enemy costs its own pierce value (Walker 2, Runner 1, Tank 3...).'],
-  missiles: ['<b>When</b>: you have a target in range (weight 1). They go out one after another, ' + MISSILE_RATE + ' a second (3 take 0.2s), fanning out wide, speed up from 200 to 480 px/s and turn 330°/s; if their enemy dies they find the nearest other.', 'A burst always ends before your next cast could start: up to ' + MISSILE_MAX + ' missiles (1.4s, under the Staff\'s base ' + (1 / WEAPONS.staff.stats.fireRate).toFixed(2) + 's between casts), and if your Fire Rate is so high that the next cast would come sooner, they go out faster to fit.', '<b>Upgrades</b>: +25% damage; +3 missiles (up to ' + MISSILE_MAX + ').'],
-  stars: ['<b>When</b>: you have a target in range (weight 0.8). Each lands 0.6s after the cast (a ring shows where), with a blast of radius 40 to 85.', '<b>Upgrades</b>: +25% damage; +1 star at most (up to 6).'],
+  fireball: ['<b>When</b>: you have a target in range (weight 1). Never pierces; the blast has radius 55.', '<b>Upgrades</b>: +25% damage (twice at most); +1 fireball (up to 4, fanned by the Staff\'s Spread).'],
+  strike: ['<b>When</b>: you have a target in range (weight 1). Each chain jumps up to 140 to an enemy not yet struck. Every ordinary enemy it strikes is <b>stunned ' + STRIKE_STUN + 's</b> (bosses aren\'t; not upgradable). It leaves from your staff, so the Titan\'s shield blocks it from the front like any other hit.', '<b>Upgrades</b>: +25% damage (twice at most); +1 chain (up to 6).'],
+  icicle: ['<b>When</b>: you have a target in range (weight 1). A frozen enemy can\'t move or attack. Bosses are slowed 50% for 3s instead (stacking with other slows). Flies 520 px/s.', '<b>Upgrades</b>: +25% damage (twice at most); +1 icicle (up to 4); pierce +1 (up to 6). Its pierce works like any shot\'s: each enemy costs its own pierce value (Walker 2, Runner 1, Tank 3...).'],
+  missiles: ['<b>When</b>: you have a target in range (weight 1). They go out one after another, ' + MISSILE_RATE + ' a second (3 take 0.2s), fanning out wide, speed up from 200 to 480 px/s and turn 330°/s; if their enemy dies they find the nearest other.', 'A burst always ends before your next cast could start: up to ' + MISSILE_MAX + ' missiles (1.4s, under the Staff\'s base ' + (1 / WEAPONS.staff.stats.fireRate).toFixed(2) + 's between casts), and if your Fire Rate is so high that the next cast would come sooner, they go out faster to fit.', '<b>Upgrades</b>: +25% damage (twice at most); +3 missiles (up to ' + MISSILE_MAX + ').'],
+  stars: ['<b>When</b>: you have a target in range (weight 0.8). Each lands 0.6s after the cast (a ring shows where), with a blast of radius 40 to 85.', '<b>Upgrades</b>: +25% damage (twice at most); +1 star at most (up to 6).'],
   corruption: ['<b>When</b>: you have a target in range (weight 0.12; 0.5 in boss fights). Books offer it less often too. Flies 150 px/s; the hit itself is 20% Power.', 'Every hit adds a stack; it never wears off.'],
   heal: ['<b>When</b>: below full health (weight 0.8; 1 below half health).', '<b>Upgrades</b>: +5% healing (up to 35%).'],
-  barrier: ['<b>When</b>: enemy shots within 220 and no Barrier up (weight 0.25 + 0.2 per shot, up to 2.5). It stops shots (bullets, bolts, spikes, You\'s shots and flames), not bodies, beams or thunder.', '<b>Upgrades</b>: +25% health; +1s (up to 8s).'],
+  barrier: ['<b>When</b>: enemy shots within 220 and no Barrier up (weight 0.25 + 0.2 per shot, up to 2.5). It stops shots (bullets, bolts, spikes, You\'s shots and flames), not bodies, beams or thunder.', '<b>Upgrades</b>: +25% health (twice at most); +1s (up to 8s).'],
   teleport: ['<b>When</b>: at half health or less, with a real threat on you: 2+ enemies within 110, 3+ enemy shots within 220, or a boss within 200 (weight 0.2 + 0.25 per enemy within 110 + 0.12 per shot + 0.6 for a boss, up to 2.5).', 'It weighs 24 spots for enemies (bosses count 4×) and enemy shots around them, picks the quietest, and looks again as the charge ends. You fly there at 1300 px/s and stay untouchable 0.25s after landing.', '<b>Upgrades</b>: −0.1s charge (down to 0.2s); +50 distance (up to 450).'],
-  vortex: ['<b>When</b>: 3 or more enemies within 250 and a target in range (weight 0.5 + 0.1 per enemy within 250, up to 1.6). It opens on the thickest crowd in range (bosses count 3×). Pull: 90 px/s at its edge, down to a third of that near its middle (less for heavy enemies), with a swirl: Walkers (70 px/s) stay caught, Runners (130 px/s) can run out of it.', '<b>Upgrades</b>: +30% damage; +0.5s (up to 4s); +25 radius (up to 175).'],
-  gust: ['<b>When</b>: an enemy within 110 (weight 0.4 + 0.2 per enemy within 110, up to 2).', '<b>Upgrades</b>: +30% knockback; +50% damage; +30 range (up to 250).'],
+  vortex: ['<b>When</b>: 3 or more enemies within 250 and a target in range (weight 0.5 + 0.1 per enemy within 250, up to 1.6). It opens on the thickest crowd in range (bosses count 3×). Pull: 90 px/s at its edge, down to a third of that near its middle (less for heavy enemies), with a swirl: Walkers (70 px/s) stay caught, Runners (130 px/s) can run out of it.', '<b>Upgrades</b>: +30% damage (twice at most); +0.5s (up to 4s); +25 radius (up to 175).'],
+  gust: ['<b>When</b>: an enemy within 110 (weight 0.4 + 0.2 per enemy within 110, up to 2).', '<b>Upgrades</b>: +30% knockback; +50% damage (once); +30 range (up to 250).'],
   decoy: ['<b>When</b>: 3 or more enemies within 250 and no decoy out (weight 0.3 + 0.1 per enemy within 250, up to 1.5). Bosses and Shooters aren\'t fooled.', '<b>Upgrades</b>: +1s (up to 6s); +100 lure range (up to 520).'],
   foresight: ['<b>When</b>: enemy shots within 450 and Foresight not already up (weight 0.3 + 0.08 per shot within 450, up to 1.5). It looks 2s ahead from where you stand, afresh every frame (step aside and the warning goes; step in front of another and it lights up); the 10 soonest are drawn, the soonest boldest. A homing shot\'s line curves toward you. Faint tails: shots within 500 that won\'t hit you, 0.6s of their path. Leading: Fireball, Icicle and Corruption aim where the target will be when they get there (Strike, Missiles, Stars and Spellblade find it anyway).', '<b>Upgrades</b>: +1s (up to 9s).'],
   agility: ['<b>When</b>: 2 or more enemies within 250 and Agility not already up (weight 0.2 + 0.1 per enemy within 250 + 0.15 per enemy within 110, up to 2). Yellow afterimages trail you while it lasts; it eases off over its last 0.4s.', '<b>Upgrades</b>: +10% speed (up to +80%); +1s (up to 8s).'],
-  spellblade: ['<b>When</b>: a target in range (weight 1). Can be your first spell. The blade flies at 420 px/s on a curve to an enemy and <b>thrusts 3 times</b>, like Terraria\'s Terraprisma: each thrust (' + BLADE_THRUST + 's) runs straight through its enemy and out the far side, pointing the way it flies, with a fading streak behind it, and hits everything along its path once (the first enemy it strikes takes +' + Math.round((BLADE_FIRST - 1) * 100) + '%). Outside its thrusts too (flying in, turning, coasting), anything it touches is cut for its damage, each enemy at most once every ' + BLADE_TOUCH_CD + 's. Its <b>first thrust</b> always goes for the enemy nearest you when you cast it (within ' + BLADE_FIRST_R + '). After that, each thrust is at a <b>random</b> enemy within ' + BLADE_PICK + ' of the blade (not the one it just ran through, if there\'s another; blades steer clear of each other\'s), or the nearest within 420; between thrusts it slows, turns to it and draws back. A thrust follows its enemy if it moves. Gone after its 3rd thrust, or ' + BLADE_LIFE + 's, or 1s with nothing to fight. The Titan\'s shield blocks it from the front like any hit.', '<b>Upgrades</b>: +25% damage; +1 blade (up to 3, fanned out, each to its own enemy); +15 blade length (50 up to 95).'],
+  spellblade: ['<b>When</b>: a target in range (weight 1). Can be your first spell. The blade flies at 420 px/s on a curve to an enemy and <b>thrusts 3 times</b>, like Terraria\'s Terraprisma: each thrust (' + BLADE_THRUST + 's) runs straight through its enemy and out the far side, pointing the way it flies, with a fading streak behind it, and hits everything along its path once (the first enemy it strikes takes +' + Math.round((BLADE_FIRST - 1) * 100) + '%). Outside its thrusts too (flying in, turning, coasting), anything it touches is cut for its damage, each enemy at most once every ' + BLADE_TOUCH_CD + 's. Its <b>first thrust</b> always goes for the enemy nearest you when you cast it (within ' + BLADE_FIRST_R + '). After that, each thrust is at a <b>random</b> enemy within ' + BLADE_PICK + ' of the blade (not the one it just ran through, if there\'s another; blades steer clear of each other\'s), or the nearest within 420; between thrusts it slows, turns to it and draws back. A thrust follows its enemy if it moves. Gone after its 3rd thrust, or ' + BLADE_LIFE + 's, or 1s with nothing to fight. The Titan\'s shield blocks it from the front like any hit.', '<b>Upgrades</b>: +25% damage (twice at most); +1 blade (up to 3, fanned out, each to its own enemy); +15 blade length (50 up to 95).'],
 };
 const WIKI_STAT = {
   health: 'Your maximum health. You start every run at 100. Health cards also heal you by what they add.',
