@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.25.0
+- Titan: never picks up an enemy that's already been thrown; holds what it grabs out at its left and right, behind the line of its shield; grabs and throws a handful at once (1-2 walkers/shooters/spikers/tanks and 1-4 runners/bombers, at random).
+- Titan, Horde: guarding the Monster or Robot, it now sets itself and turns its shield toward where most of you are, not the closest of you.
+- Bush's Favor pet: no longer bites faster at enemies with more max health; instead 25% faster at bosses.
+- Infinite Sprite: +1% current health per strike; no limit on how many at once; new icon (a red sprite: a glowing crown with jagged red-to-violet forks).
+- Horde: the Hut. One in the forest, well clear of the Wells. Stand near it for 10s to tear it down: lots of XP, a random Gift, and a 6% chance of a spell book (with a Staff player), a gear, or a boss level-up orb, shared. AI players never go for its loot. It stands again every round.
+- Skateboard and Car: stop when something blocks the way (walls, trees, Blocks, bosses, a crowd, the map's edge). A Car ram that kills what's in the way doesn't stop it.
+- New gear: Monster Mash. All gained move speed and steering become max health, 1 for 1, then ×1.1 max health.
 ## 1.24.0
 - Infinite Sprite replaces Infinite Chaos (Arcane Mastery Super Spell): a red sprite of lightning hits one enemy for 200% Power, then every 1s (or right when that enemy dies) leaps to another enemy within 260 and strikes again, forever while someone's in reach. Back to the normal 30s cooldown. AI players use it. New icon, wiki entries.
 - Leviathan's Contract: takes 90% of your Power; +1 segment per Power lost; dash hits 1% current health (was 5%); its body soaks up enemy projectiles.
