@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.24.0
+- Infinite Sprite replaces Infinite Chaos (Arcane Mastery Super Spell): a red sprite of lightning hits one enemy for 200% Power, then every 1s (or right when that enemy dies) leaps to another enemy within 260 and strikes again, forever while someone's in reach. Back to the normal 30s cooldown. AI players use it. New icon, wiki entries.
+- Leviathan's Contract: takes 90% of your Power; +1 segment per Power lost; dash hits 1% current health (was 5%); its body soaks up enemy projectiles.
+- Stars: no more 5%-current-health bonus; double damage to bosses.
+- Strike: stuns ordinary enemies 0.25s (bosses aren't; not upgradable).
+- Corruption: 0.1% max health a second per stack (was 0.2%).
+- Dice and Relinquish 16% (was 12%); spell upgrades on level-up 19% (was 15%).
+- Horde: no Team panel on the Dice and Relinquish screens.
+- Horde: three Wells round the house, a third of the way round from each other and never closer than 700.
 ## 1.23.0
 - **Staff level-ups:** 15% of level-ups now offer an upgrade to one of your basic spells in place of one stat card, the same way stat cards can show up in gear pulls. AI players get these too.
 - **New card, Relinquish (Staff):**

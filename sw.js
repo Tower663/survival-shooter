@@ -1,7 +1,7 @@
 // Survival Shooter: offline service worker.
 // It keeps every file of the game on the device so the game opens and plays with no connection.
 // It never sends anything anywhere: it only serves this game's own files, and any request to another site is refused.
-const VERSION = '1.23.0';                       // keep in step with VERSION in index.html and manifest.webmanifest
+const VERSION = '1.24.0';                       // keep in step with VERSION in index.html and manifest.webmanifest
 const CACHE = 'survival-shooter-v' + VERSION;
 const FILES = [
   './',
