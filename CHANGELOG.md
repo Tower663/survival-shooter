@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26.0
+- Horde creative: Repair map also refills the Wells and stands the Hut back up.
+- Monster Mash reworked to work like Big Shot and Tickle Monster: the % your level-ups and shop upgrades raised Move speed and Steering by moves into Max health % at 80%, then ×1.1 max health. Gears' own speed and Horde trait costs are left alone. New flat icon (a stitched heart monster).
+- Infinite Sprite: new flat icon (a red bolt striking, then leaping on).
 ## 1.25.0
 - Titan: never picks up an enemy that's already been thrown; holds what it grabs out at its left and right, behind the line of its shield; grabs and throws a handful at once (1-2 walkers/shooters/spikers/tanks and 1-4 runners/bombers, at random).
 - Titan, Horde: guarding the Monster or Robot, it now sets itself and turns its shield toward where most of you are, not the closest of you.

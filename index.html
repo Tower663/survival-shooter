@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.25.0">
+<meta name="application-version" content="1.26.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.25.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.26.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -523,7 +523,7 @@ const HOURGLASS_T = 10, NUKE_DMG = 100;
 const GEARS = {
   tickle:   { name: 'Tickle Monster', desc: 'Converts damage into fire rate (at 80%) and adds 10% to total fire rate.', conflicts: ['bigshot'] },
   bigshot:  { name: 'Big Shot', desc: 'Converts fire rate into damage (at 80%) and adds 10% to total damage.', conflicts: ['tickle'] },
-  mash:     { name: 'Monster Mash', desc: 'Converts all the move speed and steering you\'ve gained into max health, 1 for 1, and adds 10% to total max health.' },
+  mash:     { name: 'Monster Mash', desc: 'Converts move speed and steering bonus % into max health (at 80%) and adds 10% to total max health.' },
   stinky:   { name: 'Stinky', desc: 'You leave a trail of green smoke that lingers, then shrinks away: 10 damage/s plus 1% of missing health/s to enemies in it.',
               ups: g => g.lv < 1 ? [{ t: 'Doubles it (20/s, 2% missing health) and +50% bigger clouds', f: g => g.lv++ }] : [] },
   chain:    { name: 'Chain Lightning', desc: 'Every 0.9s strikes the nearest enemy for 12 damage, jumping on to 4 more at 85% each.', init: g => { g.dmg = 12; g.jumps = 4; g.cd = 0.9; },
@@ -1201,8 +1201,11 @@ function computeStats(p, b) {
   st.reach = base.reach + b.reach + pm.reach * 5;
   if (base.lifeSteal !== undefined) st.lifeSteal = base.lifeSteal + b.lifeSteal;
   st.steering = base.steering + b.steering;
-  if (ids.has('mash')) { const gm = Math.max(0, st.moveSpeed - base.moveSpeed), gs = Math.max(0, st.steering - base.steering);   // (Monster Mash: every point gained of each, 1 for 1, into max health; then ×1.1)
-    st.moveSpeed -= gm; st.steering -= gs; st.mashHp = gm + gs; st.health = (st.health + gm + gs) * MASH_K; }
+  // Monster Mash, like Big Shot and Tickle Monster: the % your level-ups and the shop have raised Move speed and Steering by
+  // (over your weapon's base) moves across into Max health % (of its base 100) at 80%, then ×1.1 max health. A Horde trait's
+  // cost (Carpenter's and Medic's slower feet, Wheelsman's slower turning) is left as it is, and so is what gears add on their own
+  if (ids.has('mash')) { const tc = p.traitCost || {}, gm = Math.max(0, b.moveSpeed - (tc.moveSpeed || 0) + pm.ms * 3), gs = Math.max(0, b.steering - (tc.steering || 0));
+    const pct = (gm / base.moveSpeed + gs / base.steering) * 100 * CONVERT; st.moveSpeed -= gm; st.steering -= gs; st.mashPct = pct; st.health = (st.health + pct) * MASH_K; }
   for (const k in p.override) if (st[k] !== undefined) st[k] = p.override[k];
   return st;
 }
@@ -2546,17 +2549,17 @@ function drawSpellIcon(c, id, x, y, s) {   // s: size in px
     case 'vortex': for (let k = 0; k < 3; k++) { c.beginPath(); for (let j = 0; j <= 10; j++) { const q = j / 10, r = 9 * (1 - q * 0.85), u = k * TAU / 3 + q * 3; j ? c.lineTo(Math.cos(u) * r, Math.sin(u) * r) : c.moveTo(Math.cos(u) * r, Math.sin(u) * r); } c.strokeStyle = '#b39ddb'; c.lineWidth = 1.6; c.stroke(); } circle(c, 0, 0, 2.2, '#ede7f6'); break;
     case 'infinity': { ring(c, -5, 5, 5.5, 'rgba(64,196,255,0.9)', 1.3); for (let k = 0; k < 6; k++) { const u = k * TAU / 6 + 0.3; circle(c, -5 + Math.cos(u) * 5.5, 5 + Math.sin(u) * 5.5, 0.9, '#e1f5fe'); }   // Arcane Ray: a beam out of a rune circle
       c.lineCap = 'round'; line(c, -5, 5, 9, -9, 'rgba(64,196,255,0.55)', 7); line(c, -5, 5, 9, -9, '#e1f5fe', 2.4); c.lineCap = 'butt'; circle(c, -5, 5, 2.4, '#ffffff'); break; }
-    case 'sprite': {   // (a red sprite, the lightning that flashes above a storm: a burning red crown with jagged forks of lightning trailing down, red to violet)
-      const gl = c.createRadialGradient(0, -6, 0, 0, -6, 14); gl.addColorStop(0, 'rgba(255,82,82,0.7)'); gl.addColorStop(1, 'rgba(255,23,68,0)'); c.fillStyle = gl; c.fillRect(-15, -17, 30, 24);
-      c.lineCap = 'round'; c.lineJoin = 'miter';
-      const zig = (pts, w, col) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
-      const B = [[[-1, -6], [-4, -1], [-2, 2], [-5, 6], [-3, 8], [-6, 12]], [[1, -6], [4, -1], [2, 2], [5, 6], [3, 8], [6, 12]], [[0, -6], [1, -1], [-1, 3], [1, 8], [0, 12]],
-        [[-4, -1], [-8, 2], [-7, 5], [-10, 9]], [[4, -1], [8, 2], [7, 5], [10, 9]], [[-2, 2], [-1, 5]], [[2, 2], [1, 6]]];
-      const g = c.createLinearGradient(0, -6, 0, 13); g.addColorStop(0, '#ff1744'); g.addColorStop(0.6, '#e040fb'); g.addColorStop(1, 'rgba(124,77,255,0.8)');
-      for (const P of B) zig(P, 2.6, 'rgba(255,23,68,0.3)'); for (const P of B) zig(P, 1.2, g); for (const P of B.slice(0, 3)) zig(P.slice(0, 3), 0.6, 'rgba(255,235,238,0.9)');
-      const U = [[[0, -7], [-2, -10], [0, -12]], [[0, -7], [-5, -9], [-6, -12]], [[0, -7], [5, -9], [6, -12]], [[0, -7], [-8, -7], [-10, -9]], [[0, -7], [8, -7], [10, -9]]];   // (its crown: short red spikes flaring up and out)
-      for (const P of U) zig(P, 2.6, 'rgba(255,23,68,0.35)'); for (const P of U) zig(P, 1.2, '#ff5252');
-      const cg = c.createRadialGradient(0, -7, 0, 0, -7, 5.5); cg.addColorStop(0, '#fff'); cg.addColorStop(0.35, '#ff8a80'); cg.addColorStop(1, 'rgba(255,23,68,0)'); c.fillStyle = cg; c.beginPath(); c.arc(0, -7, 5.5, 0, TAU); c.fill(); break; }
+    case 'sprite': {   // (red lightning striking a foe, then a smaller arc leaping on to the next: flat, no outlines)
+      c.save(); c.translate(0, 1); c.scale(0.9, 0.9);
+      const glow = (x, y, r, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,82,82,${a})`); g.addColorStop(1, 'rgba(255,23,68,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+      glow(-2, 5, 10, 0.6); glow(9, 7, 6, 0.45);
+      c.beginPath(); c.moveTo(-4, -13); c.lineTo(4, -13); c.lineTo(0, -5); c.lineTo(5, -5); c.lineTo(-3, 6); c.lineTo(-1, -2); c.lineTo(-6, -2); c.closePath(); c.fillStyle = '#ff1744'; c.fill();   // (the bolt)
+      c.beginPath(); c.moveTo(-2.5, -11.5); c.lineTo(1.5, -11.5); c.lineTo(-1.5, -5.5); c.lineTo(-4, -3.5); c.closePath(); c.fillStyle = 'rgba(255,205,210,0.75)'; c.fill();   // (its bright face)
+      c.fillStyle = '#ffebee'; c.beginPath(); c.arc(-2, 6.5, 2.6, 0, TAU); c.fill();   // (where it strikes)
+      c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 6); c.lineTo(3, 3); c.lineTo(5, 7); c.lineTo(8, 4.5); c.lineTo(9.5, 7.5); c.strokeStyle = '#ff5252'; c.lineWidth = 1.8; c.stroke();   // (and leaps on)
+      c.fillStyle = '#ff8a80'; c.beginPath(); c.arc(10, 8, 1.8, 0, TAU); c.fill();
+      for (const [x, y] of [[-7, 9], [3, 10], [-8, 4]]) { c.fillStyle = 'rgba(255,138,128,0.8)'; c.fillRect(x, y, 1.4, 1.4); }   // (sparks)
+      c.restore(); break; }
     case 'foresight': { c.beginPath(); c.moveTo(-10, -1); c.quadraticCurveTo(0, -10, 10, -1); c.quadraticCurveTo(0, 8, -10, -1); c.fillStyle = '#fff3f3'; c.fill();   // an eye, a dashed red path under it
       circle(c, 0, -1, 4, '#ff5252'); circle(c, 0, -1, 1.8, '#1a0a0a'); circle(c, 1.3, -2.3, 0.8, '#ffffff'); c.setLineDash([2.5, 2]); line(c, -10, 8.5, 10, 5.5, '#ff5252', 1.7); c.setLineDash([]); break; }
     case 'agility': { c.lineCap = 'round'; c.lineJoin = 'round';   // two chevrons, streaking
@@ -4533,7 +4536,7 @@ function startBossPhase(forceTypes) {
 }
 function endBossPhase() {
   G.phase = 'normal'; G.round++; G.score = 0; G.target = scoreTarget(G.round); G.bossEntity = null; G.phaseBosses = []; G.roundStart = G.time;
-  setRoster(buildRoster(G.round)); G.rainSlow = false; for (const q of G.players || [G.player]) q.corrupt = 0; G.warns.length = 0; if (G.coop) { repairHouse(); G.breatherT = BREATHER_T; for (const w of G.wells || []) w.left = w.max = wellReserve(); if (G.hut) Object.assign(G.hut, { prog: 0, down: false, fall: 0 }); }   // (Horde: a breather first; the wells full again, the hut standing again)
+  setRoster(buildRoster(G.round)); G.rainSlow = false; for (const q of G.players || [G.player]) q.corrupt = 0; G.warns.length = 0; if (G.coop) { repairHouse(); G.breatherT = BREATHER_T; restoreWild(); }   // (Horde: a breather first; the wells full again, the hut standing again)
   for (const e of G.enemies) if (e.xpless && !e.dead) e.decay = true;
   banner('Round ' + G.round + (G.theme ? ' · ' + THEME_NAME[G.theme] + '!' : ''), G.coop ? 'A breather: ' + BREATHER_T + 's' : null, G.theme ? 2.6 : 2);
 }
@@ -5883,15 +5886,14 @@ function drawIcon(c, id, x, y, s) {
     case 'gearPickup': case 'cog': { c.fillStyle = '#5d4037'; for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * TAU / 8); c.fillRect(-1.8, -9, 3.6, 4); c.restore(); } circle(c, 0, 0, 6.5, '#5d4037'); circle(c, 0, 0, 2.5, '#ffd54f'); break; }
     // gears
     case 'g_tickle': c.beginPath(); c.moveTo(-8, 4); c.quadraticCurveTo(-4, -8, 0, 2); c.quadraticCurveTo(4, -8, 8, 4); c.strokeStyle = '#ffd54f'; c.lineWidth = 2.5; c.stroke(); circle(c, 0, 6, 2, '#ffd54f'); break;
-    case 'g_mash': {   // (a lumpy, stitched-together blob of a monster, mismatched eyes and a fang, hugging a red heart)
-      c.beginPath(); c.moveTo(-9, 2); c.quadraticCurveTo(-11, -6, -5, -9); c.quadraticCurveTo(-1, -12, 3, -9); c.quadraticCurveTo(10, -9, 9, -1); c.quadraticCurveTo(10, 6, 3, 7); c.lineTo(-4, 7); c.quadraticCurveTo(-9, 7, -9, 2); c.closePath();
-      c.fillStyle = '#9575cd'; c.fill(); c.strokeStyle = '#4527a0'; c.lineWidth = 1; c.stroke();
-      c.save(); c.clip(); c.fillStyle = '#7e57c2'; c.fillRect(1, -12, 12, 20); c.restore();   // (two halves, sewn together)
-      line(c, 1, -10, 1, 6, '#311b92', 0.9); for (let y = -8; y <= 4; y += 3) line(c, -0.5, y, 2.5, y, '#311b92', 0.8);
-      circle(c, -4, -3.5, 2.8, '#fff8e1'); circle(c, -3.6, -3.2, 1.3, '#1b1b1b'); circle(c, 5, -4, 1.8, '#fff8e1'); circle(c, 5.2, -3.8, 0.9, '#1b1b1b');
-      line(c, -5, 2.5, 4, 2.5, '#311b92', 1); c.beginPath(); c.moveTo(-3, 2.5); c.lineTo(-2, 4.5); c.lineTo(-1, 2.5); c.fillStyle = '#ffffff'; c.fill();
-      c.beginPath(); c.moveTo(0, 12.5); c.bezierCurveTo(-7, 8, -4.5, 3.5, 0, 6.5); c.bezierCurveTo(4.5, 3.5, 7, 8, 0, 12.5); c.fillStyle = '#ff5252'; c.fill(); c.strokeStyle = '#b71c1c'; c.lineWidth = 0.7; c.stroke();
-      for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * 5, 8, 2.2, 1.6, 0, 0, TAU); c.fillStyle = sx < 0 ? '#9575cd' : '#7e57c2'; c.fill(); }   // (its hands round the heart)
+    case 'g_mash': {   // (a heart that's a monster: two halves sewn together, mismatched eyes, a pair of fangs; flat, no outlines)
+      const heart = () => { c.beginPath(); c.moveTo(0, 12); c.bezierCurveTo(-13, 3, -12, -11, -5.5, -11); c.bezierCurveTo(-2.5, -11, -0.8, -9, 0, -7); c.bezierCurveTo(0.8, -9, 2.5, -11, 5.5, -11); c.bezierCurveTo(12, -11, 13, 3, 0, 12); c.closePath(); };
+      heart(); c.fillStyle = '#e53950'; c.fill(); c.save(); heart(); c.clip(); c.fillStyle = '#c62840'; c.fillRect(0, -12, 13, 25); c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.ellipse(-5.5, -6.5, 3.5, 2.2, -0.5, 0, TAU); c.fill(); c.restore();   // (its two halves, and a shine)
+      for (let y = -5; y <= 7; y += 3) { c.fillStyle = '#ffd8dc'; c.fillRect(-1.6, y - 0.5, 3.2, 1); }   // (the stitches down the seam)
+      c.fillStyle = '#fff3e0'; c.beginPath(); c.arc(-5, -3, 3, 0, TAU); c.fill(); c.beginPath(); c.arc(5, -3.5, 2, 0, TAU); c.fill();
+      c.fillStyle = '#2b1a1f'; c.beginPath(); c.arc(-4.4, -2.6, 1.4, 0, TAU); c.fill(); c.beginPath(); c.arc(5.3, -3.2, 0.9, 0, TAU); c.fill();
+      c.fillStyle = '#5c0f1f'; c.beginPath(); c.ellipse(0, 3.5, 4.5, 1.8, 0, 0, Math.PI); c.fill();   // (a grin)
+      c.fillStyle = '#ffffff'; for (const x of [-2.6, 1.6]) { c.beginPath(); c.moveTo(x, 3.5); c.lineTo(x + 1, 5.6); c.lineTo(x + 2, 3.5); c.closePath(); c.fill(); }
       break; }
     case 'g_bigshot': circle(c, 0, 0, 7, '#ff7043'); circle(c, 0, 0, 3, '#ffe0b2'); break;
     case 'g_stinky': circle(c, 0, 0, 8, 'rgba(118,255,3,0.35)'); circle(c, -3, 2, 2.5, '#76ff03'); circle(c, 3, -2, 2, '#76ff03'); circle(c, 2, 4, 1.5, '#76ff03'); break;
@@ -6618,7 +6620,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.25.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.25.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.26.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.26.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -7185,6 +7187,8 @@ function drawSentryShots(c) {
 // mended, but each one smashed turns up again somewhere else
 // for the new round; a spot with someone in it waits), every board back to full and every lost board back in its
 // owner's hand (never more than they had), and the fallen rise again at the altar
+// the Wells full again and the Hut standing again (every new round; and the lab's Repair map)
+function restoreWild() { for (const w of G.wells || []) { w.left = w.max = wellReserve(); w.glow = 0; } if (G.hut) Object.assign(G.hut, { prog: 0, down: false, fall: 0, shake: 0 }); }
 function repairHouse() {
   const H = G.house; if (!H) return; let n = 0;
   for (const s of H.specs) if (s.grp) { s.grp.max = s.grp.hp = DOOR_HP(G.round); }
@@ -8201,7 +8205,7 @@ const TRAITS = {
   maniac: { name: 'Maniac', short: '+30% damage to enemies · −30% to bosses', cost: () => ({}) },
   wheelsman: { name: 'Wheelsman', short: '+30% fire rate · −30% steering', cost: w => ({ fireRate: WHEEL_FR, steering: -WHEEL_STEER * WEAPONS[w].stats.steering }) },
 };
-function applyTrait(p, id) { p.trait = TRAITS[id] ? id : 'none'; const c = TRAITS[p.trait].cost(p.weapon); for (const k in c) p.bonus[k] += c[k]; refreshStats(p); p.hp = p.maxHp; }
+function applyTrait(p, id) { p.trait = TRAITS[id] ? id : 'none'; const c = TRAITS[p.trait].cost(p.weapon); p.traitCost = p.traitCost || {}; for (const k in c) { p.bonus[k] += c[k]; p.traitCost[k] = (p.traitCost[k] || 0) + c[k]; } refreshStats(p); p.hp = p.maxHp; }   /* (traitCost: so Monster Mash can tell the trait's part from what you've gained) */
 // every tick: the Carpenters mend what's beside them, the Medics heal the nearest teammate beside them
 const DOOR_REBUILD_T = 5, CARP_HIT_T = 1;   // (and anything but a wall that's been hit in the last CARP_HIT_T s can't be mended: no stalling at a door)
 const underAttack = B => B.kind !== 'wall' && G.time - ((B.grp || B).lastHitT ?? -99) < CARP_HIT_T;   // (a Carpenter: a door from nothing, or rebuilt from its broken wood, in this many seconds)
@@ -8848,7 +8852,7 @@ function labTeam(b) {
   BOT_NAMES.forEach((nm, k) => { const q = G.players.find(o => o.slot === k); lbtn(ra, (q ? '− ' : '+ ') + nm, () => { if (q) removeBot(q); else addBot(k); renderLab(); }, q ? 'on' : ''); });
   b.appendChild(el('div', 'hint', 'Add or remove an AI player any time (it comes in at the altar with its weapon and trait from the Horde screen). Nothing comes unless you spawn it in the Spawn tab, but the Bush still wakes if you linger in the forest. Anyone who falls is back at the altar 2s later.'));
   lsec(b, "Nature's Favor"); for (const q of G.players) { const r = lrow(b, ''); r.appendChild(el('span', 'hint', `<b style="color:${q.tag || '#d6ecff'}">${q === G.me ? 'You' : q.name}</b>`)); r.appendChild(natBar(q)); lbtn(r, 'Fill', () => { q.natFav = 1; renderLab(); }); lbtn(r, 'Empty', () => { q.natFav = 0; renderLab(); }); }
-  lsec(b, 'Map'); const rr = lrow(b, ''); lbtn(rr, 'Repair map', () => { repairHouse(); renderLab(); }, 'gold');
+  lsec(b, 'Map'); const rr = lrow(b, ''); lbtn(rr, 'Repair map', () => { repairHouse(); restoreWild(); renderLab(); }, 'gold');   /* (the house, and the Wells and the Hut) */
   b.appendChild(el('div', 'hint', 'Puts everything right, as at the start of a round: walls, doors, roof and altar mended (a tile with someone on it goes up as soon as they step off), the fallen back up at the altar, Blocks and Sentries back to full health, broken Blocks, Sentries and Traps back in hand.'));
 }
 function labDummy(b) {
@@ -9080,7 +9084,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -9210,7 +9214,7 @@ const WIKI_GEAR = {
   arcane: () => ['Staff only. A 7th spell slot that holds one <b>Super Spell</b>: when you take it, pick 1 of 3, drawn at random from the 6 (Arcane Ray, Shattered Missiles, Obliteration Beam, Infinite Chaos, Super Heal, Soul Stealer). See Spells.', `Each has a ${SUPER_CD}s cooldown, except Soul Stealer (passive). Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls; none for Super Heal); −3s cooldown (down to ${SUPER_CD - 12}s; none for Soul Stealer).`],
   salt: () => ['Hose only. Ordinary enemies take <b>double damage</b> from your water (hits and splashes).', 'Each hit <b>knocks ordinary enemies back</b>, from your very first drop (no fire rate needed): 12 at the Hose\'s base 12/s, +4 for every 1/s faster, up to 40. Heavier enemies fly less far. Without Salt Water, the Hose doesn\'t push.', 'Bosses take its <b>full slow</b> instead of half, up to 50%.'],
   tickle: () => [`All your Damage bonus % is moved into Fire rate at ${CONVERT * 100}%, and your total fire rate gets ×1.1. Can't be taken with Big Shot.`],
-  mash: () => [`Every point of <b>Move speed</b> and <b>Steering</b> you've gained above your weapon's own (from cards, upgrades and the shop) is turned into <b>Max health</b>, 1 for 1: you move and turn at your weapon's base, and keep gaining health from any speed or steering you pick up later. Then your total max health gets <b>×${MASH_K}</b>. Speed from gears that work on their own (the Skateboard and Car, Second Wind) isn't touched.`],
+  mash: () => [`Like Big Shot and Tickle Monster: the % your level-ups and the shop have raised <b>Move speed</b> and <b>Steering</b> by (over your weapon\'s base) is moved into <b>Max health</b> % at ${CONVERT * 100}%. You move and turn at your weapon\'s base, and any speed or steering you pick up later becomes health too. Then your total max health gets <b>×${MASH_K}</b>.`, `E.g. the Gun (150 speed, 360 steering) with +30 speed (+20%) and +72 steering (+20%): +32 max health, then ×${MASH_K}.`, `Left as they are: what other gears add on their own (the Skateboard and Car, Second Wind, Agility, Coffee), and a Horde trait\'s cost (Carpenter\'s and Medic\'s slower feet, Wheelsman\'s slower turning stay, and aren\'t turned into anything).`],
   bigshot: () => [`All your Fire rate bonus % is moved into Damage at ${CONVERT * 100}%, and your total damage gets ×1.1. Can't be taken with Tickle Monster.`],
   stinky: () => [`You leave a trail of green smoke behind you: a puff (radius 36) every 0.1s as you move. Each puff lasts ${SMOKE_FULL}s, then shrinks away to nothing over ${SMOKE_SHRINK}s. The puffs run together into one seamless cloud.`,
     'Anything in the smoke takes 10 damage per second plus 1% of its missing health per second, once however many puffs it\'s in.', 'Upgrade (once): 20 per second plus 2%, and puffs half as big again (radius 54).'],
