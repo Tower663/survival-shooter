@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.22.1">
+<meta name="application-version" content="1.23.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.22.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.23.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -2477,7 +2477,22 @@ function makeSpellBook() {
     if (cat === 'new') { const id = weighted(newPool, id => SPELLS[id].rare ? 0.35 : 1); newPool = newPool.filter(x => x !== id); out.push({ type: 'spellNew', id }); }
     else { const s = pick(upPool); upPool = upPool.filter(x => x !== s); out.push({ type: 'spellUp', id: s.id, s, opt: pick(SPELLS[s.id].ups(s)) }); }
   }
+  // Relinquish: now and then, a real player with a basic spell gets it as one card (the Dice, for spells)
+  if (basicCount(p) && !p.bot && Math.random() < RELINQ_P) out[Math.floor(Math.random() * out.length)] = { type: 'relinquish', id: 'relinquish' };
   return out;
+}
+// ---- Relinquish: give up one of your basic spells (its upgrades go with it) for a fresh spell book: a swap, as the Dice is
+// for gears. Real players only
+const RELINQ_P = 0.12;
+function forgetSpell(s) {
+  const p = G.player; if (!s) return; p.spells = p.spells.filter(x => x !== s);
+  if (p.spellNext === s.id) p.spellNext = null; if (p.spellLast === s.id) p.spellLast = null; refreshStats(p);
+}
+function openRelinquish(q) {
+  const keep = G.player; useP(q); G.modal = 'relinquish'; J.active = false; J.dx = J.dy = 0;
+  const cards = q.spells.filter(x => !SPELLS[x.id].super).map(x => ({ type: 'forget', id: x.id, s: x }));
+  showChoice('Relinquish', 'Give up one of your spells for a new spell book', cards, c => choiceApply(q, c, c2 => { forgetSpell(c2.s); G.afterPick = () => { const k = G.player; useP(q); openSpellBook(); useP(k); }; }));
+  useP(keep);
 }
 function openSpellBook() {
   G.modal = 'spell'; J.active = false; J.dx = J.dy = 0; sfx('gift');
@@ -2486,6 +2501,7 @@ function openSpellBook() {
   showChoice(who + 'Spell book', `Spells ${basicCount(q)}/${SPELL_MAX}`, cards, c => choiceApply(q, c, applySpellChoice), ai);
 }
 function applySpellChoice(c) {
+  if (c.type === 'relinquish') { const q = G.player; if (q.bot) return; if (!UI.benchRun) G.afterPick = () => openRelinquish(q); else { const L = q.spells.filter(x => !SPELLS[x.id].super); forgetSpell(L[L.length - 1]); } sfx('gift'); return; }
   if (c.type === 'stat') applyStatCard(c);
   else if (c.type === 'spellNew') learnSpell(c.id);
   else upgradeSpell(c.s, c.opt);
@@ -4064,10 +4080,14 @@ function makeLevelCards() {
     const gain = rollGain(s, false);
     cards.push({ type: 'stat', stat: s, gain, rare: !!STATS[s].rare, max: false });
   }
+  // the Staff: now and then (LVL_SPELL_P) one card is an upgrade to one of your basic spells instead, as the spell book's are
+  const up = p.weapon === 'staff' && p.spells ? p.spells.filter(x => !SPELLS[x.id].super && SPELLS[x.id].ups && SPELLS[x.id].ups(x).length) : [];
+  if (up.length && cards.length && Math.random() < LVL_SPELL_P) { const sp = pick(up); cards[Math.floor(Math.random() * cards.length)] = { type: 'spellUp', id: sp.id, s: sp, opt: pick(SPELLS[sp.id].ups(sp)) }; }
   return cards;
 }
+const LVL_SPELL_P = 0.15;
 const LVL_INV = 0.5;   // (after a level-up's card: this long untouchable)
-function applyLevelCard(c) { applyStatCard(c); const p = G.player; p.lvlInv = Math.max(p.lvlInv || 0, LVL_INV); }
+function applyLevelCard(c) { if (c.type === 'spellUp') { upgradeSpell(c.s, c.opt); sfx('level'); } else applyStatCard(c); const p = G.player; p.lvlInv = Math.max(p.lvlInv || 0, LVL_INV); }
 function applyStatCard(c) {
   const p = G.player, oldMax = p.maxHp; p.bonus[c.stat] += c.gain; refreshStats(p);
   if (c.stat === 'health') p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - oldMax));   // (what it really adds)
@@ -5861,6 +5881,9 @@ function drawIcon(c, id, x, y, s) {
       circle(c, 8.6, -8.6, 1.2, '#00e5ff'); circle(c, 8.8, -8.7, 0.5, '#ffffff'); line(c, 9, -6.4, 11.3, -7.2, 'rgba(10,4,30,0.9)', 0.9); c.restore(); break; }
     case 'g_shotgun': { c.save(); c.rotate(-0.5); c.fillStyle = '#6d4c41'; rrect(c, -10, -1, 7, 5, 1.5); c.fill(); c.fillStyle = '#455a64'; rrect(c, -4, -2.5, 14, 2.4, 1); c.fill(); rrect(c, -4, 0.2, 14, 2.4, 1); c.fill(); c.restore();
       for (const [x, y] of [[7, -7], [10, -3], [4, -9.5]]) circle(c, x, y, 1.3, '#ffcc80'); break; }
+    case 'g_relinquish': { c.save(); c.rotate(0.15); c.fillStyle = '#ede7f6'; c.beginPath(); c.moveTo(-8, -10); c.lineTo(6, -10); c.lineTo(9, -7); c.lineTo(9, 10); c.lineTo(1, 10); c.lineTo(-1, 7); c.lineTo(-3, 10); c.lineTo(-8, 10); c.closePath(); c.fill();
+      c.strokeStyle = '#7e57c2'; c.lineWidth = 1; c.stroke(); c.strokeStyle = '#7c4dff'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-3, -5); c.lineTo(3, 1); c.moveTo(3, -5); c.lineTo(-3, 1); c.stroke();
+      for (const [x, y] of [[6, 4], [10, -1], [9, 8]]) circle(c, x + 2, y, 1, 'rgba(179,136,255,0.8)'); c.restore(); break; }
     case 'g_dice': { c.save(); c.rotate(-0.2); c.fillStyle = 'rgba(0,0,0,0.3)'; rrect(c, -8, -7, 18, 18, 4); c.fill(); c.fillStyle = '#fafafa'; rrect(c, -9, -9, 18, 18, 4); c.fill(); c.strokeStyle = '#9e9e9e'; c.lineWidth = 1; c.stroke();
       for (const [x, y] of [[-4.5, -4.5], [4.5, -4.5], [0, 0], [-4.5, 4.5], [4.5, 4.5]]) circle(c, x, y, 1.7, '#d32f2f'); c.restore(); break; }
     case 'g_car': { c.save(); c.rotate(-0.35); c.fillStyle = '#b71c1c'; rrect(c, -11, -6.5, 22, 13, 4); c.fill(); c.fillStyle = '#e53935'; rrect(c, -10, -5.5, 20, 11, 3.5); c.fill();
@@ -6507,6 +6530,8 @@ function aiUtility(p, bonus, gears, spells) {
 function aiCardValue(c) {
   const p = G.player; const u0 = aiUtility(p, p.bonus, p.gears);
   if (c.type === 'spellNew' || c.type === 'spellUp') return aiSpellValue(c, u0);
+  if (c.type === 'relinquish') return -1;   // (never the AI's to take)
+  if (c.type === 'forget') return aiUtility(p, p.bonus, p.gears, p.spells.filter(x => x !== c.s).map(x => Object.assign({}, x))) - aiUtility(p, p.bonus, p.gears);   // (for the hint: what you'd lose without it)
   if (c.type === 'stat') {
     const nb = Object.assign({}, p.bonus); nb[c.stat] += c.gain; let v = aiUtility(p, nb, p.gears) - u0;
     if (c.stat === 'health') v += 0.25 * c.gain / Math.max(10, p.hp);
@@ -6554,7 +6579,7 @@ const SVGP = (() => {
     note: `<path d="M9 17.5V5.2l11-2.2v12.5" ${S} stroke-width="2.2"/><circle cx="6.4" cy="17.6" r="2.9"/><circle cx="17.3" cy="15.5" r="2.9"/>`,
     flask: `<path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" ${S} stroke-width="2.1"/><path d="M7.3 14.5h9.4l2.2 4.3a.9.9 0 0 1-.8 1.2H5.9a.9.9 0 0 1-.8-1.2z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14.5H6.5A2.5 2.5 0 0 0 4 20z" ${S} stroke-width="2.1"/><path d="M4 20a2 2 0 0 0 2 1.5h14" ${S} stroke-width="2.1"/><path d="M8.5 7.5h7M8.5 11h5" ${S} stroke-width="1.8"/>`,
-    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.22.1 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.22.1-2.6.9a8 8 0 0 1 2.6 4z"/>',
+    team: '<circle cx="12" cy="7.2" r="3.4"/><path d="M5.6 20c0-3.8 2.9-6.6 6.4-6.6s6.4 2.8 6.4 6.6z"/><circle cx="4.8" cy="9.4" r="2.4"/><path d="M.5 19.5c0-2.9 1.9-4.9 4.3-4.9 1 0 1.23.0 2.6.9a8 8 0 0 0-2.6 4z"/><circle cx="19.2" cy="9.4" r="2.4"/><path d="M23.5 19.5c0-2.9-1.9-4.9-4.3-4.9-1 0-1.23.0-2.6.9a8 8 0 0 1 2.6 4z"/>',
     up: '<path d="M12 5l8 13H4z"/>', minus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/>', plus: '<rect x="4.5" y="10.6" width="15" height="2.8" rx="1.4"/><rect x="10.6" y="4.5" width="2.8" height="15" rx="1.4"/>', down: '<path d="M12 19L4 6h16z"/>', search: `<circle cx="10.5" cy="10.5" r="6" ${S} stroke-width="2.4"/><path d="M15 15l5.5 5.5" ${S} stroke-width="2.6"/>`,
   };
 })();
@@ -7406,11 +7431,11 @@ function notePick(q, c) {
   if (!q || !c) return; let t = '';   // (called before the card's applied: a stat card shows what it changes, as its card does)
   if (c.type === 'stat') { const r = previewChange(q, c.stat, c.gain)[0], S = r ? STATS[r.s] : null;
     t = r ? statLabel(q.weapon, r.s) + ' ' + (r.s === 'health' ? Math.round(r.a) : fmt(r.a, S.dec)) + '→' + (r.s === 'health' ? Math.round(r.b) : fmt(r.b, S.dec)) + (S.unit || '') : statLabel(q.weapon, c.stat); }
-  else if (c.type === 'spellNew') t = 'New spell: ' + SPELLS[c.id].name; else if (c.type === 'spellUp') t = SPELLS[c.id].name + ' upgrade';
+  else if (c.type === 'spellNew') t = 'New spell: ' + SPELLS[c.id].name; else if (c.type === 'spellUp') t = SPELLS[c.id].name + ' upgrade'; else if (c.type === 'relinquish') t = 'Relinquish'; else if (c.type === 'forget') t = 'Gave up ' + SPELLS[c.id].name;
   else if (c.type === 'new') t = 'New gear: ' + GEARS[c.id].name; else if (c.type === 'evolve') t = 'Skateboard → Car'; else if (c.type === 'dice') t = 'Dice'; else if (c.type === 'drop') t = c.g ? 'Gave up ' + gearName(c.g) : 'Kept all gears'; else t = gearName(c.g || { id: c.id }) + ' upgrade';
   (q.picks || (q.picks = [])).push(t); if (q.picks.length > 4) q.picks.shift();
   q.lastKind = G.modal || q.pickKind || null;   // (which screen it was for: shown beside their tile)
-  q.lastC = { label: t, icon: c.type === 'stat' ? statIcon(q.weapon, c.stat) : c.type === 'spellNew' || c.type === 'spellUp' ? 's_' + c.id : c.type === 'evolve' ? 'g_car' : c.type === 'dice' ? 'g_dice' : c.type === 'drop' ? (c.g ? gearIcon(c.g) : 'g_dice') : c.g ? gearIcon(c.g) : 'g_' + c.id };
+  q.lastC = { label: t, icon: c.type === 'stat' ? statIcon(q.weapon, c.stat) : c.type === 'spellNew' || c.type === 'spellUp' || c.type === 'forget' ? 's_' + c.id : c.type === 'relinquish' ? 'g_relinquish' : c.type === 'evolve' ? 'g_car' : c.type === 'dice' ? 'g_dice' : c.type === 'drop' ? (c.g ? gearIcon(c.g) : 'g_dice') : c.g ? gearIcon(c.g) : 'g_' + c.id };
 }
 const spectating = () => !!(G && G.coop && G.me.dead);
 function botLevels(q) {   // (in q's context)
@@ -8600,9 +8625,17 @@ function cardNode(c) {
     if (c.type === 'spellNew') { mid.appendChild(el('div', 'ds', S.desc)); n.appendChild(el('div', 'tag', 'NEW')); }
     else { const lv = (c.s.ulv || 0) + 1; mid.appendChild(el('div', 'ch', `<b>${c.opt.t}</b>`)); n.appendChild(el('div', 'tag up', `UPGRADE Lv ${lv} → ${lv + 1}`)); }
     n.appendChild(mid);
+  } else if (c.type === 'relinquish') {
+    n.classList.add('gold'); n.appendChild(iconCanvas('g_relinquish', 38)); const mid = el('div'); mid.style.flex = '1';
+    mid.appendChild(el('div', 'nm', 'Relinquish')); mid.appendChild(el('div', 'ds', 'Give up one of your spells, then get a new spell book. Works with your spells full.'));
+    n.appendChild(mid); n.appendChild(el('div', 'tag evo', 'SWAP'));
+  } else if (c.type === 'forget') {
+    const S = SPELLS[c.id]; n.classList.add('gold'); n.appendChild(iconCanvas('s_' + c.id, 38)); const mid = el('div'); mid.style.flex = '1';
+    mid.appendChild(el('div', 'nm', S.name + (c.s.ulv ? ` <span style="font-size:11px;color:#a99cc4">Lv ${c.s.ulv + 1}</span>` : '')));
+    mid.appendChild(el('div', 'ds', 'Give this spell up' + (c.s.ulv ? ' (and its upgrades)' : '') + '.')); n.appendChild(mid); n.appendChild(el('div', 'tag red', 'DROP'));
   } else if (c.type === 'dice') {
     n.classList.add('gold'); n.appendChild(iconCanvas('g_dice', 38)); const mid = el('div'); mid.style.flex = '1';
-    mid.appendChild(el('div', 'nm', 'Dice')); mid.appendChild(el('div', 'ds', 'Give up one of your gears' + (p.gears.length < 3 ? ' (or none, with a slot free)' : '') + ', then get a new gear pull. Works with your gears full.'));
+    mid.appendChild(el('div', 'nm', 'Dice')); mid.appendChild(el('div', 'ds', 'Give up one of your gears, then get a new gear pull. Works with your gears full.'));
     n.appendChild(mid); n.appendChild(el('div', 'tag evo', 'SWAP'));
   } else if (c.type === 'drop') {
     if (!c.g) { n.classList.add('off'); n.appendChild(el('div', 'emptyslot', '')); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', 'Empty slot')); mid.appendChild(el('div', 'ds', 'Nothing to give up here: the Dice swaps a gear you have.')); n.appendChild(mid); }
@@ -8945,7 +8978,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, chaosBall, shardHit, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, chaosBall, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, chaosBall, shardHit, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -9421,6 +9454,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
       for (const id of GEAR_LAB_ORDER) { const g = GEARS[id]; add(card(iconCanvas('g_' + id, 36), g.name, gearGroupName(id) + (g.conflicts ? ' · not with ' + g.conflicts.map(x => GEARS[x].name).join(', ') : ''), null, WIKI_GEAR[id] ? WIKI_GEAR[id]() : [g.desc]));
         if (id === 'skateboard') add(card(iconCanvas('g_car', 36), 'Car', 'Evolved Skateboard · all weapons', [['Speed', '+' + CAR_SPD], ['Damage taken', '−' + CAR_ARMOR * 100 + '% while driving'], ['Ram damage', Math.round(CAR_DMG * whp()) + ' this round']], WIKI_CAR())); }
       add(card(iconCanvas('g_dice', 36), 'Dice', 'A gear-pull card, not a gear · all weapons · yours only', null, [`Now and then (${DICE_P * 100}% of pulls, once you have a gear) one card of a gear pull is the <b>Dice</b>, even when your 3 gear slots are full: that\'s what it\'s for. Take it and you pick one of your gears to <b>give up</b> (in Creative, with no cap, it shows 3 of yours at random); then you get a <b>new gear pull</b>. It\'s a swap: you must give one up (an empty slot shows, but can\'t be chosen). Normal and Horde both; only a real player gets it, never the AI players.`, 'Giving up the Block, Sentry or Trap gear takes away everything of it you\'ve put down. Upgrades on a gear you give up are lost with it.']));
+      add(card(iconCanvas('g_relinquish', 36), 'Relinquish', 'A spell-book card · Staff · yours only', null, [`The Dice, for spells. Now and then (${RELINQ_P * 100}% of spell books, once you have a basic spell) one card is <b>Relinquish</b>, even with all ${SPELL_MAX} spells learned. Take it and you pick one of your basic spells to <b>give up</b> (with all its upgrades); then you get a <b>new spell book</b>. A swap: you must give one up. Only a real player gets it, never the AI players.`, `Also, a Staff\'s <b>level-ups</b> now and then (${LVL_SPELL_P * 100}% of them) offer an upgrade to one of its basic spells in place of a stat card, as the spell book does.`]));
     } else if (WK.tab === 'spells') {
       add(el('div', 'sub', `The Staff's spells. It knows up to ${SPELL_MAX}: one offensive spell to start, then a spell book per boss fight. Right after each cast it picks and holds the next spell: a random one you know, weighted by the moment (the weights below), never the one it just cast unless it's the only one. Power is the Staff's own stat (it has no Damage).`));
       for (const id of SPELL_ORDER) { const S = SPELLS[id], sp = { id }; if (S.init) S.init(sp);

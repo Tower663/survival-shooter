@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.23.0
+- **Staff level-ups:** 15% of level-ups now offer an upgrade to one of your basic spells in place of one stat card, the same way stat cards can show up in gear pulls. AI players get these too.
+- **New card, Relinquish (Staff):**
+  - The Dice for spells.
+  - In 12% of spell books, once you have a basic spell (even with all 6 learned), one card is Relinquish.
+  - Taking it lists your basic spells. Pick one to give up, along with its upgrades, and you get a fresh spell book.
+  - It's a swap: you must give one up.
+  - Real players only; AI players never get it.
+  - Works in Normal and Horde.
+
 ## 1.22.1
 - **Dice:**
   - Real players only. AI players never get it in a pull and can't use it.
