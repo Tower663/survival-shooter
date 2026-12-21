@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.27.0
+- Wiki and in-game descriptions rewritten to be shorter and plainer: Monster Mash, Adrenaline Rush, Painless, Overpower, Skateboard, Car, Aim Assist, The Split, Ricochet, Hellfire, Arcane Mastery, Leviathan's Contract, Block, Bush's Favor, Trap, Sentry, Dice, Relinquish.
+- Wiki: Relinquish moved to Spells; Monster Mash listed last among gears; stale "Infinite Chaos" mentions fixed.
+- New icons: Monster Mash (a red square monster head, blank eyes) and Leviathan's Contract (a crested cosmic serpent coiled round a galaxy).
+- Horde Hut: its XP comes out as a random mix of big, middling and small orbs (bigger ones are drawn bigger).
 ## 1.26.0
 - Horde creative: Repair map also refills the Wells and stands the Hut back up.
 - Monster Mash reworked to work like Big Shot and Tickle Monster: the % your level-ups and shop upgrades raised Move speed and Steering by moves into Max health % at 80%, then ×1.1 max health. Gears' own speed and Horde trait costs are left alone. New flat icon (a stitched heart monster).
