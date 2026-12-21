@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.1
+- **Dice:**
+  - Real players only. AI players never get it in a pull and can't use it.
+  - It's now a true swap: you must give up a gear you own. Empty slots still show on its screen but can't be picked, so it can never give a free gear pull.
+  - Works in both Normal and Horde.
+- **Skateboard / Car:** the +25 speed upgrade can now be taken up to 3 times (was once), counted across the Skateboard and the Car together.
+- **House:** removed the small side door in the top-left room and its path.
+
 ## 1.22.0
 - **Horde, the island:**
   - The map is now an island: a sandy beach around its edge and animated sea beyond, with waves rolling in and foam at the shoreline.
