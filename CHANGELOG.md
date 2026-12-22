@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.33.1
+- Wiki, Spells: all basic spells are in one Basic Spells list, each with its own tag (Offensive, Defensive, Offensive & Defensive, Utility or Passive). Relinquish has its own Spell Book section, and Super Spells only appear under Super Spells.
+
+## 1.33.0
+- Bosses and time stops (Timezone, the Hourglass): a boss can only be held for 3s. A new time bar by its health bar (up to 10s) fills while a time stop has hold of it and drains at the same rate after. Past 3s it breaks free and can't be held until the bar is back down to 3s; under that, it can be held for whatever is left. Replaces Timezone's old 10s boss immunity and half slow.
+- What a boss fires after breaking free is free too (Titan's thrown enemies as well); its earlier shots stay held.
+- The Storm can never be held and goes on through an Hourglass. Its spikes can be held for the whole time, new ones too; after an Hourglass they're let go at the pace they came.
+- Timezone: a 10s cooldown of its own. Enemy shots flying into it are held too, not just those there when it lands.
+- Raise Undead now scales with your Power. At 8: 30% of the living one's max health, 50% damage, 100% attack rate and speed. At 20: 50%, 100% and 150%, and on up past that (attack rate and speed to 200% at most).
+- Undead rot away over 15s at 8 Power, up to 20s from 15 Power. New icon: a simple zombie face. Inspect shows their numbers at your Power.
+- AI players know when each boss breaks free, and which shots are really held.
+- Wiki: no more Passive Spells section. Basic spells are listed by type, with Wisdom under Offensive, Courage under Defensive and Alacrity under Utility.
+
+## 1.32.0
+- New basic spell, Detonate (offensive): blows your target up from the inside for 350% Power, double to bosses, past any shield. If it dies, it explodes: the bigger it was, the bigger the blast, damage and knockback. Upgrades: +25% damage, twice at most.
+- New basic spell, Hex (offensive): 5 needles ring your target, move with it, then all strike at different speeds for 45% Power + 0.1% of its missing health each. They can miss, or hit another enemy in the way. Upgrades: +5 needles (up to 50); +25% damage, twice at most.
+- New basic spell, Timezone (defensive): a time capsule lands in 1s and stops every enemy, boss and enemy shot in a small area for 5s. Bosses can't be stopped again for 10s after. Likelier the more enemies and shots are near you, with a boss close, and below half health. Upgrades: +1s (up to 8s); +20 area (up to 150).
+- New Super Spell, Raise Undead: 21 worth of undead Tanks (3), Walkers (2) and Runners (1) in a random mix, over 3s (faster with cast rate). Half their living kind's health, the same damage, +50% attack rate and speed. They last till they fall, 42 worth at most.
+- Undead find their way round walls and crates, go through doors, Blocks and Sentries, and take shots and blows meant for you. Many Runners, Walkers and Spikers get drawn off by them; Tanks, Shooters, Bombers and bosses don't.
+- Detonate and Hex can be your first spell, and You can copy them. AI players use all four.
+- Horde: every enemy and boss shot now hits any block for 3x its damage (was only bosses' shots and Shooters breaking in). A shot your Mirror Plate sends back still does its normal damage to blocks.
+- Cerberus's heads and Cerberus Tamed are never offered with the Flamethrower (its burning puts on no Venom). AI players' gear lists updated.
+
 ## 1.31.0
 - Horde, the Bush: leaves anyone untouchable alone, you or an AI player, for as long as it lasts (after any pick, rising at the altar, Back From The Dead, mid-Teleport). It picks its chase up where it was after.
 - Horde: AI players are now untouchable for 1s after gear and spell book picks too, not just level-ups.
