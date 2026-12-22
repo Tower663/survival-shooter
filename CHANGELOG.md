@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.35.0
+- Raise Undead: from 30 Power each cast also raises an undead boss, one at a time, on top of the rest. 2000 health grown by the round like any boss's, nearly as big as the Robot, and slow. Each blow sets off a blast on the side it strikes, for bonus damage, throwing enemies back.
+- Every undead hit does +1% of its victim's current health.
+- Dashers now dash like the Ghost: they stop for 0.45s, then dash a short way, right through everyone in the way for 150% of their usual hit. No more instant leap.
+- Undead last 15s at 8 Power and 20s at 15, as before, and now on up to 30s (was 20s at most).
+- Undead circle you again when idle. They still push by weight.
+
 ## 1.34.0
 - Hex: 25 needles at most (was 50), slimmer, and they fly twice as fast. Every needle now makes its own sound; past 10 needles their hits used to be silent.
 - Time stops (Timezone, the Hourglass): no more rings round frozen enemies and shots, and frozen enemies can be pushed about.
