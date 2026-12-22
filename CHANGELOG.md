@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.37.0
+- Raise Undead: a Runner, Walker or Tank killed by an undead gets up on the spot as undead, with the same copied stats, but with only 75% of what its killer had left on its bar. Each is gone sooner than the one before, so the spread dies out. Up to 40 of these at once.
+- The undead's share of their living kind's health stops at 100%, and of its speed at 150% (was 175%).
+
 ## 1.36.0
 - Raise Undead: Dashers are now Tramplers. They charge like the Titan tramples: runs at 1.5x their speed that turn at half their Footwork, so they overshoot and come round again. No more dash and no bonus damage: each enemy they run into takes a usual hit and is shoved aside.
 - The undead's speed bonus from Power stops at 175% (was 200%). Their attack rate (was 200% at most) and what a cast is worth (was 42 at most) no longer have a limit. They still last 30s at most.
