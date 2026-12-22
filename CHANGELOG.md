@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.36.0
+- Raise Undead: Dashers are now Tramplers. They charge like the Titan tramples: runs at 1.5x their speed that turn at half their Footwork, so they overshoot and come round again. No more dash and no bonus damage: each enemy they run into takes a usual hit and is shoved aside.
+- The undead's speed bonus from Power stops at 175% (was 200%). Their attack rate (was 200% at most) and what a cast is worth (was 42 at most) no longer have a limit. They still last 30s at most.
+- Inspect shows their attack rate and speed separately.
+
 ## 1.35.0
 - Raise Undead: from 30 Power each cast also raises an undead boss, one at a time, on top of the rest. 2000 health grown by the round like any boss's, nearly as big as the Robot, and slow. Each blow sets off a blast on the side it strikes, for bonus damage, throwing enemies back.
 - Every undead hit does +1% of its victim's current health.
