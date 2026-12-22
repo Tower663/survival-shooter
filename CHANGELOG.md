@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.31.0
+- Horde, the Bush: leaves anyone untouchable alone, you or an AI player, for as long as it lasts (after any pick, rising at the altar, Back From The Dead, mid-Teleport). It picks its chase up where it was after.
+- Horde: AI players are now untouchable for 1s after gear and spell book picks too, not just level-ups.
+- Horde, Shooters: 30% (was 15%) first stay outside and shoot a way in for the others, for 3 to 18s (was at least 15s, until something broke), then come for you as usual. They aim for outside walls, doors and Blocks with floor behind, weak and damaged ones first, and these shots hit the house 3x as hard.
+- Horde: Blocks, Traps and Sentries can't go on a doorway (even a broken one), a Well or the Hut. Broken walls are still fine.
+- AI players pick gears by weapon: each has gears it goes for first, and gears it never takes unless there's nothing else (Boxing for everything but the Sword, for one). All AI levels, Watch AI and "Let AI pick" too.
+- Staff: level-ups no longer offer spell upgrades; those come from spell books only.
+- Spell books can offer an Arcane Mastery upgrade while you have the gear.
+- Arcane Mastery: losing the gear in any way (the Dice, the lab, swapping weapon) takes its Super Spell with it, along with its Sprites and soul Power.
+- Foresight: shots that a wall, crate, door, Block, Sentry or the altar will stop no longer show as threats, or count toward casting it.
+
 ## 1.30.0
 - Wine: ages with no limit, and Aged Wine's bonus has no limit either: +3% per round of age (was +100% at most).
 - Aged Wine: its age is locked the moment it evolves and never changes again; its text now says it's done aging.

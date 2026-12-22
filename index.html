@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.30.0">
+<meta name="application-version" content="1.31.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.30.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.31.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -1950,7 +1950,8 @@ const _qS = [], _qS2 = [];
 function spellCtx(p, range, t) {
   let close = 0, mid = 0;
   for (const e of gridQuery(p.x, p.y, 330, _qS)) { if (e.dead || e.air || e.untouchable) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d < 110) close++; if (d < 250) mid++; }
-  let shots = 0, shotsFar = 0; for (const b of G.eb) { if (b.refl) continue; const dd = d2(b.x, b.y, p.x, p.y); if (dd < 220 * 220) shots++; if (dd < 450 * 450) shotsFar++; }
+  const fore = G.blocks.length && spellOf(p, 'foresight');   // (Foresight only counts the shots with a clear way to you)
+  let shots = 0, shotsFar = 0; for (const b of G.eb) { if (b.refl) continue; const dd = d2(b.x, b.y, p.x, p.y); if (dd < 220 * 220) shots++; if (dd < 450 * 450 && (!fore || lineBlockT(b.x, b.y, p.x, p.y, b.r) < 0)) shotsFar++; }
   let bossNear = false; for (const b of G.bosses || []) if (!b.dead && !b.air && !b.untouchable && dist(b.x, b.y, p.x, p.y) - b.r < 200) bossNear = true;
   return { tgt: t || null, hpK: p.hp / p.maxHp, close, mid, near: !!(t || nearestEnemy(p.x, p.y, range + 100)), shots, shotsFar, boss: G.phase === 'boss', bossNear, threat: close >= 2 || shots >= 3 || bossNear };
 }
@@ -2079,14 +2080,20 @@ const agilityK = p => 1 + (p.agility > 0 ? p.agilityK * Math.min(1, p.agility / 
 // soon (yellow, then orange under 1.2s, red under 0.5s) and thicker the sooner, with a ring there that tightens as it
 // comes. Every other shot within 500 gets only a faint tail: where it'll be in the next 0.6s. Worked out afresh each
 // frame, so the warnings move with you. A homing shot's path curves toward you
+// A shot that a block (or the altar) will stop first is no threat: its path ends there
 const FORE_LOOK = 2, FORE_TAIL = 0.6, FORE_MAX = 10;
 function foresightPath(b, p) {
   const sp = Math.hypot(b.vx, b.vy), pts = [b.x, b.y], life = b.shade ? Math.max(0, b.life) : 99, rr = (PR + (b.r || 4)) ** 2;
-  let x = b.x, y = b.y, a = Math.atan2(b.vy, b.vx);
-  for (let t = 0.05; t <= Math.min(FORE_LOOK, life) + 1e-6; t += 0.05) {
+  let x = b.x, y = b.y, a = Math.atan2(b.vy, b.vx); const T = Math.min(FORE_LOOK, life), blk = G.blocks.length > 0, alt = altarUp();
+  let stopT = Infinity; if (blk && !b.homeP) { const L = sp * T, k = lineBlockT(x, y, x + b.vx * T, y + b.vy * T, b.r); if (k >= 0 && L > 0) stopT = k * T; }   // (flying straight: when it meets a block, worked out once)
+  for (let t = 0.05; t <= T + 1e-6; t += 0.05) {
     if (b.homeP) a = turnTo(a, Math.atan2(p.y - y, p.x - x), b.homeP * 0.05);
-    x += Math.cos(a) * sp * 0.05; y += Math.sin(a) * sp * 0.05; pts.push(x, y);
+    const ox = x, oy = y; x += Math.cos(a) * sp * 0.05; y += Math.sin(a) * sp * 0.05;
+    let k = !blk ? -1 : b.homeP ? lineBlockT(ox, oy, x, y, b.r) : stopT <= t ? clamp((stopT - t) / 0.05 + 1, 0, 1) : -1;
+    if (k >= 0) { x = lerp(ox, x, k); y = lerp(oy, y, k); }
+    pts.push(x, y);
     if ((x - p.x) ** 2 + (y - p.y) ** 2 < rr) return { pts, hit: t };
+    if (k >= 0 || (alt && d2(x, y, ALTAR.x, ALTAR.y) < (ALTAR.r + (b.r || 4)) ** 2)) return { pts, hit: -1 };   // (stopped there)
   }
   return { pts, hit: -1 };
 }
@@ -2542,13 +2549,14 @@ function openSpellStart() {
 function makeSpellBook() {
   const p = G.player, full = basicCount(p) >= SPELL_MAX;
   let newPool = BASIC_ORDER.filter(id => SPELLS[id].passive ? castables(p).length > 0 : !spellOf(p, id)), upPool = p.spells.filter(s => SPELLS[s.id].ups && SPELLS[s.id].ups(s).length);
+  const arc = gear('arcane'); if (arc && GEARS.arcane.ups(arc).length) upPool.push(arc);   // (Arcane Mastery's own upgrades can come up here too)
   const out = []; let statPool = cardStats(p);
   for (let i = 0; i < 3; i++) {
     const canNew = !full && newPool.length > 0, canUp = upPool.length > 0;
     if (!canNew && !canUp) { const s = weighted(statPool, x => STAT_WEIGHT[x] || 1); statPool = statPool.filter(x => x !== s); out.push({ type: 'stat', stat: s, gain: rollGain(s, true), rare: !!STATS[s].rare, max: true }); continue; }
     const cat = canNew && canUp ? (Math.random() < 0.55 ? 'new' : 'up') : canUp ? 'up' : 'new';
     if (cat === 'new') { const id = weighted(newPool, id => SPELLS[id].rare ? 0.35 : SPELLS[id].passive ? 0.5 : 1); newPool = newPool.filter(x => x !== id); out.push({ type: 'spellNew', id }); }
-    else { const s = pick(upPool); upPool = upPool.filter(x => x !== s); out.push({ type: 'spellUp', id: s.id, s, opt: pick(SPELLS[s.id].ups(s)) }); }
+    else { const s = pick(upPool); upPool = upPool.filter(x => x !== s); if (s === arc) out.push({ type: 'up', id: 'arcane', g: arc, opt: pick(GEARS.arcane.ups(arc)) }); else out.push({ type: 'spellUp', id: s.id, s, opt: pick(SPELLS[s.id].ups(s)) }); }
   }
   // Relinquish: now and then, a real player with a basic spell gets it as one card (the Dice, for spells)
   if (basicCount(p) && !p.bot && Math.random() < RELINQ_P) out[Math.floor(Math.random() * out.length)] = { type: 'relinquish', id: 'relinquish' };
@@ -2577,6 +2585,7 @@ function applySpellChoice(c) {
   if (c.type === 'relinquish') { const q = G.player; if (q.bot) return; if (!UI.benchRun) G.afterPick = () => openRelinquish(q); else { const L = q.spells.filter(x => !SPELLS[x.id].super); forgetSpell(L[L.length - 1]); } sfx('gift'); return; }
   if (c.type === 'stat') applyStatCard(c);
   else if (c.type === 'spellNew') learnSpell(c.id);
+  else if (c.type === 'up') upgradeGear(c.g, c.opt);   // (Arcane Mastery's)
   else upgradeSpell(c.s, c.opt);
   sfx('level');
 }
@@ -2980,18 +2989,20 @@ function updateEnemies(frozen) {
         look = toP; break;
       }
       case 'shooter': {
-        // Horde: SIEGE_P of them stay outside and shoot the house: they pick the nearest wall, door or Block, stand off
-        // SIEGE_D from it and fire at it. At least SIEGE_MIN s of that; past then, once the one they're on breaks, they come in as usual
-        if (G.coop && e.siege === undefined) e.siege = Math.random() < SIEGE_P ? { t: 0, B: null } : null;
-        if (e.siege) { const S = e.siege; S.t += DT;
-          if (!S.B || S.B.dead) { S.B = S.t < SIEGE_MIN && !inHouse(e.x, e.y) ? siegeTarget(e) : null; if (!S.B) { e.siege = null; e.firing = false; } }
+        // Horde: SIEGE_P of them stay outside and shoot their way into the house, to let the others in (see siegeTarget): they
+        // stand off SIEGE_D from a wall, door or Block and fire at it, on to the next if it breaks. SIEGE_T s of that, at random
+        // (counted from when they're in range), and they're back to the usual
+        if (G.coop && e.siege === undefined) e.siege = Math.random() < SIEGE_P ? { t: 0, T: rand(SIEGE_T[0], SIEGE_T[1]), walk: 0, B: null } : null;
+        if (e.siege) { const S = e.siege;
+          if (S.t >= S.T || S.walk > SIEGE_WALK || inHouse(e.x, e.y)) S.B = null; else if (!S.B || S.B.dead) S.B = siegeTarget(e);
+          if (!S.B) { e.siege = null; e.firing = false; }
           if (S.B) { const B = S.B, bx = B.x - e.x, by = B.y - e.y, bd = Math.hypot(bx, by) || 1, toB = Math.atan2(by, bx); look = toB; goal = false;
             if (e.recoil > 0) e.recoil -= DT;
-            if (bd > SIEGE_D + 50) { dx = bx / bd; dy = by / bd; e.firing = false; }
-            else { e.firing = true; if (bd < SIEGE_D - 60) { dx = -bx / bd; dy = -by / bd; spMul = 0.5; } else { e.strafeT -= DT; if (e.strafeT <= 0) { e.strafe *= -1; e.strafeT = rand(2, 4); } dx = -by / bd * e.strafe * 0.4; dy = bx / bd * e.strafe * 0.4; spMul = 0.4; }
+            if (bd > SIEGE_D + 50) { dx = bx / bd; dy = by / bd; e.firing = false; S.walk += DT; }
+            else { e.firing = true; S.t += DT; if (bd < SIEGE_D - 60) { dx = -bx / bd; dy = -by / bd; spMul = 0.5; } else { e.strafeT -= DT; if (e.strafeT <= 0) { e.strafe *= -1; e.strafeT = rand(2, 4); } dx = -by / bd * e.strafe * 0.4; dy = bx / bd * e.strafe * 0.4; spMul = 0.4; }
               e.fireCd -= DT;
               if (e.fireCd <= 0 && Math.abs(angDiff(e.look, toB)) < 12 * DEG) { const a = e.look + rand(-4, 4) * DEG, gx = e.x + Math.cos(e.look) * (e.r + 9), gy = e.y + Math.sin(e.look) * (e.r + 9);
-                spawnEB({ kind: 'lbolt', x: gx, y: gy, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, r: 4, dmg: e.dmg, life: 3 }); e.fireCd = 1 / e.atk; e.recoil = 0.12; if (inView(e.x, e.y, 0)) sfx('ebolt', 0.3); } }
+                spawnEB({ kind: 'lbolt', x: gx, y: gy, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, r: 4, dmg: e.dmg, life: 3, siege: true }); e.fireCd = 1 / e.atk; e.recoil = 0.12; if (inView(e.x, e.y, 0)) sfx('ebolt', 0.3); } }
             break; } }
         // a gunman: walks in to about 350, then strafes sideways and shoots along its aim. Its aim turns at its
         // Steering, so it only fires once that's come round onto you
@@ -3217,16 +3228,24 @@ function blockSteer(e, dx, dy, gx, gy) {
   }
   e.blkB = null; return [dx, dy];
 }
+// Horde: no Block, Sentry or Trap on a doorway's tiles (the door standing or not), a Well or the Hut (standing or not: it's
+// back every round). A broken wall's tile is fine: when the wall goes back up, what's on it goes back to its owner's hand
+const PLACE_KEEP = 22;   // (how much of the middle of a Well or the Hut a tile has to keep clear of)
+function placeKept(x, y) {   // (x, y: a tile's middle)
+  if (G.house && G.house.specs.some(s => s.kind === 'door' && Math.abs(s.x - x) < 1 && Math.abs(s.y - y) < 1)) return true;
+  const on = o => !!o && Math.hypot(clamp(o.x, x - BLOCK_H, x + BLOCK_H) - o.x, clamp(o.y, y - BLOCK_H, y + BLOCK_H) - o.y) < PLACE_KEEP;
+  return (G.wells || []).some(on) || on(G.hut);
+}
 // where one can go: on the map, clear of the other blocks and of you
 function blockSpotOk(x, y) {
   const p = G.player; if (x < BLOCK_H || y < BLOCK_H || x > MAP - BLOCK_H || y > MAP - BLOCK_H) return false;
-  if (G.coop) { x = tileSnap(x); y = tileSnap(y); return !G.blocks.some(B => Math.abs(B.x - x) < 1 && Math.abs(B.y - y) < 1) && Math.hypot(x - ALTAR.x, y - ALTAR.y) > ALTAR.r + BLOCK_H; }   // (Horde: on the house's grid, players go through boards; not on the altar)
+  if (G.coop) { x = tileSnap(x); y = tileSnap(y); return !placeKept(x, y) && !G.blocks.some(B => Math.abs(B.x - x) < 1 && Math.abs(B.y - y) < 1) && Math.hypot(x - ALTAR.x, y - ALTAR.y) > ALTAR.r + BLOCK_H; }   // (Horde: on the house's grid, players go through boards; not on the altar)
   if (G.blocks.some(B => Math.abs(B.x - x) < BLOCK_H * 2 && Math.abs(B.y - y) < BLOCK_H * 2)) return false;
   const qx = clamp(p.x, x - BLOCK_H, x + BLOCK_H), qy = clamp(p.y, y - BLOCK_H, y + BLOCK_H); return Math.hypot(p.x - qx, p.y - qy) > PR + 2;
 }
 function trapSpotOk(x, y) {   // (a floor tile: no block, no other trap, not the altar's)
   if (!G.coop) return false; x = tileSnap(x); y = tileSnap(y); if (x < BLOCK_H || y < BLOCK_H || x > MAP - BLOCK_H || y > MAP - BLOCK_H) return false;
-  return !G.blocks.some(B => Math.abs(B.x - x) < 1 && Math.abs(B.y - y) < 1) && !(G.traps || []).some(T => Math.abs(T.x - x) < 1 && Math.abs(T.y - y) < 1) && Math.hypot(x - ALTAR.x, y - ALTAR.y) > ALTAR.r + BLOCK_H;
+  return !placeKept(x, y) && !G.blocks.some(B => Math.abs(B.x - x) < 1 && Math.abs(B.y - y) < 1) && !(G.traps || []).some(T => Math.abs(T.x - x) < 1 && Math.abs(T.y - y) < 1) && Math.hypot(x - ALTAR.x, y - ALTAR.y) > ALTAR.r + BLOCK_H;
 }
 function placeTrapAt(x, y) {
   if (!G.coop || trapsHeldOf(G.player) <= 0 || !trapSpotOk(x, y)) return false;
@@ -3377,7 +3396,7 @@ function updateEnemyBullets() {
       if (G.coop) dead = ebGone(b, hw, hh);   // (Horde: only once it's well out in the forest, off everyone's screen, heading away)
       else dead = !on && (b.seen || rx * b.vx + ry * b.vy > 0) || b.t > 30;
     }
-    if (!dead && G.blocks.length) { const t = lineBlockT(obx, oby, b.x, b.y, b.r); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (G.coop) damageBlock(_lbHit, b.dmg * (b.robot || b.shade || b.storm ? BOSS_SHOT_BLOCK : 1)); /* (Horde: every enemy shot hurts what it hits; the bosses' 3×) */ if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
+    if (!dead && G.blocks.length) { const t = lineBlockT(obx, oby, b.x, b.y, b.r); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (G.coop) damageBlock(_lbHit, b.dmg * (b.robot || b.shade || b.storm ? BOSS_SHOT_BLOCK : b.siege ? SIEGE_K : 1)); /* (Horde: every enemy shot hurts what it hits; the bosses' 3×, and a Shooter's breaking in) */ if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
     if (!dead && !b.refl && altarUp() && d2(b.x, b.y, ALTAR.x, ALTAR.y) < (ALTAR.r + b.r) ** 2) { hitAltar(null, b.dmg * (b.storm || b.robot || b.shade ? BOSS_SHOT_BLOCK : 1)); burst(b.x, b.y, 3, '#b388ff', 80, 0.25, 2); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; }   // (Horde: every enemy shot breaks on the altar and hurts it: bosses' for 3× their damage)
     if (!dead && !b.refl && p.barrier && d2(b.x, b.y, p.x, p.y) < (BARRIER_R + b.r) ** 2) { barrierHit(p, b); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; }   // the Staff's Barrier
     if (b.kind === 'sflame') {   // You's flames: pass through you, set you alight, and leave shadow fire on the floor where they die out
@@ -4208,14 +4227,10 @@ function makeLevelCards() {
     const gain = rollGain(s, false);
     cards.push({ type: 'stat', stat: s, gain, rare: !!STATS[s].rare, max: false });
   }
-  // the Staff: now and then (LVL_SPELL_P) one card is an upgrade to one of your basic spells instead, as the spell book's are
-  const up = p.weapon === 'staff' && p.spells ? p.spells.filter(x => !SPELLS[x.id].super && SPELLS[x.id].ups && SPELLS[x.id].ups(x).length) : [];
-  if (up.length && cards.length && Math.random() < LVL_SPELL_P) { const sp = pick(up); cards[Math.floor(Math.random() * cards.length)] = { type: 'spellUp', id: sp.id, s: sp, opt: pick(SPELLS[sp.id].ups(sp)) }; }
-  return cards;
+  return cards;   // (stats only: a Staff's spells are upgraded in spell books)
 }
-const LVL_SPELL_P = 0.19;
 const LVL_INV = 1;   // (after any pick (a level-up's card, an upgrade, a gear, a spell...): this long untouchable)
-function applyLevelCard(c) { if (c.type === 'spellUp') { upgradeSpell(c.s, c.opt); sfx('level'); } else applyStatCard(c); const p = G.player; p.lvlInv = Math.max(p.lvlInv || 0, LVL_INV); }
+function applyLevelCard(c) { applyStatCard(c); const p = G.player; p.lvlInv = Math.max(p.lvlInv || 0, LVL_INV); }
 function applyStatCard(c) {
   const p = G.player, oldMax = p.maxHp; p.bonus[c.stat] += c.gain; refreshStats(p);
   if (c.stat === 'health') p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - oldMax));   // (what it really adds)
@@ -4257,7 +4272,12 @@ function addGear(id) {
   const g = { id, lv: 0 }; if (GEARS[id].init) GEARS[id].init(g);
   p.gears.push(g); p.gearIds.add(id); if (GEARS[id].add) GEARS[id].add(g); refreshStats(p); if (GEARS[id].head) { cerbCheck(p); return gear('cerberus') || g; } return g;
 }
-function removeGear(id) { const p = G.player; p.gears = p.gears.filter(g => g.id !== id); p.gearIds.delete(id); refreshStats(p); }
+function removeGear(id) { const p = G.player; if (id === 'arcane') loseSuper(p); p.gears = p.gears.filter(g => g.id !== id); p.gearIds.delete(id); refreshStats(p); }
+function loseSuper(p) {   // (Arcane Mastery gone, however it went: its Super Spell goes too, with whatever of it is still running: a cast, the Sprites, the souls' Power)
+  const s = superOf(p); G.pendingSuper = false; if (p.super) endSuper(p); if (!s) return;
+  p.spells = p.spells.filter(x => !SPELLS[x.id].super); if (p.spellNext === s.id) p.spellNext = null; if (p.spellLast === s.id) p.spellLast = null;
+  if (G.chaos) G.chaos.length = 0; p.souls = 0; p.soulPow = 0;
+}
 function upgradeGear(g, opt) { opt.f(g); g.ulv = (g.ulv || 0) + 1; refreshStats(G.player); }
 // ---- the Dice: give up one of your gears (or, with a slot free, nothing) for a fresh gear pull. The gears it offers are
 // your three (Creative, with no cap: three of yours at random); what you give up goes, and if it put things down (Blocks,
@@ -6718,20 +6738,39 @@ function aiCardValue(c) {
     return v;
   }
   if (c.type === 'dice') return p.gears.length >= 3 ? 0.03 : 0.005;   // (the Dice: a gamble, worth a little more with no room left)
-  if (c.type === 'drop') { if (!c.g) return -1e9; const rest = p.gears.filter(g => g !== c.g).map(g => Object.assign({}, g)); return aiUtility(p, p.bonus, rest) - u0 + (c.g.id === 'bushfavor' || c.g.id === 'leviathan' ? -0.5 : 0); }   // (what it'd lose without that gear; the empty slot, nothing)
+  if (c.type === 'drop') { if (!c.g) return -1e9; const rest = p.gears.filter(g => g !== c.g).map(g => Object.assign({}, g)), sp = c.g.id === 'arcane' && p.spells ? p.spells.filter(s => !SPELLS[s.id].super) : undefined; /* (its Super Spell goes with it) */ return aiUtility(p, p.bonus, rest, sp) - u0 + (c.g.id === 'bushfavor' || c.g.id === 'leviathan' ? -0.5 : 0) - (evolved(c.g) ? 0 : aiGearSense(p, c.g.id, c.g)); }   // (what it'd lose without that gear; the empty slot, nothing)
   const gears = p.gears.map(g => Object.assign({}, g));
   const EXC = 0.25 * 1.5 + 0.75 * 0.9;   // Excalibur: judged on what a pull is worth on average, not on a roll
-  if (c.type === 'new') { const g = { id: c.id, lv: 0 }; if (GEARS[c.id].init) GEARS[c.id].init(g); if (c.id === 'excalibur') g.mult = EXC; gears.push(g); return aiUtility(p, p.bonus, gears) - u0 + 0.01 + (AI_KEEN[c.id] || 0); }
+  if (c.type === 'new') { const g = { id: c.id, lv: 0 }; if (GEARS[c.id].init) GEARS[c.id].init(g); if (c.id === 'excalibur') g.mult = EXC; gears.push(g); return aiUtility(p, p.bonus, gears) - u0 + 0.01 + (AI_KEEN[c.id] || 0) + aiGearSense(p, c.id); }
   const gi = gears.find(g => g.id === c.id); if (c.type === 'evolve') { const E = EVOS[c.id]; gi[E.flag] = true; E.apply(gi); return aiUtility(p, p.bonus, gears) - u0 + 1.5; }   // (the Car: faster, and half damage while driving, which its model doesn't see)
   if (c.id === 'excalibur') gi.mult = EXC; else c.opt.f(gi);   // (a dull blade's pull: back to the average of a fresh one)
   return aiUtility(p, p.bonus, gears) - u0 + (AI_KEEN[c.id] || 0) * 0.25;
 }
 // gears the AI is keen on beyond what its model says they're worth (none at the moment)
 const AI_KEEN = { sentry: 3, trap: 2, split: 0.3, ricochet: 0.3, hellfire: 0.4, puddles: 0.3 };   // (Horde: the bots like a sentry)
+// what each weapon wants, and what it should never take unless there's nothing else on offer; anything in neither list is fine,
+// on what the model makes of it. never: what does nothing for that weapon (a burn can't crit, and nothing it does is a hit) or
+// asks it to fight where it can't (Boxing's 50 range, Soul Sucker's small aura)
+const AI_GEAR = {
+  gun:          { want: ['split', 'bulletHell', 'aim', 'overload', 'crit', 'drones', 'cerbL', 'cerbM', 'cerbR'], never: ['boxing', 'soul'] },
+  railgun:      { want: ['obliterate', 'ricochet', 'fromAfar', 'overkill', 'crit', 'ctt'], never: ['boxing', 'soul', 'shotgun'] },
+  flamethrower: { want: ['hellfire', 'primordial', 'aim', 'bigshot', 'shotgun'], never: ['boxing', 'tickle', 'crit', 'overkill', 'cerbL', 'cerbM', 'cerbR'] },
+  sword:        { want: ['excalibur', 'shield', 'overkill', 'shotgun', 'crit', 'soul'], never: ['ctt'] },
+  hose:         { want: ['salt', 'puddles', 'aim', 'tickle', 'chain'], never: ['boxing', 'overkill', 'drones'] },
+  staff:        { want: ['arcane', 'leviathan', 'crit', 'ctt'], never: ['boxing', 'soul', 'shotgun'] },
+};
+const AI_GEAR_ALL = ['sentry', 'trap', 'revive', 'bushfavor'], AI_WANT = 0.4, AI_NEVER = -4;   // (AI_GEAR_ALL: any weapon wants these)
+function aiGearTier(p, id, own) {   // (1: wants it, 0: fine, -1: never. own: judging one it already has)
+  const L = AI_GEAR[p.weapon]; if (!L) return 0;
+  if (!own && (id === 'arcane' && p.gearIds.has('leviathan') || id === 'leviathan' && p.gearIds.has('arcane'))) return -1;   // (the eel eats the Power a Super Spell runs on: one or the other)
+  return L.never.includes(id) ? -1 : L.want.includes(id) || AI_GEAR_ALL.includes(id) ? 1 : 0;
+}
+const aiGearSense = (p, id, own) => { const t = aiGearTier(p, id, own); return t > 0 ? AI_WANT : t < 0 ? AI_NEVER * (id === 'boxing' ? 2 : 1) : 0; };   // (Boxing: the last of the last)
 function aiPick(cards) {
   const vals = cards.map(c => { const v = aiCardValue(c); c._aiv = v; return v; }), order = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a]);
-  const SK = aiSkill();
-  if (SK === 0) return randi(0, cards.length - 1);                          // Low: whatever
+  const SK = aiSkill(), tier = i => cards[i].type === 'new' ? aiGearTier(G.player, cards[i].id) : 0;
+  { const ok = order.filter(i => tier(i) >= 0); if (!ok.length) return order[0]; if (ok.length < order.length) order.splice(0, order.length, ...ok); }   // (never what's no good to its weapon, however bright it is, unless that's all there is: then the least bad)
+  if (SK === 0) return weighted(order, i => tier(i) > 0 ? 3 : 1);          // Low: whatever, though it likes what suits its weapon
   if (SK === 1 && Math.random() < 0.3 && order.length > 1) return order[1]; // Average: usually the best card
   return order[0];
 }
@@ -7444,8 +7483,17 @@ const BOSS_SHOT_BLOCK = 3;   // (Horde: the Robot's lasers and You's shots hit a
 // it takes its flow field (breaking through, or finding an open way round, by its kind). While its target is inside
 // the house, a Cutter or Corner outside it goes to hold one of the ways out instead (up to 3 at each, the least held
 // first): it waits there, facing in, till one of you comes near, the target leaves the house, or 8s pass
-const SIEGE_P = 0.15, SIEGE_MIN = 15, SIEGE_D = 260;
-function siegeTarget(e) {   // (the nearest outside wall, door or Block to it)
+const SIEGE_P = 0.3, SIEGE_T = [3, 18], SIEGE_D = 260, SIEGE_K = 3, SIEGE_WALK = 40;   // (SIEGE_K: these shots hit blocks this many times as hard, as an enemy's blows do; SIEGE_WALK: give up after this long just getting there)
+function siegeTarget(e) {   // (where a hole would let the others in: a wall, door or Block in the house's outside, with floor behind it. The nearer, the weaker and the more broken already the likelier, so they work on the same ones; not one with something else in the line of fire)
+  const C = houseCells().cell, W = WALL_HP(G.round); let pickB = null, pc = Infinity;
+  for (const B of G.blocks) { if (B.dead || !(B.kind === 'wall' || B.kind === 'door' || B.kind === 'pblock')) continue;
+    const tx = Math.floor(B.x / TILE) - HOUSE_TX, ty = Math.floor(B.y / TILE) - HOUSE_TY, sx = tx === 0 ? 1 : tx === HOUSE_COLS - 1 ? -1 : 0, sy = ty === 0 ? 1 : ty === HOUSE_ROWS - 1 ? -1 : 0;
+    if (tx < 0 || ty < 0 || tx >= HOUSE_COLS || ty >= HOUSE_ROWS || !sx === !sy) continue;   // (the outside only, and not its corners)
+    const c = C[regIdx(B.x + sx * TILE, B.y + sy * TILE)]; if (c === CELL_K.wall || c === CELL_K.crate) continue;
+    const d = dist(B.x, B.y, e.x, e.y) || 1, k = Math.min(1, SIEGE_D / d), T = B.grp || B; let cost = d + 500 * T.hp / W + rand(0, 120); if (cost >= pc) continue;
+    if (lineBlockT(lerp(B.x, e.x, k), lerp(B.y, e.y, k), B.x, B.y, 4) >= 0 && _lbHit !== B && !(B.grp && _lbHit.grp === B.grp)) cost += 400;
+    if (cost < pc) { pc = cost; pickB = B; } }
+  if (pickB) return pickB;
   let best = null, bd = Infinity; for (const B of G.blocks) { if (B.dead || !(B.kind === 'wall' || B.kind === 'door' || B.kind === 'pblock')) continue; const d = d2(B.x, B.y, e.x, e.y); if (d < bd) { bd = d; best = B; } } return best;
 }
 function coopNav(e, p) {
@@ -7597,7 +7645,7 @@ function coopTick() {
 function boardSpots(q) {
   const H = G.house, taken = (x, y) => G.blocks.some(B => Math.abs(B.x - x) < 1 && Math.abs(B.y - y) < 1);
   const groups = OPENINGS.map(g => g.map(([tx, ty]) => ({ x: (HOUSE_TX + tx) * TILE + BLOCK_H, y: (HOUSE_TY + ty) * TILE + BLOCK_H })));
-  const broken = H.specs.filter(s => (s.kind === 'wall' || s.kind === 'door') && !G.blocks.some(B => B.spec === s)).map(s => ({ x: s.x, y: s.y }));
+  const broken = H.specs.filter(s => s.kind === 'wall' && !G.blocks.some(B => B.spec === s)).map(s => ({ x: s.x, y: s.y }));
   if (broken.length) groups.splice(2, 0, broken);
   for (const g of groups) { const free = g.filter(t => !taken(t.x, t.y)); if (!free.length) continue;
     free.sort((a, b) => d2(a.x, a.y, q.x, q.y) - d2(b.x, b.y, q.x, q.y)); return free[0]; }
@@ -7646,7 +7694,7 @@ function botLevels(q) {   // (in q's context)
     G.pendingLevels--; G.levelsGained++; const cards = makeLevelCards(), c = cards[aiPick(cards)]; notePick(q, c); applyLevelCard(c);
   }
 }
-function botAutoPick(q, cards, apply) { const c = cards[aiPick(cards)]; notePick(q, c); apply(c); }
+function botAutoPick(q, cards, apply) { const c = cards[aiPick(cards)]; notePick(q, c); apply(c); q.lvlInv = Math.max(q.lvlInv || 0, LVL_INV); }   // (untouchable a moment after any pick, like you)
 // a choice screen's onPick: back into the chooser's context to apply it (yours, or the bot you're picking for)
 function choiceApply(q, c, fn) { const keep = G.player; useP(q); if (G.coop) notePick(q, c); fn(c); q.lvlInv = Math.max(q.lvlInv || 0, LVL_INV); useP(keep); G.modal = null; clearScreen(); if (UI.labOpen) renderLab(); if (G.afterPick) { const f = G.afterPick; G.afterPick = null; f(); } }   // (afterPick: a screen that follows from this one, the Dice's)
 // ---- the team, shown on choice screens (not in play: no clutter)
@@ -7984,6 +8032,8 @@ function pathWaypoint(p, gx, gy) {
 const NAT_FAV_T = 60, NAT_FAV_DRAIN = 300, NAT_FAV_MAX = 0.5;   // (it fades very slowly: full to nothing over 5 minutes out of the forest)
 // Bush's Favor: the pet's shots, how it keeps up
 const BPET_FR = 10, BPET_FR_BOSS = 0.25, BPET_DMG = 10, BPET_DMG_HP = 0.001, BPET_LEASH = 220, BPET_R = 11;   // (BPET_DMG_HP: each bite also takes this share of its target's max health)
+// (untouchable: just picked a card, just risen or revived, or mid-Teleport. The Bush lets them be till it's over)
+const bushSkip = q => q.invuln > 0 || q.lvlInv > 0 || playerPhased(q);
 const bushFriend = q => !!(q && q.gearIds && q.gearIds.has('bushfavor'));
 const BUSH_HARD_K = 1.5, BUSH_WARN = 5, BUSH_WAKE = 9, BUSH_R = 26, BUSH_EASY = 10, BUSH_RAMP = 10, BUSH_LEAVE = 3, BUSH_RISE = 0.8, BUSH_SINK = 0.8;
 const BUSH_OUT_K = 0.75, BUSH_BLOCK_K = 0.3, BUSH_DMG = r => 40 + 6 * r, BUSH_BITE_CD = 0.8, BUSH_EDGE = CLEAR_R + BUSH_R * 0.6;   // (its middle never comes closer to the house than this)
@@ -8006,7 +8056,7 @@ function updateNature() {
   }
   let N = G.nature;
   if (!N) {
-    let who = null; for (const q of G.players) if (!q.dead && inForest(q.x, q.y) && q.outT > BUSH_WAKE && (!who || q.outT > who.outT)) who = q;
+    let who = null; for (const q of G.players) if (!q.dead && !bushSkip(q) && inForest(q.x, q.y) && q.outT > BUSH_WAKE && (!who || q.outT > who.outT)) who = q;
     if (!who) return;
     const a = Math.atan2(who.y - HOUSE_CY, who.x - HOUSE_CX) + rand(-0.5, 0.5), dw = Math.hypot(who.x - HOUSE_CX, who.y - HOUSE_CY), R0 = lightOut() ? Math.max(dw + 190, 600) : dw + 190;   // (behind them, deeper in; with the light out, outside the house's walls)
     const s0 = bushClamp(HOUSE_CX + Math.cos(a) * R0, HOUSE_CY + Math.sin(a) * R0);
@@ -8020,10 +8070,11 @@ function updateNature() {
   // whom: whoever in the forest has been out longest (it keeps its one unless another's been out a lot longer)
   let tgt = N.tgt && !N.tgt.dead && inForest(N.tgt.x, N.tgt.y) ? N.tgt : null;
   if (bushFriend(tgt)) tgt = null;
-  for (const q of G.players) if (!q.dead && !bushFriend(q) && inForest(q.x, q.y) && (!tgt || (q.outT || 0) > (tgt.outT || 0) + 4)) tgt = q;   // (never one with its favour)
-  if (tgt && tgt !== N.tgt) N.chase = 0;   // (a new one to chase: it starts at their speed again)
-  N.tgt = tgt;
-  if (!tgt) { N.st = 'wait'; N.waitT += DT; N.spd = 0; if (N.waitT > BUSH_LEAVE) { N.st = 'sink'; N.t = BUSH_SINK; sfx('crackle', 0.4); } return; }
+  if (tgt && bushSkip(tgt)) { N.held = tgt; tgt = null; }   // (untouchable: it loses them for as long as that lasts, and picks its chase up where it was after)
+  for (const q of G.players) if (!q.dead && !bushFriend(q) && !bushSkip(q) && inForest(q.x, q.y) && (!tgt || (q.outT || 0) > (tgt.outT || 0) + 4)) tgt = q;   // (never one with its favour)
+  if (tgt && tgt !== (N.tgt && !bushSkip(N.tgt) ? N.tgt : N.held)) N.chase = 0;   // (a new one to chase: it starts at their speed again)
+  N.tgt = tgt; if (tgt) N.held = null;
+  if (!tgt) { N.st = 'wait'; if (!G.players.some(q => !q.dead && !bushFriend(q) && bushSkip(q) && inForest(q.x, q.y))) N.waitT += DT; N.spd = 0; if (N.waitT > BUSH_LEAVE) { N.st = 'sink'; N.t = BUSH_SINK; sfx('crackle', 0.4); } return; }
   N.st = 'hunt'; N.waitT = 0;
   const home = Math.hypot(N.x - HOUSE_CX, N.y - HOUSE_CY) > CLEAR_R;   // (in its element: the forest itself)
   if (home) N.chase += DT;
@@ -8037,7 +8088,7 @@ function updateNature() {
   if ((N.trail += DT) > 0.1) { N.trail = 0; G.parts.push({ x: N.x + rand(-14, 14), y: N.y + rand(6, 18), vx: rand(-14, 14), vy: rand(-10, 4), life: 1.1, max: 1.1, r: rand(1.5, 3), c: pick(['#2e7d32', '#43a047', '#81c784', '#6d4c41']) }); }
   // its bite: whoever's in reach of its mouth (not just the one it's after)
   N.atkCd -= DT;
-  if (N.atkCd <= 0) for (const q of G.players) { if (q.dead || bushFriend(q) || dist(q.x, q.y, N.x, N.y) > BUSH_R + PR) continue;
+  if (N.atkCd <= 0) for (const q of G.players) { if (q.dead || bushFriend(q) || bushSkip(q) || dist(q.x, q.y, N.x, N.y) > BUSH_R + PR) continue;
     const keep = G.player; useP(q); if (hurtPlayer(BUSH_DMG(G.round), { kind: 'nature' })) { const a = Math.atan2(q.y - N.y, q.x - N.x); q.x += Math.cos(a) * 26; q.y += Math.sin(a) * 26; G.shake = Math.max(G.shake, 0.3); sfx('thud', 0.8); N.bite = 0.25; } useP(keep); N.atkCd = BUSH_BITE_CD; }
 }
 // the light out: what the Bush is up against, on the side it faces, it bites through (a big share of a wall's health, about three bites a second)
@@ -9350,7 +9401,7 @@ const WIKI_SPELL = {
   vortex: ['<b>When</b>: 3 or more enemies within 250 and a target in range (weight 0.5 + 0.1 per enemy within 250, up to 1.6). It opens on the thickest crowd in range (bosses count 3×). Pull: 90 px/s at its edge, down to a third of that near its middle (less for heavy enemies), with a swirl: Walkers (70 px/s) stay caught, Runners (130 px/s) can run out of it.', '<b>Upgrades</b>: +30% damage (twice at most); +0.5s (up to 4s); +25 radius (up to 175).'],
   gust: ['<b>When</b>: an enemy within 110 (weight 0.4 + 0.2 per enemy within 110, up to 2).', '<b>Upgrades</b>: +30% knockback; +50% damage (once); +30 range (up to 250).'],
   decoy: ['<b>When</b>: 3 or more enemies within 250 and no decoy out (weight 0.3 + 0.1 per enemy within 250, up to 1.5). Bosses and Shooters aren\'t fooled.', '<b>Upgrades</b>: +1s (up to 6s); +100 lure range (up to 520).'],
-  foresight: ['<b>When</b>: enemy shots within 450 and Foresight not already up (weight 0.3 + 0.08 per shot within 450, up to 1.5). It looks 2s ahead from where you stand, afresh every frame (step aside and the warning goes; step in front of another and it lights up); the 10 soonest are drawn, the soonest boldest. A homing shot\'s line curves toward you. Faint tails: shots within 500 that won\'t hit you, 0.6s of their path. Leading: Fireball, Icicle and Corruption aim where the target will be when they get there (Strike, Missiles, Stars and Spellblade find it anyway).', '<b>Upgrades</b>: +1s (up to 9s).'],
+  foresight: ['<b>When</b>: enemy shots within 450 and Foresight not already up (weight 0.3 + 0.08 per shot within 450, up to 1.5). It looks 2s ahead from where you stand, afresh every frame (step aside and the warning goes; step in front of another and it lights up). A shot that a wall, crate, door, Block, Sentry or the altar will stop first gives no warning, and doesn\'t count toward casting it; the 10 soonest are drawn, the soonest boldest. A homing shot\'s line curves toward you. Faint tails: shots within 500 that won\'t hit you, 0.6s of their path. Leading: Fireball, Icicle and Corruption aim where the target will be when they get there (Strike, Missiles, Stars and Spellblade find it anyway).', '<b>Upgrades</b>: +1s (up to 9s).'],
   agility: ['<b>When</b>: 2 or more enemies within 250 and Agility not already up (weight 0.2 + 0.1 per enemy within 250 + 0.15 per enemy within 110, up to 2). Yellow afterimages trail you while it lasts; it eases off over its last 0.4s.', '<b>Upgrades</b>: +10% speed (up to +80%); +1s (up to 8s).'],
   spellblade: ['<b>When</b>: a target in range (weight 1). Can be your first spell. The blade flies at 420 px/s on a curve to an enemy and <b>thrusts 3 times</b>, like Terraria\'s Terraprisma: each thrust (' + BLADE_THRUST + 's) runs straight through its enemy and out the far side, pointing the way it flies, with a fading streak behind it, and hits everything along its path once (the first enemy it strikes takes +' + Math.round((BLADE_FIRST - 1) * 100) + '%). Outside its thrusts too (flying in, turning, coasting), anything it touches is cut for its damage, each enemy at most once every ' + BLADE_TOUCH_CD + 's. Its <b>first thrust</b> always goes for the enemy nearest you when you cast it (within ' + BLADE_FIRST_R + '). After that, each thrust is at a <b>random</b> enemy within ' + BLADE_PICK + ' of the blade (not the one it just ran through, if there\'s another; blades steer clear of each other\'s), or the nearest within 420; between thrusts it slows, turns to it and draws back. A thrust follows its enemy if it moves. Gone after its 3rd thrust, or ' + BLADE_LIFE + 's, or 1s with nothing to fight. <b>Test</b> (on unless switched off in the lab\'s Spells tab): its 2nd thrust curves ' + BLADE_ARC_P * 100 + '% of the time, swinging out left or right and round through its enemy, cutting all along the arc. The Titan\'s shield blocks it from the front like any hit.', '<b>Upgrades</b>: +25% damage (twice at most); +1 blade (up to 3, fanned out, each to its own enemy); +15 blade length (50 up to 95).'],
 };
@@ -9375,6 +9426,7 @@ const WIKI_EVO = {   // (the evolutions' own cards in the Gears tab, after the g
   frost: () => [`Frost Nova, keeping its upgrades and its burst. As well, a ring the size of its burst is always round you: enemies in it are slowed <b>${WINTER_SLOW * 100}%</b> (bosses ${WINTER_SLOW * 50}%), on top of other slows.`],
 };
 const WIKI_CAR = () => [`Rides like the Skateboard and keeps its upgrades, at <b>+${CAR_SPD} move speed</b>. While driving you take <b>${CAR_ARMOR * 100}% less damage</b>, and enemies you run into take ram damage and are shoved aside. Ram damage grows with the rounds and your speed. Ramming an enemy to death doesn\'t stop you.`, 'Upgrades: +25 car speed (up to 3 times, counting the Skateboard\'s); 0.25s quicker into the car (down to 0.75s); +30% ram damage.'];
+const WIKI_PLACE = 'It can\'t go on a doorway (even a broken one), a Well or the Hut. A broken wall\'s tile is fine: when the wall goes back up, you get it back.';
 const WIKI_GEAR = {
   split: () => ['Each enemy a bullet hits bursts <b>' + SPLIT_N + ' shrapnel</b> out of its far side, each dealing <b>' + SPLIT_K * 100 + '%</b> of the damage that bullet did. Shrapnel pierces once and never splits again. A bullet that pierces splits again on every enemy.'],
   ricochet: () => ['A slug that goes through an enemy turns and flies at the <b>nearest enemy it hasn\'t hit yet</b>, for the rest of its range, until its Pierce or range runs out. Bosses still stop it, unless you have Obliterate.'],
@@ -9383,7 +9435,7 @@ const WIKI_GEAR = {
   leviathan: () => ['You lose <b>90% of your Power</b> (after everything else), and it feeds a huge cosmic eel that guards you. It passes through everything and goes for the enemy nearest you.', `<b>${LEV_SEG0} segments</b>, +1 for every Power lost (up to ${LEV_SEG_MAX}). The longer it is, the harder it hits.`, `<b>Dash</b>: every ${LEV_REST}s it surges through its target, dealing <b>${LEV_DASH} a segment plus ${LEV_DASH_PCT * 100}% of current health</b> to everything it passes and knocking them aside.`, `Its body hurts what it touches (${LEV_TOUCH_K * 100}% of a dash hit), soaks up enemy shots, and its wake nudges enemies away.`],
   shield: () => ['A steel shield in front of you (an arc ±' + Math.round(SHIELD_ARC / DEG) + '° round where it points). It follows your aim round at <b>' + SHIELD_TURN * 100 + '% of your Steering</b> (a Gun\'s 360°/s: ' + Math.round(360 * SHIELD_TURN) + '°/s), so it trails a quick turn; but it\'s dragged along once ' + Math.round(SHIELD_LAG / DEG) + '° behind your aim, like the Titan\'s, so it can never end up at your back.', 'Any hit that comes from within its arc (an enemy\'s blow, a shot, a blast) deals <b>' + SHIELD_DR * 100 + '% less damage</b>. Hits with nowhere they come from (the Storm\'s thunder from above, You\'s waves) and burning get round it.', 'Upgrades: +15° shield width (up to ±' + Math.round(SHIELD_ARC_MAX / DEG) + '°).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into the <b>Golden Shield</b>.`],
   shotgun: () => ['All weapons. Each hit deals up to <b>+100% damage</b>, the more the closer its enemy: all of it when it\'s touching you, fading evenly to nothing at your <b>Reach + ' + SHOTGUN_BASE + '</b> away (edge to edge). With the Gun\'s Reach of 50 that\'s 100 px; the Sword\'s 100, 150. Reach cards make it reach further.', 'Upgrades: +25% max bonus; +25 shotgun distance.'],
-  arcane: () => ['A 7th spell slot for a <b>Super Spell</b>: pick 1 of 3 from the 6 (' + SUPERS.map(id => SPELLS[id].name).join(', ') + '). See Spells.', `Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls); −3s cooldown (down to ${SUPER_CD - 12}s).`],
+  arcane: () => ['A 7th spell slot for a <b>Super Spell</b>: pick 1 of 3 from the 6 (' + SUPERS.map(id => SPELLS[id].name).join(', ') + '). See Spells.', `Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls); −3s cooldown (down to ${SUPER_CD - 12}s). They come up in gear pulls and spell books.`, 'Lose the gear and its Super Spell goes with it.'],
   salt: () => ['Hose only. Ordinary enemies take <b>double damage</b> from your water (hits and splashes).', 'Each hit <b>knocks ordinary enemies back</b>, from your very first drop (no fire rate needed): 12 at the Hose\'s base 12/s, +4 for every 1/s faster, up to 40. Heavier enemies fly less far. Without Salt Water, the Hose doesn\'t push.', 'Bosses take its <b>full slow</b> instead of half, up to 50%.'],
   tickle: () => [`All your Damage bonus % is moved into Fire rate at ${CONVERT * 100}%, and your total fire rate gets ×1.1. Can't be taken with Big Shot.`],
   mash: () => [`All your Move speed and Steering bonus % is moved into Max health at ${CONVERT * 100}%, and your total max health gets ×${MASH_K}.`],
@@ -9408,9 +9460,9 @@ const WIKI_GEAR = {
   painless: () => ['All damage you take is dealt to you <b>evenly over 3s</b> instead of all at once. What\'s still to come shows in amber on your health bar, and healing in that time still counts. It can still kill you.', 'Upgrades: +1s to spread it over (up to 6s); 10% of it never lands (up to 30%).'],
   skateboard: () => [`Keep moving one way for <b>${SKATE_T}s</b> and you ride a skateboard: <b>+${SKATE_SPD} move speed</b>. You can steer on it gently (at ${SKATE_STEER_K * 100}% of your Steering); a sharp turn, stopping or crashing into something knocks you off.`, 'Upgrades: +25 skate speed (up to 3 times); 0.25s quicker onto the board (down to 0.75s).', `Evolution: each upgrade card has a ${CAR_EVO_P * 100}% chance to be an EVOLVE card instead, turning it into the <b>Car</b>.`],
   bushfavor: () => ['Found only through <b>Nature\'s Favor</b>, built up by time spent in the forest.', `A young Bush follows you and <b>bites</b> the nearest enemy near you: <b>${BPET_FR} bites a second</b>, each <b>${BPET_DMG} damage plus ${BPET_DMG_HP * 100}% of its max health</b>, ${BPET_FR_BOSS * 100}% faster against bosses.`, 'The Bush never wakes for you, chases you or bites you.'],
-  trap: () => ['Gives you <b>3 traps</b>: spike plates for the house\'s floor, placed with the Trap button.', `An enemy <b>stepping onto</b> one is stabbed for <b>${TRAP_DMG}</b> damage (growing with the rounds). Each stab wears it down; after ${TRAP_USES} stabs it\'s worn out and comes back to your hand at the end of the round.`, 'Upgrades: +30% trap damage; +50% trap wear; +1 trap (up to 6).'],
-  sentry: () => ['Gives you <b>1 sentry</b>, placed with the Sentry button.', `A turret with its own gun: it shoots the nearest enemy it can see within ${SENTRY_RANGE}, <b>${SENTRY_FR} shots a second</b> for <b>${SENTRY_DMG}</b> damage each (growing with the rounds). Enemies have to break it; a broken one comes back at the end of the round.`, 'Upgrades: +30% sentry damage; +25% sentry fire rate; +20% sentry range (up to +60%); +1 sentry (up to 3).'],
-  block: () => ['Gives you <b>3 blocks</b>. Tap the <b>Block button</b> (B on a keyboard) to place one: the game stops for up to 5s while you pick a spot on the house\'s grid.', 'Blocks are steel, with half again a wall\'s health. You and your shots go through them; enemies have to break them. Broken ones come back at the end of the round.', 'Upgrades: +2 blocks (up to 9).'],
+  trap: () => ['Gives you <b>3 traps</b>: spike plates for the house\'s floor, placed with the Trap button.', `An enemy <b>stepping onto</b> one is stabbed for <b>${TRAP_DMG}</b> damage (growing with the rounds). Each stab wears it down; after ${TRAP_USES} stabs it\'s worn out and comes back to your hand at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% trap damage; +50% trap wear; +1 trap (up to 6).'],
+  sentry: () => ['Gives you <b>1 sentry</b>, placed with the Sentry button.', `A turret with its own gun: it shoots the nearest enemy it can see within ${SENTRY_RANGE}, <b>${SENTRY_FR} shots a second</b> for <b>${SENTRY_DMG}</b> damage each (growing with the rounds). Enemies have to break it; a broken one comes back at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% sentry damage; +25% sentry fire rate; +20% sentry range (up to +60%); +1 sentry (up to 3).'],
+  block: () => ['Gives you <b>3 blocks</b>. Tap the <b>Block button</b> (B on a keyboard) to place one: the game stops for up to 5s while you pick a spot on the house\'s grid.', 'Blocks are steel, with half again a wall\'s health. You and your shots go through them; enemies have to break them. Broken ones come back at the end of the round.', WIKI_PLACE, 'Upgrades: +2 blocks (up to 9).'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
   boxing: () => [`Your Attack range becomes 50. Damage and Fire rate are each multiplied by 1 + ${BOXING_K * 100}% for every point of range lost (a multiplier, so level-ups don't water it down). Any range you gain later is lost too, and makes it stronger.`,
     'At base range: ' + WEAPON_ORDER.map(w => { const k = 1 + Math.max(0, WEAPONS[w].stats.range - 50) * BOXING_K; return `${WEAPONS[w].name} ×${k.toFixed(2)} each (×${(k * k).toFixed(1)} damage per second)`; }).join(', ') + '.'],
@@ -9435,7 +9487,7 @@ const WIKI_ENEMY = {
   walker: [`The common enemy. <b>${ENEMY_PLANS.walker[0]}% Chasers, ${ENEMY_PLANS.walker[1]}% Cutters, ${ENEMY_PLANS.walker[2]}% Corners</b> (see Enemy behaviour in the guide: a Cutter has a pink edge, a Corner a cyan one).`, 'Spawns in groups of 1 or 2.'],
   runner: ['Fast and frail, and hunts in packs. Its high Footwork lets it cut back quickly.', `Each starts as a <b>blank</b> (a faint white edge): it closes in more slowly, drawing together with the Runners around it. Once a few have gathered (or after 1.5s) the pack picks <b>one plan for all of them</b> (a "!" over the one that calls it): <b>${ENEMY_PLANS.runner[0]}% Chasers, ${ENEMY_PLANS.runner[1]}% Cutters, ${ENEMY_PLANS.runner[2]}% Corners</b>. A straggler joins a pack that's already decided. Then each pack flocks only with itself.`, 'Spawns in groups of 4 to 8.'],
   tank: [`Slow and tough, and its low Footwork makes it run wide when you sidestep. <b>${ENEMY_PLANS.tank[0]}% Chasers, ${ENEMY_PLANS.tank[1]}% Cutters, ${ENEMY_PLANS.tank[2]}% Corners</b>: too slow to catch you up, it's at its best walling you in. Gets knocked back like a Walker despite its weight. 3× gift chance.`],
-  shooter: ['Rare: a teal gunman, its gun held underneath it and poking out along its aim. Walks in to about 350 from you, then strafes sideways (switching every 2 to 4s, and turning back from a wall) and fires bullets (190 px/s, up to 5° off) along its aim.', 'Its aim turns at its Steering, and it only fires once that has come round onto you (within 12°): sidestep fast and it has to turn after you.', 'Spawns in groups of 1 or 2.', `Horde: about ${SIEGE_P * 100}% of them stay outside and shoot the house instead: they stand off from the nearest wall, door or Block and fire at it for at least ${SIEGE_MIN}s, and until the one they\'re on breaks, then come for you as usual.`],
+  shooter: ['Rare: a teal gunman, its gun held underneath it and poking out along its aim. Walks in to about 350 from you, then strafes sideways (switching every 2 to 4s, and turning back from a wall) and fires bullets (190 px/s, up to 5° off) along its aim.', 'Its aim turns at its Steering, and it only fires once that has come round onto you (within 12°): sidestep fast and it has to turn after you.', 'Spawns in groups of 1 or 2.', `Horde: about ${SIEGE_P * 100}% of them first stay outside and shoot a way in for the others: they stand off from an outside wall, door or Block (a weak or damaged one if it\'s near enough) and fire at it for ${SIEGE_T[0]} to ${SIEGE_T[1]}s, ${SIEGE_K}× as hard as their shots usually hit the house, moving on if it breaks. Then they come for you as usual.`],
   spiker: [`Rare: red and spiky. <b>${ENEMY_PLANS.spiker[0]}% Chasers, ${ENEMY_PLANS.spiker[1]}% Cutters, ${ENEMY_PLANS.spiker[2]}% Corners</b>: it likes to be in front of you when it pops. When it dies it bursts into spikes along its horns (it spins 90°/s), one per horn: <b>4</b>, or <b>5</b> from round 4 and <b>6</b> from round 7 (this round: ${spikerSpikes(WK.round)}). ${ENEMY.spiker.burstSpeed} px/s; like every enemy shot, they fly on until they leave your screen.`, 'Spawns in groups of 1 or 2.'],
 };
 // in a run: what the next one of that boss would bring
@@ -9644,16 +9696,17 @@ const WIKI_RULES = () => [
     `The house: <b>walls</b> (${WALL_HP(WK.round)} health a tile this round), <b>crates</b> (${CRATE_HP(WK.round)}) and <b>doors</b> (each doorway is one door, ${DOOR_HP(WK.round)} for all its tiles) stop enemies, and enemies break them all; bosses hit them 6× as hard. Walls and crates stop you and every shot. <b>Crates</b> are scattered at random over the house and yard; they're never mended, but each one smashed turns up again somewhere else when the next round starts (never in a doorway, by the altar, near any of you, or anywhere that would shut a spot off). <b>doors let the three of you and your shots through</b> (shoot out at whoever's bashing them). The <b>altar</b> in the middle of the hall is what the enemies go for when they can't find you.`,
     `<b>The altar</b>: it has health (${ALTAR_HP(WK.round)} this round), all round long. Enemies and bosses only know about the ones of you they can <b>see</b> (the Ghost, its clones, the Storm and You always know where you are): within ${BOSS_SIGHT} with nothing solid in between (walls, crates, doors or boards; the roof doesn't hide you from the side). They remember you ${BOSS_AWARE_T}s after they last saw you, and know where you are when you hit them. One that knows about none of you makes for the altar (round the walls, smashing through) and hits it. Its health has <b>bars</b> (at ${ALTAR_BARS.map(f => f * 100 + '%').join(', ')}): damage that reaches one stops there, and the altar is <b>warded</b> for ${ALTAR_WARD_T}s, glowing gold: nothing hurts it, and every enemy knows where you are and comes for you. Then they can go for it again. Hits: an enemy for its contact damage once a second, a boss ${ALTAR_HIT}× harder twice a second. About once a second each one may (${HORDE_SWITCH * 100}% of the time) switch to whatever's closest of what it knows about, the altar included, and it always turns on one of you within ${HORDE_NEAR} of it. The Storm never goes for the altar, but its thunder still hurts it, and so does every enemy shot that hits it (bosses' for ${BOSS_SHOT_BLOCK}× their damage), and the Ghost and its clones hurt it when a dash goes through it. If it breaks, <b>the light goes out</b>: the yard is dark like the forest, the Bush can wake anywhere and comes into the house after you, round the walls or biting straight through them (and through crates, doors and boards), and every enemy knows where you are for the rest of the round. The altar is mended, and the light comes back, only when a new round starts.`,
     `<b>The AI players</b> (Rex, Nova and any more you add): each picks a job every few seconds: following you, guarding the altar, or hunting round the house (Rex leans to hunting, Nova to guarding). Whoever's at the altar comes first, even a Shooter or Spiker firing at it from further off. They fight from where they can see what they're shooting (no peeking round walls), never chase anything out into the forest (they wait in the light and draw a boss in to the house), and badly hurt in a boss fight they fall back to the others, a Medic first. An enemy that's after the altar isn't a threat to them unless they're nearer to it than the altar is.`,
+    `<b>What the AI players pick</b>: each goes by its weapon. What it won\'t take unless there\'s nothing else on offer: ` + WEAPON_ORDER.map(w => `<b>${WEAPONS[w].name}</b>: ` + AI_GEAR[w].never.map(id => GEARS[id].name).join(', ')).join('; ') + `. What it goes for first: ` + WEAPON_ORDER.map(w => `<b>${WEAPONS[w].name}</b>: ` + AI_GEAR[w].want.map(id => GEARS[id].name).join(', ')).join('; ') + `; and any of them likes ${AI_GEAR_ALL.map(id => GEARS[id].name).join(', ')}. Anything else is fine. A Low AI still picks at random from what\'s left.`,
     `<b>Traits</b>: on the Horde screen each of you (the AI players too) takes one. Its cost comes straight off your level-up bonuses, so level-ups in that stat win it back. <b>None</b>: nothing gained, nothing lost. <b>Carpenter</b>: within a tile of any block (walls, doors, crates, Blocks, Sentries) or Trap you mend it, ${CARP_RATE * 100}% of its health a second (doors ${100 / DOOR_REBUILD_T}%); walls even while they're being hit, but anything else can't be mended till it's gone ${CARP_HIT_T}s without a hit, and you can still move and fight. A broken door leaves its wood on the ground: stand by it and you rebuild the door, from nothing to full in ${DOOR_REBUILD_T}s (only doors can be rebuilt); −30% movement speed. <b>Medic</b>: you heal <b>${MEDIC_HPS} health a second</b>, shared evenly by every hurt teammate within ${MEDIC_R} of you (green links show who); −10% max health, damage (Power), and movement speed. <b>Huntsman</b>: the enemies you kill drop ${(HUNT_XP - 1) * 100}% more XP (shared, like all XP); −30% max health. <b>Destroyer</b>: ${DESTROY_K * 100}% more damage to bosses (and the Ghost\'s clones), ${DESTROY_K * 100}% less to every other enemy; no stats lost. <b>Maniac</b>: the other way round, ${MANIAC_K * 100}% more to every ordinary enemy, ${MANIAC_K * 100}% less to bosses (and the clones). <b>Wheelsman</b>: +${WHEEL_FR}% fire rate (a level-up bonus, so it stacks with yours; nothing for the Staff, whose cast rate is fixed), −${WHEEL_STEER * 100}% steering (30% of your weapon\'s base steering, taken off once at the start, so steering level-ups win it back). A bot Carpenter goes to mend whatever's being broken nearby, a bot Medic stays by whoever's hurt, and a bot Huntsman goes hunting more, a bot Destroyer goes for the bosses in a boss fight, and a bot Maniac hunts more and goes for the ordinary enemies first.`,
     `<b>Between rounds</b>: after each boss fight there's a ${BREATHER_T}s breather with nothing new coming (heal, board up, get into place), then <i>Here they come!</i> The boss drops (one level-up orb, one gear, and a spell book if any of you has the Staff) land by the altar, wherever the boss fell, so nothing's left out in the forest. The altar's health is under the round line at the top, with its ward marks; while it's under attack and off your screen, an arrow at the edge points to it.`,
     'The <b>roof</b>: from outside you can\'t see in where it\'s whole; inside, you see the house. Only the Titan and the Storm break it, and light falls through the holes. The Titan\'s leap goes up through it where it jumps and comes down through it where it lands, and so does every enemy it throws; while they\'re in the air over a whole roof they\'re above it (seen over the roof from outside, unseen from inside). Under a whole roof the Storm\'s rain doesn\'t reach you and its thunder breaks the roof instead of hitting you; where it\'s open they come in.',
     `<b>Where bosses come from</b>: out of the forest all round, except the <b>Ghost</b>, which turns up somewhere inside the house, and You (one for every two of you standing, rounded down, at least one, each beside the one of you it copies). <b>The Storm</b> picks one of you at random for each wave of spikes and each thunderbolt, and a bolt hurts whichever of you it lands on. Under the roof you only see the bolt\'s circle on the floor; its thunderclouds are up over the roof (or showing through where the roof\'s broken).`,
-    `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way: an ordinary enemy hits a block for ${ENEMY_BLOCK_K}× its contact damage (lunging at it), a boss 6×. Every enemy shot that hits a block hurts it too (Shooters\' bullets and Spikers\' spikes for their damage, the bosses\' shots ${BOSS_SHOT_BLOCK}×). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You copies one of you, picked at random (that one's weapon and stats), and rises out of that one's shadow, as in Play. It walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
+    `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way: an ordinary enemy hits a block for ${ENEMY_BLOCK_K}× its contact damage (lunging at it), a boss 6×. Every enemy shot that hits a block hurts it too (Shooters\' bullets and Spikers\' spikes for their damage, or ${SIEGE_K}× from a Shooter breaking in, the bosses\' shots ${BOSS_SHOT_BLOCK}×). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You copies one of you, picked at random (that one's weapon and stats), and rises out of that one's shadow, as in Play. It walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
     'At the <b>end of every round</b> (a boss fight won) it\'s all put right during the ' + BREATHER_T + 's break before the next: the roof at once, anything broken back up weak, and then every wall, door, crate, Block, Sentry and Trap mends steadily back to full (stronger each round). Broken Blocks, Sentries and Traps go back to their owner\'s hand.',
     'The <b>forest</b>: real trees. Their trunks stop you and the enemies (bosses are too big: they crash through; shots fly past them); their leaves hide what\'s under them, until one of you steps under a tree and it turns see-through. Your auto-aim works as always.',
     `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. Rex and Nova each pick a role for themselves every ${BOT_ROLE_T.join(' to ')}s: follow you, guard the altar, or hunt the enemies round the house (never out in the forest). The pick leans on the situation (you low on health: follow; the altar below half: guard) and on who they are: Rex likes to hunt, Nova to guard the altar. In the breather between rounds they head back to the altar for their boss drops. They always know when the altar's under attack (an enemy at it, or hit in the last ${ALTAR_DEFEND_T}s) and go straight for whoever's at it. A bot that's been trying to get somewhere and got nowhere for ${BOT_STUCK_T}s walks straight at its next waypoint for a moment to break free. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. With the altar standing, each enemy goes for one of you it can see (or the altar: see below); with it broken, the nearest of you, changing its mind only for one of you a good deal nearer. Enemy shots in Horde never vanish early: they fly on until they're well out in the forest, off every one of your screens, heading away.`,
     `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out (the circle button resets it), and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All three fallen: the run's over.`,
-    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light, and it comes anywhere, the house too, biting through walls, crates, doors and boards to get at you, though out of the forest it only manages ${BUSH_OUT_K * 100}% of your speed and never speeds up: run and it can't catch you). Spend ${BUSH_WAKE}s in the forest (${BUSH_WAKE / BUSH_HARD_K}s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
+    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light, and it comes anywhere, the house too, biting through walls, crates, doors and boards to get at you, though out of the forest it only manages ${BUSH_OUT_K * 100}% of your speed and never speeds up: run and it can't catch you). Spend ${BUSH_WAKE}s in the forest (${BUSH_WAKE / BUSH_HARD_K}s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. While one of you is untouchable (just after a pick, or just risen or revived) it can\'t find them, and waits or goes for someone else. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush.`,
     `<b>The island</b>: the map is an island, beach all round its edge and the sea beyond. Deep in the forest, somewhere different each run, stand <b>three Wells</b>, a third of the way round the house from each other: stand within ${WELL_R} of one and it brings up XP, an orb every ${WELL_GAP}s (anyone of you nearby), till its reserve for the round is out (${WELL_XP} XP, +${WELL_XP_R} a round); every new round it\'s full again. It\'s out where the Bush wakes.`, `Out there too, well away from the Wells, stands one <b>Hut</b>. Stand within ${HUT_R} of it (any of you) and you tear it down: ${HUT_T}s of standing in all (leave and it keeps what\'s done). Down, it drops a heap of <b>XP</b> (${HUT_XP}, +${HUT_XP_R} a round), a random <b>Gift</b>, and now and then (${HUT_RARE * 100}%) one rare thing: a <b>spell book</b> (only if one of you has the Staff), a <b>gear</b> or a boss\'s <b>level-up orb</b>, shared by all of you like a boss\'s. There\'s nothing there till it\'s down, and the AI players never go out for its loot. Every new round it stands again.`,
     `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too, so you all level up together. While your level-up screen is up, Rex and Nova make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. Rex and Nova pick theirs straight away, without stopping the game.`,
@@ -9738,7 +9791,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
         if (id === 'skateboard') add(card(iconCanvas('g_car', 36), 'Car', 'Evolved Skateboard · all weapons', [['Speed', '+' + CAR_SPD], ['Damage taken', '−' + CAR_ARMOR * 100 + '% while driving'], ['Ram damage', Math.round(CAR_DMG * whp()) + ' this round']], WIKI_CAR())); }
       add(card(iconCanvas('g_dice', 36), 'Dice', 'A gear-pull card', null, [`Sometimes a gear pull offers the <b>Dice</b>, even when your gear slots are full. Take it to give up one of your gears and get a new gear pull.`, `Offered in ${DICE_P * 100}% of gear pulls once you have a gear. Real players only.`]));
     } else if (WK.tab === 'spells') {
-      add(el('div', 'sub', `The Staff's spells. It knows up to ${SPELL_MAX}: one offensive spell to start, then a spell book per boss fight. Right after each cast it picks and holds the next spell: a random one you know, weighted by the moment (the weights below), never the one it just cast unless it's the only one. Power is the Staff's own stat (it has no Damage). Level-ups sometimes offer a spell upgrade (${LVL_SPELL_P * 100}%) instead of a stat.`));
+      add(el('div', 'sub', `The Staff's spells. It knows up to ${SPELL_MAX}: one offensive spell to start, then a spell book per boss fight. Right after each cast it picks and holds the next spell: a random one you know, weighted by the moment (the weights below), never the one it just cast unless it's the only one. Power is the Staff's own stat (it has no Damage). Spells are only upgraded in spell books, never on a level-up. With Arcane Mastery, a book can offer one of its upgrades too.`));
       const SP_WIKI = SPELL_ORDER.filter(i => !SPELLS[i].super && !SPELLS[i].passive).concat(SPELL_ORDER.filter(i => SPELLS[i].passive), SUPERS);
       for (const id of SP_WIKI) { const S = SPELLS[id], sp = { id }; if (S.init) S.init(sp);
         if (S.passive && id === SP_WIKI.find(i => SPELLS[i].passive)) add(el('div', 'slab', 'Passive Spells')), add(el('div', 'sub', 'Never cast: each just makes you stronger while you know it. They take spell slots, you can know any number of each, and spell books only offer them once you know a spell you can cast (and Relinquish won\'t take that last one).'));
