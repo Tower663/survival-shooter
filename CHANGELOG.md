@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.30.0
+- Wine: ages with no limit, and Aged Wine's bonus has no limit either: +3% per round of age (was +100% at most).
+- Aged Wine: its age is locked the moment it evolves and never changes again; its text now says it's done aging.
+- Fireball, Horde: explodes when it hits a wall or crate. The blast deals its usual half damage and 2.5s burn within 55, on both sides of the wall. It still flies through doors, Blocks and Sentries.
+
 ## 1.29.0
 - Horde: between rounds, everything broken goes back up weak and every wall, door, crate, Block, Sentry and Trap mends steadily to full over the 6s breather (instead of all at once). The lab's Repair map is still instant.
 - Carpenter: now also mends Traps and anyone's Sentries (and Blocks, as before).

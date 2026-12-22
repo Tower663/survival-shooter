@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.29.0">
+<meta name="application-version" content="1.30.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.29.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.30.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -665,13 +665,13 @@ GEARS.skateboard = { name: 'Skateboard', desc: 'Keep moving one way for 1.5s to 
 // damage (CAR_ARMOR, not upgradable) and anything you run into takes CAR_DMG (× the round's enemy health growth × its ram upgrades), once every CAR_HIT_GAP s each
 const CAR_SPD = 100, CAR_ARMOR = 0.5, CAR_DMG = 25, CAR_HIT_GAP = 0.5, CAR_EVO_P = 0.2, CAR_SPD_REF = 250;   // (CAR_SPD_REF: the speed its ram damage is set for; faster hits harder)   // (CAR_EVO_P: how often a Skateboard upgrade card is the evolution instead)
 const CAR_DESC = 'The evolved Skateboard. Drive at +100 move speed, take 50% less damage while driving, and ram enemies in your way. Keeps the Skateboard\'s upgrades.';
-// ---------- Wine: does nothing, but counts the rounds since you took it (its age; give it up and it starts again). Its evolution,
-// Aged Wine, keeps the age it had and gives +WINE_PER per round of it (at most WINE_CAP) to Max health, Damage, Power, Fire rate,
+// ---------- Wine: does nothing, but counts the rounds since you took it (its age, with no limit; give it up and it starts again).
+// Its evolution, Aged Wine, stops aging: it keeps the age it had and gives +WINE_PER per round of it (no limit) to Max health, Damage, Power, Fire rate,
 // Move speed, Reach and Steering. Its evolution card comes up far more often than others' (every upgrade card for it)
-const WINE_PER = 0.03, WINE_CAP = 1, WINE_EVO_P = 1;
-GEARS.wine = { name: 'Wine', desc: 'Does nothing, but ages: it counts the rounds since you took it. Evolve it into Aged Wine for bonus stats by its age.', init: g => { g.r0 = (typeof G !== 'undefined' && G && G.round) || 1; } };
-const wineAge = g => Math.max(0, ((G && G.round) || 1) - (g.r0 || 1) + (g.adj || 0));
-const wineK = g => g && g.aged ? Math.min(WINE_CAP, WINE_PER * g.agedAt) : 0;
+const WINE_PER = 0.03, WINE_EVO_P = 1;
+GEARS.wine = { name: 'Wine', desc: 'Does nothing, but ages: it counts the rounds since you took it, with no limit. Evolve it into Aged Wine to stop its aging and turn its age into bonus stats.', init: g => { g.r0 = (typeof G !== 'undefined' && G && G.round) || 1; } };
+const wineAge = g => g.aged && g.agedAt !== undefined ? g.agedAt : Math.max(0, ((G && G.round) || 1) - (g.r0 || 1) + (g.adj || 0));   // (Aged Wine: the age it evolved at, for good)
+const wineK = g => g && g.aged ? WINE_PER * g.agedAt : 0;
 // Golden Shield (the Shield's evolution): a sliver in its middle (±GOLD_ARC) stops GOLD_DR of a hit instead of SHIELD_DR
 const GOLD_ARC = 7 * DEG, GOLD_DR = 0.95;
 // Winter Storm (Frost Nova's evolution): Frost Nova as before, and all the time a ring the size of its burst round you slows
@@ -679,7 +679,7 @@ const GOLD_ARC = 7 * DEG, GOLD_DR = 0.95;
 const WINTER_SLOW = 0.2, EVO_P = 0.2;
 const EVOS = {   // (each: the flag on the gear, its name and icon, how often an upgrade card for it is the evolution, what changes)
   skateboard: { flag: 'car', name: 'Car', icon: 'g_car', p: CAR_EVO_P, color: '#ff7043', card: CAR_DESC.replace('The evolved Skateboard. ', ''), desc: () => CAR_DESC, apply: g => { g.spd += CAR_SPD - SKATE_SPD; g.dmgK = g.dmgK || 1; } },
-  wine: { flag: 'aged', name: 'Aged Wine', icon: 'g_agedwine', p: WINE_EVO_P, color: '#ad1457', card: 'Its age so far turns into bonus stats.', desc: g => `+${Math.round(wineK(g) * 100)}% max health, damage, Power, fire rate, move speed, reach and steering (aged ${g.agedAt} rounds).`, apply: g => { g.agedAt = wineAge(g); } },
+  wine: { flag: 'aged', name: 'Aged Wine', icon: 'g_agedwine', p: WINE_EVO_P, color: '#ad1457', card: 'It stops aging, and its age turns into bonus stats.', desc: g => `+${Math.round(wineK(g) * 100)}% max health, damage, Power, fire rate, move speed, reach and steering. Done aging, at ${g.agedAt} round${g.agedAt === 1 ? '' : 's'}.`, apply: g => { g.agedAt = wineAge(g); } },
   shield: { flag: 'gold', name: 'Golden Shield', icon: 'g_goldshield', p: EVO_P, color: '#ffd54f', card: 'A sliver in its middle stops 95% of a hit. Keeps its upgrades.', desc: () => 'A golden shield in front of you that slowly follows your aim. Hits from within its arc deal 75% less damage; from the sliver in its middle, 95% less.', apply: g => {} },
   frost: { flag: 'winter', name: 'Winter Storm', icon: 'g_winter', p: EVO_P, color: '#80deea', card: 'Enemies near you are always slowed 20%, as well as the frost ring. Keeps its upgrades.', desc: () => 'Every 6s a frost ring bursts around you: 10 + 20% of your damage, slowing 40% for 2s. Enemies within its size are always slowed 20% too (bosses 10%).', apply: g => {} },
 };
@@ -1732,7 +1732,7 @@ function updateBullets() {
         else if ((e.isBoss && !e.noPierce) || e.stopAll) b.pierce = 0; else b.pierce -= cost;
         if (b.pierce <= 0) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); dead = true; break; }
       }
-      if (!dead && bt >= 0) { b.x = lerp(px, b.x, bt); b.y = lerp(py, b.y, bt); blockSpark(b.x, b.y); dead = true; }
+      if (!dead && bt >= 0) { b.x = lerp(px, b.x, bt); b.y = lerp(py, b.y, bt); if (G.coop && b.onBlock) b.onBlock(b); else blockSpark(b.x, b.y); dead = true; }   // (Horde: a Fireball goes off on what stops it)
     }
     if (dead) { if (b.kind === 'corrupt' || b.kind === 'fireball') burst(b.x, b.y, 4, b.kind === 'corrupt' ? '#6a1b9a' : '#ff7043', 60, 0.3, 2); bl[i] = bl[bl.length - 1]; bl.pop(); }
   }
@@ -1841,7 +1841,7 @@ const SPRITE_DMG = 2, SPRITE_PCT = 0.01, SPRITE_T = 1, SPRITE_HOP = 260;   // (n
 const SHEAL_T = 10, SOUL_POWER = 0.006, SOUL_BOSS = 0.6;
 const SPELLS = {
   fireball: { name: 'Fireball', type: 'off', color: '#ff7043',
-    desc: 'Bursts on the first enemy it hits: 220% Power to it and it burns for 5s; the blast does half that to those around and burns them 2.5s.',
+    desc: 'Bursts on the first enemy it hits: 220% Power to it and it burns for 5s; the blast does half that to those around and burns them 2.5s. In Horde it bursts on walls and crates too.',
     init: s => { s.mult = 2.2; s.count = 1; },
     ups: s => { const o = dmgUp(s, '+25% fireball damage', 1.25); if (s.count < 4) o.push({ t: '+1 fireball', f: s => s.count++ }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castFireball },
@@ -2002,11 +2002,14 @@ const fan = (p, i, n) => (i - (n - 1) / 2) * (p.st.spread || 12) * DEG;   // ext
 function spellBolt(p, a, o) { return Object.assign({ x: p.x + Math.cos(a) * 18, y: p.y + Math.sin(a) * 18, trav: 0, hit: [], spell: true }, o); }
 function castFireball(p, s, x) {
   const a0 = spellAim(p, x, 300);
-  for (let i = 0; i < s.count; i++) { const a = a0 + fan(p, i, s.count); G.bullets.push(spellBolt(p, a, { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, r: 6, dmg: p.st.damage * s.mult, pierce: 1, range: p.st.range + 60, kind: 'fireball', onHit: fireballHit })); }
+  for (let i = 0; i < s.count; i++) { const a = a0 + fan(p, i, s.count); G.bullets.push(spellBolt(p, a, { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, r: 6, dmg: p.st.damage * s.mult, pierce: 1, range: p.st.range + 60, kind: 'fireball', onHit: fireballHit, onBlock: fireballBlast })); }
   sfx('flame', 0.9);
 }
 function fireballHit(b, e, fx, fy) {
   hitEnemy(e, b.dmg, { fx, fy }); ignite(e, b.dmg * 0.15, 5);   // (its burn: 15% of the fireball a second)
+  fireballBlast(b, e);
+}
+function fireballBlast(b, e) {   // (the blast round where it struck: e, the enemy it hit, has had its own; none if it struck a wall or crate, Horde)
   const R = 55;
   for (const o of gridQuery(b.x, b.y, R + 70, _qS2)) { if (o === e || o.dead || o.air || o.untouchable || d2(o.x, o.y, b.x, b.y) > (R + o.r) ** 2) continue; hitEnemy(o, b.dmg * 0.5, { fx: b.x, fy: b.y }); ignite(o, b.dmg * 0.15, 2.5); }
   addFx({ kind: 'blast', x: b.x, y: b.y, r: R, color: '#ff7043', dur: 0.35 }); burst(b.x, b.y, 12, '#ffab40', 160, 0.4, 3); sfx('boom', 0.45);
@@ -8909,7 +8912,7 @@ function cardNode(c) {
     const g = GEARS[c.id]; n.classList.add('gold'); n.appendChild(iconCanvas(c.type === 'evolve' ? EVOS[c.id].icon : c.g ? gearIcon(c.g) : 'g_' + c.id, 38));
     const mid = el('div'); mid.style.flex = '1';
     mid.appendChild(el('div', 'nm', c.type === 'evolve' ? EVOS[c.id].name : c.g ? gearName(c.g) : g.name));
-    if (c.type === 'evolve') { mid.appendChild(el('div', 'ds', 'Evolve your ' + g.name + '. ' + (c.id === 'wine' ? `Aged ${wineAge(c.g)} rounds: +${Math.round(Math.min(WINE_CAP, WINE_PER * wineAge(c.g)) * 100)}% to max health, damage, Power, fire rate, move speed, reach and steering.` : EVOS[c.id].card))); n.appendChild(el('div', 'tag evo', 'EVOLVE')); }
+    if (c.type === 'evolve') { mid.appendChild(el('div', 'ds', 'Evolve your ' + g.name + '. ' + (c.id === 'wine' ? `Aged ${wineAge(c.g)} round${wineAge(c.g) === 1 ? '' : 's'}: +${Math.round(WINE_PER * wineAge(c.g) * 100)}% to max health, damage, Power, fire rate, move speed, reach and steering. It stops aging.` : EVOS[c.id].card))); n.appendChild(el('div', 'tag evo', 'EVOLVE')); }
     else if (c.type === 'new') { mid.appendChild(el('div', 'ds', g.desc)); n.appendChild(el('div', 'tag', 'NEW')); }
     else { const lv = (c.g.ulv || 0) + 1; mid.appendChild(el('div', 'ch', `<b>${c.opt.t}</b>`)); n.appendChild(el('div', 'tag up', `UPGRADE Lv ${lv} → ${lv + 1}`)); }
     n.appendChild(mid);
@@ -9335,7 +9338,7 @@ const WIKI_SPELL = {
   superheal: [`<b>When</b>: off cooldown and you're hurt (weight 1.2; 1.5 below half health; never at full health). It doesn't hold the cast. The second 100% comes in smoothly over ${SHEAL_T}s (a green pip under you counts it down), on top of anything else healing you.`],
   soul: [`Passive: it never takes a cast, so it never holds your other spells. Every kill of an enemy that gives XP counts, however it dies, bosses included. XP-less enemies (a boss fight's, the Monster's, Ghost clones) have no soul to steal. Only while you have it: souls from before you took it aren't counted. Arcane Mastery's upgrades for it: +25% Power from souls (all of it, past and future); it has no cooldown to cut. Your Inspect tab shows your souls and the Power they give.`],
   obliteration: ['<b>When</b>: off cooldown and a target in range (weight 1.5). It picks the spot covering the most enemies (bosses count 3×). From the sky, so no shield stops it. You keep moving while it charges, but cast nothing else.'],
-  fireball: ['<b>When</b>: you have a target in range (weight 1). Never pierces; the blast has radius 55.', '<b>Upgrades</b>: +25% damage (twice at most); +1 fireball (up to 4, fanned by the Staff\'s Spread).'],
+  fireball: ['<b>When</b>: you have a target in range (weight 1). Never pierces; the blast has radius 55.', '<b>Horde</b>: it also goes off on a wall or crate, and the blast reaches enemies behind it. It still flies through doors, Blocks and Sentries, like all your shots.', '<b>Upgrades</b>: +25% damage (twice at most); +1 fireball (up to 4, fanned by the Staff\'s Spread).'],
   strike: ['<b>When</b>: you have a target in range (weight 1). Each chain jumps up to 140 to an enemy not yet struck. Every ordinary enemy it strikes is <b>stunned ' + STRIKE_STUN + 's</b> (bosses aren\'t; not upgradable). It leaves from your staff, so the Titan\'s shield blocks it from the front like any other hit.', '<b>Upgrades</b>: +25% damage (twice at most); +1 chain (up to 6).'],
   icicle: ['<b>When</b>: you have a target in range (weight 1). A frozen enemy can\'t move or attack. Bosses are slowed 50% for 3s instead (stacking with other slows). Flies 520 px/s.', '<b>Upgrades</b>: +25% damage (twice at most); +1 icicle (up to 4); pierce +1 (up to 6). Its pierce works like any shot\'s: each enemy costs its own pierce value (Walker 2, Runner 1, Tank 3...).'],
   missiles: ['<b>When</b>: you have a target in range (weight 1). They go out one after another, ' + MISSILE_RATE + ' a second (3 take 0.2s), fanning out wide, speed up from 200 to 480 px/s and turn 330°/s; if their enemy dies they find the nearest other.', 'A burst always ends before your next cast could start: up to ' + MISSILE_MAX + ' missiles (1.4s, under the Staff\'s base ' + (1 / WEAPONS.staff.stats.fireRate).toFixed(2) + 's between casts), and if your Fire Rate is so high that the next cast would come sooner, they go out faster to fit.', '<b>Upgrades</b>: +25% damage (twice at most); +3 missiles (up to ' + MISSILE_MAX + ').'],
@@ -9367,7 +9370,7 @@ const WIKI_STAT = {
 };
 const WIKI_HEAD = () => [`Your attacks (not damage over time) put <b>Venom</b> on what they hit: <b>${VENOM_K * 100}% of that hit\'s damage a second</b>, for <b>1s per Cerberus head you hold</b> (2 heads: 2s). Each hit\'s Venom is its own stack, so they add up.`, 'Hold all three heads and they join into <b>Cerberus Tamed</b> at once, freeing two gear slots.'];
 const WIKI_EVO = {   // (the evolutions' own cards in the Gears tab, after the gear they come from)
-  wine: () => [`Keeps the age the Wine had when it evolved: <b>+${WINE_PER * 100}% per round of it</b> (up to +${WINE_CAP * 100}%) to Max health, Damage (the Staff: Power), Fire rate, Move speed, Reach and Steering.`],
+  wine: () => [`Stops aging: it keeps the age the Wine had when it evolved, for <b>+${WINE_PER * 100}% per round of it</b>, with no limit, to Max health, Damage (the Staff: Power), Fire rate, Move speed, Reach and Steering.`],
   shield: () => [`The Shield in gold, keeping its upgrades. Hits from within its arc still deal ${SHIELD_DR * 100}% less damage, but a sliver in its middle (±${Math.round(GOLD_ARC / DEG)}°) stops <b>${GOLD_DR * 100}%</b>.`],
   frost: () => [`Frost Nova, keeping its upgrades and its burst. As well, a ring the size of its burst is always round you: enemies in it are slowed <b>${WINTER_SLOW * 100}%</b> (bosses ${WINTER_SLOW * 50}%), on top of other slows.`],
 };
@@ -9390,7 +9393,7 @@ const WIKI_GEAR = {
   frost: () => ['Every 6s a ring of frost bursts out around you (radius 130): <b>10 + 20% of your Damage</b> to every enemy in it, and they\'re slowed 40% for 2s. Bosses are only slowed 20%.', 'Upgrades: +10 base damage; +30 ring size (up to 220); 1s faster (down to 3s).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into <b>Winter Storm</b>.`],
   cerbL: () => WIKI_HEAD(), cerbM: () => WIKI_HEAD(), cerbR: () => WIKI_HEAD(),
   cerberus: () => ['Formed at once when you hold all three Cerberus heads, freeing two gear slots. It never comes up in a gear pull, and once it\'s tamed the heads never do either.', `Your attacks put <b>3s of Venom</b> on what they hit: <b>${VENOM_K * 100}% of the hit\'s damage plus ${VENOM_PCT * 100}% of the enemy\'s current health</b> a second. Each hit\'s Venom is its own stack, so they add up (the current-health part to at most ${VENOM_PCT_CAP * 100}% a second in all).`],
-  wine: () => ['Does nothing on its own. It counts its <b>age</b>: the rounds since you took it (give it up and it starts again). In creative, the lab can age it up or down.', `Evolution: every upgrade card for it is its EVOLVE card, so <b>Aged Wine</b> comes up far more often than other evolutions. The longer you wait, the better it gets.`],
+  wine: () => ['Does nothing on its own. It counts its <b>age</b>: the rounds since you took it, with no limit (give it up and it starts again). In creative, the lab can age it up or down.', `Evolution: every upgrade card for it is its EVOLVE card, so <b>Aged Wine</b> comes up far more often than other evolutions. The longer you wait, the better it gets, but evolving stops its aging for good.`],
   secondWind: () => ['Below 30% of your max health you get <b>+30% move speed and fire rate</b>, for as long as you stay that low (the stats panel shows it live, ' + svgI('up', 'gold') + ').', 'Upgrades: kicks in below 10% more health (up to 50%); +15% to the bonus (up to +75%).'],
   cactus: () => ['Every hit you take bursts a <b>ring of thorns</b> out from you, spread evenly all round: <b>6 thorns</b>, plus 1 for every 5 damage that hit did (up to 36). Each does <b>6 damage</b>, flies 420 px/s for 240, pierce 1.', 'Bursts come at most every 0.3s: hits in between are saved up into the next, bigger burst. Burning and other damage over time is saved up too, and bursts once 15 of it has built up.', 'Upgrades: +3 thorn damage; +3 thorns per burst (up to 15 before the damage bonus); thorns pierce +1 (up to 4).'],
   soul: () => ['A small aura around you (radius 60). Enemies in it take only <b>3 damage per second</b>, but you <b>heal 5% of all the damage they take</b> while they\'re in it, from anything (your weapon, gears, burning). Red wisps fly to you as it feeds.', 'Upgrades: +20 aura size (up to 140); +3% healing (up to 20%).'],
@@ -9524,7 +9527,7 @@ function wikiProjectiles() {
       ['Frost ring', 'Frost Nova gear', '10 + 20% of your Damage (+10 per upgrade)', 'Bursts out', '130 (+30 per upgrade)', 'Every 6s', 'Slows 40% for 2s (bosses 20%).'],
       ['Thorn', 'Cactus gear', '6 (+3 per upgrade)', '420 px/s', '2.5', '240', 'A ring of 6 (+3 per upgrade) +1 per 5 damage, every hit you take (0.3s apart at most); pierce 1.'],
       ['Water', 'Hose', 'Your Damage (a splash: half)', `${HOSE_SPEED} px/s (faster above ${HOSE_FR}/s, up to ${HOSE_SPEED_CAP})`, '4', 'Attack range of travel', `No pierce; soaks (slows); splashes within ${HOSE_SPLASH_R}.`],
-      ['Fireball', 'Staff: Fireball', '220% Power; burns 15% of that a second for 5s', '300 px/s', '6', 'Attack range + 60', 'Bursts on the first enemy: half to those within 55, burning 2.5s.'],
+      ['Fireball', 'Staff: Fireball', '220% Power; burns 15% of that a second for 5s', '300 px/s', '6', 'Attack range + 60', 'Bursts on the first enemy (in Horde, on a wall or crate too): half to those within 55, burning 2.5s.'],
       ['Strike', 'Staff: Strike', '300% Power, −15% each jump', 'Instant', '—', 'Your target; jumps 140', '3 chains (up to 6); leaves from your staff.'],
       ['Icicle', 'Staff: Icicle', '120% Power', '520 px/s', '4', 'Attack range + 80', 'Pierce 3 (each enemy costs its pierce value; bosses stop it); freezes 3s (bosses: slowed 50% for 3s).'],
       ['Missile', 'Staff: Missiles', '60% Power each', '200 → 480 px/s', '3', '650', 'Homing; 3 (up to 8).'],
