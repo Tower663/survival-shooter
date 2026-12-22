@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.34.0
+- Hex: 25 needles at most (was 50), slimmer, and they fly twice as fast. Every needle now makes its own sound; past 10 needles their hits used to be silent.
+- Time stops (Timezone, the Hourglass): no more rings round frozen enemies and shots, and frozen enemies can be pushed about.
+- Timezone: an enemy pushed out of the area is let go. It's now thrown to guard you, on you or right beside you, and it's never held over your head on its cooldown or when it can't go.
+- Raise Undead: full stats (50% health, 100% damage, 150% attack rate and speed) at 15 Power instead of 20, and on up from there at that rate. A cast is worth 18 at 8 Power, 21 at 15 and on (42 at most).
+- Undead take 90% less damage as they rise, fading to none over 3s.
+- New: 15% of undead are Dashers, with speed lines at their back. Every 2.5s they leap up to 130 onto their target in an instant, hitting all in the way for 150% damage.
+- Fixed: undead pushed each other equally whatever their size, so Tanks were shoved around by Runners. They now push by weight, and no longer circle you when idle.
+
 ## 1.33.1
 - Wiki, Spells: all basic spells are in one Basic Spells list, each with its own tag (Offensive, Defensive, Offensive & Defensive, Utility or Passive). Relinquish has its own Spell Book section, and Super Spells only appear under Super Spells.
 
