@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.29.0
+- Horde: between rounds, everything broken goes back up weak and every wall, door, crate, Block, Sentry and Trap mends steadily to full over the 6s breather (instead of all at once). The lab's Repair map is still instant.
+- Carpenter: now also mends Traps and anyone's Sentries (and Blocks, as before).
+- Medic: heals 6 health a second in all, shared evenly by every hurt teammate within reach.
+- Impossible: the Storm lasts 50% longer (90s).
+- Hard and Impossible Horde: the Bush comes 50% sooner in the forest.
+- Horde Shooters: about 15% stay outside and shoot the nearest wall, door or Block for at least 15s, until it breaks.
+- 1s untouchable after any pick (was 0.5s, level-ups only).
+- Evolutions are one system now; once you have an evolution, the gear it came from never comes up again.
+- New gears: Cerberus's Left, Middle and Right Head (Venom: 50% of each hit's damage a second, 1s per head held). All three join into Cerberus Tamed: 3s Venom plus 0.5% current health a second per hit (current-health part capped at 3%/s).
+- New gear: Wine (does nothing, counts its age in rounds; age it up or down in the lab). Evolves into Aged Wine: +3% per round of age (max +100%) to max health, damage/Power, fire rate, move speed, reach and steering.
+- Shield: no more turning upgrade; can evolve into the Golden Shield (a sliver in its middle stops 95%).
+- Frost Nova: can evolve into Winter Storm (a 20% slow ring always round you, bosses 10%, plus the usual nova).
+- Spellblade (TEST, toggle in the lab's Spells tab, on by default): its 2nd thrust curves 75% of the time, left or right, through its enemy.
+- New passive spells: Wisdom (+15% total Power), Courage (+20% total max health), Alacrity (+10% total cast rate). Never cast, any number of each, offered only once you know a spell you can cast; Relinquish keeps your last castable spell while you have passives.
+- Wiki, descriptions and icons for all of the above; Relinquish greys out the spell it can't take.
 ## 1.28.2
 - Monster Mash icon: bigger eyes, no eyebrows.
 
