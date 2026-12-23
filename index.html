@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.37.1">
+<meta name="application-version" content="1.38.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -90,7 +90,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .card .ch{font-size:14px;font-weight:800;margin-top:3px}
 .card .ch b{color:#69f0ae}
 .tag{position:absolute;top:-8px;right:10px;background:#ffd54f;color:#1a1226;font-size:10px;font-weight:900;border-radius:6px;padding:2px 6px}
-.tag.up{background:#4fc3f7}.tag.red{background:#e57373;color:#fff}.card.off{opacity:.4;pointer-events:none;border-style:dashed}.emptyslot{width:38px;height:38px;border:2px dashed rgba(255,255,255,.3);border-radius:8px;flex:none}.tag.evo{background:#ff7043;color:#fff}
+.cerbset{display:flex;align-items:center;gap:8px;margin-top:7px;padding:5px 7px;border-radius:9px;background:rgba(118,255,3,.06);border:1px solid rgba(118,255,3,.25)}.cerbset .heads{display:flex;gap:2px;flex:none}.cerbset .heads span{display:flex;border-radius:7px;border:1px solid transparent;opacity:.28;filter:grayscale(1)}.cerbset .heads .has,.cerbset .heads .this{opacity:1;filter:none}.cerbset .heads .this{border-color:#76ff03;background:rgba(118,255,3,.15)}.cerbset .bon{font-size:10.5px;line-height:1.3;color:#8f9c86;text-align:left}.cerbset .bon b{display:block;color:#b8c9a8}.cerbset.full{border-color:#76ff03;background:rgba(118,255,3,.14)}.cerbset.full .bon,.cerbset.full .bon b{color:#ccff90}.tag.up{background:#4fc3f7}.tag.red{background:#e57373;color:#fff}.card.off{opacity:.4;pointer-events:none;border-style:dashed}.emptyslot{width:38px;height:38px;border:2px dashed rgba(255,255,255,.3);border-radius:8px;flex:none}.tag.evo{background:#ff7043;color:#fff}
 .tag.rec{right:auto;left:10px;background:#4fc3f7;color:#0b2230}
 .coins{display:inline-flex;align-items:center;gap:4px;font-weight:900;color:#ffd54f}
 .stat{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px solid #2b2140;font-size:14px;width:100%}
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.37.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.38.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -500,6 +500,7 @@ const ghostClones = n => clamp(n, 1, 5);   // n: its spawn number this game
 const STORM_SKY = 160;   // how high its thunderclouds hang over a strike, where the bolt comes down from
 const STORM_IMP_K = 1.5, STORM_T = 30, STORM_T_HARD = 60, STORM_CUT = 10, STORM_R = 430, STORM_SP = 150, STORM_EVERY = 0.55;
 const stormSpikes = r => clamp(4 + Math.floor((r - 1) / 2), 4, 16);   // spikes in each wave grow with the round
+const STORM_GUST_T = 5, STORM_GUST_ARC = 9, STORM_GUST_SP = 210, STORM_BLOCK = 4, STORM_GUST_N = 6;   // (Horde: how long it blows from one side, how wide (±°), how fast its spikes fly, how much harder than their damage every spike of its hits a block, and the most spikes a gust adds to a wave)
 const STORM_BOLT_EVERY = [2.6, 4], STORM_BOLT_CHARGE = 1.1, STORM_BOLT_R = 48, STORM_STUN = 1, STORM_RAIN_SLOW = 0.1;
 // Robot: one drone per time it has spawned this game (at most 6; 12 in Hard)
 const ROBOT_BOLT_RATE = 0.9;              // its own laser bolts per second
@@ -698,24 +699,22 @@ function carRam(p, g) {   // (driving: what you run into takes a hit and a shove
     burst(e.x - Math.cos(a) * e.r, e.y - Math.sin(a) * e.r, 4, '#ffcc80', 110, 0.25, 1.8); if (!G.coop || inView(p.x, p.y, 0)) sfx('hit', 0.35); };
   for (const e of gridQuery(p.x, p.y, reach + 30, _nb)) hit(e); for (const b of G.bosses || []) hit(b);
 }
-// ---------- Cerberus: three heads, each its own gear. Each makes your hits poison: Venom, VENOM_K of that hit's damage a second
-// for 1s per head you hold (at most 3s). Each hit's Venom is its own stack, ticking on its own; they all add up. Hold all three
-// and they join at once into Cerberus Tamed (2 gear slots freed): 3s of Venom, and VENOM_PCT of the enemy's current health a
-// second on top (all its stacks together: at most VENOM_PCT_CAP a second). Once tamed, the heads never come up again
-const VENOM_K = 0.5, VENOM_PCT = 0.005, VENOM_PCT_CAP = 0.03, VENOM_MAX = 40, CERB_HEADS = ['cerbL', 'cerbM', 'cerbR'];
-GEARS.cerbL = { name: "Cerberus's Left Head", desc: 'Your attacks apply Venom: 50% of the hit\'s damage a second, for 1s per Cerberus head you have. Gather all three heads to tame Cerberus.', head: true };
-GEARS.cerbM = { name: "Cerberus's Middle Head", desc: 'Your attacks apply Venom: 50% of the hit\'s damage a second, for 1s per Cerberus head you have. Gather all three heads to tame Cerberus.', head: true };
-GEARS.cerbR = { name: "Cerberus's Right Head", desc: 'Your attacks apply Venom: 50% of the hit\'s damage a second, for 1s per Cerberus head you have. Gather all three heads to tame Cerberus.', head: true };
-GEARS.cerberus = { name: 'Cerberus Tamed', desc: 'Your attacks apply 3s of Venom: 50% of the hit\'s damage plus 0.5% of the enemy\'s current health a second. Formed from all three Cerberus heads.', noPull: true };
+// ---------- Cerberus: three heads, each its own gear, and a set: a goal to build toward. Each makes your hits poison: Venom, VENOM_K
+// of that hit's damage a second for 1s per head you hold (at most 3s). Each hit's Venom is its own stack, ticking on its own; they
+// all add up. An upgrade makes yours CERB_UP stronger. All three together (every gear slot): the set bonus, VENOM_PCT of the enemy's
+// current health a second in each stack too (all its stacks together: at most VENOM_PCT_CAP a second). While you hold a head, the
+// others come up CERB_PULL times as often (twice that for the last)
+const VENOM_K = 0.5, VENOM_PCT = 0.005, VENOM_PCT_CAP = 0.03, VENOM_MAX = 40, CERB_UP = 0.1, CERB_PULL = 3, CERB_HEADS = ['cerbL', 'cerbM', 'cerbR'], CERB_COL = '#76ff03';
+const CERB_DESC = 'Your attacks apply Venom: 50% of the hit\'s damage a second, for 1s per Cerberus head you hold.', CERB_SET = 'Your Venom also deals 0.5% of the enemy\'s current health a second.';
+for (const [id, name] of [['cerbL', "Cerberus's Left Head"], ['cerbM', "Cerberus's Middle Head"], ['cerbR', "Cerberus's Right Head"]])
+  GEARS[id] = { name, desc: CERB_DESC + ' Set bonus with all three heads: your Venom also deals 0.5% of the enemy\'s current health a second.', head: true, ups: () => [{ t: `+${CERB_UP * 100}% Venom damage`, f: g => { g.lv++; } }] };
 const cerbHeads = p => CERB_HEADS.reduce((n, id) => n + (p.gearIds.has(id) ? 1 : 0), 0);
-const venomOf = p => !p || !p.gearIds ? null : p.gearIds.has('cerberus') ? { dur: 3, pct: VENOM_PCT } : (n => n ? { dur: Math.min(3, n), pct: 0 } : null)(cerbHeads(p));
-function cerbCheck(p) {   // (all three heads: they join into Cerberus Tamed)
-  if (cerbHeads(p) < 3) return; p.gears = p.gears.filter(g => !CERB_HEADS.includes(g.id)); for (const id of CERB_HEADS) p.gearIds.delete(id);
-  const g = { id: 'cerberus', lv: 0 }; p.gears.push(g); p.gearIds.add('cerberus'); refreshStats(p);
-  addFx({ kind: 'ring', x: p.x, y: p.y, r: 80, color: '#76ff03', dur: 0.6 }); if (!G.coop || p === G.view) { banner('Cerberus Tamed', 'The three heads are one', 1.6); sfx('roar', 0.5); }
+const venomOf = p => { const n = p && p.gearIds ? cerbHeads(p) : 0; if (!n) return null; let lv = 0; for (const g of p.gears || []) if (GEARS[g.id] && GEARS[g.id].head) lv += g.lv || 0; return { dur: n, k: VENOM_K * (1 + CERB_UP * lv), pct: n >= 3 ? VENOM_PCT : 0 }; };
+function cerbCheck(p) {   // (the third head: the set's complete)
+  if (cerbHeads(p) < 3) return; addFx({ kind: 'ring', x: p.x, y: p.y, r: 80, color: CERB_COL, dur: 0.6 }); if (!G.coop || p === G.view) { banner('Cerberus Complete', 'Set bonus: Venom deals 0.5% of current health a second', 2); sfx('roar', 0.5); }
 }
 function addVenom(e, dmg, v) {   // (each hit its own stack; past VENOM_MAX the newest joins the last, so a fast weapon can't flood it)
-  const L = e.venom || (e.venom = []), st = { dps: dmg * VENOM_K, pct: v.pct, t: v.dur };
+  const L = e.venom || (e.venom = []), st = { dps: dmg * v.k, pct: v.pct, t: v.dur };
   if (L.length >= VENOM_MAX) { const z = L[L.length - 1]; z.dps += st.dps; z.pct += st.pct; z.t = Math.max(z.t, st.t); } else L.push(st);
 }
 function tickVenom(e) {
@@ -729,8 +728,8 @@ GEARS.salt = { name: 'Salt Water', desc: 'Ordinary enemies take double damage fr
 // the Staff: its fire rate is fixed and nothing it casts travels like a shot, so these do nothing for it
 for (const id of ['tickle', 'bigshot', 'drones', 'fromAfar']) GEARS[id].no = (GEARS[id].no || []).concat('staff');
 GEARS.fromAfar.no.push('hose');
-for (const id of ['cerbL', 'cerbM', 'cerbR', 'cerberus']) GEARS[id].no = ['flamethrower'];   // (Venom goes on with a hit, and flames only burn: it would never do anything)
-const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'cerberus', 'wine'];   /* (the newest gears, in the order they came: listed last) */
+for (const id of CERB_HEADS) GEARS[id].no = ['flamethrower'];   // (Venom goes on with a hit, and flames only burn: it would never do anything)
+const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine'];   /* (the newest gears, in the order they came: listed last) */
 const GEAR_ORDER = Object.keys(GEARS).filter(k => !GEAR_NEW.includes(k)).concat(GEAR_NEW);
 let COOP_RUN = false;   // (a Horde run on: set when one starts)
 const gearCreativeOnly = id => !!GEARS[id].creative && !COOP_RUN;   // (never rolled in a real run: the creative lab only)
@@ -1949,7 +1948,7 @@ const SPELLS = {
     desc: `Super Spell. Goes when Heal would (never at full health; 25% likelier below half): heals <b>100%</b> of your max health at once, and another <b>100%</b> over the next ${SHEAL_T}s. <b>Horde only</b>: it heals all the rest of you the same way, the bots too (and goes when any of you is hurt).`,
     weight: (x, s) => { if (s && s.cdT > 0 || !hasGear('arcane')) return 0; const k = G.coop ? Math.min(x.hpK, teamHpK()) : x.hpK; return k >= 1 ? 0 : k < 0.5 ? 1.5 : 1.2; }, cast: castSuper },   // (Horde: whoever's hurt worst)
   undead: { name: 'Raise Undead', type: 'both', super: true, color: '#9ccc65',
-    desc: `Super Spell. Raises ${UNDEAD_VAL} or more worth of undead round you over ${UNDEAD_T}s, a random mix of Tanks (3), Walkers (2) and Runners (1); some are Tramplers. From ${UNDEAD_BOSS_POW} Power, a huge undead boss rises too. They fight for you, take shots and blows meant for you, and turn the Runners, Walkers and Tanks they kill into undead. They rot away over ${UNDEAD_LIFE[0]} to ${UNDEAD_LIFE_MAX}s. The more Power you have, the more of them, and the tougher, stronger and quicker.`,
+    desc: `Super Spell. Raises ${UNDEAD_VAL} or more worth of undead round you over ${UNDEAD_T}s, a random mix of Tanks (3), Walkers (2) and Runners (1); some are Tramplers. From ${UNDEAD_BOSS_POW} Power, a huge undead boss rises too. They fight for you, take shots and blows meant for you. Their hits leave a decay that hurts over time, and Runners, Walkers and Tanks that die with it turn undead. They rot away over ${UNDEAD_LIFE[0]} to ${UNDEAD_LIFE_MAX}s. The more Power you have, the more of them, and the tougher, stronger and quicker.`,
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt || x.mid ? 1.5 : 0, cast: castSuper },
   soul: { name: 'Soul Stealer', type: 'util', super: true, passive: true, color: '#80deea',
     desc: `Super Spell, passive: it's never cast. You steal the soul of every XP-full enemy killed (<b>+${SOUL_POWER} Power</b> each; XP-less ones have none) and every boss (<b>+${SOUL_BOSS} Power</b>), for the rest of the run. Soul Power is its own: it's added after your Power cards and multipliers (they don't grow it), and You doesn't copy it.`,
@@ -2440,12 +2439,14 @@ function drawZones(c) {
 // (nothing shows it). TRAMPLER_P of them are Tramplers:
 // they charge like the Titan tramples, in runs that bend only a little (TRAMPLE_TURN of their kind's Footwork), then a moment to
 // come round (TRAMPLE_ADJ s). TRAMPLER_SPD × their speed. They shove ordinary enemies out of their way, and each one takes a usual hit. Every hit takes UNDEAD_PCT of its victim's current health too.
-// (UNDEAD_HP_MAX caps the health share.) A Runner, Walker or Tank one of them kills turns undead where it stands (no rising, so no UNDEAD_GUARD) with its killer's
-// shares, but with only UNDEAD_TURN_K of what its killer had left of its rot (the bar), so each is gone before its killer would
-// have been and it can't run on for ever; at most UNDEAD_TURN_MAX of those a player at once, on top of the casts' own. From UNDEAD_BOSS_POW Power
+// (UNDEAD_HP_MAX caps the health share.) Every hit of theirs leaves decay on its victim: UNDEAD_ROT_HIT s more
+// of it each (at most UNDEAD_ROT_MAX s), UNDEAD_ROT + UNDEAD_ROT_PCT of its missing health a second. A Runner, Walker or Tank that dies
+// with decay on it, whoever or whatever killed it, turns undead where it stands (no rising, so no UNDEAD_GUARD), with the shares of
+// whoever left it, lasting UNDEAD_TURN_K as long as a raised one; at most UNDEAD_TURN_MAX of those a player at once, on top of the casts' own.
+// It can't run on for ever: what spreads from a raised one ends one turned one's time after that one would have rotted away. From UNDEAD_BOSS_POW Power
 // a cast ends with an undead boss on top of its worth (one at a time): UNDEAD_BOSS.hp, grown by the round like any boss's. At most two casts' worth at once (undeadMax): then the oldest crumble. Kept in G.minions, one list each; G.undead: everyone's
 const UNDEAD_LOW = { pow: 8, hp: 0.3, k: 1, dmg: 0.5 }, UNDEAD_FULL = { pow: 15, hp: 0.5, k: 1.5, dmg: 1 }, UNDEAD_SPD_MAX = 1.5, UNDEAD_HP_MAX = 1, UNDEAD_LIFE_POW = 15;
-const UNDEAD_TURNS = { runner: 1, walker: 1, tank: 1 }, UNDEAD_TURN_K = 0.75, UNDEAD_TURN_MAX = 40, _turnQ = [];
+const UNDEAD_TURNS = { runner: 1, walker: 1, tank: 1 }, UNDEAD_TURN_K = 0.25, UNDEAD_TURN_MAX = 40, UNDEAD_ROT = 1, UNDEAD_ROT_PCT = 0.01, UNDEAD_ROT_HIT = 1, UNDEAD_ROT_MAX = 10;
 const UNDEAD_VAL_FULL = 21, UNDEAD_GUARD = 0.9, UNDEAD_GUARD_T = 3, UNDEAD_PCT = 0.01;
 const TRAMPLER_P = 0.15, TRAMPLER_SPD = 1.5;
 const UNDEAD_BOSS = { name: 'Undead boss', r: 27, hp: 2000, dmg: 30, atk: 0.8, spd: 42, mass: 24, blast: 25, blastR: 62, push: 420 };
@@ -2459,10 +2460,10 @@ function undeadRoll(val = UNDEAD_VAL) { const L = []; let left = val; while (lef
 function undeadSpot(p, r, a, d) {   // (a spot by its raiser with nothing solid between)
   let x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; const t = G.blocks.length ? lineBlockT(p.x, p.y, x, y, Math.min(r, PR), true) : -1; if (t >= 0) { x = lerp(p.x, x, Math.max(0, t - 0.05)); y = lerp(p.y, y, Math.max(0, t - 0.05)); } return inMap(x, y, r + 2);
 }
-function raiseOne(p, type, k, from = null) {   // (from: a kill of theirs, turned: { x, y, S, share }, its killer's shares and what it has left of its rot)
+function raiseOne(p, type, k, from = null) {   // (from: one that died decaying, turned: where it stood, the shares (S, k) of the undead whose decay it was, how long it lasts. end: when the spread from a raised one is over)
   const boss = type === 'boss', d = boss ? UNDEAD_BOSS : ENEMY[type], n = p.udN = (p.udN || 0) + 1, q = from ? inMap(from.x, from.y, d.r + 2) : undeadSpot(p, d.r, n * 2.4, rand(42, 95)), S = from ? from.S : undeadScale(p.st.power), hp = d.hp * hpScale(G.round) * (boss ? 1 : S.hp), sk = boss ? 1 : S.k;   // (a boss: a boss's health, whole, and always as slow)
   if (boss) { for (const m of G.minions) if (m.type === 'boss') m.hp = 0; G.shake = Math.max(G.shake, 0.25); sfx('roar', 0.8); }   // (one at a time)
-  G.minions.push({ minion: true, type, x: q.x, y: q.y, r: d.r, hp: hp * (from ? from.share : 1), max: hp, S, k, turned: !!from, turnT: from ? 0.35 : 0, was: from && from.color, dmg: d.dmg * dmgScale(G.round) * S.dmg * k, atk: d.atk * sk, spd: d.spd * (boss ? 1 : S.spd), blast: boss ? d.blast * dmgScale(G.round) * S.dmg * k : 0, life: S.life, age: from ? UNDEAD_GUARD_T : 0, trampler: !boss && Math.random() < TRAMPLER_P, run: false, runT: rand(0.1, 0.4), ran: null, steer: ENEMY_STEER * DEG * (d.foot || 1), mass: d.mass, look: from ? from.look : rand(0, TAU), heading: from ? from.look : rand(0, TAU), cd: 0.2, rise: from ? 0 : 0.6, flash: 0, bump: 0, tgt: null, n, seed: Math.random() * 9 });
+  G.minions.push({ minion: true, type, x: q.x, y: q.y, r: d.r, hp, max: hp, S, k, own: p, turned: !!from, turnT: from ? 0.35 : 0, was: from && from.color, dmg: d.dmg * dmgScale(G.round) * S.dmg * k, atk: d.atk * sk, spd: d.spd * (boss ? 1 : S.spd), blast: boss ? d.blast * dmgScale(G.round) * S.dmg * k : 0, life: from ? from.life : S.life, end: from ? from.end : G.time + 0.6 + S.life * (1 + UNDEAD_TURN_K), age: from ? UNDEAD_GUARD_T : 0, trampler: !boss && Math.random() < TRAMPLER_P, run: false, runT: rand(0.1, 0.4), ran: null, steer: ENEMY_STEER * DEG * (d.foot || 1), mass: d.mass, look: from ? from.look : rand(0, TAU), heading: from ? from.look : rand(0, TAU), cd: 0.2, rise: from ? 0 : 0.6, flash: 0, bump: 0, tgt: null, n, seed: Math.random() * 9 });
   if (from) { burst(q.x, q.y, 4, '#9ccc65', 60, 0.4, 2); if (!G.coop || inView(q.x, q.y, 0)) sfx('shadesplit', 0.18); return; }
   let tot = 0; const cap = undeadMax(p.st.power); for (let i = G.minions.length - 1; i >= 0; i--) { const u = G.minions[i].turned ? 0 : UNDEAD_COST[G.minions[i].type] || 0; tot += u; if (u && tot > cap) G.minions[i].hp = 0; }
   burst(q.x, q.y, 8, '#6d4c41', 90, 0.5, 2.6); burst(q.x, q.y, 5, '#9ccc65', 60, 0.6, 2); addFx({ kind: 'ring', x: q.x, y: q.y, r: d.r + 14, color: '#9ccc65', dur: 0.4 }); if (n % 2) sfx('thud', 0.4); else sfx('shadesplit', 0.25);
@@ -2470,11 +2471,19 @@ function raiseOne(p, type, k, from = null) {   // (from: a kill of theirs, turne
 // hurt by something with an area (a landing, thunder, a blast) or a line (a beam, a slug); set: who it's already hit
 function undeadHurt(m, dmg) { m.hp -= dmg * (1 - UNDEAD_GUARD * Math.max(0, 1 - (m.age || 0) / UNDEAD_GUARD_T)); m.flash = 0.1; }   // (fresh out of the ground: 90% less, fading)
 const undeadDmg = (m, e) => m.dmg + UNDEAD_PCT * (e.type === 'dummy' && e.infinite ? 0 : Math.max(0, e.hp));   // (what one hit of its does to e)
-function undeadHit(m, e, dmg = undeadDmg(m, e)) { const was = e.dead; hitEnemy(e, dmg, { raw: true, sentry: true, batch: true, fx: m.x, fy: m.y }); if (e.dead && !was) undeadTurn(m, e); }
-function undeadTurn(m, e) {   // (m killed e: it's one of them now, where it stood, once this round of moves is done)
-  if (!UNDEAD_TURNS[e.type] || e.isBoss) return; const share = UNDEAD_TURN_K * clamp(m.hp / m.max, 0, 1); if (share * m.life < 1) return;   // (too far gone to be worth it)
-  let n = _turnQ.length; for (const o of G.minions) if (o.turned && o.hp > 0) n++; if (n < UNDEAD_TURN_MAX) _turnQ.push({ x: e.x, y: e.y, look: e.look === undefined ? e.heading || 0 : e.look, color: e.color, type: e.type, S: m.S, k: m.k, share });
+function undeadHit(m, e, dmg = undeadDmg(m, e)) { if (!e.dead) undeadRot(m, e); hitEnemy(e, dmg, { raw: true, sentry: true, batch: true, fx: m.x, fy: m.y }); }   // (the decay first, so one that dies of the blow itself has it)
+function undeadRot(m, e) { if (e.type === 'dummy' && e.infinite) return; const q = e.udRot || (e.udRot = { t: 0 }); q.t = Math.min(UNDEAD_ROT_MAX, q.t + UNDEAD_ROT_HIT); q.p = G.player; q.S = m.S; q.k = m.k; q.end = Math.max(q.end || 0, m.end); }
+function tickUndeadRot(e) {
+  const q = e.udRot; q.t -= DT; if (q.t <= 0) e.udRot = null;
+  hitEnemy(e, (UNDEAD_ROT + UNDEAD_ROT_PCT * Math.max(0, e.maxHp - e.hp)) * DT, { dot: true, raw: true, sentry: true });
+  if (Math.random() < 6 * DT && (!G.coop || inView(e.x, e.y, 0))) G.parts.push({ x: e.x + rand(-e.r, e.r) * 0.7, y: e.y + rand(-e.r, e.r) * 0.7, vx: rand(-6, 6), vy: -16, life: 0.6, max: 0.6, r: 1.9, c: '#827717' });   // (flecks coming off it)
 }
+function undeadTurn(e) {   // (it died decaying: it's one of theirs now, where it stood, as that player's undead next move)
+  const q = e.udRot, life = Math.min(q.S.life * UNDEAD_TURN_K, q.end - G.time); if (!UNDEAD_TURNS[e.type] || e.isBoss || q.p.dead || q.p.hp <= 0 || life < 1) return; const T = G.turnQ || (G.turnQ = []);
+  let n = 0; for (const o of T) if (o.p === q.p) n++; for (const o of G.coop && q.p !== G.player ? G.undead : G.minions) if (o.turned && o.hp > 0 && (!o.own || o.own === q.p)) n++;
+  if (n < UNDEAD_TURN_MAX) T.push({ p: q.p, x: e.x, y: e.y, look: e.look === undefined ? e.heading || 0 : e.look, color: e.color, type: e.type, S: q.S, k: q.k, life, end: q.end });
+}
+function flushTurned(p) { const T = G.turnQ; if (!T || !T.length) return; G.turnQ = T.filter(q => q.p !== p); for (const q of T) if (q.p === p && p.hp > 0) raiseOne(p, q.type, q.k, q); }
 function undeadSlam(m, a) {   // (the undead boss's blow: a blast on the side it struck, hurting and throwing back all in it; walls stop it)
   const x = m.x + Math.cos(a) * (m.r + 16), y = m.y + Math.sin(a) * (m.r + 16), R = UNDEAD_BOSS.blastR;
   for (const e of gridQuery(x, y, R + 72, []).slice()) { if (e.dead || e.air || e.untouchable || e.haunt || d2(e.x, e.y, x, y) > (R + e.r) ** 2 || G.blocks.length && lineBlockT(m.x, m.y, e.x, e.y, 0, true) >= 0) continue;
@@ -2485,9 +2494,9 @@ function undeadBlast(x, y, R, dmg) { for (const m of G.undead || []) if (m.hp > 
 function undeadLine(x1, y1, x2, y2, w, dmg, set) { for (const m of G.undead || []) if (m.hp > 0 && !(set && set.has(m)) && segDist2(x1, y1, x2, y2, m.x, m.y).d2 < (w + m.r) ** 2) { if (set) set.add(m); undeadHurt(m, dmg); } }
 const bossUndeadDmg = b => titanRushing(b) ? bdmg(b, BOSS.titan.trample) : b.boss === 'ghost' ? bdmg(b, BOSS.ghost.dmg) : b.dmg || 0;
 function updateMinions(p) {
-  const M = G.minions; if (!M.length) return; let keep = 0; const blk = G.blocks.length > 0;
+  flushTurned(p); const M = G.minions; if (!M.length) return; let keep = 0; const blk = G.blocks.length > 0;
   for (let i = 0; i < M.length; i++) {
-    const m = M[i]; if (m.rise > 0) { m.rise -= DT; if (m.turned) m.hp -= m.max / m.life * DT; } else { m.hp -= m.max / m.life * DT; m.age += DT; }   // (rotting away)
+    const m = M[i]; if (m.rise > 0) m.rise -= DT; else { m.hp -= m.max / m.life * DT; m.age += DT; }   // (rotting away)
     if (m.cd > 0) m.cd -= DT; if (m.flash > 0) m.flash -= DT; if (m.bump > 0) m.bump -= DT; if (m.turnT > 0) m.turnT -= DT;
     if (m.hp <= 0 || p.hp <= 0) { burst(m.x, m.y, m.type === 'boss' ? 30 : m.type === 'tank' ? 12 : 7, '#8d9c7a', m.type === 'boss' ? 170 : 90, 0.5, 2.4); burst(m.x, m.y, 3, '#9ccc65', 50, 0.5, 1.8); continue; }   // (fallen, or its raiser has)
     if (m.rise > 0) { M[keep++] = m; continue; }
@@ -2531,7 +2540,7 @@ function updateMinions(p) {
     else if (touch && m.cd <= 0) { m.cd = Math.max(m.cd, -DT) + 1 / m.atk; if (m.trampler) (m.ran || (m.ran = new WeakMap())).set(touch, G.time + 1 / m.atk); m.bump = 0.14; m.bumpA = Math.atan2(touch.y - m.y, touch.x - m.x); undeadHit(m, touch); if (m.type === 'boss') undeadSlam(m, m.bumpA); }
     M[keep++] = m;
   }
-  M.length = keep; for (const q of _turnQ) raiseOne(p, q.type, q.k, q); _turnQ.length = 0; if (G.undead) for (const m of M) G.undead.push(m);
+  M.length = keep; if (G.undead) for (const m of M) G.undead.push(m);
 }
 // what the living make of them. Runners, Walkers and Spikers can be drawn off by one close by that they can see (each enemy is
 // either the sort that is or isn't); Tanks, Shooters, Bombers and bosses take no notice and keep after you. Any of them hits one it bumps into
@@ -3213,6 +3222,7 @@ function updateEnemies(frozen) {
       else { b.spread -= DT; if (b.spread <= 0) { b.spread = 0.5; spreadFire(e); } }
     }
     if (e.venom) { tickVenom(e); if (e.dead) continue; }
+    if (e.udRot) { tickUndeadRot(e); if (e.dead) continue; }   // (Raise Undead: the undead's decay)
     tickStatus(e); if (e.dead) continue;
     if (e.dotAcc > 0) { e.dotT += DT; if (e.dotT >= 0.25) { addText(e.x + rand(-4, 4), e.y - e.r - 4, fmtDmg(e.dotAcc), '#ffa040', 8, 0.6); e.dotAcc = 0; e.dotT = 0; } }
     if (e.isBoss && e.boss !== 'storm') tickBossTime(e, frozen);
@@ -3661,16 +3671,10 @@ function updatePlayerBurn() {
   if (p.burn) { const b = p.burn; hurtPlayerDot(b.dps * DT * (1 + SUPERHEAT * (p.heat || 0)), { kind: 'shade' }); b.t -= DT; if (b.t <= 0 || p.hp <= 0) p.burn = null; }
   if (p.dotAcc > 0) { p.dotT = (p.dotT || 0) + DT; if (p.dotT >= 0.25) { addText(p.x + rand(-6, 6), p.y - 22, fmtDmg(p.dotAcc), '#b388ff', 8, 0.6); p.dotAcc = 0; p.dotT = 0; } }
 }
-// Horde: an enemy shot keeps flying (for you and the bots alike) until it's out in the forest past EB_FOREST, off the
-// screen round every one of you and your camera, and flying away from the house; or off the map
-const EB_FOREST_K = 160;   // (past CLEAR_R + this)
-function ebGone(b, hw, hh) {
-  if (b.x < -50 || b.y < -50 || b.x > MAP + 50 || b.y > MAP + 50) return true;
-  const ox = b.x - HOUSE_CX, oy = b.y - HOUSE_CY; if (Math.hypot(ox, oy) < CLEAR_R + EB_FOREST_K || ox * b.vx + oy * b.vy <= 0) return false;
-  if (Math.abs(b.x - CAM.x) < hw && Math.abs(b.y - CAM.y) < hh) return false;
-  for (const q of G.players) if (!q.dead && Math.abs(b.x - q.x) < hw && Math.abs(b.y - q.y) < hh) return false;
-  return true;
-}
+// Horde: an enemy shot flies on, on anyone's screen or no one's, until it hits something or leaves the map (or EB_LIFE s, for one
+// that hardly moves). So it's as dangerous to an AI player far from you as to you
+const EB_LIFE = 40;
+const ebGone = b => b.x < -50 || b.y < -50 || b.x > MAP + 50 || b.y > MAP + 50 || b.t > EB_LIFE;
 function updateEnemyBullets(frozen) {
   let p = G.player, targ = playerTargetable();
   if (G.coop) { for (const q of G.players) { if (q.dead) continue; useP(q); const m = gear('mirror'); if (m && m.t > 0) m.t = Math.max(0, m.t - DT); } useP(G.me); }
@@ -3688,10 +3692,10 @@ function updateEnemyBullets(frozen) {
     else {   // every other enemy shot flies on until it's left your screen (one that started off it: once it's been on it, or if it's flying away)
       const hw = VW / 2 / camZoom() + 40, hh = VH / 2 / camZoom() + 40, rx = b.x - p.x, ry = b.y - p.y, on = Math.abs(rx) < hw && Math.abs(ry) < hh;
       if (on) b.seen = true;
-      if (G.coop) dead = ebGone(b, hw, hh);   // (Horde: only once it's well out in the forest, off everyone's screen, heading away)
+      if (G.coop) dead = ebGone(b);   // (Horde: only once it's off the map)
       else dead = !on && (b.seen || rx * b.vx + ry * b.vy > 0) || b.t > 30;
     }
-    if (!dead && G.blocks.length) { const t = lineBlockT(obx, oby, b.x, b.y, b.r); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (G.coop) damageBlock(_lbHit, b.dmg * (b.refl ? 1 : SHOT_BLOCK)); /* (Horde: every enemy's and boss's shot hits a block SHOT_BLOCK times as hard; not one your Mirror Plate sent back) */ if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
+    if (!dead && G.blocks.length) { const t = lineBlockT(obx, oby, b.x, b.y, b.r); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (G.coop) damageBlock(_lbHit, b.dmg * (b.refl ? 1 : b.storm ? STORM_BLOCK : SHOT_BLOCK)); /* (Horde: every enemy's and boss's shot hits a block SHOT_BLOCK times as hard; not one your Mirror Plate sent back) */ if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
     if (!dead && !b.refl && altarUp() && d2(b.x, b.y, ALTAR.x, ALTAR.y) < (ALTAR.r + b.r) ** 2) { hitAltar(null, b.dmg * (b.storm || b.robot || b.shade ? BOSS_SHOT_BLOCK : 1)); burst(b.x, b.y, 3, '#b388ff', 80, 0.25, 2); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; }   // (Horde: every enemy shot breaks on the altar and hurts it: bosses' for 3× their damage)
     if (!dead && !b.refl && G.undead.length) { const m = G.undead.find(m => m.hp > 0 && !(b.hitU && b.hitU.has(m)) && d2(b.x, b.y, m.x, m.y) < (b.r + m.r) ** 2);   // (an undead in its way takes it; You's flames burn on through)
       if (m) { undeadHurt(m, b.dmg); if (b.kind === 'sflame') (b.hitU || (b.hitU = new Set())).add(m); else { burst(b.x, b.y, 3, '#9ccc65', 80, 0.25, 1.8); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }
@@ -4151,6 +4155,12 @@ function updateStormBoss(e, targ, frozen) {
       const R0 = G.coop ? stormRingR(a) : STORM_R, x = cx + Math.cos(a) * R0, y = cy + Math.sin(a) * R0, ta = Math.atan2(tq.y + sy - y, tq.x + sx - x), life = (G.coop ? Math.hypot(tq.x - x, tq.y - y) + STORM_R : STORM_R * 2) / STORM_SP;
       spawnEB({ kind: 'spike', storm: true, free: true, tzT: G.freeze > 0 ? HOURGLASS_T : 0, x, y, vx: Math.cos(ta) * STORM_SP, vy: Math.sin(ta) * STORM_SP, r: 5, dmg: dm, life, ang: ta });
     }
+    if (G.coop) {   // (Horde: as many again, up to STORM_GUST_N, in a gust, all from one side, at one of you; the side changes every STORM_GUST_T s. All on one stretch of wall, they break in)
+      if (!(bs.gustT > 0) || !bs.gustP || bs.gustP.dead) { bs.gustT = STORM_GUST_T; bs.gustA = bs.gustA === undefined ? rand(0, TAU) : bs.gustA + rand(1.2, TAU - 1.2); bs.gustP = pick(G.players.filter(o => !o.dead)) || p; sfx('whoosh', 0.6); }
+      bs.gustT -= STORM_EVERY; const q = bs.gustP;
+      for (let i = 0; i < Math.min(n, STORM_GUST_N); i++) { const a = bs.gustA + rand(-1, 1) * STORM_GUST_ARC * DEG, R0 = stormRingR(a) + rand(0, 70), x = HOUSE_CX + Math.cos(a) * R0, y = HOUSE_CY + Math.sin(a) * R0, ta = Math.atan2(q.y + rand(-22, 22) - y, q.x + rand(-22, 22) - x);
+        spawnEB({ kind: 'spike', storm: true, free: true, tzT: G.freeze > 0 ? HOURGLASS_T : 0, x, y, vx: Math.cos(ta) * STORM_GUST_SP, vy: Math.sin(ta) * STORM_GUST_SP, r: 5, dmg: dm, life: 40, ang: ta }); }
+    }
     if (bs.wave % 6 === 0) sfx('crackle', 0.35);
   }
   if (!e.hard) return;
@@ -4543,7 +4553,7 @@ function applyStatCard(c) {
 function makeGearPull() {
   const p = G.player; const full = p.gears.length >= 3;
   const conflicts = new Set(); for (const g of p.gears) (GEARS[g.id].conflicts || []).forEach(c => conflicts.add(c));
-  let newPool = GEAR_ORDER.filter(id => !p.gearIds.has(id) && gearAllowed(id, p.weapon) && !conflicts.has(id) && (G.mode === 'creative' || !gearCreativeOnly(id)) && (COOP_RUN || !gearHordeOnly(id)) && !gearSecret(id) && !GEARS[id].noPull && !(GEARS[id].head && p.gearIds.has('cerberus')));   // (creative-only gears never come up in a run)
+  let newPool = GEAR_ORDER.filter(id => !p.gearIds.has(id) && gearAllowed(id, p.weapon) && !conflicts.has(id) && (G.mode === 'creative' || !gearCreativeOnly(id)) && (COOP_RUN || !gearHordeOnly(id)) && !gearSecret(id) && !GEARS[id].noPull);   // (creative-only gears never come up in a run)
   let upPool = p.gears.filter(g => GEARS[g.id].ups && GEARS[g.id].ups(g).length || EVOS[g.id] && !evolved(g));   // (a gear with nothing left to upgrade can still evolve)
   const out = []; let statPool = cardStats(p);
   for (let i = 0; i < 3; i++) {
@@ -4555,7 +4565,7 @@ function makeGearPull() {
     }
     const cat = canNew && canUp ? (Math.random() * 2.15 < 1.15 ? 'up' : 'new') : canUp ? 'up' : 'new';
     if (cat === 'new') {
-      const id = pick(newPool); newPool = newPool.filter(x => x !== id && !(GEARS[id].conflicts || []).includes(x));
+      const hd = cerbHeads(p), id = weighted(newPool, x => hd && GEARS[x].head ? CERB_PULL * hd : 1); newPool =   /* (a head of Cerberus held: the others come up more often) */ newPool.filter(x => x !== id && !(GEARS[id].conflicts || []).includes(x));
       out.push({ type: 'new', id });
     } else {
       const g = pick(upPool); upPool = upPool.filter(x => x !== g);
@@ -4573,13 +4583,13 @@ function makeGearPull() {
 function addGear(id) {
   const p = G.player; if (p.gearIds.has(id)) return gear(id);
   const g = { id, lv: 0 }; if (GEARS[id].init) GEARS[id].init(g);
-  p.gears.push(g); p.gearIds.add(id); if (GEARS[id].add) GEARS[id].add(g); refreshStats(p); if (GEARS[id].head) { cerbCheck(p); return gear('cerberus') || g; } return g;
+  p.gears.push(g); p.gearIds.add(id); if (GEARS[id].add) GEARS[id].add(g); refreshStats(p); if (GEARS[id].head) cerbCheck(p); return g;
 }
 function removeGear(id) { const p = G.player; if (id === 'arcane') loseSuper(p); p.gears = p.gears.filter(g => g.id !== id); p.gearIds.delete(id); refreshStats(p); }
 function loseSuper(p) {   // (Arcane Mastery gone, however it went: its Super Spell goes too, with whatever of it is still running: a cast, the Sprites, the undead, the souls' Power)
   const s = superOf(p); G.pendingSuper = false; if (p.super) endSuper(p); if (!s) return;
   p.spells = p.spells.filter(x => !SPELLS[x.id].super); if (p.spellNext === s.id) p.spellNext = null; if (p.spellLast === s.id) p.spellLast = null;
-  if (G.chaos) G.chaos.length = 0; for (const m of G.minions) m.hp = 0; p.souls = 0; p.soulPow = 0;
+  if (G.chaos) G.chaos.length = 0; for (const m of G.minions) m.hp = 0; for (const e of G.enemies) if (e.udRot && e.udRot.p === p) e.udRot = null; p.souls = 0; p.soulPow = 0;
 }
 function upgradeGear(g, opt) { opt.f(g); g.ulv = (g.ulv || 0) + 1; refreshStats(G.player); }
 // ---- the Dice: give up one of your gears (or, with a slot free, nothing) for a fresh gear pull. The gears it offers are
@@ -4823,7 +4833,7 @@ function drawLeaps(c, list) {   // the hurled body: X-eyed and tumbling, an oran
 function killEnemy(e, reward) {
   if (e.dead) return;
   if (ghostCanHaunt(e)) { ghostHaunt(e); return; }   // (Hard Ghost in a team-up: it haunts instead)
-  e.dead = true; if (e.guard) releaseGuard(e);
+  e.dead = true; if (e.guard) releaseGuard(e); if (reward && e.udRot) undeadTurn(e);
   soulSteal(e);   // (Soul Stealer)
   if (e.isBoss) { bossDie(e); return; }
   if (e.type === 'phantom') ghostPoof(e);   // a clone goes up in a puff
@@ -5180,7 +5190,7 @@ function render(dtReal) {
   own(q => drawStinky(c, q || p));
   for (const e of G.enemies) if (!e.dead && !e.isBoss && !e.air && inView(e.x, e.y, e.r + 10)) drawEnemy(c, e);
   for (const e of G.enemies) if (!e.dead && e.isBoss && !roofHid(e)) drawBoss(c, e);
-  for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && (e.wet > 0 || e.freezeT > 0 || e.corrupt > 0) && inView(e.x, e.y, e.r + 20)) drawStatus(c, e);
+  for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && (e.wet > 0 || e.freezeT > 0 || e.corrupt > 0 || e.udRot) && inView(e.x, e.y, e.r + 20)) drawStatus(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && e.type !== 'dummy' && inView(e.x, e.y, e.r + 20)) drawStatusPips(c, e.x, e.y - (e.z || 0) + e.r + 7, statusList(e));
   drawOverpowerTags(c);
   own(() => { drawMinions(c); drawBombs(c); });
@@ -5334,6 +5344,7 @@ function drawStatus(c, e) {
     for (let i = 0; i < 2; i++) { const q = (G.time * 1.3 + i * 0.5 + id * 0.37) % 1; circle(c, x + (i ? r * 0.4 : -r * 0.35), y + r * (0.2 + 0.9 * q), 1.6, sh ? `rgba(179,136,255,${0.85 * (1 - q) * (0.4 + 0.6 * k)})` : `rgba(179,229,252,${0.85 * (1 - q) * (0.4 + 0.6 * k)})`); } }
   if (e.freezeT > 0) { circle(c, x, y, r + 1, 'rgba(225,245,254,0.45)'); ring(c, x, y, r + 2, '#e1f5fe', 1.5);
     for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + id; line(c, x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, x + Math.cos(a) * (r + 3), y + Math.sin(a) * (r + 3), 'rgba(255,255,255,0.8)', 1.2); } }
+  if (e.udRot) { const k = 0.35 + 0.65 * Math.min(1, e.udRot.t / 4); circle(c, x, y, r, `rgba(130,119,23,${0.4 * k})`); for (let i = 0; i < 4; i++) { const a = id * 1.3 + i * 1.7; circle(c, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * (0.13 + 0.05 * (i % 2)), `rgba(51,54,16,${0.7 * k})`); } }   // (decaying: sallow, with dark sores)
   if (e.corrupt > 0) { ring(c, x, y, r + 1.5, 'rgba(106,27,154,0.75)', 1.3);
     for (let i = 0; i < 3; i++) { const q = (G.time * 0.8 + i / 3) % 1, a = i * 2.1 + id; circle(c, x + Math.cos(a) * r * 0.6, y - r * 0.3 - q * 16, 2.5 * (1 - q) + 0.5, `rgba(74,20,140,${0.85 * (1 - q)})`); } }
 }
@@ -5385,6 +5396,7 @@ function statusList(o) {
   if (o.slowT > 0 && o.slowMax) L.push(['#4db6ac', o.slowT / o.slowMax]);
   if (o.chillT > 0) L.push(['#80d8ff', o.chillT / (o.chillMax || o.chillT)]);
   if (o.corrupt > 0) L.push(['#ab47bc', 1]);
+  if (o.udRot) L.push(['#9e9d24', o.udRot.t / UNDEAD_ROT_MAX]);   // (the undead's decay)
   if (o.superRegen) L.push(['#00e676', o.superRegen.t / o.superRegen.max]);
   if (o.agility > 0) L.push(['#ffca28', o.agility / o.agilityMax]);
   if (o.foresight > 0) L.push(['#ff5252', o.foresight / o.foresightMax]);
@@ -6089,16 +6101,18 @@ function drawHUD(c) {
     });
     if (p.gears.length) {
       const gy = py + 10 + rows * rowH + 10;
+      const cerbN = cerbHeads(p); if (cerbN > 1) { const at = p.gears.map((g, i) => GEARS[g.id].head ? px + 16 + i * 100 : -1).filter(x => x >= 0), q = 0.5 + 0.5 * Math.sin(G.time * 3); line(c, at[0], gy + 9.5, at[at.length - 1], gy + 9.5, `rgba(118,255,3,${cerbN > 2 ? 0.45 + 0.35 * q : 0.28})`, 1.4); }   // (Cerberus's heads, linked)
       p.gears.forEach((g, i) => {
-        const gx = px + 16 + i * 100, glow = g.id === 'secondWind' && secondWindK(p) > 1, skate = g.id === 'skateboard' && p.skOn;   // (Second Wind: glows while it's on; the Skateboard, orange, while you're riding it)
+        const gx = px + 16 + i * 100, head = !!GEARS[g.id].head, glow = g.id === 'secondWind' && secondWindK(p) > 1, skate = g.id === 'skateboard' && p.skOn;   // (Second Wind: glows while it's on; the Skateboard, orange, while you're riding it)
         if (glow) { const q = 0.5 + 0.5 * Math.sin(G.time * 8); circle(c, gx, gy, 14 + 2.5 * q, `rgba(255,82,82,${0.18 + 0.2 * q})`); circle(c, gx, gy, 11, `rgba(255,138,128,${0.35 + 0.25 * q})`); }
         if (skate) { const q = 0.5 + 0.5 * Math.sin(G.time * 10); circle(c, gx, gy, 14 + 2.5 * q, `rgba(255,171,64,${0.2 + 0.2 * q})`); circle(c, gx, gy, 11, `rgba(255,204,128,${0.35 + 0.25 * q})`); }
-        circle(c, gx, gy, 9, glow ? '#5c1f2e' : skate ? '#5a3410' : '#3a2c52'); drawIcon(c, gearIcon(g), gx, gy, 13); if (glow) ring(c, gx, gy, 10, '#ff8a80', 1.5); if (skate) ring(c, gx, gy, 10, '#ffab40', 1.5);
+        if (head && cerbN > 2) circle(c, gx, gy, 12.5, `rgba(118,255,3,${0.16 + 0.1 * Math.sin(G.time * 3)})`);
+        circle(c, gx, gy, 9, glow ? '#5c1f2e' : skate ? '#5a3410' : head ? '#1f3314' : '#3a2c52'); drawIcon(c, gearIcon(g), gx, gy, 13); if (glow) ring(c, gx, gy, 10, '#ff8a80', 1.5); if (skate) ring(c, gx, gy, 10, '#ffab40', 1.5); if (head) ring(c, gx, gy, 10, cerbN > 2 ? CERB_COL : 'rgba(118,255,3,0.45)', 1.3);
         drawGearTimer(c, gearTimer(g, p), gx, gy);
-        { let nm = skate ? '+' + g.spd + ' speed' : gearName(g) + (g.ulv ? ' +' + g.ulv : '');   /* (riding the Skateboard: its own speed, not your Move Speed's) */ c.font = '600 8px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';   // (a long name is cut to its slot with …; same font as txt)
+        { let nm = skate ? '+' + g.spd + ' speed' : head ? GEARS[g.id].name.split(' ')[1] + ' Head' + (cerbN > 2 ? ' ✦' : ` ${cerbN}/3`) : gearName(g) + (g.ulv ? ' +' + g.ulv : '');   /* (riding the Skateboard: its own speed, not your Move Speed's) */ c.font = '600 8px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';   // (a long name is cut to its slot with …; same font as txt)
           const room = (i < p.gears.length - 1 ? 100 - 13 : pw - (gx - px) - 2) - 13;   // (clear of the next gear's ring)
           if (c.measureText(nm).width > room) { while (nm.length > 3 && c.measureText(nm + '…').width > room) nm = nm.slice(0, -1); nm = nm.trimEnd() + '…'; }
-          txt(c, nm, gx + 13, gy, 8, glow ? '#ff8a80' : skate ? '#ffcc80' : '#d8cfee', 'left', glow || skate ? '800' : '600'); }
+          txt(c, nm, gx + 13, gy, 8, glow ? '#ff8a80' : skate ? '#ffcc80' : head && cerbN > 2 ? '#ccff90' : '#d8cfee', 'left', glow || skate || head && cerbN > 2 ? '800' : '600'); }
       });
     }
     hudChevron(c, px + pw - 12, py + 10, false);
@@ -6341,17 +6355,21 @@ function drawIcon(c, id, x, y, s) {
     case 'g_painless': { c.fillStyle = '#ffffff'; c.save(); c.rotate(-0.6); rrect(c, -9, -4, 18, 8, 4); c.fill(); c.fillStyle = '#4fc3f7'; rrect(c, -9, -4, 9, 8, 4); c.fill(); c.fillRect(-2, -4, 2, 8); c.strokeStyle = '#263238'; c.lineWidth = 1; rrect(c, -9, -4, 18, 8, 4); c.stroke(); c.restore(); break; }   // (a capsule)
     case 'g_overload': drawOverpowerGlyph(c); break;   // Overpower: a golden pyramid, its capstone charged with power
 
-    case 'g_cerbL': case 'g_cerbM': case 'g_cerbR': case 'g_cerberus': {   // (Cerberus: three dog heads in a row, the head this is lit, the others ghosted; tamed, all three, with a gold collar)
-      const lit = k => id === 'g_cerberus' || id === 'g_cerb' + k;
-      const head = (x, y, sc, on) => { c.save(); c.translate(x, y); c.scale(sc, sc); c.globalAlpha = on ? 1 : 0.28; const col = on ? '#455a64' : '#90a4ae';
-        c.fillStyle = col; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 2, -3.5); c.lineTo(sx * 4.6, -7.5); c.lineTo(sx * 4.8, -2); c.closePath(); c.fill(); }   // (ears)
-        c.beginPath(); c.ellipse(0, -0.8, 4.4, 4, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(0, 2.6, 2.6, 2.2, 0, 0, TAU); c.fill();   // (head and muzzle)
-        c.fillStyle = '#263238'; c.beginPath(); c.ellipse(0, 1.8, 1.1, 0.8, 0, 0, TAU); c.fill();   // (nose)
-        if (on) { circle(c, -1.8, -1.6, 0.9, '#ff1744'); circle(c, 1.8, -1.6, 0.9, '#ff1744'); c.fillStyle = '#76ff03'; c.beginPath(); c.ellipse(0.9, 5.2, 0.6, 1.1, 0, 0, TAU); c.fill(); }   // (red eyes; a green drip of venom)
-        c.restore(); };
-      if (id === 'g_cerberus') { c.fillStyle = 'rgba(118,255,3,0.18)'; c.beginPath(); c.arc(0, 0, 12, 0, TAU); c.fill(); }
-      const H3 = [[-7, 1.5, 0.82, 'L'], [7, 1.5, 0.82, 'R'], [0, -0.5, 1, 'M']]; for (const on of [false, true]) for (const [x, y, sc, k] of H3) if (lit(k) === on) head(x, y, sc, on);   // (the lit one(s) drawn over the ghosts)
-      if (id === 'g_cerberus') { c.fillStyle = '#ffca28'; c.beginPath(); c.moveTo(-10, 7.5); c.quadraticCurveTo(0, 11.5, 10, 7.5); c.lineTo(10, 9.5); c.quadraticCurveTo(0, 13.5, -10, 9.5); c.closePath(); c.fill(); circle(c, 0, 11, 1.4, '#ffe082'); }   // (its collar)
+    case 'g_cerbL': case 'g_cerbM': case 'g_cerbR': case 'g_cerbset': {   // (Cerberus: a snarling hound's head, the left one facing left, the middle one at you, the right one right, so three slots side by side make the whole beast; the set: all three on one neck)
+      const FUR = '#46545c', EDGE = '#90a4ae', DARK = '#1f282d', EYE = '#ff1744', VEN = CERB_COL;
+      const poly = (pts, f, st) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); if (f) { c.fillStyle = f; c.fill(); } if (st) { c.strokeStyle = st; c.lineWidth = 0.9; c.lineJoin = 'round'; c.stroke(); c.lineJoin = 'miter'; } };
+      const side = (x, y, sc) => { c.save(); c.translate(x, y); c.scale(sc, Math.abs(sc));   // (in profile, facing left)
+        poly([[3, 11.5], [-1, 6.5], [-8.5, 7], [-9.5, 4.5], [-4, 2.5], [-10.5, 1.5], [-11.5, -1.5], [-5, -4.5], [-1, -6.5], [2, -11.5], [5, -5], [8.5, 0], [10.5, 11.5]], FUR, EDGE);
+        poly([[-9.8, 1.6], [-3.6, 2.5], [-8.8, 4.4]], DARK); poly([[-9.4, 1.5], [-7.6, 1.8], [-8.7, 3.6]], '#fff'); poly([[-6.4, 2], [-5, 2.2], [-5.8, 3.5]], '#fff');   // (its open jaws)
+        circle(c, -10.8, -0.9, 1.1, DARK); poly([[-5.2, -2.6], [-1.6, -3.6], [-2.6, -1.4]], EYE); poly([[1.6, -8.6], [3.4, -5], [1.2, -5.6]], DARK);
+        c.fillStyle = VEN; c.beginPath(); c.ellipse(-8.2, 9.2, 0.8, 1.7, 0, 0, TAU); c.fill(); c.restore(); };
+      const front = (x, y, sc) => { c.save(); c.translate(x, y); c.scale(sc, sc);
+        poly([[-6.8, -11], [-3, -6.6], [3, -6.6], [6.8, -11], [7.6, -3], [5, 2.5], [3.6, 7.5], [0, 9.2], [-3.6, 7.5], [-5, 2.5], [-7.6, -3]], FUR, EDGE);
+        for (const q of [-1, 1]) { poly([[q * 6.1, -8.8], [q * 6.4, -4.8], [q * 4, -6]], DARK); poly([[q * 1.4, -1.2], [q * 5, -3.2], [q * 4.4, -0.6]], EYE); }
+        poly([[-2, 1.4], [2, 1.4], [0, 3.4]], DARK); poly([[-3.2, 4.4], [3.2, 4.4], [2.2, 7.4], [0, 8.2], [-2.2, 7.4]], DARK); for (const q of [-1, 1]) poly([[q * 2.8, 4.4], [q * 1.2, 4.4], [q * 2, 6.8]], '#fff');
+        c.fillStyle = VEN; c.beginPath(); c.ellipse(1.9, 9.6, 0.8, 1.7, 0, 0, TAU); c.fill(); c.restore(); };
+      if (id === 'g_cerbset') { circle(c, 0, 0, 12, 'rgba(118,255,3,0.16)'); side(-5.2, 1.6, 0.62); side(5.2, 1.6, -0.62); front(0, -0.6, 0.72); }
+      else if (id === 'g_cerbM') front(0, 0, 1); else side(0, 0, id === 'g_cerbL' ? 1 : -1);
       break; }
     case 'g_wine': case 'g_agedwine': {   // (a wine bottle; aged: dusty, a gold label, and a glass poured)
       const aged = id === 'g_agedwine', bx = aged ? -3 : 0;
@@ -7030,7 +7048,7 @@ function aiUtility(p, bonus, gears, spells) {
   const bk = g('block'); if (bk) ehp *= 1 + 0.025 * bk.count;
   const ad = g('adrenaline'); if (ad) dps *= 1 + 0.025 * ad.k * ad.dur;   // (a boost each time it's hit)
   const pl = g('painless'); if (pl) ehp *= 1.06 + 0.04 * (pl.T - 3) + pl.fade;
-  { const vn = venomOf(fake); if (vn) dps *= 1 + VENOM_K * vn.dur * 0.8 + (vn.pct ? (G && G.round >= 3 ? 0.6 : 0.3) : 0); }   // (Cerberus: its Venom on top of every hit)
+  { const vn = venomOf(fake); if (vn) dps *= 1 + vn.k * vn.dur * 0.8 + (vn.pct ? (G && G.round >= 3 ? 0.6 : 0.3) : 0); }   // (Cerberus: its Venom on top of every hit)
   const ol = g('overload'); if (ol) { const pps = Math.min(12, ol.per * dmg * ol.rate * fr * proj); dps *= 1 + 0.18 * pps * (G && G.round >= 2 ? 0.35 : 0.2); }   // (the % a second it builds on one target, valued as the Gun's base 0.5%/s was before; it pays off on what lives a while: bosses, Tanks)
   if (st.lifeSteal) ehp += st.lifeSteal / 100 * dmg * fr * 40;
   if (fz) ehp *= 1.12;
@@ -8869,7 +8887,7 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
   }
   // gears
   add(el('div', 'slab', `Gears ${p.gears.length}/3`)); if (!p.gears.length) add(el('div', 'sub', 'No gears yet.'));
-  for (const g of p.gears) add(wkCard(iconCanvas(gearIcon(g), 34), `${gearName(g)} <small style="display:inline">Lv ${(g.ulv || 0) + 1}</small>`, gearGroupName(g.id), null, [gearDesc(g)]));
+  for (const g of p.gears) { const hd = GEARS[g.id].head, w = wkCard(iconCanvas(gearIcon(g), 34), `${gearName(g)} <small style="display:inline">Lv ${(g.ulv || 0) + 1}</small>`, gearGroupName(g.id), null, [hd ? CERB_DESC + ` Yours: ${Math.round(venomOf(p).k * 100)}% a second for ${venomOf(p).dur}s.` : gearDesc(g)]); if (hd) w.appendChild(cerbSetRow(p, g.id)); add(w); }
   // bosses
   const met = bossesMet(), next = bossFight(G.seq, G.round);
   add(el('div', 'slab', 'Bosses'));
@@ -9283,11 +9301,17 @@ function cardNode(c) {
     const mid = el('div'); mid.style.flex = '1';
     mid.appendChild(el('div', 'nm', c.type === 'evolve' ? EVOS[c.id].name : c.g ? gearName(c.g) : g.name));
     if (c.type === 'evolve') { mid.appendChild(el('div', 'ds', 'Evolve your ' + g.name + '. ' + (c.id === 'wine' ? `Aged ${wineAge(c.g)} round${wineAge(c.g) === 1 ? '' : 's'}: +${Math.round(WINE_PER * wineAge(c.g) * 100)}% to max health, damage, Power, fire rate, move speed, reach and steering. It stops aging.` : EVOS[c.id].card))); n.appendChild(el('div', 'tag evo', 'EVOLVE')); }
-    else if (c.type === 'new') { mid.appendChild(el('div', 'ds', g.desc)); n.appendChild(el('div', 'tag', 'NEW')); }
+    else if (c.type === 'new') { mid.appendChild(el('div', 'ds', g.head ? CERB_DESC : g.desc)); if (g.head) { n.classList.add('cerb'); mid.appendChild(cerbSetRow(G.player, c.id)); } n.appendChild(el('div', 'tag', g.head && cerbHeads(G.player) === 2 ? 'COMPLETES SET' : 'NEW')); }
     else { const lv = (c.g.ulv || 0) + 1; mid.appendChild(el('div', 'ch', `<b>${c.opt.t}</b>`)); n.appendChild(el('div', 'tag up', `UPGRADE Lv ${lv} → ${lv + 1}`)); }
     n.appendChild(mid);
   }
   return n;
+}
+// Cerberus's set, on its cards and in Inspect: the three heads (the ones you hold lit, the one on this card ringed) and the bonus
+function cerbSetRow(p, on) {
+  const has = CERB_HEADS.filter(h => p && p.gearIds && p.gearIds.has(h)), n = has.length + (on && !has.includes(on) ? 1 : 0), row = el('div', 'cerbset' + (n >= 3 ? ' full' : '')), hs = el('div', 'heads');
+  for (const h of CERB_HEADS) { const w = el('span', (has.includes(h) ? 'has' : '') + (h === on ? ' this' : '')); w.appendChild(iconCanvas('g_' + h, 22)); hs.appendChild(w); }
+  row.appendChild(hs); row.appendChild(el('div', 'bon', `<b>Cerberus set ${n}/3</b>${CERB_SET}`)); return row;
 }
 function showChoice(title, sub, cards, onPick, aiIndex) {
   const s = el('div', 'screen'); s.appendChild(el('div', 'h2', title)); if (sub || aiIndex !== undefined) s.appendChild(el('div', 'sub', (sub || '') + (aiIndex !== undefined ? ' · AI is choosing…' : '')));
@@ -9620,7 +9644,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -9712,7 +9736,7 @@ const WIKI_SPELL = {
   detonate: ['<b>When</b>: you have a target in range (weight 1). Can be your first spell. The target swells for ' + DET_T + 's, then blows: 350% Power, <b>' + DET_BOSS + '× to bosses</b>. It comes from inside, so the Titan\'s shield doesn\'t stop it.', `<b>If it dies</b> (of this, or of anything while it swells) it explodes, by its size: a Runner ${Math.round(detR(ENEMY.runner.r))} wide for ${Math.round(detDmgK(ENEMY.runner.r) * 100)}% of Detonate\'s damage, a Walker ${Math.round(detR(ENEMY.walker.r))} for ${Math.round(detDmgK(ENEMY.walker.r) * 100)}%, a Tank ${Math.round(detR(ENEMY.tank.r))} for ${Math.round(detDmgK(ENEMY.tank.r) * 100)}%, a boss up to 170 for ${Math.round(detDmgK(BOSS.titan.r) * 100)}%, throwing ordinary enemies back harder the bigger it was. That blast doesn\'t set off another.`, '<b>Upgrades</b>: +25% damage (twice at most).'],
   hex: [`<b>When</b>: you have a target in range (weight 1). Can be your first spell. The needles hang evenly round the target for ${HEX_CHARGE}s, moving with it, then all go at once, each at its own speed (about ${HEX_FLY}s to get there). Each hit: 45% Power + ${HEX_PCT * 100}% of the enemy\'s missing health.`, 'They fly straight at where it\'s heading, so one that turns, stops or is knocked away can slip them, and the first enemy in a needle\'s way takes it. If the target dies before they go, they move on to the nearest enemy. The Titan\'s shield blocks the ones that come at its front.', '<b>Horde</b>: walls and crates stop them (needles by a wall draw in close to the target); they pass doors, Blocks and Sentries.', `<b>Upgrades</b>: +25% damage (twice at most); +5 needles (up to ${HEX_MAX}).`],
   timezone: [`<b>When</b>: 3+ enemies within 250, 3+ enemy shots within 220 or a boss within 200 (weight 0.15 + 0.08 per enemy within 250 + 0.12 per enemy within 110 + 0.1 per shot + 0.4 for a boss + 0.5 below half health, up to 2.2). It has its own <b>${TZ_CD}s cooldown</b>, from cast to cast, and it\'s only ever held over your head when it can go.`, `It\'s thrown to guard you: on you, or at most ${TZ_NEAR} to one side, wherever it will stop the most of what\'s about to reach you (the nearer to you something will be when it lands, the more it counts; a boss up to 5, less the less it can be held, Tanks 2, shots 0.6). Lobbed overhead: it goes over walls and crates.`, `The enemies in it as it lands are held: no moving, no attacking, no touch damage. You can hurt what\'s held, and push it: one that ends up outside the area is let go. Any enemy shot in it, or that flies in while it lasts, hangs there harmless till it ends. Catching one of the Ghost\'s clones holds the Ghost and all of them.`, WIKI_TIMEBAR, '<b>Upgrades</b>: +1s (up to 8s); +20 area (up to 150).'],
-  get undead() { return [`<b>When</b>: off cooldown and an enemy in range or within 250 (weight 1.5). It holds the cast while they rise, one by one over ${UNDEAD_T}s, quicker the higher your cast rate. The mix and order are random, worth <b>${UNDEAD_VAL}</b> in all at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_VAL_FULL}</b> at ${UNDEAD_FULL.pow}, and on at that rate (30 Power: ${undeadVal(30)}), with no limit: a Tank ${UNDEAD_COST.tank}, a Walker ${UNDEAD_COST.walker}, a Runner ${UNDEAD_COST.runner}.`, `Each copies this round\'s living one, how well by <b>your Power</b> as it rises. At <b>${UNDEAD_LOW.pow} Power</b>: ${UNDEAD_LOW.hp * 100}% of its max health, ${UNDEAD_LOW.dmg * 100}% of its damage, ${UNDEAD_LOW.k * 100}% of its attack rate and speed. At <b>${UNDEAD_FULL.pow}</b>: ${UNDEAD_FULL.hp * 100}%, ${UNDEAD_FULL.dmg * 100}% and ${UNDEAD_FULL.k * 100}%. In between it grows evenly, and past ${UNDEAD_FULL.pow} it all goes on growing: health up to ${UNDEAD_HP_MAX * 100}%, speed up to ${UNDEAD_SPD_MAX * 100}%, damage and attack rate without limit.`, `This round at ${UNDEAD_FULL.pow} Power: ` + ['tank', 'walker', 'runner'].map(t => `${ENEMY[t].name} ${wn(ENEMY[t].hp * whp() * UNDEAD_FULL.hp, 1)} health, ${wn(ENEMY[t].dmg * wsc() * UNDEAD_FULL.dmg, 1)} a hit`).join('; ') + `. Your gears don\'t change their damage; Arcane Mastery\'s damage upgrade does.`, `<b>They rot</b>: from the moment one is up its health drains away, all of it over <b>${UNDEAD_LIFE[0]}s</b> at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_LIFE[1]}s</b> at ${UNDEAD_LIFE_POW}, and on at that rate up to <b>${UNDEAD_LIFE_MAX}s</b> (from 29 Power). Damage they take ends them sooner.`, `<b>Turning</b>: a Runner, Walker or Tank one of them kills <b>turns undead</b> right where it stands, with its killer\'s shares of its own kind\'s stats, but only <b>${UNDEAD_TURN_K * 100}%</b> of what its killer has left on its bar. So each is weaker and gone sooner than the one before, and the spread dies out. They don\'t come out of the ground, so they get none of the ${UNDEAD_GUARD * 100}% protection of fresh ones. Up to ${UNDEAD_TURN_MAX} of these at once, on top of what you raise.`, `<b>Every hit</b> of theirs does +${UNDEAD_PCT * 100}% of its victim\'s current health.`, `<b>Undead boss</b>: from <b>${UNDEAD_BOSS_POW} Power</b> each cast ends with one, on top of its worth, one at a time. <b>${wn(UNDEAD_BOSS.hp * whp(), 0)} health</b> (${UNDEAD_BOSS.hp} × ${wn(whp())}, like a boss\'s), nearly as big as the Robot and slow (${UNDEAD_BOSS.spd} px/s, whatever your Power). It hits for ${UNDEAD_BOSS.dmg}, and each blow sets off a blast (radius ${UNDEAD_BOSS.blastR}) on that side: ${UNDEAD_BOSS.blast} more to everything in it, thrown back (bosses aren\'t). Both grow with the round and your Power like the others\' damage. Walls stop the blast.`, `<b>Fresh out of the ground</b> they\'re hard to put down: ${UNDEAD_GUARD * 100}% less damage taken, fading to none over their first ${UNDEAD_GUARD_T}s. <b>Tramplers</b>: ${TRAMPLER_P * 100}% of them, any kind, with speed lines at their back. They charge like the <b>Titan tramples</b>: runs of 1.2 to 1.8s at ${TRAMPLER_SPD}× their speed that bend at only ${TRAMPLE_TURN * 100}% of their Footwork, so they overshoot, then ${TRAMPLE_ADJ}s slower, coming round. They shove ordinary enemies aside, and each one they run into takes a usual hit. With a wall in the way they walk round it first.`, `They fight what comes within ${UNDEAD_LEASH} of you, circle you otherwise, find their way round walls and crates, and go through doors, Blocks and Sentries like you. They go when you fall, and there are at most two casts\' worth up at once (not counting those they turned): past that the oldest crumble. Heavy ones shoulder light ones aside, not the other way round.`, `<b>What enemies make of them</b>: about ${UNDEAD_LURE.runner * 100}% of Runners, ${UNDEAD_LURE.walker * 100}% of Walkers and ${UNDEAD_LURE.spiker * 100}% of Spikers turn on one they see within ${UNDEAD_SEE}, if it\'s nearer than you. Tanks, Shooters, Bombers and bosses ignore them and keep after you, but hit any that get in the way. Enemy shots, blasts, beams and thunder hurt them, so they shield you.`]; },   // (worked out when it's shown: its numbers follow the wiki's round)
+  get undead() { return [`<b>When</b>: off cooldown and an enemy in range or within 250 (weight 1.5). It holds the cast while they rise, one by one over ${UNDEAD_T}s, quicker the higher your cast rate. The mix and order are random, worth <b>${UNDEAD_VAL}</b> in all at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_VAL_FULL}</b> at ${UNDEAD_FULL.pow}, and on at that rate (30 Power: ${undeadVal(30)}), with no limit: a Tank ${UNDEAD_COST.tank}, a Walker ${UNDEAD_COST.walker}, a Runner ${UNDEAD_COST.runner}.`, `Each copies this round\'s living one, how well by <b>your Power</b> as it rises. At <b>${UNDEAD_LOW.pow} Power</b>: ${UNDEAD_LOW.hp * 100}% of its max health, ${UNDEAD_LOW.dmg * 100}% of its damage, ${UNDEAD_LOW.k * 100}% of its attack rate and speed. At <b>${UNDEAD_FULL.pow}</b>: ${UNDEAD_FULL.hp * 100}%, ${UNDEAD_FULL.dmg * 100}% and ${UNDEAD_FULL.k * 100}%. In between it grows evenly, and past ${UNDEAD_FULL.pow} it all goes on growing: health up to ${UNDEAD_HP_MAX * 100}%, speed up to ${UNDEAD_SPD_MAX * 100}%, damage and attack rate without limit.`, `This round at ${UNDEAD_FULL.pow} Power: ` + ['tank', 'walker', 'runner'].map(t => `${ENEMY[t].name} ${wn(ENEMY[t].hp * whp() * UNDEAD_FULL.hp, 1)} health, ${wn(ENEMY[t].dmg * wsc() * UNDEAD_FULL.dmg, 1)} a hit`).join('; ') + `. Your gears don\'t change their damage; Arcane Mastery\'s damage upgrade does.`, `<b>They rot</b>: from the moment one is up its health drains away, all of it over <b>${UNDEAD_LIFE[0]}s</b> at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_LIFE[1]}s</b> at ${UNDEAD_LIFE_POW}, and on at that rate up to <b>${UNDEAD_LIFE_MAX}s</b> (from 29 Power). Damage they take ends them sooner.`, `<b>Decay</b>: every hit of theirs, the undead boss\'s blast too, leaves <b>${UNDEAD_ROT_HIT}s</b> of decay on its victim. More hits add to its time, up to <b>${UNDEAD_ROT_MAX}s</b>. It does <b>${UNDEAD_ROT} + ${UNDEAD_ROT_PCT * 100}% of the enemy\'s missing health</b> a second, bosses included, and a shield doesn\'t stop it.`, `<b>Turning</b>: a Runner, Walker or Tank that dies with decay on it <b>turns undead</b> right where it stands, whoever killed it: the undead, the decay, you or a teammate. It gets the same shares of its own kind\'s stats as a raised one and a full bar, but lasts only <b>${UNDEAD_TURN_K * 100}%</b> as long (${UNDEAD_LIFE[0] * UNDEAD_TURN_K}s at ${UNDEAD_LOW.pow} Power, ${UNDEAD_LIFE[1] * UNDEAD_TURN_K}s at ${UNDEAD_LIFE_POW}, ${UNDEAD_LIFE_MAX * UNDEAD_TURN_K}s at most), without the ${UNDEAD_GUARD * 100}% protection of fresh ones. Its own hits leave decay too, but what spreads from a raised one ends when that one\'s time is up, plus one turned one\'s time, so one cast can\'t go on for ever. Up to ${UNDEAD_TURN_MAX} of these a player at once, on top of what you raise.`, `<b>Every hit</b> of theirs does +${UNDEAD_PCT * 100}% of its victim\'s current health.`, `<b>Undead boss</b>: from <b>${UNDEAD_BOSS_POW} Power</b> each cast ends with one, on top of its worth, one at a time. <b>${wn(UNDEAD_BOSS.hp * whp(), 0)} health</b> (${UNDEAD_BOSS.hp} × ${wn(whp())}, like a boss\'s), nearly as big as the Robot and slow (${UNDEAD_BOSS.spd} px/s, whatever your Power). It hits for ${UNDEAD_BOSS.dmg}, and each blow sets off a blast (radius ${UNDEAD_BOSS.blastR}) on that side: ${UNDEAD_BOSS.blast} more to everything in it, thrown back (bosses aren\'t). Both grow with the round and your Power like the others\' damage. Walls stop the blast.`, `<b>Fresh out of the ground</b> they\'re hard to put down: ${UNDEAD_GUARD * 100}% less damage taken, fading to none over their first ${UNDEAD_GUARD_T}s. <b>Tramplers</b>: ${TRAMPLER_P * 100}% of them, any kind, with speed lines at their back. They charge like the <b>Titan tramples</b>: runs of 1.2 to 1.8s at ${TRAMPLER_SPD}× their speed that bend at only ${TRAMPLE_TURN * 100}% of their Footwork, so they overshoot, then ${TRAMPLE_ADJ}s slower, coming round. They shove ordinary enemies aside, and each one they run into takes a usual hit. With a wall in the way they walk round it first.`, `They fight what comes within ${UNDEAD_LEASH} of you, circle you otherwise, find their way round walls and crates, and go through doors, Blocks and Sentries like you. They go when you fall, and there are at most two casts\' worth up at once (not counting those they turned): past that the oldest crumble. Heavy ones shoulder light ones aside, not the other way round.`, `<b>What enemies make of them</b>: about ${UNDEAD_LURE.runner * 100}% of Runners, ${UNDEAD_LURE.walker * 100}% of Walkers and ${UNDEAD_LURE.spiker * 100}% of Spikers turn on one they see within ${UNDEAD_SEE}, if it\'s nearer than you. Tanks, Shooters, Bombers and bosses ignore them and keep after you, but hit any that get in the way. Enemy shots, blasts, beams and thunder hurt them, so they shield you.`]; },   // (worked out when it's shown: its numbers follow the wiki's round)
   fireball: ['<b>When</b>: you have a target in range (weight 1). Never pierces; the blast has radius 55.', '<b>Horde</b>: it also goes off on a wall or crate, and the blast reaches enemies behind it. It still flies through doors, Blocks and Sentries, like all your shots.', '<b>Upgrades</b>: +25% damage (twice at most); +1 fireball (up to 4, fanned by the Staff\'s Spread).'],
   strike: ['<b>When</b>: you have a target in range (weight 1). Each chain jumps up to 140 to an enemy not yet struck. Every ordinary enemy it strikes is <b>stunned ' + STRIKE_STUN + 's</b> (bosses aren\'t; not upgradable). It leaves from your staff, so the Titan\'s shield blocks it from the front like any other hit.', '<b>Upgrades</b>: +25% damage (twice at most); +1 chain (up to 6).'],
   icicle: ['<b>When</b>: you have a target in range (weight 1). A frozen enemy can\'t move or attack. Bosses are slowed 50% for 3s instead (stacking with other slows). Flies 520 px/s.', '<b>Upgrades</b>: +25% damage (twice at most); +1 icicle (up to 4); pierce +1 (up to 6). Its pierce works like any shot\'s: each enemy costs its own pierce value (Walker 2, Runner 1, Tank 3...).'],
@@ -9743,7 +9767,8 @@ const WIKI_STAT = {
   lifeSteal: 'Sword only: heals you this % of the damage the sword deals.',
   steering: 'How fast your aim turns, in degrees per second.',
 };
-const WIKI_HEAD = () => ['Never offered with the Flamethrower: its flames burn instead of hitting, so they\'d put on no Venom.', `Your attacks (not damage over time) put <b>Venom</b> on what they hit: <b>${VENOM_K * 100}% of that hit\'s damage a second</b>, for <b>1s per Cerberus head you hold</b> (2 heads: 2s). Each hit\'s Venom is its own stack, so they add up.`, 'Hold all three heads and they join into <b>Cerberus Tamed</b> at once, freeing two gear slots.'];
+const WIKI_HEAD = () => [`Your attacks (not damage over time) put <b>Venom</b> on what they hit: <b>${VENOM_K * 100}% of that hit\'s damage a second</b>, for <b>1s per Cerberus head you hold</b> (2 heads: 2s, all three: 3s). Each hit\'s Venom is its own stack, so they add up.`, `Upgrades: +${CERB_UP * 100}% Venom damage each, with no limit. They add up over all your heads.`, 'Part of the <b>Cerberus set</b>: see below its Right Head.', 'Never offered with the Flamethrower: its flames burn instead of hitting, so they\'d put on no Venom.'];
+const WIKI_CERBSET = () => ['A goal to build toward: hold <b>all three heads</b> at once. They take <b>every gear slot</b> you have.', `<b>Set bonus</b>: every stack of your Venom also deals <b>${VENOM_PCT * 100}% of the enemy\'s current health</b> a second, up to ${VENOM_PCT_CAP * 100}% a second for all its stacks together. Bosses too.`, `While you hold a head, the others come up <b>${CERB_PULL}×</b> as often in gear pulls; with two, the last comes up <b>${CERB_PULL * 2}×</b> as often.`, 'Give up a head (the Dice) and the bonus goes with it.', 'The heads show how much of the set you have on their cards, in Inspect, and by your gears, where they\'re linked and glow green once it\'s complete.'];
 const WIKI_EVO = {   // (the evolutions' own cards in the Gears tab, after the gear they come from)
   wine: () => [`Stops aging: it keeps the age the Wine had when it evolved, for <b>+${WINE_PER * 100}% per round of it</b>, with no limit, to Max health, Damage (the Staff: Power), Fire rate, Move speed, Reach and Steering.`],
   shield: () => [`The Shield in gold, keeping its upgrades. Hits from within its arc still deal ${SHIELD_DR * 100}% less damage, but a sliver in its middle (±${Math.round(GOLD_ARC / DEG)}°) stops <b>${GOLD_DR * 100}%</b>.`],
@@ -9768,7 +9793,6 @@ const WIKI_GEAR = {
     'Anything in the smoke takes 10 damage per second plus 1% of its missing health per second, once however many puffs it\'s in.', 'Upgrade (once): 20 per second plus 2%, and puffs half as big again (radius 54).'],
   frost: () => ['Every 6s a ring of frost bursts out around you (radius 130): <b>10 + 20% of your Damage</b> to every enemy in it, and they\'re slowed 40% for 2s. Bosses are only slowed 20%.', 'Upgrades: +10 base damage; +30 ring size (up to 220); 1s faster (down to 3s).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into <b>Winter Storm</b>.`],
   cerbL: () => WIKI_HEAD(), cerbM: () => WIKI_HEAD(), cerbR: () => WIKI_HEAD(),
-  cerberus: () => ['Formed at once when you hold all three Cerberus heads, freeing two gear slots. It never comes up in a gear pull, and once it\'s tamed the heads never do either.', `Your attacks put <b>3s of Venom</b> on what they hit: <b>${VENOM_K * 100}% of the hit\'s damage plus ${VENOM_PCT * 100}% of the enemy\'s current health</b> a second. Each hit\'s Venom is its own stack, so they add up (the current-health part to at most ${VENOM_PCT_CAP * 100}% a second in all).`],
   wine: () => ['Does nothing on its own. It counts its <b>age</b>: the rounds since you took it, with no limit (give it up and it starts again). In creative, the lab can age it up or down.', `Evolution: every upgrade card for it is its EVOLVE card, so <b>Aged Wine</b> comes up far more often than other evolutions. The longer you wait, the better it gets, but evolving stops its aging for good.`],
   secondWind: () => ['Below 30% of your max health you get <b>+30% move speed and fire rate</b>, for as long as you stay that low (the stats panel shows it live, ' + svgI('up', 'gold') + ').', 'Upgrades: kicks in below 10% more health (up to 50%); +15% to the bonus (up to +75%).'],
   cactus: () => ['Every hit you take bursts a <b>ring of thorns</b> out from you, spread evenly all round: <b>6 thorns</b>, plus 1 for every 5 damage that hit did (up to 36). Each does <b>6 damage</b>, flies 420 px/s for 240, pierce 1.', 'Bursts come at most every 0.3s: hits in between are saved up into the next, bigger burst. Burning and other damage over time is saved up too, and bursts once 15 of it has built up.', 'Upgrades: +3 thorn damage; +3 thorns per burst (up to 15 before the damage bonus); thorns pierce +1 (up to 4).'],
@@ -9847,7 +9871,7 @@ function wikiBoss(k) {
       '<b>Team-up</b>: it lasts until every other boss is dead. If its clock ran out first, it ends with them; if they die first, it plays out the time it has left.',
       'When it passes, its level-up orb and gear land right by you.',
       hard(`it lasts ${STORM_T_HARD}s (Impossible: ${STORM_T_HARD * STORM_IMP_K}s, since it has no health to scale). <b>Thunder</b> gathers over a spot near you every ${STORM_BOLT_EVERY.join(' to ')}s and strikes ${STORM_BOLT_CHARGE}s later (radius ${STORM_BOLT_R}): <b>${dm(d.thunder)}</b> and you're <b>stunned</b> for ${STORM_STUN}s. Patches of <b>rain</b> drift over the arena, running into each other seamlessly: inside them you're ${STORM_RAIN_SLOW * 100}% slower.`),
-      `<b>Horde</b>: its spikes always fly in from the forest, starting off your screen, and they hit the house\'s walls, crates, doors and boards for ${BOSS_SHOT_BLOCK}× their damage, so they wear the house down. In Hard, its thunder breaks through the roof and strikes whoever is under it.`];
+      `<b>Horde</b>: its spikes always fly in from the forest, starting off your screen, and each wave comes with a <b>gust</b>: as many spikes again (${STORM_GUST_N} at most), faster (${STORM_GUST_SP} px/s), all from one side at one of you. The side changes every ${STORM_GUST_T}s or so. All its spikes hit walls, crates, doors and boards for <b>${STORM_BLOCK}×</b> their damage (other enemy shots ${SHOT_BLOCK}×; the altar ${BOSS_SHOT_BLOCK}×), so a gust can break right into the house. In Hard, its thunder breaks through the roof and strikes whoever is under it.`];
     case 'ghost': return [
       `No collision: it passes through everything, and costs no pierce. Health <b>${wn(d.hp * whp(), 0)}</b>.`,
       `It and its <b>clones</b> circle you (${GHOST_RING_X} out to the sides, ${GHOST_RING} above and below), and one at a time (never the same one twice running, unless it's alone) they wind up for ${GHOST_WIND}s and <b>dash</b> right through you and out the far side at ${GHOST_DASH_SP} px/s: <b>${dm(d.dmg)}</b>. A new dash every ${GHOST_GAP}s.`,
@@ -9913,7 +9937,7 @@ function wikiProjectiles() {
       ['Detonation', 'Staff: Detonate', '350% Power (×2 to bosses); if it dies, a blast for 32 to 182% of that by its size', `From inside, after ${DET_T}s`, '62–170 blast', 'Your target', 'The bigger what died, the wider, harder and more forceful.'],
       ['Hex needle', 'Staff: Hex', `45% Power + ${HEX_PCT * 100}% missing health each`, `About ${HEX_FLY}s to its target`, String(HEX_R), 'From round your target', `5 (up to ${HEX_MAX}); one enemy each, the first in its way.`],
       ['Time capsule', 'Staff: Timezone', 'None', `Lands after ${TZ_FLY}s`, '90 (up to 150)', `Within ${TZ_NEAR} of you`, `Holds enemies and shots 5s (up to 8s), bosses ${TB_HOLD}s at most. ${TZ_CD}s cooldown.`],
-      ['Undead', 'Super Spell: Raise Undead', '50% of its living kind\'s damage at 8 Power, 100% at 15, and on; +1% of current health', '1 to 1.5× its living kind; a Trampler 1.5× that', 'Its body', `Within ${UNDEAD_LEASH} of you`, `${UNDEAD_VAL} worth a cast at 8 Power, ${UNDEAD_VAL_FULL} at 15; rot away in ${UNDEAD_LIFE[0]}–${UNDEAD_LIFE_MAX}s.`],
+      ['Undead', 'Super Spell: Raise Undead', '50% of its living kind\'s damage at 8 Power, 100% at 15, and on; +1% of current health; then decay: 1 + 1% of missing health a second', '1 to 1.5× its living kind; a Trampler 1.5× that', 'Its body', `Within ${UNDEAD_LEASH} of you`, `${UNDEAD_VAL} worth a cast at 8 Power, ${UNDEAD_VAL_FULL} at 15; rot away in ${UNDEAD_LIFE[0]}–${UNDEAD_LIFE_MAX}s.`],
       ['Undead boss\'s blast', 'Super Spell: Raise Undead (30+ Power)', `${UNDEAD_BOSS.blast} × round × its Power share, on top of its ${UNDEAD_BOSS.dmg} hit`, 'Instant', String(UNDEAD_BOSS.blastR), 'Where it strikes', 'Throws back all but bosses; walls stop it.'],
       ['Vortex', 'Staff: Vortex', '25% Power a second inside', 'Pulls 90 px/s at its edge', '100 (up to 175)', 'On the thickest crowd in range', '2.5s; drags ordinary enemies in, slows bosses 30%.'],
       ['Arcane Ray', 'Super Spell', '500% Power a second', 'Beam', '44 wide', '640 long', 'Charges 1.5s, fires 4s; pushes ordinary enemies, slows bosses 75%.'],
@@ -10034,7 +10058,7 @@ const WIKI_RULES = () => [
     `<b>Between rounds</b>: after each boss fight there's a ${BREATHER_T}s breather with nothing new coming (heal, board up, get into place), then <i>Here they come!</i> The boss drops (one level-up orb, one gear, and a spell book if any of you has the Staff) land by the altar, wherever the boss fell, so nothing's left out in the forest. The altar's health is under the round line at the top, with its ward marks; while it's under attack and off your screen, an arrow at the edge points to it.`,
     'The <b>roof</b>: from outside you can\'t see in where it\'s whole; inside, you see the house. Only the Titan and the Storm break it, and light falls through the holes. The Titan\'s leap goes up through it where it jumps and comes down through it where it lands, and so does every enemy it throws; while they\'re in the air over a whole roof they\'re above it (seen over the roof from outside, unseen from inside). Under a whole roof the Storm\'s rain doesn\'t reach you and its thunder breaks the roof instead of hitting you; where it\'s open they come in.',
     `<b>Where bosses come from</b>: out of the forest all round, except the <b>Ghost</b>, which turns up somewhere inside the house, and You (one for every two of you standing, rounded down, at least one, each beside the one of you it copies). <b>The Storm</b> picks one of you at random for each wave of spikes and each thunderbolt, and a bolt hurts whichever of you it lands on. Under the roof you only see the bolt\'s circle on the floor; its thunderclouds are up over the roof (or showing through where the roof\'s broken).`,
-    `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way: an ordinary enemy hits a block for ${ENEMY_BLOCK_K}× its contact damage (lunging at it), a boss 6×. Every enemy shot that hits a block hurts it too for <b>${SHOT_BLOCK}× its damage</b>, whoever fired it (Shooters\' bullets, Spikers\' spikes, the Robot\'s lasers and drones, the Storm\'s spikes, You\'s shots) and whatever it hits (walls, doors, crates, Blocks, Sentries). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You copies one of you, picked at random (that one's weapon and stats), and rises out of that one's shadow, as in Play. It walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
+    `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way: an ordinary enemy hits a block for ${ENEMY_BLOCK_K}× its contact damage (lunging at it), a boss 6×. Every enemy shot that hits a block hurts it too for <b>${SHOT_BLOCK}× its damage</b> (the Storm\'s spikes ${STORM_BLOCK}×), whoever fired it (Shooters\' bullets, Spikers\' spikes, the Robot\'s lasers and drones, the Storm\'s spikes, You\'s shots) and whatever it hits (walls, doors, crates, Blocks, Sentries). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You copies one of you, picked at random (that one's weapon and stats), and rises out of that one's shadow, as in Play. It walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
     'At the <b>end of every round</b> (a boss fight won) it\'s all put right during the ' + BREATHER_T + 's break before the next: the roof at once, anything broken back up weak, and then every wall, door, crate, Block, Sentry and Trap mends steadily back to full (stronger each round). Broken Blocks, Sentries and Traps go back to their owner\'s hand.',
     'The <b>forest</b>: real trees. Their trunks stop you and the enemies (bosses are too big: they crash through; shots fly past them); their leaves hide what\'s under them, until one of you steps under a tree and it turns see-through. Your auto-aim works as always.',
     `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. Rex and Nova each pick a role for themselves every ${BOT_ROLE_T.join(' to ')}s: follow you, guard the altar, or hunt the enemies round the house (never out in the forest). The pick leans on the situation (you low on health: follow; the altar below half: guard) and on who they are: Rex likes to hunt, Nova to guard the altar. In the breather between rounds they head back to the altar for their boss drops. They always know when the altar's under attack (an enemy at it, or hit in the last ${ALTAR_DEFEND_T}s) and go straight for whoever's at it. A bot that's been trying to get somewhere and got nowhere for ${BOT_STUCK_T}s walks straight at its next waypoint for a moment to break free. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. With the altar standing, each enemy goes for one of you it can see (or the altar: see below); with it broken, the nearest of you, changing its mind only for one of you a good deal nearer. Enemy shots in Horde never vanish early: they fly on until they're well out in the forest, off every one of your screens, heading away.`,
@@ -10045,7 +10069,7 @@ const WIKI_RULES = () => [
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too, so you all level up together. While your level-up screen is up, Rex and Nova make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. Rex and Nova pick theirs straight away, without stopping the game.`,
     `<b>Your team</b>: on the Horde screen tap any AI player's name to add them (none: you play alone), up to six, each with a favourite weapon and trait: <b>Rex</b> (Low AI, the Sword, Huntsman), <b>Nova</b> (Best AI, the Railgun, Destroyer), <b>Gus</b> (Average AI, the Gun, Wheelsman), <b>Ash</b> (Low AI, the Flamethrower, Maniac), <b>Brook</b> (Average AI, the Hose, Carpenter) and <b>Sage</b> (Best AI, the Staff, Medic). Rex and Ash lean to hunting, Nova and Brook to guarding the altar, Gus sticks with you, Sage stays with the team. <b>Creative</b>: the Creative tile asks Normal or Horde; Horde's lab has no rounds (nothing comes unless you spawn it, though the Bush still wakes), and its <b>Team</b> tab lets you take over any teammate: the joystick and every lab change go to them while you stand still, till you switch back. It can add or remove AI players too, and the fallen are back at the altar in 2s. The game grows with the team: for each of you past the first, score targets +25%, enemies out at once +25% (up to twice as many), and bosses +60% health (You doesn't: there's one for every two of you standing instead). For three: score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
   ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
-    'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen; only You\'s shots stop at the end of their range, in a puff of shadow.',
+    'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen (Horde: until it leaves the map, so AI players far from you are in just as much danger); only You\'s shots stop at the end of their range, in a puff of shadow.',
     `Up to ${roundAlive(WK.round, false)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). <b>Hard</b> keeps adding 3 a round after round 9, up to ${HARD_ALIVE_MAX} (${roundAlive(WK.round, true)} this round); if your device starts to lag, it eases those extra ones back until it runs smoothly.`,
     (() => { const w = mixFor(WK.round, null); return `The mix hardens from round 1 to round ${MIX_ROUNDS}: this round ${BASIC_TYPES.filter(t => w[t] > 0).map(t => Math.round(w[t]) + '% ' + ENEMY[t].name + 's').join(', ')} (round 1: ${BASIC_TYPES.map(t => MIX_FIRST[t] + '%').join(' / ')}).`; })(),
     `<b>Swarm rounds</b>: from round ${THEME_FROM}, every ${THEME_EVERY}th round (${THEME_FROM}, ${THEME_FROM + THEME_EVERY}, ${THEME_FROM + 2 * THEME_EVERY}...) is mostly one kind of enemy (about 6 in 10), Shooters and Spikers taking turns: a Shooter swarm first, then a Spiker swarm (<b>Horde</b>: then a <b>Bomber swarm</b>, the three in turn). Only ${Math.round(THEME_ALIVE * 100)}% as many are out at once. The round still adds up to its score target, and its XP is evened out so it gives about what any other round would (every round's XP is evened out this way as the mix changes: ×${wn(roundXpMul(WK.round, roundTheme(WK.round)), 2)} this round).`,
@@ -10066,16 +10090,16 @@ const WIKI_RULES = () => [
     'A level-up shows 3 different stat cards from your weapon\'s stats (Health and Steering always count; Spread never does). Projectile and Pierce cards are rare (weight 0.15), Life steal uncommon (0.4), the rest 1.',
     'Card gains: Damage and Fire rate +5 to 25% of base; Projectile and Pierce +1; Life steal +1 to 3%; Attack range +10 to 30; Move speed +5 to 15; Reach +10 to 30; Steering +10 to 25; Health +5, 10, 15 or 20.', `After any pick (a level-up card, an upgrade, a gear, a spell and the like) you\'re <b>untouchable for ${LVL_INV}s</b> (a fading gold ring).`]],
   ['Gears', ['A gear pickup opens a gear pull: 3 cards, each a new gear or an upgrade of one you have (about even odds when both are possible). You can carry 3 gears.',
-    'When there\'s nothing left to give (3 gears, none upgradable), the cards are stat cards at their best value.', '<b>Evolutions</b>: some gears can evolve (the Skateboard into the Car, the Shield into the Golden Shield, Frost Nova into Winter Storm, Wine into Aged Wine): now and then an upgrade card for one is its EVOLVE card. It stays the same gear, upgrades and all. Cerberus Tamed forms on its own from its three heads. Once you have an evolution, the gear it came from never comes up again.',
+    'When there\'s nothing left to give (3 gears, none upgradable), the cards are stat cards at their best value.', '<b>Evolutions</b>: some gears can evolve (the Skateboard into the Car, the Shield into the Golden Shield, Frost Nova into Winter Storm, Wine into Aged Wine): now and then an upgrade card for one is its EVOLVE card. It stays the same gear, upgrades and all. Once you have an evolution, the gear it came from never comes up again.',
     'With the Staff, every boss fight also drops a <b>spell book</b>: 3 cards, each a new spell (up to 6) or an upgrade of one you know.']],
   ['Gifts', [`Any kill can drop a gift (Tanks 3× as often): Magnet ${GIFTS.magnet.chance * 100}%, Medkit ${GIFTS.medkit.chance * 100}%, Hourglass ${GIFTS.hourglass.chance * 100}%, Nuke ${GIFTS.nuke.chance * 100}%. Gifts vanish after 20s.`,
     `<b>Magnet</b>: every XP orb on the map flies to you. <b>Medkit</b>: full health. <b>Hourglass</b>: stops time for every enemy and enemy shot for ${HOURGLASS_T}s (burning goes on, and you can push enemies about). Bosses break free after ${TB_HOLD}s and the Storm never stops: the spikes it makes meanwhile are held, then let go at the pace they came. <b>Nuke</b>: ${NUKE_DMG} damage to every enemy and boss; survivors are stunned for 1s.`, WIKI_TIMEBAR]],
   ['Enemy behaviour', ['Walkers, Tanks, Spikers and Runner packs each follow one of three plans, after Pac-Man\'s ghosts. <b>Chasers</b> (no edge; Blinky) walk straight at you, so they end up trailing behind you. <b>Cutters</b> (a pink edge; Pinky) head for a spot ahead of you along your path (further ahead the further off they are), so they cut across your turns and meet you head-on. <b>Corners</b> (a cyan edge; Inky) take the Chaser nearest you, draw a line from it through the spot just ahead of you, and go to the far end: the other side of you from the Chasers, boxing you in. Up close, or once in place, all of them come straight at you. Shooters keep to their own plan: walk in to range, strafe and shoot.',
     'With nothing to chase (you\'ve gone untargetable), enemies wander.',
     'Enemies hurt you by touching you, then wait their attack time before they can again. Stragglers more than 1400 away are moved back near you.']],
-  ['Slows and damage over time', ['<b>Slows stack by multiplying</b>, for enemies and for you alike: a 20% slow leaves 80% speed, and a 50% slow on top leaves 40%. Stacked slows never quite stop anything; only a freeze does.', `<b>Venom</b> (the Cerberus gears): each hit puts on its own stack, ticking ${VENOM_K * 100}% of that hit\'s damage a second (Cerberus Tamed: plus ${VENOM_PCT * 100}% of current health) till it runs out; any number of stacks add up. It\'s damage over time: the Titan\'s shield doesn\'t stop it.`,
+  ['Slows and damage over time', ['<b>Slows stack by multiplying</b>, for enemies and for you alike: a 20% slow leaves 80% speed, and a 50% slow on top leaves 40%. Stacked slows never quite stop anything; only a freeze does.', `<b>Venom</b> (the Cerberus gears): each hit puts on its own stack, ticking ${VENOM_K * 100}% of that hit\'s damage a second (with all three heads: plus ${VENOM_PCT * 100}% of current health) till it runs out; any number of stacks add up. It\'s damage over time: the Titan\'s shield doesn\'t stop it.`,
     'Speed boosts are in the same chain: your speed is your Move speed stat × every boost × every slow (100 with Second Wind ×1.3 and a 20% slow: 100 → 130 → 104). Move speed cards raise the stat the chain starts from.',
-    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), held in time by a Timezone (gold; on a boss, how much hold is left on its time bar, then orange while it can\'t be held), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal) Corruption (purple, full: it never ends) and Overpower stacks (violet, full at 200).',
+    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), held in time by a Timezone (gold; on a boss, how much hold is left on its time bar, then orange while it can\'t be held), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal) Corruption (purple, full: it never ends), the undead\'s decay (olive, out of 10s) and Overpower stacks (violet, full at 200).',
     'Damage over time (burning, smoke, auras, Corruption) and healing over time are spread smoothly over every frame: 60 damage over 1 second is exactly 1 per frame at 60 frames a second. Health is kept in decimals and only rounded for display, so small effects never get lost or lumped.']],
 ];
 // ---------- UI ----------
@@ -10119,8 +10143,9 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
       }
     } else if (WK.tab === 'gears') {
       add(el('div', 'sub', 'You can carry 3 gears. Each card in a gear pull is a new gear or an upgrade of one you have.'));
-      for (const id of GEAR_LAB_ORDER) { const g = GEARS[id]; add(card(iconCanvas('g_' + id, 36), g.name, (id === 'cerberus' ? 'Evolved from the three heads · all weapons' : gearGroupName(id)) + (g.conflicts ? ' · not with ' + g.conflicts.map(x => GEARS[x].name).join(', ') : ''), null, WIKI_GEAR[id] ? WIKI_GEAR[id]() : [g.desc]));
+      for (const id of GEAR_LAB_ORDER) { const g = GEARS[id]; add(card(iconCanvas('g_' + id, 36), g.name, gearGroupName(id) + (g.conflicts ? ' · not with ' + g.conflicts.map(x => GEARS[x].name).join(', ') : ''), null, WIKI_GEAR[id] ? WIKI_GEAR[id]() : [g.desc]));
         if (WIKI_EVO[id]) add(card(iconCanvas(EVOS[id].icon, 36), EVOS[id].name, 'Evolved ' + g.name + ' · ' + gearGroupName(id).toLowerCase(), null, WIKI_EVO[id]()));
+        if (id === 'cerbR') add(card(iconCanvas('g_cerbset', 36), 'Cerberus Set', 'All three heads · ' + gearGroupName(id).toLowerCase(), null, WIKI_CERBSET()));
         if (id === 'skateboard') add(card(iconCanvas('g_car', 36), 'Car', 'Evolved Skateboard · all weapons', [['Speed', '+' + CAR_SPD], ['Damage taken', '−' + CAR_ARMOR * 100 + '% while driving'], ['Ram damage', Math.round(CAR_DMG * whp()) + ' this round']], WIKI_CAR())); }
       add(card(iconCanvas('g_dice', 36), 'Dice', 'A gear-pull card', null, [`Sometimes a gear pull offers the <b>Dice</b>, even when your gear slots are full. Take it to give up one of your gears and get a new gear pull.`, `Offered in ${DICE_P * 100}% of gear pulls once you have a gear. Real players only.`]));
     } else if (WK.tab === 'spells') {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.38.0
+- Raise Undead: every undead hit leaves 1s of decay on its victim, adding up to 10s. It does 1 + 1% of the enemy's missing health a second.
+- Raise Undead: Runners, Walkers and Tanks that die with decay on them turn undead, whoever killed them. This replaces turning only what an undead itself killed. Turned ones start with a full bar but last 25% as long as raised ones, and one cast's spread ends soon after its raised undead's time is up.
+- Horde: enemy shots now fly on until they leave the map. They used to vanish off your screen out past the yard, even when about to hit an AI player there.
+- Horde: the Storm sends up to twice as many spikes. The extra ones come in gusts, faster and all from one side at one player, and the side changes every 5s or so. All its spikes hit blocks for 4x their damage (was 3x).
+- Cerberus's Heads redesigned as a set. Cerberus Tamed is gone: the heads no longer join up and free two slots. Holding all three (every gear slot) gives a set bonus: Venom also deals 0.5% of the enemy's current health a second.
+- Cerberus's Heads can be upgraded (+10% Venom damage each, no limit), and while you hold one, the others come up 3x as often (6x for the last one).
+- Cerberus's Heads have new icons, a set tracker on their cards and in Inspect, and are linked by your gears, glowing green once the set is complete.
+
 ## 1.37.1
 - Raise Undead: enemies killed by undead now turn right where they stand, instead of rising out of the ground, and act at once. They no longer get the 90% damage protection that freshly raised undead have for their first 3s.
 
