@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.37.1
+- Raise Undead: enemies killed by undead now turn right where they stand, instead of rising out of the ground, and act at once. They no longer get the 90% damage protection that freshly raised undead have for their first 3s.
+
 ## 1.37.0
 - Raise Undead: a Runner, Walker or Tank killed by an undead gets up on the spot as undead, with the same copied stats, but with only 75% of what its killer had left on its bar. Each is gone sooner than the one before, so the spread dies out. Up to 40 of these at once.
 - The undead's share of their living kind's health stops at 100%, and of its speed at 150% (was 175%).

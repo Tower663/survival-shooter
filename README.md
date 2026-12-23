@@ -1,6 +1,6 @@
 # Survival Shooter
 
-**Version 1.37.0**
+**Version 1.37.1**
 
 An arcade survival shooter for phones that runs as a web app. Play it solo, or in **Horde**: you and two AI bots hold a house against hordes coming out of a foggy forest. Add it to your iPhone or iPad Home Screen and it opens full screen, like a normal app. It works with no internet connection and never sends data anywhere.
 
