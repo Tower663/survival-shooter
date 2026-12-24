@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.41.1">
+<meta name="application-version" content="1.42.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -72,6 +72,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .title span{color:#ffd54f}
 .sub{color:#a99cc4;font-size:12px;text-align:center;margin-bottom:12px}
 .h2{font-size:22px;font-weight:900;color:#ffd54f;margin:0 0 10px;text-align:center}
+.btn.skip small{display:block;font-size:11.5px;font-weight:600;opacity:.75;margin-top:2px;line-height:1.3}.btn.skip.armed{background:#ffd54f;color:#1a1226}
 .btn{border:0;border-radius:14px;padding:13px 16px;font-size:16px;font-weight:800;background:#2b2140;color:#f2ecff;min-height:46px}
 .btn.gold{background:#ffd54f;color:#1a1226}
 .btn.red{background:#c0334d}
@@ -263,7 +264,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.41.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.42.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -4546,9 +4547,12 @@ function bossOnHit(e, dmg, o) {
 }
 // a boss fight's drops, where its last boss fell: the level-up orb in the middle, the gear on the right, the Staff's
 // spell book on the left. And every player still standing gets RECOVER_K of their missing health back over RECOVER_T s
-function bossDrops(x, y) {
+function bossRecover() {
   for (const q of G.players || [G.player]) { if (q.dead || q.hp <= 0) continue; q.recAmt = (q.maxHp - q.hp) * RECOVER_K; q.recT = RECOVER_T;
     if (q.recAmt > 0.5) { addFx({ kind: 'ring', x: q.x, y: q.y, r: 60, color: '#69f0ae', dur: 0.5 }); addText(q.x, q.y - 26, 'Recovering', '#69f0ae', 10, 1); } }
+}
+function bossDrops(x, y) {
+  bossRecover();
   if (G.coop) { bossDropsCoop(x, y); return; }
   G.orbs.push({ x, y, tier: 3, v: 0, lvl: true, mag: false, bob: 0 });
   G.pickups.push({ x: x + 36, y, kind: 'gear', t: 0 });
@@ -5046,6 +5050,32 @@ function endBossPhase() {
   for (const e of G.enemies) if (e.xpless && !e.dead) e.decay = true;
   banner('Round ' + G.round + (G.theme ? ' · ' + THEME_NAME[G.theme] + '!' : ''), G.coop ? 'A breather: ' + BREATHER_T + 's' : null, G.theme ? 2.6 : 2);
 }
+// Skip round (the pause menu, Normal and Horde): the round's over as if you'd won it. What's left of it is known: the XP of every
+// enemy still out or still to come (a round's roster is decided up front) and of the orbs lying about, and the score up to its target
+function skipPlan() {
+  let xp = 0; const mul = (G.xpMul || 1) / impK();
+  if (G.phase === 'normal') for (const g of G.roster) for (const t of g.members) xp += XP_TIER[t].v * mul;
+  for (const e of G.enemies) if (!e.dead && !e.isBoss && !e.xpless && e.type !== 'dummy' && e.tier >= 0) xp += XP_TIER[e.tier].v * (e.xpMul || 1) / impK();
+  for (const o of G.orbs) if (!o.lvl && !o.hut && !o.well) xp += o.v;   // (not what the forest's wells and huts gave: that waits for you)
+  let lv = G.player.level, left = G.player.xp + xp, n = 0; while (left >= xpNeed(lv)) { left -= xpNeed(lv); lv++; n++; }
+  return { xp, levels: n, score: G.phase === 'normal' ? Math.max(0, G.target - G.score) : 0, bosses: G.phase === 'boss' ? G.phaseBosses.filter(b => !b.dead).length : bossFight(G.seq, G.round).length };
+}
+function skipRound() {
+  if (!G || G.over || G.mode === 'creative' || G.mode === 'viewer') return; const Q = skipPlan(), p = G.player;
+  // the gifts its enemies would have dropped, rolled as ever, land round you
+  if (!SET.noGift) { const L = G.phase === 'normal' ? G.roster.flatMap(g => g.members.map(() => g.type)) : []; for (const e of G.enemies) if (!e.dead && !e.isBoss && !e.xpless && e.type !== 'dummy' && e.tier >= 0) L.push(e.type);
+    for (const type of L) { const a = rand(0, TAU), d = rand(60, 120); rollGift({ type, x: clamp(p.x + Math.cos(a) * d, 30, MAP - 30), y: clamp(p.y + Math.sin(a) * d, 30, MAP - 30) }); } }
+  for (const e of G.enemies) { if (e.dead || e.type === 'dummy') continue; if (e.boss === 'titan') titanRelease(e); if (e.boss === 'ghost') ghostEnd(e); }
+  for (const e of G.enemies) { if (e.dead || e.type === 'dummy') continue; if (inView(e.x, e.y, 20)) addFx({ kind: 'puff', x: e.x, y: e.y, dur: 0.35 }); e.dead = true; e.refunded = true; }
+  G.enemies = G.enemies.filter(e => !e.dead); G.eb.length = 0; G.orbs = G.orbs.filter(o => o.lvl || o.hut || o.well); refreshBosses();
+  G.bossesKilled += Q.bosses; if (!SET.noScore) G.totalScore += Q.score; G.skipped = (G.skipped || 0) + 1;
+  bossRecover();
+  // the boss's drops, straight to you (Horde: to each of you, the fallen too)
+  if (G.coop) { coopXp({ v: Q.xp }); shareDrop('lvl'); shareDrop('gear'); if (G.players.some(q => q.weapon === 'staff')) shareDrop('book'); }
+  else { gainXp(Q.xp); G.pendingLevels++; p.level++; G.pickups.push({ x: p.x, y: p.y, kind: 'gear', t: 0 }); if (p.weapon === 'staff') G.pickups.push({ x: p.x, y: p.y, kind: 'book', t: 0 }); }
+  addText(p.x, p.y - 40, `+${Math.round(Q.xp)} XP`, '#4fc3f7', 13, 1.6); addFx({ kind: 'ring', x: p.x, y: p.y, r: 120, color: '#ffd54f', dur: 0.6 }); sfx('bossdie');
+  G.banners.length = 0; endBossPhase();
+}
 // basic enemies: mostly Walkers, some Runners and Tanks, and now and then a rare Shooter or Spiker. The mix hardens
 // over the rounds (from round 1 to round 15, then it holds): fewer Walkers, more Tanks, Shooters and Spikers
 const MIX_FIRST = { walker: 62, runner: 13, tank: 13, shooter: 6, spiker: 6, bomber: 2.5 }, MIX_LAST = { walker: 44, runner: 14, tank: 20, shooter: 11, spiker: 11, bomber: 5 }, MIX_ROUNDS = 15;
@@ -5193,7 +5223,7 @@ function gameOver() {
   if (G.ai) { const g = G; setTimeout(() => { if (G === g && !UI.bench) showGameOver(); }, 700); return; }   // AI runs don't touch your records
   SAVE.runs++;
   const rec = SAVE.rec[recKey()];   // records per difficulty (Horde: its own)
-  rec.score = Math.max(rec.score, G.totalScore); rec.round = Math.max(rec.round, G.round);
+  if (!G.skipped) { rec.score = Math.max(rec.score, G.totalScore); rec.round = Math.max(rec.round, G.round); }   // (not with rounds skipped)
   writeSave();
   setTimeout(() => showGameOver(), 700);
 }
@@ -9082,6 +9112,13 @@ function togglePause() {
   const col = el('div', 'col'); col.style.maxWidth = '260px';
   col.appendChild(tap(el('button', 'btn gold', 'Resume'), () => togglePause()));
   col.appendChild(tap(el('button', 'btn', 'Inspect'), () => showInspect()));
+  if (G.mode !== 'creative' && G.mode !== 'viewer') {   // (two taps, so it's never by accident)
+    const Q = skipPlan(), lv = Q.levels + 1, get = `+${Math.round(Q.xp)} XP and ${lv === 1 ? 'a level-up' : lv + ' level-ups'}, a gear${(G.coop ? G.players : [G.player]).some(q => q.weapon === 'staff') ? ', a spell book' : ''}`; let armed = false;
+    const b = tap(el('button', 'btn skip', `Skip round<small>${get}</small>`), () => {
+      if (!armed) { armed = true; b.classList.add('armed'); b.innerHTML = `Skip round ${G.round}?<small>Tap again. ${G.ai ? '' : 'A run with skips can\'t set a record.'}</small>`; return; }
+      G.modal = null; clearScreen(); skipRound(); });
+    col.appendChild(b);
+  }
   col.appendChild(soundToggles());
   col.appendChild(tap(el('button', 'btn red', G.mode === 'creative' ? 'Leave lab' : G.ai ? 'Stop AI run' : 'Quit run'), () => {
     if (G.mode === 'creative' || G.ai) { G = null; closeLab(); showTitle(); } else { G.modal = null; clearScreen(); G.player.hp = 0; gameOver(); }
@@ -9487,10 +9524,10 @@ function showGameOver() {
   s.appendChild(el('div', 'title', G.ai ? 'AI RUN <span>OVER</span>' : G.coop ? 'HORDE <span>OVER</span>' : 'GAME <span>OVER</span>'));
   const st = el('div', 'col'); st.style.maxWidth = '300px'; st.style.gap = '0';
   const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60);
-  const rows = [G.coop ? ['Team', G.players.map(q => (q.bot ? q.name : 'You') + ': ' + WEAPONS[q.weapon].name).join(' · ')] : ['Weapon', WEAPONS[G.player.weapon].name], ['Difficulty', (G.coop ? 'Horde · ' : '') + diffName()], ['Round reached', G.round], ['Total score', G.totalScore], ['Bosses defeated', G.bossesKilled], ['Kills', G.kills], ['Level', G.player.level], ['Damage dealt', Math.round(G.dmgDealt)], ['Time', `${mm}:${String(ss).padStart(2, '0')}`]];
+  const rows = [G.coop ? ['Team', G.players.map(q => (q.bot ? q.name : 'You') + ': ' + WEAPONS[q.weapon].name).join(' · ')] : ['Weapon', WEAPONS[G.player.weapon].name], ['Difficulty', (G.coop ? 'Horde · ' : '') + diffName()], ['Round reached', G.round + (G.skipped ? ` (${G.skipped} skipped)` : '')], ['Total score', G.totalScore], ['Bosses defeated', G.bossesKilled], ['Kills', G.kills], ['Level', G.player.level], ['Damage dealt', Math.round(G.dmgDealt)], ['Time', `${mm}:${String(ss).padStart(2, '0')}`]];
   for (const [a, b] of rows) st.appendChild(el('div', 'stat', `<span>${a}</span><b>${b}</b>`));
   s.appendChild(st);
-  { const b = SAVE.rec[recKey()]; s.appendChild(el('div', 'sub', G.ai ? '<br>AI runs don\'t count toward your records.' : `<br>Best${G.coop ? ' Horde' : ''} on ${diffName()}: round ${b.round} · score ${b.score}`)); }
+  { const b = SAVE.rec[recKey()]; s.appendChild(el('div', 'sub', G.ai ? '<br>AI runs don\'t count toward your records.' : (G.skipped ? '<br>Runs with skipped rounds don\'t count toward your records.' : '') + `<br>Best${G.coop ? ' Horde' : ''} on ${diffName()}: round ${b.round} · score ${b.score}`)); }
   const r = el('div', 'row'); r.style.maxWidth = '300px';
   const wasAi = !!G.ai;
   const wasCoop = !!G.coop, myW = G.coop ? G.me.weapon : G.player.weapon;
@@ -9890,7 +9927,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -10325,7 +10362,7 @@ const WIKI_RULES = () => [
     `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too, so you all level up together. While your level-up screen is up, Rex and Nova make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. Rex and Nova pick theirs straight away, without stopping the game.`,
     `<b>Your team</b>: on the Horde screen tap any AI player's name to add them (none: you play alone), up to six, each with a favourite weapon and trait: <b>Rex</b> (Low AI, the Sword, Huntsman), <b>Nova</b> (Best AI, the Railgun, Destroyer), <b>Gus</b> (Average AI, the Gun, Wheelsman), <b>Ash</b> (Low AI, the Flamethrower, Maniac), <b>Brook</b> (Average AI, the Hose, Carpenter) and <b>Sage</b> (Best AI, the Staff, Medic). Rex and Ash lean to hunting, Nova and Brook to guarding the altar, Gus sticks with you, Sage stays with the team. <b>Creative</b>: the Creative tile asks Normal or Horde; Horde's lab has no rounds (nothing comes unless you spawn it, though the Bush still wakes), and its <b>Team</b> tab lets you take over any teammate: the joystick and every lab change go to them while you stand still, till you switch back. It can add or remove AI players too, and the fallen are back at the altar in 2s. The game grows with the team: for each of you past the first, score targets +25%, enemies out at once +25% (up to twice as many), and bosses +60% health (You doesn't: there's one for every two of you standing instead). For three: score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
-  ['Rounds', [`Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
+  ['Rounds', ['<b>Skip round</b> (pause menu, Normal and Horde): ends the round as if you\'d won it, boss and all. You get the XP of every enemy still left in it and of the orbs lying about, the rest of its score, any gifts those enemies would have dropped, and the boss\'s drops: a level-up, a gear, a spell book for the Staff, and half your missing health. In Horde every one of you gets it, and the fallen are back. A run with skipped rounds can\'t set a record.', `Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen (Horde: until it leaves the map, so AI players far from you are in just as much danger); only You\'s shots stop at the end of their range, in a puff of shadow.',
     `Up to ${roundAlive(WK.round, false)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). <b>Hard</b> keeps adding 3 a round after round 9, up to ${HARD_ALIVE_MAX} (${roundAlive(WK.round, true)} this round); if your device starts to lag, it eases those extra ones back until it runs smoothly.`,
     (() => { const w = mixFor(WK.round, null); return `The mix hardens from round 1 to round ${MIX_ROUNDS}: this round ${BASIC_TYPES.filter(t => w[t] > 0).map(t => Math.round(w[t]) + '% ' + ENEMY[t].name + 's').join(', ')} (round 1: ${BASIC_TYPES.map(t => MIX_FIRST[t] + '%').join(' / ')}).`; })(),

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.42.0
+- New in the pause menu, Normal and Horde: Skip round. It ends the round as if you'd won it, boss included, and gives you what was left in it: the XP of every remaining enemy, the rest of the score, their gifts, and the boss's level-up, gear, spell book (Staff) and healing. In Horde the whole team gets it and the fallen come back. It takes two taps, and runs with skipped rounds don't set records.
+
 ## 1.41.1
 - Raise Undead's wiki page is much shorter, with its Power scaling in a table. Its card text is shorter too. Nothing about the spell itself changed.
 
