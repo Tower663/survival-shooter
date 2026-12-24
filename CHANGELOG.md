@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.45.0
+- New Horde gear, Pylon (Rare): a Tesla coil you place like a Sentry. 5 shocks a second for 1 damage each, leaping through up to 6 enemies at once.
+- New Horde gear, Glue (Common): 4 patches for the floor. Enemies on one are slowed by 40% (bosses 20%), fading over 2s. It wears down as it's walked on, and all of it goes back to your hand at the end of the round.
+- The block bag: one button now holds Blocks, Sentries, Pylons, Traps and Glue, instead of a button for each. It stays open while you put down a whole set, Put back sets everything you've lost where it stood, and tapping one of yours takes it back so you can move it.
+- Enemies: Tanks and Spikers shocked right beside a Pylon turn on it, and Bombers and besieging Shooters target Pylons (Shooters go for Sentries too).
+- AI players place Pylons and Glue, spread their turrets out, and want each further placed gear less than the last.
+- Adrenaline Rush's icon is now test icon D, without outlines. The old one is in the Testing tab as B.
+
 ## 1.44.0
 - Skip round: no more gifts dropped around you. The bosses it skips now count as met, so the next Robot or Ghost comes with the right number of drones or clones.
 - Raise Undead: the undead now steer like the living of their kind (same Steering and Footwork), so they curve and overshoot instead of turning on the spot. Undead Shooters sidestep as they fire. Raised Shooters are rare, about 1 in 20 instead of 1 in 4 of the mix.

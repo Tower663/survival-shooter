@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.44.0">
+<meta name="application-version" content="1.45.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -62,6 +62,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .blkpick{position:absolute;left:8px;right:8px;top:152px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:6}
 .blkpick .bpt{background:rgba(20,14,30,.88);color:#eceff1;font-weight:800;font-size:13px;padding:7px 12px;border-radius:10px;border:1.5px solid #78909c}
 .blkpick .bpt b{color:#ffd54f}.blkpick .bpt small{color:#a99cc4}
+.blkpick .bptray{display:flex;gap:6px;pointer-events:auto}.blkpick .bpk{border:1.5px solid #4a3d66;border-radius:11px;background:rgba(20,14,30,.88);width:50px;height:54px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#eceff1}.blkpick .bpk b{font-size:12px;line-height:1.1}.blkpick .bpk.on{border-color:#ffd54f;background:#3a2c58}.blkpick .bpk.none>*{opacity:.35}.blkpick .b.gold:disabled{opacity:1;background:#5b4d2c;color:#1c1629}
+.hbtn.blkb{padding:0}.hbtn.blkb .bag{display:flex;flex-wrap:wrap;justify-content:center;gap:1px;max-width:34px;line-height:0}
 .blkpick .bpb{display:flex;gap:8px;pointer-events:auto}
 .blkpick .b{border:0;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;background:#2b2140;color:#f2ecff}.blkpick .b.gold{background:#ffd54f;color:#241b36}.blkpick .b:disabled{opacity:.35}
 .hbtn.blkb b{font-size:12px;line-height:1;color:#eceff1}
@@ -264,7 +266,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.44.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.45.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -662,6 +664,12 @@ GEARS.trap = { name: 'Trap', horde: true, desc: 'Gives you 3 spike traps for the
 GEARS.sentry = { name: 'Sentry', horde: true, desc: 'Gives you a sentry turret to place in the house. It shoots the nearest enemy it can see: 2.5 shots a second, 4 damage each.',
   init: g => { g.count = 1; g.dmgK = 1; g.frK = 1; g.rangeK = 1; },
   ups: g => { const o = [{ t: '+30% sentry damage', f: g => g.dmgK = (g.dmgK || 1) + 0.3 }, { t: '+25% sentry fire rate', f: g => g.frK = (g.frK || 1) + 0.25 }]; if (g.count < 3) o.push({ t: '+1 sentry', f: g => g.count++ }); if ((g.rangeK || 1) < 1.6) o.push({ t: '+20% sentry range', f: g => g.rangeK = (g.rangeK || 1) + 0.2 }); return o; } };
+GEARS.pylon = { name: 'Pylon', horde: true, desc: 'Gives you a Tesla coil to place in the house. It shocks 5 times a second for very little damage, each shock leaping through up to 6 enemies.',
+  init: g => { g.count = 1; g.dmgK = 1; g.frK = 1; g.rangeK = 1; },
+  ups: g => { const o = [{ t: '+30% pylon damage', f: g => g.dmgK = (g.dmgK || 1) + 0.3 }, { t: '+25% pylon fire rate', f: g => g.frK = (g.frK || 1) + 0.25 }]; if (g.count < 3) o.push({ t: '+1 pylon', f: g => g.count++ }); if ((g.rangeK || 1) < 1.6) o.push({ t: '+20% pylon range', f: g => g.rangeK = (g.rangeK || 1) + 0.2 }); return o; } };
+GEARS.glue = { name: 'Glue', horde: true, desc: 'Gives you 4 patches of glue for the floor. Enemies on one are slowed by 40% (bosses 20%), wearing off over 2s. It wears down as it\'s walked on, and is back in your hand every round.',
+  init: g => { g.count = 4; g.slow = 0.4; g.useK = 1; },
+  ups: g => { const o = [{ t: '+50% glue wear', f: g => g.useK = (g.useK || 1) + 0.5 }]; if (g.count < 8) o.push({ t: '+2 glue', f: g => g.count += 2 }); if ((g.slow || 0.4) < 0.595) o.push({ t: '+10% glue slow', f: g => g.slow = (g.slow || 0.4) + 0.1 }); return o; } };
 GEARS.skateboard = { name: 'Skateboard', desc: 'Keep moving one way for 1.5s to ride a skateboard: +75 move speed. A sharp turn, stopping or crashing knocks you off. Can evolve into the Car.',
   init: g => { g.spd = SKATE_SPD; g.wind = SKATE_T; },
   ups: g => { const o = []; if ((g.spdUp || 0) < SKATE_SPD_UPS) o.push({ t: g.car ? '+25 car speed' : '+25 skate speed', f: g => { g.spd += 25; g.spdUp = (g.spdUp || 0) + 1; } }); if (g.wind > 0.75) o.push({ t: g.car ? '0.25s quicker into the car' : '0.25s quicker onto the board', f: g => g.wind = Math.max(0.75, g.wind - 0.25) }); if (g.car) o.push({ t: '+30% ram damage', f: g => g.dmgK = (g.dmgK || 1) + 0.3 }); return o; } };
@@ -775,14 +783,14 @@ GEARS.salt = { name: 'Salt Water', desc: 'Ordinary enemies take double damage fr
 for (const id of ['tickle', 'bigshot', 'drones', 'fromAfar']) GEARS[id].no = (GEARS[id].no || []).concat('staff');
 GEARS.fromAfar.no.push('hose');
 for (const id of CERB_HEADS) GEARS[id].no = ['flamethrower'];   // (Venom goes on with a hit, and flames only burn: it would never do anything)
-const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister', 'inHalf'];   /* (the newest gears, in the order they came: listed last) */
+const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister', 'inHalf', 'pylon', 'glue'];   /* (the newest gears, in the order they came: listed last) */
 // Rarity: gears only. It colours them (cards, the slots by your health, Inspect, the wiki) and tilts what a gear pull offers a little:
 // w is how likely a new one is to come up next to a Common. An evolution keeps its gear's
 const RARITY = { common: { name: 'Common', col: '#b0bec5', w: 1 }, rare: { name: 'Rare', col: '#42a5f5', w: 0.9 }, epic: { name: 'Epic', col: '#ba68c8', w: 0.8 }, legendary: { name: 'Legendary', col: '#ffa726', w: 0.7 }, secret: { name: 'Secret', col: '#66bb6a', w: 0 } };
 const GEAR_RARITY = {};
 for (const [k, ids] of Object.entries({
-  common: 'crit rejuv secondWind mash tickle bigshot drones aim mirror painless puddles trap',
-  rare: 'chain bomb boomerang frost cactus soul ctt fromAfar adrenaline skateboard wine split bulletHell primordial block sentry',
+  common: 'crit rejuv secondWind mash tickle bigshot drones aim mirror painless puddles trap glue',
+  rare: 'chain bomb boomerang frost cactus soul ctt fromAfar adrenaline skateboard wine split bulletHell primordial block sentry pylon',
   epic: 'stinky shotgun overload twister overkill revive ricochet obliterate salt shield cerbL cerbM cerbR inHalf',
   legendary: 'arcane leviathan excalibur hellfire boxing',
   secret: 'bushfavor',
@@ -3274,9 +3282,10 @@ function wetSlow(e) {
   return e.isBoss ? (hasGear('salt') ? Math.min(0.5, s) : s * 0.5) : s;   // bosses half (35% at most), or the full amount up to 50% with Salt Water
 }
 const _qWin = [];
-function slowK(e) { if (e.freezeT > 0 || e.tzT > 0 && !(e.isBoss && bossFree(e))) return 0; let k = 1; if (e.winterTk !== undefined && G.tick - e.winterTk <= 1) k *= 1 - WINTER_SLOW * (e.isBoss ? 0.5 : 1); if (e.slowT > 0) k *= 1 - e.slowAmt; if (e.wet > 0) k *= 1 - wetSlow(e); if (e.chillT > 0) k *= 1 - e.chillAmt; if (e.vortexT > 0) k *= 0.7; return k; }   // (Frost Nova, soaked, chilled by Icicle or a Super Spell, in a Vortex)
+function slowK(e) { if (e.freezeT > 0 || e.tzT > 0 && !(e.isBoss && bossFree(e))) return 0; let k = 1; if (e.winterTk !== undefined && G.tick - e.winterTk <= 1) k *= 1 - WINTER_SLOW * (e.isBoss ? 0.5 : 1); if (e.slowT > 0) k *= 1 - e.slowAmt; if (e.glueT > 0) k *= 1 - e.glueA * e.glueT / GLUE_T; if (e.wet > 0) k *= 1 - wetSlow(e); if (e.chillT > 0) k *= 1 - e.chillAmt; if (e.vortexT > 0) k *= 0.7; return k; }   // (Frost Nova, soaked, chilled by Icicle or a Super Spell, in a Vortex)
 function tickStatus(e) {
   if (e.slowT > 0) e.slowT -= DT;
+  if (e.glueT > 0) e.glueT -= DT;
   if (e.wet > 0) e.wet = Math.max(0, e.wet - DT);
   if (e.freezeT > 0) e.freezeT -= DT;
   if (e.chillT > 0) e.chillT -= DT;
@@ -3560,14 +3569,40 @@ const SKATE_SPD = 75, SKATE_T = 1.5, SKATE_STEER = 2.2, SKATE_STEER_K = 0.4, SKA
 const skateSteer = p => p.st.steering * DEG * SKATE_STEER_K;   // (Skateboard: bonus speed, wind-up, how fast you can steer on it (rad/s), how sharp a turn throws you off (rad))
 const SENTRY_DMG = 4, SENTRY_FR = 2.5, SENTRY_RANGE = 360, SENTRY_SPD = 620;   // (a sentry's own gun: damage (× the round's enemy health growth), shots a second, range)
 const sentryStats = q => { const g = gear0(q, 'sentry') || {}; return { dmg: SENTRY_DMG * hpScale(G.round) * (g.dmgK || 1), fr: SENTRY_FR * (g.frK || 1), range: SENTRY_RANGE * (g.rangeK || 1) }; };
-const mySentries = p => { let n = 0; for (const B of G.blocks) if (B.kind === 'sentry' && B.own === p) n++; return n; };
-const sentriesHeldOf = p => { const g = p.gears.find(g => g.id === 'sentry'); return g ? Math.max(0, g.count - mySentries(p) - (p.sntLost || 0)) : 0; };
+const sentriesHeldOf = p => heldOf(p, 'sentry');
+// the Pylon gear (Horde only): a Tesla coil. PYLON_FR shocks a second at the nearest enemy it can see within PYLON_RANGE, each leaping on to the
+// nearest new one within PYLON_JUMP, PYLON_CHAIN enemies in all, for PYLON_DMG each (× the round's enemy health growth; half as much again to a soaked one)
+const PYLON_DMG = 1, PYLON_FR = 5, PYLON_RANGE = 160, PYLON_JUMP = 90, PYLON_CHAIN = 6, PYLON_HP = r => DOOR_HP(r) * 1.5;
+const pylonStats = q => { const g = gear0(q, 'pylon') || {}; return { dmg: PYLON_DMG * hpScale(G.round) * (g.dmgK || 1), fr: PYLON_FR * (g.frK || 1), range: PYLON_RANGE * (g.rangeK || 1) }; };
+// the Glue gear (Horde only): sticky floor. Whatever's on it is slowed (GLUE_BOSS_K as much for bosses), fading to nothing over GLUE_T once it's off. Each
+// enemy stepping on costs it a use, and each second one stays another; worn out, or at the round's end, it's back in your hand
+const GLUE_T = 2, GLUE_USES = 40, GLUE_BOSS_K = 0.5;
 // the Trap gear (Horde only): spike plates on the floor. TRAP_DMG (× the round's enemy health growth) to an enemy each time
 // it steps onto one (not while it stays on), one use each; TRAP_USES uses and it's worn out (back in your hand at the round's end)
 const TRAP_DMG = 30, TRAP_USES = 30;
-const myTraps = p => { let n = 0; for (const T of G.traps || []) if (T.own === p) n++; return n; };
-const trapsHeldOf = p => { const g = p.gears.find(g => g.id === 'trap'); return g ? Math.max(0, g.count - myTraps(p) - (p.trpLost || 0)) : 0; };
-const pickHeld = kind => kind === 'sentry' ? sentriesHeldOf(G.player) : kind === 'trap' ? trapsHeldOf(G.player) : blocksHeld();   // (Horde: a broken board comes back at the round's end)
+const trapsHeldOf = p => heldOf(p, 'trap');
+// every gear that puts something down: kind (its block in G.blocks) or floor (it lies in G.traps), and where the player counts the ones lost this round
+const PLACE = { block: { name: 'Block', kind: 'pblock', lost: 'blkLost' }, sentry: { name: 'Sentry', kind: 'sentry', lost: 'sntLost' }, pylon: { name: 'Pylon', kind: 'pylon', lost: 'pylLost' }, trap: { name: 'Trap', floor: true, lost: 'trpLost' }, glue: { name: 'Glue', floor: true, lost: 'gluLost' } };
+const PLACE_IDS = Object.keys(PLACE), placeOfKind = k => k && PLACE_IDS.find(id => PLACE[id].kind === k);
+const placedOf = (p, id) => { const P = PLACE[id]; let n = 0; if (P.floor) { for (const T of G.traps || []) if (T.own === p && T.kind === id) n++; } else for (const B of G.blocks) if (B.kind === P.kind && B.own === p) n++; return n; };
+function heldOf(p, id) { if (id === 'block') return blocksHeldOf(p); if (!G.coop) return 0; const g = p.gears.find(g => g.id === id); return g ? Math.max(0, g.count - placedOf(p, id) - (p[PLACE[id].lost] || 0)) : 0; }
+const placeGears = p => PLACE_IDS.filter(id => (G.coop || id === 'block') && p.gears.some(g => g.id === id));   // (the ones this player has)
+const pickHeld = id => heldOf(G.player, id);   // (Horde: a broken one comes back at the round's end)
+// where the ones you've lost stood (broken, worn out, or Glue at a round's end), so they can all go back at once
+function noteSpot(p, id, x, y) { if (!p) return; const L = p.oldSpots || (p.oldSpots = []); if (!L.some(o => o.id === id && o.x === x && o.y === y)) L.push({ id, x, y }); if (L.length > 40) L.shift(); }
+function putBackList(p) { const left = {}, L = []; for (const o of p.oldSpots || []) { if (left[o.id] === undefined) left[o.id] = heldOf(p, o.id); if (left[o.id] > 0 && spotOkFor(o.id, o.x, o.y) && !L.some(q => q.x === o.x && q.y === o.y)) { left[o.id]--; L.push(o); } } return L; }
+const spotOkFor = (id, x, y) => PLACE[id].floor ? trapSpotOk(x, y) : blockSpotOk(x, y);
+function placeAt(id, x, y) {
+  const p = G.player, ok = id === 'sentry' ? placeSentryAt(x, y) : id === 'pylon' ? placePylonAt(x, y) : id === 'trap' ? placeTrapAt(x, y) : id === 'glue' ? placeGlueAt(x, y) : placeBlockAt(x, y);
+  if (ok && G.coop && p.oldSpots) { x = tileSnap(x); y = tileSnap(y); p.oldSpots = p.oldSpots.filter(o => o.x !== x || o.y !== y); } return ok;
+}
+// taking one of yours back into your hand (Horde): between rounds any of them, in a round only one that's unhurt (or it'd be a free repair)
+const mineAt = (p, x, y) => G.blocks.find(B => B.own === p && placeOfKind(B.kind) && Math.abs(B.x - x) < BLOCK_H && Math.abs(B.y - y) < BLOCK_H) || (G.traps || []).find(T => T.own === p && Math.abs(T.x - x) < BLOCK_H && Math.abs(T.y - y) < BLOCK_H);
+const takeOk = o => G.breatherT > 0 || (o.uses !== undefined ? o.uses / o.max : o.hp / o.max) > 0.99;
+function takeBack(o) {
+  if (!o || !takeOk(o)) return false; if (o.uses !== undefined) { G.traps = G.traps.filter(T => T !== o); } else { const i = G.blocks.indexOf(o); if (i < 0) return false; G.blocks.splice(i, 1); o.dead = true; G.blkVer = (G.blkVer || 0) + 1; }
+  burst(o.x, o.y, 6, '#cfd8dc', 80, 0.3, 2); sfx('clank', 0.4); return true;
+}
 // blocks are looked up through a coarse grid (BK cells), rebuilt whenever the list changes (a house has a lot of them)
 const BK = 64; let _bix = null, _bixV = -1, _bixN = -1, _bixG = null;
 function blkIdx() {
@@ -3644,18 +3679,72 @@ function trapSpotOk(x, y) {   // (a floor tile: no block, no other trap, not the
 function placeTrapAt(x, y) {
   if (!G.coop || trapsHeldOf(G.player) <= 0 || !trapSpotOk(x, y)) return false;
   x = tileSnap(x); y = tileSnap(y); const g = gear('trap'), uses = Math.round(TRAP_USES * (g ? g.useK || 1 : 1));
-  (G.traps || (G.traps = [])).push({ x, y, own: G.player, uses, max: uses, on: new Set(), stab: 0, t: 0 });
+  (G.traps || (G.traps = [])).push({ x, y, kind: 'trap', own: G.player, uses, max: uses, on: new Set(), stab: 0, t: 0 });
   addFx({ kind: 'ring', x, y, r: BLOCK_H * 1.8, color: G.player.tag || '#90caf9', dur: 0.3 }); burst(x, y, 6, '#90a4ae', 80, 0.3, 2); sfx('clank', 0.5); return true;
+}
+function placeGlueAt(x, y) {
+  if (!G.coop || heldOf(G.player, 'glue') <= 0 || !trapSpotOk(x, y)) return false;
+  x = tileSnap(x); y = tileSnap(y); const g = gear('glue'), uses = Math.round(GLUE_USES * (g ? g.useK || 1 : 1));
+  (G.traps || (G.traps = [])).push({ x, y, kind: 'glue', own: G.player, uses, max: uses, on: new Set(), stab: 0, t: 0, s: Math.floor(Math.random() * 1000) });
+  addFx({ kind: 'ring', x, y, r: BLOCK_H * 1.8, color: G.player.tag || '#fff3c4', dur: 0.3 }); burst(x, y, 6, '#fff3c4', 70, 0.3, 2.5); sfx('ui', 0.5); return true;
+}
+const _glq = [];
+function updateGlue(T) {
+  const now = new Set(), g = T.own ? gear0(T.own, 'glue') : null, k = g ? g.slow || 0.4 : 0.4;
+  for (const e of gridQuery(T.x, T.y, BLOCK_H + 30, _glq)) now.add(e); for (const b of G.bosses || []) now.add(b);
+  for (const e of now) if (e.dead || e.air || e.ghost || e.haunt || e.untouchable || e.type === 'dummy' || e.type === 'phantom' || Math.abs(e.x - T.x) > BLOCK_H + e.r * 0.4 || Math.abs(e.y - T.y) > BLOCK_H + e.r * 0.4) now.delete(e);
+  for (const e of now) { const a = k * (e.isBoss ? GLUE_BOSS_K : 1); if (a >= (e.glueA || 0) * Math.max(0, e.glueT || 0) / GLUE_T) { e.glueA = a; e.glueT = GLUE_T; } T.uses -= T.on.has(e) ? DT : 1; }
+  T.on = now;
+}
+function placePylonAt(x, y) {
+  if (!G.coop || heldOf(G.player, 'pylon') <= 0 || !blockSpotOk(x, y)) return false;
+  x = tileSnap(x); y = tileSnap(y); const hp = PYLON_HP(G.round); G.blocks.push({ x, y, t: 0, kind: 'pylon', own: G.player, hp, max: hp, hitT: 0, cd: 0.5 }); G.blkVer = (G.blkVer || 0) + 1;
+  addFx({ kind: 'ring', x, y, r: BLOCK_H * 1.8, color: G.player.tag || '#90caf9', dur: 0.3 }); burst(x, y, 6, '#80d8ff', 90, 0.3, 2); sfx('clank', 0.6); return true;
+}
+function updatePylons() {
+  for (const B of G.blocks) {
+    if (B.kind !== 'pylon' || B.dead || !B.own) continue; if (B.flash > 0) B.flash -= DT; if ((B.cd -= DT) > 0) continue;
+    const S = pylonStats(B.own), hit = [], y0 = B.y - 9; let fx = B.x, fy = B.y, reach = S.range;
+    while (hit.length < PYLON_CHAIN) { let t = null, bd = Infinity;
+      for (const e of G.enemies) { if (e.dead || e.air || e.untouchable || e.type === 'dummy' || hit.includes(e)) continue; const d = Math.hypot(e.x - fx, e.y - fy) - e.r; if (d < bd && d < reach && lineBlockT(fx, fy, e.x, e.y, 0, true) < 0) { bd = d; t = e; } }
+      if (!t) break; hit.push(t); fx = t.x; fy = t.y; reach = PYLON_JUMP; }
+    if (!hit.length) { B.cd = 0.1; continue; }   // (nothing near: it looks again in a moment)
+    B.cd = Math.max(B.cd, -DT) + 1 / S.fr; B.flash = 0.1; B.n = (B.n || 0) + 1;
+    if (inView(B.x, B.y, 200)) { addFx({ kind: 'chain', pts: [{ x: B.x, y: y0 }].concat(hit.map(e => ({ x: e.x, y: e.y }))), dur: 0.12 }); if (B.n % 2) sfx('zap', 0.12); }
+    let px = B.x, py = B.y; for (const e of hit) { const ex = e.x, ey = e.y; e.zapB = B; e.zapT = G.time + 1; hitEnemy(e, S.dmg, { raw: true, sentry: true, batch: true, chain: true, fx: px, fy: py }); px = ex; py = ey; }
+  }
+}
+function drawPylon(c, B, alpha = 1) {   // (a Tesla coil: a dark plate, a copper winding, and a ball on top that sparks as it fires)
+  const x = B.x, y = B.y, q = B.own, on = B.flash > 0, t = performance.now() / 1000; c.save(); c.globalAlpha = alpha;
+  c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x - BLOCK_H + 2, y - BLOCK_H + 4, TILE - 4, TILE - 4);
+  c.fillStyle = '#1f2a30'; rrect(c, x - BLOCK_H + 2, y - BLOCK_H + 2, TILE - 4, TILE - 4, 5); c.fill(); c.fillStyle = B.hitT > 0 ? '#90a4ae' : '#3b4b54'; rrect(c, x - BLOCK_H + 4, y - BLOCK_H + 4, TILE - 8, TILE - 8, 4); c.fill();
+  for (const [dx, dy] of [[-10, -10], [10, -10], [-10, 10], [10, 10]]) circle(c, x + dx, y + dy, 1.4, '#cfd8dc');
+  circle(c, x, y + 5, 8.5, '#263238'); ring(c, x, y + 5, 8.5, (q && q.tag) || '#90caf9', 1.8);
+  for (let i = 0; i < 5; i++) { const w = 6 - i * 0.55, yy = y + 6 - i * 2.7; c.fillStyle = '#6d3b1f'; c.beginPath(); c.ellipse(x, yy, w, 2.6, 0, 0, TAU); c.fill(); c.fillStyle = i % 2 ? '#e08a4a' : '#ffab6b'; c.beginPath(); c.ellipse(x, yy - 0.8, w, 2.2, 0, 0, TAU); c.fill(); }
+  if (on) circle(c, x, y - 9, 10, 'rgba(128,216,255,0.35)'); c.fillStyle = '#78909c'; c.beginPath(); c.ellipse(x, y - 8, 7.4, 3.4, 0, 0, TAU); c.fill(); circle(c, x, y - 9.4, 4.6, on ? '#e1f5fe' : '#b0bec5'); circle(c, x - 1.4, y - 10.8, 1.5, '#fff');
+  for (let i = 0; i < 2; i++) { const a = t * (3 + i) + i * 2.6, L = on ? 10 : 6.5; if (!on && Math.sin(t * 9 + i * 2) < 0.2) continue; c.beginPath(); c.moveTo(x + Math.cos(a) * 4.6, y - 9.4 + Math.sin(a) * 4.6); c.lineTo(x + Math.cos(a + 0.35) * L * 0.8, y - 9.4 + Math.sin(a + 0.35) * L * 0.8); c.lineTo(x + Math.cos(a - 0.1) * L, y - 9.4 + Math.sin(a - 0.1) * L); c.strokeStyle = '#80d8ff'; c.lineWidth = 1.2; c.stroke(); }
+  if (B.hp < B.max) { const k = clamp(B.hp / B.max, 0, 1); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x - 13, y - BLOCK_H - 5, 26, 3); c.fillStyle = k > 0.5 ? '#ffca28' : '#ff7043'; c.fillRect(x - 13, y - BLOCK_H - 5, 26 * k, 3); }
+  c.restore();
+}
+function drawGlue(c, T, alpha = 1) {   // (a glossy, creamy spill over the tile: it shrinks and dulls as it's trodden away)
+  const x = T.x, y = T.y, wear = T.max ? clamp(T.uses / T.max, 0, 1) : 1, R = BLOCK_H * (0.62 + 0.42 * wear), s = T.s || 0; c.save(); c.globalAlpha = alpha;
+  const blob = (k, ox, oy) => { c.beginPath(); for (let i = 0; i <= 22; i++) { const a = i / 22 * TAU, q = R * k * (1 + 0.1 * Math.sin(a * 3 + s) + 0.07 * Math.sin(a * 5 + s * 1.7)), sq = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), z = q * (1 + (sq - 1) * 0.45); if (i) c.lineTo(x + ox + Math.cos(a) * z, y + oy + Math.sin(a) * z); else c.moveTo(x + ox + Math.cos(a) * z, y + oy + Math.sin(a) * z); } c.closePath(); };
+  blob(1, 0, 1.4); c.fillStyle = 'rgba(94,72,20,0.55)'; c.fill(); blob(0.97, 0, 0); c.fillStyle = wear > 0.4 ? '#ffecb3' : '#e6d3a0'; c.fill(); blob(0.72, -0.6, -0.8); c.fillStyle = wear > 0.4 ? '#fff8e1' : '#f0e2bd'; c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.arc(x, y, R * 0.6, Math.PI * 1.05, Math.PI * 1.45); c.stroke();
+  for (const [a, d, q] of [[0.7, 0.45, 1.7], [2.3, 0.5, 1.3], [5.4, 0.3, 1.5]]) ring(c, x + Math.cos(a + s) * R * d, y + Math.sin(a + s) * R * d, q, 'rgba(188,150,60,0.6)', 0.9);   // (bubbles)
+  if (T.own) circle(c, x + BLOCK_H - 4, y - BLOCK_H + 4, 2.2, T.own.tag || '#90caf9'); c.restore();
 }
 function updateTraps() {   // (who's standing on each: an enemy newly on it is stabbed; one still on it from before isn't)
   const L = G.traps; if (!L || !L.length) return;
-  for (let i = L.length - 1; i >= 0; i--) { const T = L[i]; T.t += DT; if (T.stab > 0) T.stab -= DT; const now = new Set(), g = T.own ? gear0(T.own, 'trap') : null;
+  for (let i = L.length - 1; i >= 0; i--) { const T = L[i]; T.t += DT; if (T.stab > 0) T.stab -= DT;
+    if (T.kind === 'glue') { updateGlue(T); if (T.uses <= 0) { L.splice(i, 1); if (T.own) { T.own.gluLost = (T.own.gluLost || 0) + 1; noteSpot(T.own, 'glue', T.x, T.y); } burst(T.x, T.y, 7, '#fff3c4', 80, 0.4, 2.5); if (inView(T.x, T.y, 0)) addText(T.x, T.y - 18, 'Glue worn out', '#ffe082', 9, 0.9); } continue; }
+    const now = new Set(), g = T.own ? gear0(T.own, 'trap') : null;
     for (const e of gridQuery(T.x, T.y, BLOCK_H + 30, _nb)) { if (e.dead || e.air || e.ghost || e.type === 'dummy' || Math.abs(e.x - T.x) > BLOCK_H + e.r * 0.4 || Math.abs(e.y - T.y) > BLOCK_H + e.r * 0.4) continue; now.add(e);
       if (!T.on.has(e) && T.uses > 0) { T.uses--; T.stab = 0.15; hitEnemy(e, TRAP_DMG * hpScale(G.round) * (g ? g.dmgK || 1 : 1), { raw: true, sentry: true, fx: T.x, fy: T.y }); burst(e.x, e.y, 3, '#cfd8dc', 90, 0.2, 1.5); if (inView(T.x, T.y, 0)) sfx('hit', 0.3); } }
     for (const b of G.bosses || []) { if (b.dead || b.air || b.ghost || b.haunt || Math.abs(b.x - T.x) > BLOCK_H + b.r * 0.4 || Math.abs(b.y - T.y) > BLOCK_H + b.r * 0.4) continue; now.add(b);
       if (!T.on.has(b) && T.uses > 0) { T.uses--; T.stab = 0.15; hitEnemy(b, TRAP_DMG * hpScale(G.round) * (g ? g.dmgK || 1 : 1), { raw: true, sentry: true, fx: T.x, fy: T.y }); } }
     T.on = now;
-    if (T.uses <= 0) { L.splice(i, 1); if (T.own) T.own.trpLost = (T.own.trpLost || 0) + 1; burst(T.x, T.y, 8, '#78909c', 110, 0.4, 2); if (inView(T.x, T.y, 0)) { addText(T.x, T.y - 18, 'Trap worn out', '#b0bec5', 9, 0.9); sfx('clank', 0.4); } }
+    if (T.uses <= 0) { L.splice(i, 1); if (T.own) { T.own.trpLost = (T.own.trpLost || 0) + 1; noteSpot(T.own, 'trap', T.x, T.y); } burst(T.x, T.y, 8, '#78909c', 110, 0.4, 2); if (inView(T.x, T.y, 0)) { addText(T.x, T.y - 18, 'Trap worn out', '#b0bec5', 9, 0.9); sfx('clank', 0.4); } }
   }
 }
 function drawTrap(c, T, alpha = 1) {   // (a dark steel plate, a grid of spikes, duller and fewer as it wears; they jab up as it stabs)
@@ -3688,36 +3777,56 @@ function placeBlock(a) {
   return false;
 }
 // ---- the picker: the game stops while you choose a spot ----
-let blockPick = null, blockPickUI = null;
+// Horde: it stays open after each one, so a whole set goes down in one go (BLOCK_PICK_T starts again each time). A tray shows every gear you can place from;
+// Put back sets down all you've lost, where they stood; and tapping one of yours takes it back into your hand
+let blockPick = null, blockPickUI = null, blockLast = null;
 function blockPickBuild() {   // (its bar: built on first use)
   const u = document.createElement('div'); u.className = 'blkpick'; u.style.display = 'none';
-  u.innerHTML = `<div class="bpt"></div><div class="bpb"><button class="b bpc">Cancel</button><button class="b gold bpo">Place ${svgI('check')}</button></div>`;
+  u.innerHTML = `<div class="bptray"></div><div class="bpt"></div><div class="bpb"><button class="b bpc">Cancel</button><button class="b bpr"></button><button class="b gold bpo"></button></div>`;
   u.querySelector('.bpc').addEventListener('click', e => { e.stopPropagation(); sfx('ui'); endBlockPick(false); });
-  u.querySelector('.bpo').addEventListener('click', e => { e.stopPropagation(); if (blockPick && blockPick.ok) endBlockPick(true); });
+  u.querySelector('.bpo').addEventListener('click', e => { e.stopPropagation(); blockPickGo(); });
+  u.querySelector('.bpr').addEventListener('click', e => { e.stopPropagation(); if (!blockPick) return; for (const o of putBackList(G.player)) placeAt(o.id, o.x, o.y); blockPickNext(); });
   for (const b of u.querySelectorAll('button')) b.addEventListener('pointerdown', e => e.stopPropagation());
   uiRoot.appendChild(u); return u;
 }
-function startBlockPick(kind = 'block') {
+const pickKindOf = ids => ids.includes(blockLast) && pickHeld(blockLast) > 0 ? blockLast : ids.find(id => pickHeld(id) > 0) || ids[0];   // (the one you last placed, while there's any left)
+function startBlockPick(kind) {
   if (!G || G.over || G.modal || SET.paused) return;
   if (G.coop && (G.player !== G.me || G.me.dead)) return;   // (only you stop the game to place one: the bots never do)
-  if (!gear(kind) || pickHeld(kind) <= 0 || G.player.hp <= 0) return;
-  G.modal = 'block'; J.active = false; J.dx = J.dy = 0; blockPick = { t: BLOCK_PICK_T, x: null, y: null, ok: false, kind };
-  if (!blockPickUI) blockPickUI = blockPickBuild(); blockPickUI.style.display = 'flex'; blockPickUpdate(); sfx('ui');
+  const ids = placeGears(G.player); if (!kind) kind = pickKindOf(ids);
+  if (!ids.includes(kind) || G.player.hp <= 0 || !ids.some(id => pickHeld(id) > 0 || G.coop && placedOf(G.player, id) > 0)) return;
+  G.modal = 'block'; J.active = false; J.dx = J.dy = 0; blockPick = { t: BLOCK_PICK_T, x: null, y: null, ok: false, kind, take: null, done: 0 };
+  if (!blockPickUI) blockPickUI = blockPickBuild(); blockPickUI.style.display = 'flex'; blockPickTray(); blockPickUpdate(); sfx('ui');
+}
+function blockPickTray() {   // (one chip a gear: tap it to place from that one)
+  const u = blockPickUI.querySelector('.bptray'), ids = placeGears(G.player); u.innerHTML = ''; u.style.display = ids.length > 1 ? 'flex' : 'none';
+  for (const id of ids) { const n = pickHeld(id), b = el('button', 'bpk' + (id === blockPick.kind ? ' on' : '') + (n ? '' : ' none')); b.appendChild(iconCanvas('g_' + id, 28)); b.appendChild(el('b', '', String(n))); b.setAttribute('aria-label', PLACE[id].name + ', ' + n + ' left');
+    b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); if (!blockPick || !n) return; const q = blockPick; q.kind = id; q.take = null; q.t = BLOCK_PICK_T; if (q.x !== null) q.ok = spotOkFor(id, q.x, q.y); sfx('ui'); blockPickTray(); blockPickUpdate(); }); u.appendChild(b); }
+}
+function blockPickNext() {   // (one's down, or back in hand: ready for the next, or closed with nothing left to place)
+  const b = blockPick; if (!b) return; const ids = placeGears(G.player);
+  if (!G.coop || !ids.some(id => pickHeld(id) > 0)) { endBlockPick(false); return; }
+  b.done++; b.t = BLOCK_PICK_T; b.x = b.y = null; b.ok = false; b.take = null; if (pickHeld(b.kind) <= 0) b.kind = pickKindOf(ids); blockPickTray(); blockPickUpdate();
+}
+function blockPickGo() {   // (the gold button, or a second tap on the green ghost)
+  const b = blockPick; if (!b) return; if (b.take) { if (takeBack(b.take)) { b.kind = b.take.uses !== undefined ? b.take.kind : placeOfKind(b.take.kind); blockPickNext(); } return; }
+  if (b.ok && placeAt(b.kind, b.x, b.y)) { blockLast = b.kind; blockPickNext(); }
 }
 function endBlockPick(place) {
-  if (!blockPick) return; const b = blockPick; blockPick = null; if (blockPickUI) blockPickUI.style.display = 'none';
+  if (!blockPick) return; const b = blockPick; if (place && b.ok) placeAt(b.kind, b.x, b.y); blockPick = null; if (blockPickUI) blockPickUI.style.display = 'none';
   if (G && G.modal === 'block') G.modal = null;
-  if (place && b.ok) { if (b.kind === 'sentry') placeSentryAt(b.x, b.y); else if (b.kind === 'trap') placeTrapAt(b.x, b.y); else placeBlockAt(b.x, b.y); }
 }
 function blockPickTap(sx, sy) {   // (a tap on the map while choosing)
   const w = screenToWorld(sx, sy), b = blockPick;
-  if (b.x !== null && Math.abs(w.x - b.x) < BLOCK_H && Math.abs(w.y - b.y) < BLOCK_H && b.ok) { endBlockPick(true); return; }   // (tapping the green ghost again places it too)
-  b.x = G.coop ? tileSnap(w.x) : w.x; b.y = G.coop ? tileSnap(w.y) : w.y; b.ok = b.kind === 'trap' ? trapSpotOk(b.x, b.y) : blockSpotOk(b.x, b.y); sfx('ui'); blockPickUpdate();
+  if (b.x !== null && Math.abs(w.x - b.x) < BLOCK_H && Math.abs(w.y - b.y) < BLOCK_H && b.ok) { blockPickGo(); return; }   // (tapping the green ghost again places it too)
+  b.x = G.coop ? tileSnap(w.x) : w.x; b.y = G.coop ? tileSnap(w.y) : w.y; b.take = G.coop ? mineAt(G.player, b.x, b.y) || null : null; b.ok = !b.take && pickHeld(b.kind) > 0 && spotOkFor(b.kind, b.x, b.y); sfx('ui'); blockPickUpdate();
 }
 function blockPickUpdate() {
-  const b = blockPick; if (!b) return;
-  blockPickUI.querySelector('.bpt').innerHTML = (b.x === null ? 'Tap where the ' + (b.kind === 'sentry' ? 'sentry' : b.kind === 'trap' ? 'trap' : 'block') + ' goes' : b.ok ? 'Place it here?' : 'It can\'t go there') + ` <b>${Math.max(0, b.t).toFixed(1)}s</b> <small>(${pickHeld(b.kind)} left)</small>`;
-  blockPickUI.querySelector('.bpo').disabled = !b.ok;
+  const b = blockPick; if (!b) return; const nm = PLACE[b.kind].name, tk = b.take && PLACE[b.take.uses !== undefined ? b.take.kind : placeOfKind(b.take.kind)].name, q = s => blockPickUI.querySelector(s), back = G.coop ? putBackList(G.player).length : 0;
+  q('.bpt').innerHTML = (b.take ? takeOk(b.take) ? `Take this ${tk} back?` : `This ${tk} is ${b.take.uses !== undefined ? 'worn' : 'damaged'}: only between rounds` : b.x === null ? pickHeld(b.kind) > 0 ? `Tap where the ${nm} goes` : 'None in hand. Tap one of yours to take it back' : b.ok ? `Place the ${nm} here?` : 'It can\'t go there') + ` <b>${Math.max(0, b.t).toFixed(1)}s</b> <small>(${pickHeld(b.kind)} left)</small>`;
+  const go = b.take ? 'Take back' : 'Place ' + svgI('check'); if (b.goT !== go) q('.bpo').innerHTML = b.goT = go; q('.bpo').disabled = b.take ? !takeOk(b.take) : !b.ok;
+  const cc = b.done ? 'Done' : 'Cancel'; if (q('.bpc').textContent !== cc) q('.bpc').textContent = cc;
+  q('.bpr').style.display = back ? '' : 'none'; const bt = 'Put back ' + back; if (back && q('.bpr').textContent !== bt) q('.bpr').textContent = bt;
 }
 function blockPickTick(dt) { if (!blockPick) return; if (!G || G.over) { endBlockPick(false); return; } blockPick.t -= dt; if (blockPick.t <= 0) endBlockPick(false); else blockPickUpdate(); }
 function updateBlocks() { for (const B of G.blocks) B.t += DT; }
@@ -3733,10 +3842,13 @@ function drawBlockAt(c, bx, by, h, alpha, edge) {
   c.restore();
 }
 function drawBlocks(c) {
-  if (G.coop) { for (const T of G.traps || []) if (inView(T.x, T.y, BLOCK_H * 2)) drawTrap(c, T); drawSentryShots(c); }
+  if (G.coop) { for (const T of G.traps || []) if (inView(T.x, T.y, BLOCK_H * 2)) (T.kind === 'glue' ? drawGlue : drawTrap)(c, T); drawSentryShots(c); }
   for (const B of G.blocks) { if (!inView(B.x, B.y, BLOCK_H * 2)) continue; if (B.kind) { drawHouseBlock(c, B); continue; } /* (the house's walls, doors and crates) */ const k = Math.min(1, B.t / 0.12); drawBlockAt(c, B.x, B.y, BLOCK_H * (1.25 - 0.25 * k), 1); }
   if (G.coop) drawBushPets(c);   // (Bush's Favor pets: over the doors, Blocks and Sentries they walk through)
-  const b = blockPick; if (b && b.x !== null) { const pulse = 0.55 + 0.15 * Math.sin(performance.now() / 120); if (b.kind === 'trap') drawTrap(c, { x: b.x, y: b.y, uses: 1, max: 1, stab: 0 }, pulse); else if (b.kind === 'sentry') { c.save(); c.globalAlpha = pulse; drawSentry(c, { x: b.x, y: b.y, aim: -Math.PI / 2, own: G.player, hp: 1, max: 1 }); c.restore(); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else drawBlockAt(c, b.x, b.y, BLOCK_H, pulse, b.ok ? '#00e676' : '#ff1744'); }   // (the ghost: green fits, red doesn't)
+  const b = blockPick; if (b && G.coop) for (const o of putBackList(G.player)) { c.save(); c.globalAlpha = 0.5; c.setLineDash([4, 4]); c.strokeStyle = '#ffd54f'; c.lineWidth = 1.5; c.strokeRect(o.x - BLOCK_H + 3, o.y - BLOCK_H + 3, TILE - 6, TILE - 6); c.restore(); }   // (where Put back would set them)
+  if (b && b.take) { ring(c, b.x, b.y, BLOCK_H + 4, takeOk(b.take) ? '#ffd54f' : '#ff1744', 2.5); }
+  else if (b && b.x !== null) { const pulse = 0.55 + 0.15 * Math.sin(performance.now() / 120), rg = b.kind === 'sentry' ? sentryStats(G.player).range : b.kind === 'pylon' ? pylonStats(G.player).range : 0; if (rg && b.ok) ring(c, b.x, b.y, rg, 'rgba(144,202,249,0.45)', 1.5);   // (how far it'll reach)
+    if (b.kind === 'glue') { drawGlue(c, { x: b.x, y: b.y, uses: 1, max: 1 }, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'pylon') { drawPylon(c, { x: b.x, y: b.y, own: G.player, hp: 1, max: 1 }, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'trap') drawTrap(c, { x: b.x, y: b.y, uses: 1, max: 1, stab: 0 }, pulse); else if (b.kind === 'sentry') { c.save(); c.globalAlpha = pulse; drawSentry(c, { x: b.x, y: b.y, aim: -Math.PI / 2, own: G.player, hp: 1, max: 1 }); c.restore(); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else drawBlockAt(c, b.x, b.y, BLOCK_H, pulse, b.ok ? '#00e676' : '#ff1744'); }   // (the ghost: green fits, red doesn't)
 }
 // a shot stopped by a block: a spark where it struck
 function blockSpark(x, y) { if (Math.random() < 0.6) burst(x, y, 2, '#eceff1', 110, 0.18, 1.5); }
@@ -4306,7 +4418,7 @@ const ghostCanHaunt = e => e.boss === 'ghost' && e.hard && !e.haunt && (G.bosses
 function ghostHaunt(e) {
   const bs = e.bs; ghostEnd(e);
   e.haunt = true; e.untouchable = true; e.hp = Math.max(1, e.maxHp * 0.001); e.hpShow = false;
-  e.burn = null; e.slowT = e.chillT = e.freezeT = e.stun = 0; e.wet = 0; e.flash = 0;
+  e.burn = null; e.slowT = e.glueT = e.chillT = e.freezeT = e.stun = 0; e.wet = 0; e.flash = 0;
   e.gs = { mode: 'orbit', ang: Math.atan2(e.y - G.player.y, e.x - G.player.x), fade: 1 }; e.gdash = false;
   bs.members = [e]; bs.last = null; bs.state = 'haunt'; bs.gapT = GHOST_GAP;
   burst(e.x, e.y, 30, '#b3e5fc', 220, 0.8, 4); addFx({ kind: 'ring', x: e.x, y: e.y, r: e.r * 3, color: '#80deea', dur: 0.6 });
@@ -4688,12 +4800,12 @@ function loseSuper(p) {   // (Arcane Mastery gone, however it went: its Super Sp
 function upgradeGear(g, opt) { opt.f(g); g.ulv = (g.ulv || 0) + 1; refreshStats(G.player); }
 // ---- the Dice: give up one of your gears (or, with a slot free, nothing) for a fresh gear pull. The gears it offers are
 // your three (Creative, with no cap: three of yours at random); what you give up goes, and if it put things down (Blocks,
-// Sentries, Traps) those go too
+// Sentries, Pylons, Traps, Glue) those go too
 const DICE_P = 0.16;
 function dropGear(g) {
   const p = G.player; if (!g) return; const id = g.id; removeGear(id);
-  if (id === 'block' || id === 'sentry') { const k = id === 'block' ? 'pblock' : 'sentry'; G.blocks = G.blocks.filter(B => !(B.kind === k && B.own === p)); G.blkVer = (G.blkVer || 0) + 1; p.blkLost = 0; p.sntLost = 0; }
-  if (id === 'trap' && G.traps) { G.traps = G.traps.filter(T => T.own !== p); p.trpLost = 0; }
+  if (PLACE[id]) { const P = PLACE[id]; if (P.floor) { G.traps = (G.traps || []).filter(T => !(T.own === p && T.kind === id)); } else { G.blocks = G.blocks.filter(B => !(B.kind === P.kind && B.own === p)); G.blkVer = (G.blkVer || 0) + 1; }
+    p[P.lost] = 0; if (p.oldSpots) p.oldSpots = p.oldSpots.filter(o => o.id !== id); }
   if (id === 'bushfavor') p.bpet = null; if (id === 'leviathan') p.lev = null; if (id === 'shield') p.shGold = 0; if (id === 'skateboard') p.skOn = false; if (id === 'shield') p.shA = undefined;
 }
 function diceCards(p) {
@@ -5514,6 +5626,7 @@ function statusList(o) {
   if (o.isBoss) { if (o.tzBar > 0) L.push(bossFree(o) ? ['#ff7043', (o.tzBar - TB_HOLD) / (TB_MAX - TB_HOLD)] : ['#ffd54f', 1 - o.tzBar / TB_HOLD]); }   // (a boss: gold, how much hold is left; orange, how long till it can be held again)
   if (o.freezeT > 0) L.push(['#e1f5fe', o.freezeT / (o.freezeMax || o.freezeT)]);
   if (o.slowT > 0 && o.slowMax) L.push(['#4db6ac', o.slowT / o.slowMax]);
+  if (o.glueT > 0) L.push(['#ffe082', o.glueT / GLUE_T]);   // (Glue)
   if (o.chillT > 0) L.push(['#80d8ff', o.chillT / (o.chillMax || o.chillT)]);
   if (o.corrupt > 0) L.push(['#ab47bc', 1]);
   if (o.udRot) L.push(['#9e9d24', o.udRot.t / UNDEAD_ROT_MAX]);   // (the undead's decay)
@@ -5550,6 +5663,7 @@ function drawEnemy(c, e) {
   { const pl = enemyPlan(e); if (PLAN_COL[pl]) ring(c, x, y, r + 1, PLAN_COL[pl], 1.2); else if (pl === 'blank') ring(c, x, y, r + 1, 'rgba(255,255,255,0.35)', 1); }   // Cutter pink, Corner cyan, an undecided Runner faint white
   drawEyes(c, x, y, r, e.look, e.type === 'tank');
   if (e.heat > 0.02) { circle(c, x, y, r, `rgba(255,171,64,${0.45 * e.heat})`); circle(c, x, y, r * 0.55, `rgba(255,243,224,${0.35 * e.heat})`); }
+  if (e.glueT > 0) circle(c, x, y, r, `rgba(255,236,179,${0.45 * Math.min(1, e.glueT / GLUE_T)})`);   // (sticky with Glue)
   if (e.slowT > 0) { circle(c, x, y, r, 'rgba(179,229,252,0.35)'); if (e.frostT > 0) { e.frostT -= RDT; ring(c, x, y, r + 1.5, 'rgba(225,245,254,0.8)', 1.2); } }   // slowed (frosted by Frost Nova)
   if (timeHeld(e)) { circle(c, x, y, r, 'rgba(255,224,130,0.3)'); }
   if (e.flash > 0) circle(c, x, y, r, `rgba(255,255,255,${Math.min(1, e.flash * 10) * 0.85})`);
@@ -6428,13 +6542,13 @@ function drawJoystick(c) {
 }
 
 // ---------- icons (canvas, used in world, HUD and DOM cards) ----------
-// ---------- icon designs from the wiki's Testing tab. In the game now: x_lev2, x_crit2, x_adr2, x_crit3 (In Half), x_spr1 and x_sha1; the tab
+// ---------- icon designs from the wiki's Testing tab. In the game now: x_lev2, x_crit2, x_adr4, x_crit3 (In Half), x_spr1 and x_sha1; the tab
 // keeps the ones that weren't picked ----------
 // each: its kind, name, the icon it has now, and the takes on it (letter, icon, what it is)
 const TEST_ICONS = [
   ['Gears', "Leviathan's Contract", 'g_leviathan', [['A', 'x_leviathan', 'a sea serpent over a gold seal'], ['C', 'x_lev3', 'the eel bursting out of the signed contract']]],
   ['Gears', 'Critical Hit', 'g_crit', [['A', 'x_crit', 'a shot cracking the bullseye']]],
-  ['Gears', 'Adrenaline Rush', 'g_adrenaline', [['A', 'x_adrenaline', 'a syringe over a heartbeat, no outlines'], ['C', 'x_adr3', 'a cracked heart: damage, fire rate and speed burst out, no outlines'], ['D', 'x_adr4', 'the burning heart the game uses now, no outlines']]],
+  ['Gears', 'Adrenaline Rush', 'g_adrenaline', [['A', 'x_adrenaline', 'a syringe over a heartbeat, no outlines'], ['B', 'x_adr2', 'the burning heart with outlines, as it was before'], ['C', 'x_adr3', 'a cracked heart: damage, fire rate and speed burst out, no outlines']]],
   ['Gears', 'Car', 'g_car', [['A', 'x_car', 'from the side, at full speed'], ['B', 'x_car2', 'head on, about to hit you'], ['C', 'x_car3', 'from above, flames out the back and a ram up front']]],
   ['Spells', 'Infinite Sprite', 's_sprite', [['B', 'x_spr2', 'as in play: crackling round one enemy, leaping to the next']]],
   ['Spells', 'Wisdom', 's_wisdom', [['A', 'x_wis1', 'an open book, a star of Power rising'], ['B', 'x_wis2', 'an owl']]],
@@ -6653,7 +6767,7 @@ function drawIcon(c, id, x, y, s) {
     case 'g_chain': c.beginPath(); c.moveTo(2, -9); c.lineTo(-4, 1); c.lineTo(1, 1); c.lineTo(-2, 9); c.lineTo(5, -2); c.lineTo(0, -2); c.closePath(); c.fillStyle = '#b3e5fc'; c.fill(); break;
     case 'g_leviathan': drawTestIcon(c, 'x_lev2'); break;
     case 'g_crit': drawTestIcon(c, 'x_crit2'); break;
-    case 'g_adrenaline': drawTestIcon(c, 'x_adr2'); break;
+    case 'g_adrenaline': drawTestIcon(c, 'x_adr4'); break;
     case 'g_inHalf': drawTestIcon(c, 'x_crit3'); break;
     case 'g_twister': drawTwister(c, 0, 2.6, 9.4, 0.35); break;
     case 'g_boomerang': c.scale(1.5, 1.5); drawBoomerang(c, 0, 0, -0.6, 1); break;
@@ -6715,6 +6829,16 @@ function drawIcon(c, id, x, y, s) {
     case 'g_trap': { c.fillStyle = '#263238'; rrect(c, -9, -9, 18, 18, 3); c.fill(); c.strokeStyle = '#11181c'; c.lineWidth = 1; c.stroke();
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const sx = -6 + i * 6, sy = -5 + j * 6; c.fillStyle = '#cfd8dc'; c.beginPath(); c.moveTo(sx - 2, sy + 1.5); c.lineTo(sx, sy - 3.5); c.lineTo(sx + 2, sy + 1.5); c.closePath(); c.fill(); }
       break; }
+    case 'g_pylon': {   // a Tesla coil, arcing
+      c.fillStyle = '#37474f'; rrect(c, -7.5, 6, 15, 4.4, 1.4); c.fill(); c.fillStyle = '#546e7a'; rrect(c, -5.5, 4.4, 11, 2.6, 1); c.fill();
+      for (let i = 0; i < 5; i++) { const w = 4.4 - i * 0.35, y = 3.6 - i * 2.1; c.fillStyle = i % 2 ? '#e08a4a' : '#ffab6b'; rrect(c, -w, y - 1, w * 2, 1.9, 0.9); c.fill(); }
+      c.fillStyle = '#90a4ae'; c.beginPath(); c.ellipse(0, -7, 6, 2.6, 0, 0, TAU); c.fill(); circle(c, 0, -7.8, 2.7, '#e1f5fe');
+      c.strokeStyle = '#40c4ff'; c.lineWidth = 1.5; c.lineJoin = 'round'; c.lineCap = 'round'; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 6, -7); c.lineTo(q * 8.6, -4.6); c.lineTo(q * 7.4, -2.4); c.lineTo(q * 10.6, 1.4); c.stroke(); } break; }
+    case 'g_glue': {   // a glue bottle and its spill
+      c.fillStyle = '#ffecb3'; c.beginPath(); c.ellipse(1, 7.6, 10, 3.2, 0, 0, TAU); c.fill(); c.fillStyle = '#fff8e1'; c.beginPath(); c.ellipse(-0.5, 7, 6.8, 1.7, 0, 0, TAU); c.fill();
+      c.save(); c.translate(1.5, -1.8); c.rotate(0.5); c.fillStyle = '#eceff1'; rrect(c, -4.6, -8, 9.2, 11.4, 2.4); c.fill(); c.fillStyle = '#42a5f5'; c.fillRect(-4.6, -5.4, 9.2, 5.4); c.fillStyle = '#fff'; c.fillRect(-2.8, -3.9, 5.6, 1); c.fillRect(-2.8, -2.2, 3.6, 1);
+      c.fillStyle = '#ff7043'; c.beginPath(); c.moveTo(-3, 3.4); c.lineTo(3, 3.4); c.lineTo(1, 7.6); c.lineTo(-1, 7.6); c.closePath(); c.fill(); c.restore();
+      c.fillStyle = '#ffecb3'; rrect(c, -3, 4.6, 1.9, 3.2, 0.9); c.fill(); break; }
     case 'g_sentry': {   // a turret: a plate, a round head, a barrel
       c.fillStyle = '#455a64'; rrect(c, -8, -8, 16, 16, 3); c.fill(); c.fillStyle = '#9e9e9e'; c.fillRect(0, -2, 10, 4); circle(c, 0, 0, 5, '#37474f'); ring(c, 0, 0, 5, '#90caf9', 1.6); break; }
     case 'g_block': {   // a riveted steel crate
@@ -7370,13 +7494,13 @@ function aiCardValue(c) {
   if (c.type === 'drop') { if (!c.g) return -1e9; const rest = p.gears.filter(g => g !== c.g).map(g => Object.assign({}, g)), sp = c.g.id === 'arcane' && p.spells ? p.spells.filter(s => !SPELLS[s.id].super) : undefined; /* (its Super Spell goes with it) */ return aiUtility(p, p.bonus, rest, sp) - u0 + (c.g.id === 'bushfavor' || c.g.id === 'leviathan' ? -0.5 : 0) - (evolved(c.g) ? 0 : aiGearSense(p, c.g.id, c.g)); }   // (what it'd lose without that gear; the empty slot, nothing)
   const gears = p.gears.map(g => Object.assign({}, g));
   const EXC = 0.25 * 1.5 + 0.75 * 0.9;   // Excalibur: judged on what a pull is worth on average, not on a roll
-  if (c.type === 'new') { const g = { id: c.id, lv: 0 }; if (GEARS[c.id].init) GEARS[c.id].init(g); if (c.id === 'excalibur') g.mult = EXC; gears.push(g); return aiUtility(p, p.bonus, gears) - u0 + 0.01 + (AI_KEEN[c.id] || 0) + aiGearSense(p, c.id); }
+  if (c.type === 'new') { const g = { id: c.id, lv: 0 }; if (GEARS[c.id].init) GEARS[c.id].init(g); if (c.id === 'excalibur') g.mult = EXC; gears.push(g); return aiUtility(p, p.bonus, gears) - u0 + 0.01 + (AI_KEEN[c.id] || 0) * aiPlaceK(p, c.id) + aiGearSense(p, c.id); }
   const gi = gears.find(g => g.id === c.id); if (c.type === 'evolve') { const E = EVOS[c.id]; gi[E.flag] = true; E.apply(gi); return aiUtility(p, p.bonus, gears) - u0 + 1.5; }   // (the Car: faster, and half damage while driving, which its model doesn't see)
   if (c.id === 'excalibur') gi.mult = EXC; else c.opt.f(gi);   // (a dull blade's pull: back to the average of a fresh one)
   return aiUtility(p, p.bonus, gears) - u0 + (AI_KEEN[c.id] || 0) * 0.25;
 }
 // gears the AI is keen on beyond what its model says they're worth (none at the moment)
-const AI_KEEN = { sentry: 3, trap: 2, split: 0.3, ricochet: 0.3, hellfire: 0.4, puddles: 0.3 };   // (Horde: the bots like a sentry)
+const AI_KEEN = { sentry: 3, pylon: 3, trap: 2, glue: 1.5, split: 0.3, ricochet: 0.3, hellfire: 0.4, puddles: 0.3 };   // (Horde: the bots like a sentry)
 // what each weapon wants, and what it should never take unless there's nothing else on offer; anything in neither list is fine,
 // on what the model makes of it. never: what does nothing for that weapon (a burn can't crit, and nothing it does is a hit) or
 // asks it to fight where it can't (Boxing's 50 range, Soul Sucker's small aura)
@@ -7388,10 +7512,12 @@ const AI_GEAR = {
   hose:         { want: ['salt', 'puddles', 'aim', 'tickle', 'chain'], never: ['boxing', 'overkill', 'drones'] },
   staff:        { want: ['arcane', 'leviathan', 'crit', 'ctt'], never: ['boxing', 'soul', 'shotgun'] },
 };
-const AI_GEAR_ALL = ['sentry', 'trap', 'revive', 'bushfavor'], AI_WANT = 0.4, AI_NEVER = -4;   // (AI_GEAR_ALL: any weapon wants these)
+const aiPlaceK = (p, id) => PLACE[id] ? Math.pow(0.5, p.gears.filter(g => PLACE[g.id] && g.id !== id).length) : 1;   // (each gear it already places things from makes the next worth half as much to it: it still has to fight)
+const AI_GEAR_ALL = ['sentry', 'pylon', 'trap', 'glue', 'revive', 'bushfavor'], AI_WANT = 0.4, AI_NEVER = -4;   // (AI_GEAR_ALL: any weapon wants these)
 function aiGearTier(p, id, own) {   // (1: wants it, 0: fine, -1: never. own: judging one it already has)
   const L = AI_GEAR[p.weapon]; if (!L) return 0;
   if (!own && (id === 'arcane' && p.gearIds.has('leviathan') || id === 'leviathan' && p.gearIds.has('arcane'))) return -1;   // (the eel eats the Power a Super Spell runs on: one or the other)
+  if (!own && PLACE[id] && p.gears.filter(g => PLACE[g.id]).length >= 2) return 0;   // (two of these already: no more than any other)
   return L.never.includes(id) ? -1 : L.want.includes(id) || AI_GEAR_ALL.includes(id) ? 1 : 0;
 }
 const aiGearSense = (p, id, own) => { const t = aiGearTier(p, id, own); return t > 0 ? AI_WANT : t < 0 ? AI_NEVER * (id === 'boxing' ? 2 : 1) : 0; };   // (Boxing: the last of the last)
@@ -7444,32 +7570,18 @@ tap(pauseBtn, () => togglePause());
 const labBtn = el('button', 'hbtn', 'LAB'); labBtn.style.right = '44px'; labBtn.style.fontSize = '10px'; labBtn.style.display = 'none'; uiRoot.appendChild(labBtn);
 labBtn.style.right = '6px';
 tap(labBtn, () => toggleLab());
-// the Block button (with the Block gear): a metal block and how many you have left; it opens the picker (greyed at none)
+// the block bag: one button for every gear you place things from, with how many you have left in all (greyed at none). One gear: its icon; more: a
+// small one of each. It opens the picker, whose tray holds them all
 const blockBtn = el('button', 'hbtn blkb', ''); blockBtn.style.right = '8px'; blockBtn.style.display = 'none'; uiRoot.appendChild(blockBtn);
 blockBtn.addEventListener('pointerdown', e => e.stopPropagation());
 tap(blockBtn, () => startBlockPick());
 let blockBtnTxt = '';
-const sentryBtn = el('button', 'hbtn blkb sntb', ''); sentryBtn.style.right = '8px'; sentryBtn.style.display = 'none'; uiRoot.appendChild(sentryBtn);
-sentryBtn.addEventListener('pointerdown', e => e.stopPropagation());
-tap(sentryBtn, () => startBlockPick('sentry'));
-let sentryBtnN = -1;
-const trapBtn = el('button', 'hbtn blkb sntb', ''); trapBtn.style.right = '8px'; trapBtn.style.display = 'none'; uiRoot.appendChild(trapBtn);
-trapBtn.addEventListener('pointerdown', e => e.stopPropagation());
-tap(trapBtn, () => startBlockPick('trap'));
-let trapBtnN = -1;
-function blockHud() {   // (every frame: shown with the gear, and its count. In Horde: yours only, while you're standing)
-  const me = G && (G.coop ? G.me : G.player), live = !!(G && !G.over && !UI.bench && !UI.viewer && !UI.labOpen && !blockPick && me && !(G.coop && me.dead));
-  const hasB = live && me.gears.some(g => g.id === 'block'), hasS = live && G.coop && me.gears.some(g => g.id === 'sentry');
-  const top0 = VH - 104 - PADB - (aiBar ? 84 : 0) + (G && G.mode === 'creative' ? 0 : 48);
-  const d = hasB ? 'flex' : 'none'; if (blockBtn.style.display !== d) blockBtn.style.display = d;
-  const ds = hasS ? 'flex' : 'none'; if (sentryBtn.style.display !== ds) sentryBtn.style.display = ds;
-  if (hasB) { const top = top0 + 'px'; if (blockBtn.style.top !== top) blockBtn.style.top = top;
-    const n = blocksHeldOf(me), t = '<i></i><b>' + n + '</b>'; if (t !== blockBtnTxt) { blockBtn.innerHTML = t; blockBtnTxt = t; blockBtn.style.opacity = n > 0 ? '1' : '0.4'; } }
-  if (hasS) { const top = (top0 - (hasB ? 52 : 0)) + 'px'; if (sentryBtn.style.top !== top) sentryBtn.style.top = top;
-    const n = sentriesHeldOf(me); if (n !== sentryBtnN) { sentryBtnN = n; sentryBtn.innerHTML = ''; sentryBtn.appendChild(iconCanvas('g_sentry', 24)); sentryBtn.appendChild(el('b', '', String(n))); sentryBtn.style.opacity = n > 0 ? '1' : '0.4'; } }
-  const hasT = live && G.coop && me.gears.some(g => g.id === 'trap'), dt = hasT ? 'flex' : 'none'; if (trapBtn.style.display !== dt) trapBtn.style.display = dt;   // (the Trap button: above the others)
-  if (hasT) { const top = (top0 - (hasB ? 52 : 0) - (hasS ? 52 : 0)) + 'px'; if (trapBtn.style.top !== top) trapBtn.style.top = top;
-    const n = trapsHeldOf(me); if (n !== trapBtnN) { trapBtnN = n; trapBtn.innerHTML = ''; trapBtn.appendChild(iconCanvas('g_trap', 24)); trapBtn.appendChild(el('b', '', String(n))); trapBtn.style.opacity = n > 0 ? '1' : '0.4'; } }
+function blockHud() {   // (every frame: shown with any of the gears. In Horde: yours only, while you're standing)
+  const me = G && (G.coop ? G.me : G.player), live = !!(G && !G.over && !UI.bench && !UI.viewer && !UI.labOpen && !blockPick && me && !(G.coop && me.dead)), ids = live ? placeGears(me) : [];
+  const d = ids.length ? 'flex' : 'none'; if (blockBtn.style.display !== d) blockBtn.style.display = d; if (!ids.length) return;
+  const top = VH - 104 - PADB - (aiBar ? 84 : 0) + (G.mode === 'creative' ? 0 : 48) + 'px'; if (blockBtn.style.top !== top) blockBtn.style.top = top;
+  const n = ids.reduce((a, id) => a + heldOf(me, id), 0), t = ids.join() + n; if (t === blockBtnTxt) return; blockBtnTxt = t;
+  blockBtn.innerHTML = ''; const w = el('span', 'bag'); for (const id of ids) w.appendChild(iconCanvas('g_' + id, ids.length > 4 ? 13 : ids.length > 1 ? 15 : 24)); if (ids.length > 4) w.style.maxWidth = '42px'; blockBtn.appendChild(w); blockBtn.appendChild(el('b', '', String(n))); blockBtn.style.opacity = n > 0 ? '1' : '0.4';
 }
 // ===================== HORDE (co-op): you and two AI bots in a house, the hordes coming out of a foggy forest =====================
 // Three players share one world. G.player is whoever the game is working for right now: each player's turn of the
@@ -7585,7 +7697,7 @@ function bossSeekAltar(e) {
 // its damage to every one of you within BOMB_R, and the altar. The block it ran into takes BOMB_HIT_K of a wall's
 // health (a wall, doorway or crate goes; a Block, with BLOCK_HP_K of a wall's, holds once); the tiles round that one take
 // BOMB_SPLASH_K of a wall's health. Killed away from the house, it blasts the blocks within BOMB_R the same way
-const BOMB_R = 64, BOMB_HIT_K = 1.2, BOMB_SPLASH_K = 0.8, BOMB_PLAYER_P = 0.3, BOMB_KIND_W = { wall: 3, sentry: 3, door: 1.2, pblock: 1, crate: 0.6 };
+const BOMB_R = 64, BOMB_HIT_K = 1.2, BOMB_SPLASH_K = 0.8, BOMB_PLAYER_P = 0.3, BOMB_KIND_W = { wall: 3, sentry: 3, pylon: 3, door: 1.2, pblock: 1, crate: 0.6 };
 function bomberPick(e) {
   e.bT = null; e.bP = false;
   if (Math.random() < BOMB_PLAYER_P || !G.blocks.length) { e.bP = true; return; }
@@ -7667,7 +7779,7 @@ const BOT_EXTRA = 4;   // (Gus, Ash, Brook and Sage: up to four more, each one s
 const BOT_SKILL = [0, 2, 1, 0, 1, 2], BOT_FAV = ['sword', 'railgun', 'gun', 'flamethrower', 'hose', 'staff'], BOT_FAV_T = ['huntsman', 'destroyer', 'wheelsman', 'maniac', 'carpenter', 'medic'];
 // (Gus: Average AI, a steady hand with the Gun; Ash: Low AI, a hothead with the Flamethrower; Brook: Average AI, a calm
 // keeper with the Hose; Sage: Best AI, a healer with the Staff)   // (Rex: Low AI, a brawler who loves the Sword; Nova: Best AI, a sharpshooter who loves the Railgun. Favourites, weapons and traits, are only for show)
-const PASS_K = { door: 1, pblock: 1, sentry: 1 };   // (what you, and your shots, go through)
+const PASS_K = { door: 1, pblock: 1, sentry: 1, pylon: 1 };   // (what you, and your shots, go through)
 const inHouse = (x, y) => x > HOUSE_X0 && y > HOUSE_Y0 && x < HOUSE_X0 + HOUSE_COLS * TILE && y < HOUSE_Y0 + HOUSE_ROWS * TILE;
 const regIdx = (x, y) => { const tx = Math.floor(x / TILE) - REG_X0, ty = Math.floor(y / TILE) - REG_Y0; return tx < 0 || ty < 0 || tx >= REG_W || ty >= REG_H ? -1 : ty * REG_W + tx; };
 const regX = i => (REG_X0 + i % REG_W) * TILE + BLOCK_H, regY = i => (REG_Y0 + ((i / REG_W) | 0)) * TILE + BLOCK_H;
@@ -7724,7 +7836,7 @@ function buildHouse() {
 const specBusy = s => G.enemies.some(e => !e.dead && !e.air && Math.abs(e.x - s.x) < BLOCK_H + e.r && Math.abs(e.y - s.y) < BLOCK_H + e.r) || (s.kind !== 'door' && G.players.some(q => !q.dead && Math.abs(q.x - s.x) < BLOCK_H + PR && Math.abs(q.y - s.y) < BLOCK_H + PR));
 function buildSpec(s) {
   for (let i = G.blocks.length - 1; i >= 0; i--) { const B = G.blocks[i]; if (!B.spec && Math.abs(B.x - s.x) < 1 && Math.abs(B.y - s.y) < 1) G.blocks.splice(i, 1); }
-  if (G.traps) for (let i = G.traps.length - 1; i >= 0; i--) { const T = G.traps[i]; if (Math.abs(T.x - s.x) < 1 && Math.abs(T.y - s.y) < 1) G.traps.splice(i, 1); }
+  if (G.traps) for (let i = G.traps.length - 1; i >= 0; i--) { const T = G.traps[i]; if (Math.abs(T.x - s.x) < 1 && Math.abs(T.y - s.y) < 1) { G.traps.splice(i, 1); } }
   if (s.kind !== 'door') for (const q of G.players) if (!q.dead && Math.abs(q.x - s.x) < BLOCK_H + PR && Math.abs(q.y - s.y) < BLOCK_H + PR) {   // (one of you in a wall's gap: stepped inside first)
     const ax = Math.abs(HOUSE_CX - s.x) * HOUSE_ROWS > Math.abs(HOUSE_CY - s.y) * HOUSE_COLS; if (ax) q.x = s.x + Math.sign(HOUSE_CX - s.x) * (BLOCK_H + PR + 2); else q.y = s.y + Math.sign(HOUSE_CY - s.y) * (BLOCK_H + PR + 2); }
   const nb = houseBlock(s); if (G.regenBuild && nb.hp !== undefined) { if (nb.grp) nb.grp.hp = Math.min(nb.grp.hp, nb.grp.max * REGEN_LOW); else nb.hp = nb.max * REGEN_LOW; }   // (between rounds: back up low, and mends from there)
@@ -7739,13 +7851,12 @@ function houseCatchUp() {   // (each few ticks: the tiles the round's start coul
 const houseBlock = s => { const hp = blockHpOf(s); s.gone = false; if (s.grp) s.grp.rb = 0; return { x: s.x, y: s.y, t: 1, kind: s.kind, spec: s, grp: s.grp, hp, max: hp, hitT: 0 }; };
 function breakBlock(B) {
   const i = G.blocks.indexOf(B); if (i < 0) return; G.blocks.splice(i, 1); G.blkVer = (G.blkVer || 0) + 1; B.dead = true;
-  if (B.kind === 'pblock' && B.own) B.own.blkLost = (B.own.blkLost || 0) + 1;   // (your board's gone till the round's end, then back up where it was)
-  if (B.kind === 'sentry' && B.own) B.own.sntLost = (B.own.sntLost || 0) + 1;   // (your sentry too)
+  const pid = B.own && placeOfKind(B.kind); if (pid) { const L = PLACE[pid].lost; B.own[L] = (B.own[L] || 0) + 1; noteSpot(B.own, pid, B.x, B.y); }   // (yours: gone till the round's end, then back in your hand)
   if (B.kind === 'crate' && G.house) G.house.cratesLost = (G.house.cratesLost || 0) + 1;   // (another one turns up next round)
   if (B.kind === 'door' && B.spec) { B.spec.gone = true; B.spec.wood = Math.random() * 1000; }   // (broken wood left on the tile, till it's rebuilt)
   const col = B.kind === 'wall' ? '#8d7b6f' : B.kind === 'door' || B.kind === 'pblock' ? '#8d6e63' : '#bcaaa4';
   burst(B.x, B.y, 14, col, 170, 0.6, 3); addFx({ kind: 'ring', x: B.x, y: B.y, r: 34, color: col, dur: 0.35 }); sfx('boom', 0.35); G.shake = Math.max(G.shake, 0.12);
-  if (inView(B.x, B.y, 0)) addText(B.x, B.y - 18, B.kind === 'door' ? 'Door broken!' : B.kind === 'wall' ? 'Wall broken!' : B.kind === 'pblock' ? 'Block broken!' : B.kind === 'sentry' ? 'Sentry broken!' : 'Crate smashed', '#ffab91', 9, 0.9);
+  if (inView(B.x, B.y, 0)) addText(B.x, B.y - 18, B.kind === 'door' ? 'Door broken!' : B.kind === 'wall' ? 'Wall broken!' : B.kind === 'pblock' ? 'Block broken!' : B.kind === 'sentry' ? 'Sentry broken!' : B.kind === 'pylon' ? 'Pylon broken!' : 'Crate smashed', '#ffab91', 9, 0.9);
 }
 // ---- sentries: each finds the nearest enemy it can see within its range and fires its own plain gun at it (sentryStats:
 // nothing copied from its owner but the Sentry gear's upgrades)
@@ -8019,8 +8130,9 @@ function repairHouse(slow) {
     if (B) { const was = B.hp / B.max; B.max = blockHpOf(s); B.hp = slow ? B.max * was : B.max; continue; }
     if (specBusy(s)) { H.pend.push({ s, t: G.time }); n++; continue; }   // (someone's in the way: it goes up as soon as they've moved, see houseCatchUp)
     buildSpec(s); n++; }
-  for (const B of G.blocks) if (B.kind === 'pblock' || B.kind === 'sentry') { const was = B.hp / B.max; B.max = B.kind === 'pblock' ? WALL_HP(G.round) * BLOCK_HP_K : DOOR_HP(G.round); B.hp = slow ? B.max * was : B.max; }   // (placed Blocks and Sentries: mended too)
-  for (const q of G.players) { q.blkLost = 0; q.sntLost = 0; q.trpLost = 0; }   // (broken Blocks, Sentries and Traps: back in hand, to put down again)
+  for (const B of G.blocks) if (placeOfKind(B.kind)) { const was = B.hp / B.max; B.max = B.kind === 'pblock' ? WALL_HP(G.round) * BLOCK_HP_K : B.kind === 'pylon' ? PYLON_HP(G.round) : DOOR_HP(G.round); B.hp = slow ? B.max * was : B.max; }   // (placed Blocks and Sentries: mended too)
+  if (G.traps) { for (const T of G.traps) if (T.kind === 'glue') { noteSpot(T.own, 'glue', T.x, T.y); if (inView(T.x, T.y, 0)) burst(T.x, T.y, 5, '#fff3c4', 70, 0.4, 2.5); } G.traps = G.traps.filter(T => T.kind !== 'glue'); }   // (the round's Glue comes up)
+  for (const q of G.players) for (const id of PLACE_IDS) q[PLACE[id].lost] = 0;   // (broken Blocks, Sentries and Traps: back in hand, to put down again)
   for (const T of G.traps || []) { const g = T.own ? gear0(T.own, 'trap') : null, was = T.uses / (T.max || 1); T.max = Math.round(TRAP_USES * (g ? g.useK || 1 : 1)); T.uses = slow ? T.max * was : T.max; }
   if (H.roof.some(v => !v)) n++; H.roof.fill(1);
   if (H.cratesLost) { const k = scatterCrates(H.cratesLost); H.cratesLost -= k; }   // (the smashed crates turn up again, somewhere else)
@@ -8034,7 +8146,7 @@ function repairHouse(slow) {
 // can be walked through, at a cost: Breakers (Tanks, Spikers, half the Walkers) count a door as a short detour, a crate
 // longer, a wall or board longer still; the rest count them all as long ones, so they take an open way in if there's
 // one. Bosses barely count any of them (and keep off the walls). Redone when one of you moves tile or something breaks
-const CELL_K = { wall: 1, door: 2, crate: 3, pblock: 4, sentry: 4 };
+const CELL_K = { wall: 1, door: 2, crate: 3, pblock: 4, sentry: 4, pylon: 4 };
 const COST_BRK = [0, 25, 5, 12, 22], COST_SNK = [0, 150, 50, 80, 140], COST_BIG = [0, 9, 3, 5, 8];
 function houseCells() {
   const H = G.house; if (H.ver === G.blkVer) return H; H.ver = G.blkVer;
@@ -8116,9 +8228,10 @@ const BOSS_SHOT_BLOCK = SHOT_BLOCK;   // (a boss's shots, the altar too)
 // the house, a Cutter or Corner outside it goes to hold one of the ways out instead (up to 3 at each, the least held
 // first): it waits there, facing in, till one of you comes near, the target leaves the house, or 8s pass
 const SIEGE_P = 0.3, SIEGE_T = [3, 18], SIEGE_D = 260, SIEGE_WALK = 40;   // (SIEGE_WALK: give up after this long just getting there)
+const SIEGE_KIND = { wall: 1, door: 1, pblock: 1, sentry: 1, pylon: 1 };
 function siegeTarget(e) {   // (where a hole would let the others in: a wall, door or Block in the house's outside, with floor behind it. The nearer, the weaker and the more broken already the likelier, so they work on the same ones; not one with something else in the line of fire)
   const C = houseCells().cell, W = WALL_HP(G.round); let pickB = null, pc = Infinity;
-  for (const B of G.blocks) { if (B.dead || !(B.kind === 'wall' || B.kind === 'door' || B.kind === 'pblock')) continue;
+  for (const B of G.blocks) { if (B.dead || !SIEGE_KIND[B.kind]) continue;
     const tx = Math.floor(B.x / TILE) - HOUSE_TX, ty = Math.floor(B.y / TILE) - HOUSE_TY, sx = tx === 0 ? 1 : tx === HOUSE_COLS - 1 ? -1 : 0, sy = ty === 0 ? 1 : ty === HOUSE_ROWS - 1 ? -1 : 0;
     if (tx < 0 || ty < 0 || tx >= HOUSE_COLS || ty >= HOUSE_ROWS || !sx === !sy) continue;   // (the outside only, and not its corners)
     const c = C[regIdx(B.x + sx * TILE, B.y + sy * TILE)]; if (c === CELL_K.wall || c === CELL_K.crate) continue;
@@ -8126,7 +8239,7 @@ function siegeTarget(e) {   // (where a hole would let the others in: a wall, do
     if (lineBlockT(lerp(B.x, e.x, k), lerp(B.y, e.y, k), B.x, B.y, 4) >= 0 && _lbHit !== B && !(B.grp && _lbHit.grp === B.grp)) cost += 400;
     if (cost < pc) { pc = cost; pickB = B; } }
   if (pickB) return pickB;
-  let best = null, bd = Infinity; for (const B of G.blocks) { if (B.dead || !(B.kind === 'wall' || B.kind === 'door' || B.kind === 'pblock')) continue; const d = d2(B.x, B.y, e.x, e.y); if (d < bd) { bd = d; best = B; } } return best;
+  let best = null, bd = Infinity; for (const B of G.blocks) { if (B.dead || !SIEGE_KIND[B.kind]) continue; const d = d2(B.x, B.y, e.x, e.y); if (d < bd) { bd = d; best = B; } } return best;
 }
 function coopNav(e, p) {
   const H = G.house; if (!H) return null;
@@ -8143,6 +8256,8 @@ function coopNav(e, p) {
     }
   }
   if (!e.isBoss && !e.ghost && altarTarget() && e.goAltar) return altarNav(e);   // can't find any of you: the altar
+  if (e.zapB && !e.zapB.dead && e.zapT > G.time && (e.type === 'tank' || e.type === 'spiker')) {   // (shocked by a Pylon right beside it: a Tank or Spiker turns on it)
+    const B = e.zapB, d = dist(B.x, B.y, e.x, e.y) || 1; if (d < BLOCK_H + e.r + 34 && (lineBlockT(e.x, e.y, B.x, B.y, 2) < 0 || _lbHit === B)) { tryBreak(e, B); return { dx: (B.x - e.x) / d, dy: (B.y - e.y) / d, nav: true }; } }
   if (regIdx(e.x, e.y) < 0 || lineBlockT(e.x, e.y, p.x, p.y, e.r * 0.7) < 0) return null;   // out in the forest, or a clear way: its own plan
   const F = e.isBoss || e.r > 20 ? H.F.big : e.breaker ? H.F.brk : H.F.snk, s = flowStep(F, e);
   if (!s) return null;
@@ -8268,7 +8383,7 @@ function coopTick() {
   if (G.tick % 20 === 0) for (const q of G.players) if (q.bot && !q.dead) { const keep = G.player; useP(q); botBoard(q); useP(keep); }
   if (G.altar && G.altar.wardT > 0) G.altar.wardT = Math.max(0, G.altar.wardT - DT);
   if (G.tick % 10 === 0) houseCatchUp();
-  updateSentries(); updateTraps(); updateBushPets(); updateTraits(); updateNature(); updateSpirits(); if (G.tick % 15 === 0) unstickDrops();
+  updateSentries(); updatePylons(); updateTraps(); updateBushPets(); updateTraits(); updateNature(); updateSpirits(); if (G.tick % 15 === 0) unstickDrops();
   if (G.me.dead && G.spec && G.spec.follow >= 0 && G.players[G.spec.follow].dead) specNext(1);
 }
 // ---- the Block gear in Horde: boards. Each one fills a tile of the house's grid and has a wall's health; you and your
@@ -8283,13 +8398,24 @@ function boardSpots(q) {
     free.sort((a, b) => d2(a.x, a.y, q.x, q.y) - d2(b.x, b.y, q.x, q.y)); return free[0]; }
   return null;
 }
-function botSentry(q) {
-  if (!gear('sentry') || sentriesHeldOf(q) <= 0) return false;
+function botTurret(q, id) {   // (a Sentry or a Pylon: round the altar, where the fight ends up, spread out from the ones already there)
+  if (!gear(id) || heldOf(q, id) <= 0) return false; const py = id === 'pylon', guns = G.blocks.filter(B => B.kind === 'sentry' || B.kind === 'pylon');
   const H = houseCells(), R = reachMap(); let best = null, bd = Infinity;
-  for (let k = 0; k < 40; k++) { const a = rand(0, TAU), r = rand(80, 170), x = tileSnap(ALTAR.x + Math.cos(a) * r), y = tileSnap(ALTAR.y + Math.sin(a) * r), i = regIdx(x, y);
-    if (i < 0 || H.cell[i] || !R[i] || !blockSpotOk(x, y)) continue; const d = d2(x, y, q.x, q.y); if (d < bd) { bd = d; best = { x, y }; } }
+  for (let k = 0; k < 40; k++) { const a = rand(0, TAU), r = py ? rand(70, 130) : rand(80, 170), x = tileSnap(ALTAR.x + Math.cos(a) * r), y = tileSnap(ALTAR.y + Math.sin(a) * r), i = regIdx(x, y);
+    if (i < 0 || H.cell[i] || !R[i] || !blockSpotOk(x, y)) continue; const d = Math.hypot(x - q.x, y - q.y) + (guns.some(B => dist(B.x, B.y, x, y) < 90) ? 200 : 0); if (d < bd) { bd = d; best = { x, y }; } }
   if (!best) return false;
-  if (Math.hypot(best.x - q.x, best.y - q.y) < 170) placeSentryAt(best.x, best.y); else q.boardGoal = best;
+  if (Math.hypot(best.x - q.x, best.y - q.y) < 170) placeAt(id, best.x, best.y); else q.boardGoal = best;
+  return true;
+}
+function botGlue(q) {   // (just outside the ways in, side by side, so a whole doorway's covered. Only while it's quiet: it isn't worth a walk in a fight)
+  if (!gear('glue') || heldOf(q, 'glue') <= 0) return false;
+  const quiet = G.breatherT > 0 || !G.enemies.some(e => !e.dead && !e.air && e.type !== 'dummy' && d2(e.x, e.y, q.x, q.y) < 420 * 420); if (!quiet) return false;
+  const spots = [], out = (x, y) => { const tx = Math.round((x - BLOCK_H) / TILE) - HOUSE_TX, ty = Math.round((y - BLOCK_H) / TILE) - HOUSE_TY; const ox = tx === 0 ? -1 : tx === HOUSE_COLS - 1 ? 1 : 0, oy = ty === 0 ? -1 : ty === HOUSE_ROWS - 1 ? 1 : 0; if (ox || oy) for (const k of [1, 2]) spots.push({ x: x + ox * TILE * k, y: y + oy * TILE * k, k }); };
+  for (const sp of G.house.specs) if (sp.kind === 'door') out(sp.x, sp.y); for (const g of OPENINGS.slice(0, 2)) for (const [tx, ty] of g) out((HOUSE_TX + tx) * TILE + BLOCK_H, (HOUSE_TY + ty) * TILE + BLOCK_H);
+  const mine = (G.traps || []).filter(T => T.kind === 'glue'); let best = null, bd = Infinity;
+  for (const t of spots) { if (!trapSpotOk(t.x, t.y)) continue; const d = Math.hypot(t.x - q.x, t.y - q.y) + t.k * 60 - (mine.some(T => Math.abs(T.x - t.x) + Math.abs(T.y - t.y) < TILE * 1.2) ? 160 : 0); if (d < bd) { bd = d; best = t; } }
+  if (!best) return false;
+  if (Math.hypot(best.x - q.x, best.y - q.y) < 170) placeAt('glue', best.x, best.y); else q.boardGoal = best;
   return true;
 }
 function botTrap(q) {   // (the ways in: the floor just outside and inside each doorway and gap, nearest first)
@@ -8303,8 +8429,9 @@ function botTrap(q) {   // (the ways in: the floor just outside and inside each 
   return true;
 }
 function botBoard(q) {
-  q.boardGoal = null; if (botSentry(q)) return;   // (a sentry first)
+  q.boardGoal = null; if (botTurret(q, 'sentry') || botTurret(q, 'pylon')) return;   // (its turrets first)
   if (botTrap(q)) return;   // (then traps on the ways in)
+  if (botGlue(q)) return;   // (and glue outside them)
   if (!gear('block') || blocksHeld() <= 0) return;
   const t = boardSpots(q); if (!t) return;
   if (Math.hypot(t.x - q.x, t.y - q.y) < 170) placeBlockAt(t.x, t.y); else q.boardGoal = t;
@@ -8987,6 +9114,7 @@ function drawRoof(c) {   // from outside (whoever you're watching), the roof hid
 }
 function drawHouseBlock(c, B) {
   if (B.kind === 'sentry') { drawSentry(c, B); return; }
+  if (B.kind === 'pylon') { drawPylon(c, B); return; }
   const x = B.x - BLOCK_H, y = B.y - BLOCK_H, w = TILE, hit = B.hitT > 0 ? 1 : 0;
   if (B.kind === 'wall') { c.fillStyle = '#1d1512'; c.fillRect(x, y, w, w); c.fillStyle = hit ? '#8d7b6f' : '#5a4a41'; c.fillRect(x + 1, y + 1, w - 2, w - 2); c.fillStyle = '#6f5d52'; c.fillRect(x + 1, y + 1, w - 2, 4);
     c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x + 1, y + 15, w - 2, 1.5); c.fillRect(x + 12, y + 1, 1.5, 14); c.fillRect(x + 22, y + 16, 1.5, 15); }
@@ -9039,7 +9167,7 @@ const CARP_RATE = 0.06, CARP_R = TILE * 2, MEDIC_HPS = 6, MEDIC_R = 70, HUNT_XP 
 const TRAIT_ORDER = ['none', 'carpenter', 'medic', 'huntsman', 'destroyer', 'maniac', 'wheelsman'], DESTROY_K = 0.3, MANIAC_K = 0.3, WHEEL_FR = 30, WHEEL_STEER = 0.3;
 const TRAITS = {
   none: { name: 'None', short: 'Nothing gained, nothing lost', cost: () => ({}) },
-  carpenter: { name: 'Carpenter', short: 'Mends walls, Blocks, Traps and Sentries near you, rebuilds doors · −30% move speed', cost: w => ({ moveSpeed: -0.3 * WEAPONS[w].stats.moveSpeed }) },
+  carpenter: { name: 'Carpenter', short: 'Mends walls and everything placed near you, rebuilds doors · −30% move speed', cost: w => ({ moveSpeed: -0.3 * WEAPONS[w].stats.moveSpeed }) },
   medic: { name: 'Medic', short: 'Heals teammates beside you, 6 health a second shared · −10% health, Damage or Power, speed', cost: w => ({ health: -10, damage: -10, power: -10, moveSpeed: -0.1 * WEAPONS[w].stats.moveSpeed }) },
   huntsman: { name: 'Huntsman', short: 'Your kills drop +30% XP · −30% max health', cost: () => ({ health: -30 }) },
   destroyer: { name: 'Destroyer', short: '+30% damage to bosses · −30% to other enemies', cost: () => ({}) },
@@ -9597,7 +9725,7 @@ function cardNode(c) {
   } else if (c.type === 'drop') {
     if (!c.g) { n.classList.add('off'); n.appendChild(el('div', 'emptyslot', '')); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', 'Empty slot')); mid.appendChild(el('div', 'ds', 'Nothing to give up here: the Dice swaps a gear you have.')); n.appendChild(mid); }
     else { rarOutline(n, c.g.id); n.appendChild(iconCanvas(gearIcon(c.g), 38)); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', gearName(c.g) + (c.g.ulv ? ` <span style="font-size:11px;color:#a99cc4">Lv ${c.g.ulv + 1}</span>` : '')));
-      mid.appendChild(el('div', 'ds', ['block', 'sentry', 'trap'].includes(c.g.id) ? 'Give this up (and everything of it you\'ve put down).' : 'Give this up.')); n.appendChild(mid); n.appendChild(el('div', 'tag red', 'DROP')); }
+      mid.appendChild(el('div', 'ds', PLACE[c.g.id] ? 'Give this up (and everything of it you\'ve put down).' : 'Give this up.')); n.appendChild(mid); n.appendChild(el('div', 'tag red', 'DROP')); }
   } else {
     const g = GEARS[c.id]; rarOutline(n, c.id); n.appendChild(iconCanvas(c.type === 'evolve' ? EVOS[c.id].icon : c.g ? gearIcon(c.g) : 'g_' + c.id, 38));
     const mid = el('div'); mid.style.flex = '1';
@@ -9710,7 +9838,7 @@ function labTeam(b) {
   b.appendChild(el('div', 'hint', 'Add or remove an AI player any time (it comes in at the altar with its weapon and trait from the Horde screen). Nothing comes unless you spawn it in the Spawn tab, but the Bush still wakes if you linger in the forest. Anyone who falls is back at the altar 2s later.'));
   lsec(b, "Nature's Favor"); for (const q of G.players) { const r = lrow(b, ''); r.appendChild(el('span', 'hint', `<b style="color:${q.tag || '#d6ecff'}">${q === G.me ? 'You' : q.name}</b>`)); r.appendChild(natBar(q)); lbtn(r, 'Fill', () => { q.natFav = 1; renderLab(); }); lbtn(r, 'Empty', () => { q.natFav = 0; renderLab(); }); }
   lsec(b, 'Map'); const rr = lrow(b, ''); lbtn(rr, 'Repair map', () => { repairHouse(); restoreWild(); renderLab(); }, 'gold');   /* (the house, and the Wells and the Hut) */
-  b.appendChild(el('div', 'hint', 'Puts everything right, as at the start of a round: walls, doors, roof and altar mended (a tile with someone on it goes up as soon as they step off), the fallen back up at the altar, Blocks and Sentries back to full health, broken Blocks, Sentries and Traps back in hand.'));
+  b.appendChild(el('div', 'hint', 'Puts everything right, as at the start of a round: walls, doors, roof and altar mended (a tile with someone on it goes up as soon as they step off), the fallen back up at the altar, Blocks, Sentries and Pylons back to full health, broken ones, worn Traps and all Glue back in hand.'));
 }
 function labDummy(b) {
   const ds = dummies(); if (UI.dummySel >= ds.length) UI.dummySel = Math.max(0, ds.length - 1);
@@ -9946,7 +10074,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, aiWards, warded, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, aiWards, warded, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -10119,9 +10247,11 @@ const WIKI_GEAR = {
   painless: () => ['All damage you take is dealt to you <b>evenly over 3s</b> instead of all at once. What\'s still to come shows in amber on your health bar, and healing in that time still counts. It can still kill you.', 'Upgrades: +1s to spread it over (up to 6s); 10% of it never lands (up to 30%).'],
   skateboard: () => [`Keep moving one way for <b>${SKATE_T}s</b> and you ride a skateboard: <b>+${SKATE_SPD} move speed</b>. You can steer on it gently (at ${SKATE_STEER_K * 100}% of your Steering); a sharp turn, stopping or crashing into something knocks you off.`, 'Upgrades: +25 skate speed (up to 3 times); 0.25s quicker onto the board (down to 0.75s).', `Evolution: each upgrade card has a ${CAR_EVO_P * 100}% chance to be an EVOLVE card instead, turning it into the <b>Car</b>.`],
   bushfavor: () => ['Found only through <b>Nature\'s Favor</b>, built up by time spent in the forest.', `A young Bush follows you and <b>bites</b> the nearest enemy near you: <b>${BPET_FR} bites a second</b>, each <b>${BPET_DMG} damage plus ${BPET_DMG_HP * 100}% of its max health</b>, ${BPET_FR_BOSS * 100}% faster against bosses.`, 'The Bush never wakes for you, chases you or bites you.'],
-  trap: () => ['Gives you <b>3 traps</b>: spike plates for the house\'s floor, placed with the Trap button.', `An enemy <b>stepping onto</b> one is stabbed for <b>${TRAP_DMG}</b> damage (growing with the rounds). Each stab wears it down; after ${TRAP_USES} stabs it\'s worn out and comes back to your hand at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% trap damage; +50% trap wear; +1 trap (up to 6).'],
-  sentry: () => ['Gives you <b>1 sentry</b>, placed with the Sentry button.', `A turret with its own gun: it shoots the nearest enemy it can see within ${SENTRY_RANGE}, <b>${SENTRY_FR} shots a second</b> for <b>${SENTRY_DMG}</b> damage each (growing with the rounds). Enemies have to break it; a broken one comes back at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% sentry damage; +25% sentry fire rate; +20% sentry range (up to +60%); +1 sentry (up to 3).'],
-  block: () => ['Gives you <b>3 blocks</b>. Tap the <b>Block button</b> (B on a keyboard) to place one: the game stops for up to 5s while you pick a spot on the house\'s grid.', 'Blocks are steel, with half again a wall\'s health. You and your shots go through them; enemies have to break them. Broken ones come back at the end of the round.', WIKI_PLACE, 'Upgrades: +2 blocks (up to 9).'],
+  trap: () => ['Gives you <b>3 traps</b>: spike plates for the house\'s floor, placed from your block bag.', `An enemy <b>stepping onto</b> one is stabbed for <b>${TRAP_DMG}</b> damage (growing with the rounds). Each stab wears it down; after ${TRAP_USES} stabs it\'s worn out and comes back to your hand at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% trap damage; +50% trap wear; +1 trap (up to 6).'],
+  pylon: () => ['Gives you <b>1 pylon</b>, a Tesla coil placed from your block bag. Best where a crowd gathers.', `It shocks the nearest enemy it can see within ${PYLON_RANGE}, <b>${PYLON_FR} times a second</b>, and each shock leaps on to the nearest new enemy within ${PYLON_JUMP}: up to <b>${PYLON_CHAIN} enemies at once</b>, <b>${PYLON_DMG} damage</b> each (growing with the rounds). Walls and crates stop it; soaked enemies take 50% more.`, 'It has half again a Sentry\'s health. Tanks and Spikers shocked right beside it turn on it, and Bombers go for it. A broken one comes back at the end of the round.', WIKI_PLACE, 'Upgrades: +30% pylon damage; +25% pylon fire rate; +20% pylon range (up to +60%); +1 pylon (up to 3).'],
+  glue: () => ['Gives you <b>4 patches of glue</b> for the floor, placed from your block bag.', `Enemies on one are slowed by <b>40%</b>, bosses by <b>20%</b>. Once they're off it, the slow fades to nothing over <b>${GLUE_T}s</b>. You and your team walk over it freely.`, `It lasts <b>${GLUE_USES}</b> uses: one for each enemy that steps on, and one more for each second it stays. Worn out, it's gone for the round.`, 'At the <b>end of every round</b> it all comes up and goes back to your hand. <b>Put back</b> in the block bag lays it where it was.', 'Enemies don\'t avoid it, so the ways in are the best spots, and slowed enemies stay longer near your Pylons, Traps and Sentries.', WIKI_PLACE, 'Upgrades: +50% glue wear; +2 glue (up to 8); +10% glue slow (up to 60%, bosses half).'],
+  sentry: () => ['Gives you <b>1 sentry</b>, placed from your block bag.', `A turret with its own gun: it shoots the nearest enemy it can see within ${SENTRY_RANGE}, <b>${SENTRY_FR} shots a second</b> for <b>${SENTRY_DMG}</b> damage each (growing with the rounds). Enemies have to break it; a broken one comes back at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% sentry damage; +25% sentry fire rate; +20% sentry range (up to +60%); +1 sentry (up to 3).'],
+  block: () => ['Gives you <b>3 blocks</b>, placed from your block bag.', 'Blocks are steel, with half again a wall\'s health. You and your shots go through them; enemies have to break them. Broken ones come back at the end of the round.', WIKI_PLACE, 'Upgrades: +2 blocks (up to 9).'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
   boxing: () => [`Your Attack range becomes 50. Damage or Power and Fire rate are each multiplied by 1 + ${BOXING_K * 100}% for every point of range lost (a multiplier, so level-ups don't water it down). Any range you gain later is lost too, and makes it stronger.`,
     'At base range: ' + WEAPON_ORDER.map(w => { const k = 1 + Math.max(0, WEAPONS[w].stats.range - 50) * BOXING_K; return `${WEAPONS[w].name} ×${k.toFixed(2)} each (×${(k * k).toFixed(1)} damage per second)`; }).join(', ') + '.'],
@@ -10140,7 +10270,7 @@ const WIKI_GEAR = {
 const footTxt = f => `${Math.round(f * 100)}% (bends its path at ${Math.round(ENEMY_STEER * f)}°/s)`;
 const WIKI_ENEMY = {
   bomber: [`<b>Horde only</b>, and very rare (rarer than Shooters and Spikers: ${MIX_FIRST.bomber}% of the mix in round 1, up to ${MIX_LAST.bomber}%). A round black bomb with a fizzing fuse: very fast and very frail.`,
-    `It picks what to run into: ${Math.round((1 - BOMB_PLAYER_P) * 100)}% of the time a block of the house that it has a clear run at (walls and sentries likeliest, then doors, Blocks, crates; nearer ones likelier), otherwise one of you (round the walls, like any enemy).`,
+    `It picks what to run into: ${Math.round((1 - BOMB_PLAYER_P) * 100)}% of the time a block of the house that it has a clear run at (walls, Sentries and Pylons likeliest, then doors, Blocks, crates; nearer ones likelier), otherwise one of you (round the walls, like any enemy).`,
     `It <b>blows up</b> on touching any block, any of you or the altar, and when it's killed: its blast damage to each of you within ${BOMB_R} and to the altar. The block it ran into takes <b>${BOMB_HIT_K * 100}% of a wall\'s health</b> (${Math.round(WALL_HP(WK.round) * BOMB_HIT_K)} this round): enough to smash a wall tile, a whole doorway or a crate, but a Block from the Block gear (${BLOCK_HP_K * 100}% of a wall\'s health) holds on, until the next one. Every tile round it takes ${BOMB_SPLASH_K * 100}% of a wall\'s health. Killed out in the open, it blasts the blocks within ${BOMB_R} of it the same way.`,
     'Going off on contact still drops its XP and counts its score, like a kill, so a round can\'t get stuck. In Horde on Hard (and Impossible) the Monster lets one out now and then too (XP-less, like all of its). Shoot it before it gets there.'],
   walker: [`The common enemy. <b>${ENEMY_PLANS.walker[0]}% Chasers, ${ENEMY_PLANS.walker[1]}% Cutters, ${ENEMY_PLANS.walker[2]}% Corners</b> (see Enemy behaviour in the guide: a Cutter has a pink edge, a Corner a cyan one).`, 'Spawns in groups of 1 or 2.'],
@@ -10231,6 +10361,7 @@ function wikiProjectiles() {
       ['Sticky', 'Bomb gear', `20 ×${BOMBS.sticky.mult}`, '420 px/s, flat', `${BOMBS.sticky.blast} blast`, 'Within 240', `${BOMBS.sticky.fuse}s fuse; sticks to enemies.`],
       ['Dynamite', 'Bomb gear', `20 ×${BOMBS.dynamite.mult}`, 'Lobbed, 0.5s', `${BOMBS.dynamite.blast} blast`, 'Within 240', `${BOMBS.dynamite.fuse}s fuse.`],
       ['Drone bullet', 'Drone Support gear', '25% of your Damage', '600 px/s', '2', '340', 'Pierce 1.'],
+      ['Pylon shock', 'Pylon gear', `${PYLON_DMG} (+30% per upgrade), growing with the rounds`, 'Instant', '—', `${PYLON_RANGE}, then ${PYLON_JUMP} per jump`, `Up to ${PYLON_CHAIN} enemies, ${PYLON_FR} times a second.`],
       ['Chain lightning', 'Chain Lightning gear', '12 (+6 per upgrade), ×0.85 per jump', 'Instant', '—', '280, then 130 per jump', '4 jumps (+2 per upgrade), every 0.9s.'],
       ['Twister', 'Twister gear', '12 (+6 per upgrade)', `A lap every ${(TAU / TW_SPIN).toFixed(1)}s`, `${TW_R} (up to ${TW_R_MAX})`, `Your Reach, up to ${TW_FAR}`, `Hits again every ${TW_GAP}s on contact, sweeps enemies along.`],
       ['Boomerang', 'Boomerang gear', '15 (+15 per upgrade)', '420–500 px/s', '8', 'Throws within 260', 'Bounces, knocks back.'],
@@ -10296,6 +10427,7 @@ const SHOT_ICON = {
   'Sword blade': c => drawSwordShape(c, -16, 0, 0, 0, 30, 1),
   'Grenade': c => drawBombShape(c, 'grenade', 0, 2, 1.8, 0), 'Sticky': c => drawBombShape(c, 'sticky', 0, 0, 1.8, 0), 'Dynamite': c => drawBombShape(c, 'dynamite', 0, 3, 1.5, 0.05),
   'Drone bullet': c => drawBullets(c, [{ x: 6, y: 0, vx: 600, vy: 0, r: 2, kind: 'drone', color: '#00e5ff', trav: 0 }]),
+  'Pylon shock': c => drawFx(c, { kind: 'chain', pts: [{ x: -16, y: -7 }, { x: -5, y: 5 }, { x: 5, y: -4 }, { x: 15, y: 7 }], t: 0.02, dur: 0.12 }),
   'Chain lightning': c => drawFx(c, { kind: 'chain', pts: [{ x: -15, y: 8 }, { x: -2, y: -8 }, { x: 14, y: 6 }], t: 0.02, dur: 0.15 }),
   'Twister': c => drawTwister(c, 0, 3, 11, 0.4),
   'Boomerang': c => drawBoomerang(c, 0, 0, -0.6, 1),
@@ -10367,12 +10499,12 @@ const WIKI_RULES = () => [
     `<b>The altar</b>: it has health (${ALTAR_HP(WK.round)} this round), all round long. Enemies and bosses only know about the ones of you they can <b>see</b> (the Ghost, its clones, the Storm and You always know where you are): within ${BOSS_SIGHT} with nothing solid in between (walls, crates, doors or boards; the roof doesn't hide you from the side). They remember you ${BOSS_AWARE_T}s after they last saw you, and know where you are when you hit them. One that knows about none of you makes for the altar (round the walls, smashing through) and hits it. Its health has <b>bars</b> (at ${ALTAR_BARS.map(f => f * 100 + '%').join(', ')}): damage that reaches one stops there, and the altar is <b>warded</b> for ${ALTAR_WARD_T}s, glowing gold: nothing hurts it, and every enemy knows where you are and comes for you. Then they can go for it again. Hits: an enemy for its contact damage once a second, a boss ${ALTAR_HIT}× harder twice a second. About once a second each one may (${HORDE_SWITCH * 100}% of the time) switch to whatever's closest of what it knows about, the altar included, and it always turns on one of you within ${HORDE_NEAR} of it. The Storm never goes for the altar, but its thunder still hurts it, and so does every enemy shot that hits it (bosses' for ${BOSS_SHOT_BLOCK}× their damage), and the Ghost and its clones hurt it when a dash goes through it. If it breaks, <b>the light goes out</b>: the yard is dark like the forest, the Bush can wake anywhere and comes into the house after you, round the walls or biting straight through them (and through crates, doors and boards), and every enemy knows where you are for the rest of the round. The altar is mended, and the light comes back, only when a new round starts.`,
     `<b>The AI players</b> (Rex, Nova and any more you add): each picks a job every few seconds: following you, guarding the altar, or hunting round the house (Rex leans to hunting, Nova to guarding). Whoever's at the altar comes first, even a Shooter or Spiker firing at it from further off. They fight from where they can see what they're shooting (no peeking round walls), never chase anything out into the forest (they wait in the light and draw a boss in to the house), and badly hurt in a boss fight they fall back to the others, a Medic first. An enemy that's after the altar isn't a threat to them unless they're nearer to it than the altar is.`,
     `<b>What the AI players pick</b>: each goes by its weapon. What it won\'t take unless there\'s nothing else on offer: ` + WEAPON_ORDER.map(w => `<b>${WEAPONS[w].name}</b>: ` + AI_GEAR[w].never.map(id => GEARS[id].name).join(', ')).join('; ') + `. What it goes for first: ` + WEAPON_ORDER.map(w => `<b>${WEAPONS[w].name}</b>: ` + AI_GEAR[w].want.map(id => GEARS[id].name).join(', ')).join('; ') + `; and any of them likes ${AI_GEAR_ALL.map(id => GEARS[id].name).join(', ')}. Anything else is fine. A Low AI still picks at random from what\'s left.`,
-    `<b>Traits</b>: on the Horde screen each of you (the AI players too) takes one. Its cost comes straight off your level-up bonuses, so level-ups in that stat win it back. <b>None</b>: nothing gained, nothing lost. <b>Carpenter</b>: within a tile of any block (walls, doors, crates, Blocks, Sentries) or Trap you mend it, ${CARP_RATE * 100}% of its health a second (doors ${100 / DOOR_REBUILD_T}%); walls even while they're being hit, but anything else can't be mended till it's gone ${CARP_HIT_T}s without a hit, and you can still move and fight. A broken door leaves its wood on the ground: stand by it and you rebuild the door, from nothing to full in ${DOOR_REBUILD_T}s (only doors can be rebuilt); −30% movement speed. <b>Medic</b>: you heal <b>${MEDIC_HPS} health a second</b>, shared evenly by every hurt teammate within ${MEDIC_R} of you (green links show who); −10% max health, damage (Power), and movement speed. <b>Huntsman</b>: the enemies you kill drop ${(HUNT_XP - 1) * 100}% more XP (shared, like all XP); −30% max health. <b>Destroyer</b>: ${DESTROY_K * 100}% more damage to bosses (and the Ghost\'s clones), ${DESTROY_K * 100}% less to every other enemy; no stats lost. <b>Maniac</b>: the other way round, ${MANIAC_K * 100}% more to every ordinary enemy, ${MANIAC_K * 100}% less to bosses (and the clones). <b>Wheelsman</b>: +${WHEEL_FR}% fire rate (a level-up bonus, so it stacks with yours; nothing for the Staff, whose cast rate is fixed), −${WHEEL_STEER * 100}% steering (30% of your weapon\'s base steering, taken off once at the start, so steering level-ups win it back). A bot Carpenter goes to mend whatever's being broken nearby, a bot Medic stays by whoever's hurt, and a bot Huntsman goes hunting more, a bot Destroyer goes for the bosses in a boss fight, and a bot Maniac hunts more and goes for the ordinary enemies first.`,
+    `<b>Traits</b>: on the Horde screen each of you (the AI players too) takes one. Its cost comes straight off your level-up bonuses, so level-ups in that stat win it back. <b>None</b>: nothing gained, nothing lost. <b>Carpenter</b>: within a tile of any block (walls, doors, crates, Blocks, Sentries, Pylons), Trap or Glue you mend it, ${CARP_RATE * 100}% of its health a second (doors ${100 / DOOR_REBUILD_T}%); walls even while they're being hit, but anything else can't be mended till it's gone ${CARP_HIT_T}s without a hit, and you can still move and fight. A broken door leaves its wood on the ground: stand by it and you rebuild the door, from nothing to full in ${DOOR_REBUILD_T}s (only doors can be rebuilt); −30% movement speed. <b>Medic</b>: you heal <b>${MEDIC_HPS} health a second</b>, shared evenly by every hurt teammate within ${MEDIC_R} of you (green links show who); −10% max health, Damage or Power, and movement speed. <b>Huntsman</b>: the enemies you kill drop ${(HUNT_XP - 1) * 100}% more XP (shared, like all XP); −30% max health. <b>Destroyer</b>: ${DESTROY_K * 100}% more damage to bosses (and the Ghost\'s clones), ${DESTROY_K * 100}% less to every other enemy; no stats lost. <b>Maniac</b>: the other way round, ${MANIAC_K * 100}% more to every ordinary enemy, ${MANIAC_K * 100}% less to bosses (and the clones). <b>Wheelsman</b>: +${WHEEL_FR}% fire rate (a level-up bonus, so it stacks with yours; nothing for the Staff, whose cast rate is fixed), −${WHEEL_STEER * 100}% steering (30% of your weapon\'s base steering, taken off once at the start, so steering level-ups win it back). A bot Carpenter goes to mend whatever's being broken nearby, a bot Medic stays by whoever's hurt, and a bot Huntsman goes hunting more, a bot Destroyer goes for the bosses in a boss fight, and a bot Maniac hunts more and goes for the ordinary enemies first.`,
     `<b>Between rounds</b>: after each boss fight there's a ${BREATHER_T}s breather with nothing new coming (heal, board up, get into place), then <i>Here they come!</i> The boss drops (one level-up orb, one gear, and a spell book if any of you has the Staff) land by the altar, wherever the boss fell, so nothing's left out in the forest. The altar's health is under the round line at the top, with its ward marks; while it's under attack and off your screen, an arrow at the edge points to it.`,
     'The <b>roof</b>: from outside you can\'t see in where it\'s whole; inside, you see the house. Only the Titan and the Storm break it, and light falls through the holes. The Titan\'s leap goes up through it where it jumps and comes down through it where it lands, and so does every enemy it throws; while they\'re in the air over a whole roof they\'re above it (seen over the roof from outside, unseen from inside). Under a whole roof the Storm\'s rain doesn\'t reach you and its thunder breaks the roof instead of hitting you; where it\'s open they come in.',
     `<b>Where bosses come from</b>: out of the forest all round, except the <b>Ghost</b>, which turns up somewhere inside the house, and You (one for every two of you standing, rounded down, at least one, each beside the one of you it copies). <b>The Storm</b> picks one of you at random for each wave of spikes and each thunderbolt, and a bolt hurts whichever of you it lands on. Under the roof you only see the bolt\'s circle on the floor; its thunderclouds are up over the roof (or showing through where the roof\'s broken).`,
-    `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way: an ordinary enemy hits a block for ${ENEMY_BLOCK_K}× its contact damage (lunging at it), a boss 6×. Every enemy shot that hits a block hurts it too for <b>${SHOT_BLOCK}× its damage</b> (the Storm\'s spikes ${STORM_BLOCK}×), whoever fired it (Shooters\' bullets, Spikers\' spikes, the Robot\'s lasers and drones, the Storm\'s spikes, You\'s shots) and whatever it hits (walls, doors, crates, Blocks, Sentries). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You copies one of you, picked at random (that one's weapon and stats), and rises out of that one's shadow, as in Play. It walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
-    'At the <b>end of every round</b> (a boss fight won) it\'s all put right during the ' + BREATHER_T + 's break before the next: the roof at once, anything broken back up weak, and then every wall, door, crate, Block, Sentry and Trap mends steadily back to full (stronger each round). Broken Blocks, Sentries and Traps go back to their owner\'s hand.',
+    `<b>Bosses and the house</b>: they find their way round it and smash whatever is in their way: an ordinary enemy hits a block for ${ENEMY_BLOCK_K}× its contact damage (lunging at it), a boss 6×. Every enemy shot that hits a block hurts it too for <b>${SHOT_BLOCK}× its damage</b> (the Storm\'s spikes ${STORM_BLOCK}×), whoever fired it (Shooters\' bullets, Spikers\' spikes, the Robot\'s lasers and drones, the Storm\'s spikes, You\'s shots) and whatever it hits (walls, doors, crates, Blocks, Sentries, Pylons). The Titan\'s trample runs hit a block for ${Math.round(TRAMPLE_BLOCK_K * 100)}% of a wall\'s health (${Math.round(WALL_HP(WK.round) * TRAMPLE_BLOCK_K)} this round) about 5 times a second. The Robot\'s lasers and its drones\' bolts hit a block for ${BOSS_SHOT_BLOCK}× their damage, and its beam burns through for ${ROBOT_BEAM_BLOCK}× its damage a second. You copies one of you, picked at random (that one's weapon and stats), and rises out of that one's shadow, as in Play. It walks round the walls like the other bosses, and its shots hit blocks for ${BOSS_SHOT_BLOCK}× their damage too. An enemy finding its way round the walls faces the way it\'s walking.`,
+    'At the <b>end of every round</b> (a boss fight won) it\'s all put right during the ' + BREATHER_T + 's break before the next: the roof at once, anything broken back up weak, and then every wall, door, crate, Block, Sentry, Pylon and Trap mends steadily back to full (stronger each round). Broken Blocks, Sentries, Pylons and Traps, and all Glue, go back to their owner\'s hand.',
     'The <b>forest</b>: real trees. Their trunks stop you and the enemies (bosses are too big: they crash through; shots fly past them); their leaves hide what\'s under them, until one of you steps under a tree and it turns see-through. Your auto-aim works as always.',
     `Enemies find their way round the house, and everything in it can be broken, so they weigh it up: with a clear way to you they play their usual plan; otherwise they take the cheapest path. <b>Breakers</b> (Tanks, Spikers and half the Walkers) count a door as a short detour, a crate longer, a wall or board longer still, so they often break in; the rest count them all as long ones and look for an open way in first. Bosses barely count any of it and smash through. Stuck for a second, any of them hits whatever it's up against. Rex and Nova each pick a role for themselves every ${BOT_ROLE_T.join(' to ')}s: follow you, guard the altar, or hunt the enemies round the house (never out in the forest). The pick leans on the situation (you low on health: follow; the altar below half: guard) and on who they are: Rex likes to hunt, Nova to guard the altar. In the breather between rounds they head back to the altar for their boss drops. They always know when the altar's under attack (an enemy at it, or hit in the last ${ALTAR_DEFEND_T}s) and go straight for whoever's at it. A bot that's been trying to get somewhere and got nowhere for ${BOT_STUCK_T}s walks straight at its next waypoint for a moment to break free. With ${HUNT_N} or fewer of the round's enemies left (and none still to come), Rex and Nova know where every one is and go and get the nearest, wherever it's got to. While one of you is inside, Cutters and Corners outside go to hold the ways out (front, back, and the gaps east and west), up to 3 at each, until one of you comes near, the one they're after leaves the house, or 8 seconds pass. With the altar standing, each enemy goes for one of you it can see (or the altar: see below); with it broken, the nearest of you, changing its mind only for one of you a good deal nearer. Enemy shots in Horde never vanish early: they fly on until they're well out in the forest, off every one of your screens, heading away.`,
     `<b>Falling</b>: at 0 health (Back From The Dead still comes first) you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow either bot or a free camera (move it with the joystick), zoom in and out (the circle button resets it), and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All three fallen: the run's over.`,
@@ -10381,6 +10513,7 @@ const WIKI_RULES = () => [
     `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too, so you all level up together. While your level-up screen is up, Rex and Nova make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. Rex and Nova pick theirs straight away, without stopping the game.`,
     `<b>Your team</b>: on the Horde screen tap any AI player's name to add them (none: you play alone), up to six, each with a favourite weapon and trait: <b>Rex</b> (Low AI, the Sword, Huntsman), <b>Nova</b> (Best AI, the Railgun, Destroyer), <b>Gus</b> (Average AI, the Gun, Wheelsman), <b>Ash</b> (Low AI, the Flamethrower, Maniac), <b>Brook</b> (Average AI, the Hose, Carpenter) and <b>Sage</b> (Best AI, the Staff, Medic). Rex and Ash lean to hunting, Nova and Brook to guarding the altar, Gus sticks with you, Sage stays with the team. <b>Creative</b>: the Creative tile asks Normal or Horde; Horde's lab has no rounds (nothing comes unless you spawn it, though the Bush still wakes), and its <b>Team</b> tab lets you take over any teammate: the joystick and every lab change go to them while you stand still, till you switch back. It can add or remove AI players too, and the fallen are back at the altar in 2s. The game grows with the team: for each of you past the first, score targets +25%, enemies out at once +25% (up to twice as many), and bosses +60% health (You doesn't: there's one for every two of you standing instead). For three: score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
+  ['The block bag', ['<b>One button</b> (B on a keyboard) holds everything you can put down in Horde: Blocks, Sentries, Pylons, Traps and Glue. Its number is how many you have in hand.', `Tap it and the game stops. Pick a kind from the tray, tap a tile, then tap it again or press Place. It stays open so you can put down a whole set: you get ${BLOCK_PICK_T}s for each.`, '<b>Put back</b> sets everything you\'ve lost where it stood (dashed gold tiles): last round\'s Glue, and anything that was broken or worn out.', '<b>Tap one of yours</b> to take it back into your hand and move it. Between rounds that\'s any of them; during a round, only one that isn\'t damaged or worn.']],
   ['Rounds', ['<b>Skip round</b> (pause menu, Normal and Horde): ends the round as if you\'d won it, boss and all. You get the XP of every enemy still left in it and of the orbs lying about, the rest of its score, and the boss\'s drops: a level-up, a gear, a spell book for the Staff, and half your missing health. In Horde every one of you gets it, and the fallen are back. No gifts. Its bosses count as met, so the next Robot or Ghost comes with more drones or clones. A run with skipped rounds can\'t set a record.', `Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen (Horde: until it leaves the map, so AI players far from you are in just as much danger); only You\'s shots stop at the end of their range, in a puff of shadow.',
     `Up to ${roundAlive(WK.round, false)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). <b>Hard</b> keeps adding 3 a round after round 9, up to ${HARD_ALIVE_MAX} (${roundAlive(WK.round, true)} this round); if your device starts to lag, it eases those extra ones back until it runs smoothly.`,
@@ -10412,7 +10545,7 @@ const WIKI_RULES = () => [
     'Enemies hurt you by touching you, then wait their attack time before they can again. Stragglers more than 1400 away are moved back near you.']],
   ['Slows and damage over time', ['<b>Slows stack by multiplying</b>, for enemies and for you alike: a 20% slow leaves 80% speed, and a 50% slow on top leaves 40%. Stacked slows never quite stop anything; only a freeze does.', `<b>Venom</b> (the Cerberus gears): each hit puts on its own stack, ticking ${VENOM_K * 100}% of that hit\'s damage a second (with all three heads: plus ${VENOM_PCT * 100}% of current health) till it runs out; any number of stacks add up. It\'s damage over time: the Titan\'s shield doesn\'t stop it.`,
     'Speed boosts are in the same chain: your speed is your Move speed stat × every boost × every slow (100 with Second Wind ×1.3 and a 20% slow: 100 → 130 → 104). Move speed cards raise the stat the chain starts from.',
-    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), a boss held in time (gold, how much hold is left on its time bar; then orange while it can\'t be held), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal) Corruption (purple, full: it never ends), the undead\'s decay (olive, out of 10s) and Overpower stacks (violet, full at 200).',
+    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), a boss held in time (gold, how much hold is left on its time bar; then orange while it can\'t be held), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal), Glue (cream), Corruption (purple, full: it never ends), the undead\'s decay (olive, out of 10s) and Overpower stacks (violet, full at 200).',
     'Damage over time (burning, smoke, auras, Corruption) and healing over time are spread smoothly over every frame: 60 damage over 1 second is exactly 1 per frame at 60 frames a second. Health is kept in decimals and only rounded for display, so small effects never get lost or lumped.']],
 ];
 // ---------- UI ----------
