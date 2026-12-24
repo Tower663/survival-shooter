@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.41.1
+- Raise Undead's wiki page is much shorter, with its Power scaling in a table. Its card text is shorter too. Nothing about the spell itself changed.
+
+## 1.41.0
+- Gears now have a rarity: Common, Rare, Epic or Legendary (Bush's Favor is Secret). It colours their cards, the slots by your health, Inspect and the wiki. Next to a Common, a new Rare is 10% less likely to come up, an Epic 20% and a Legendary 30%. Spells have no rarity.
+- New gear, In Half (Epic, all weapons): your first attack on each enemy also takes 50% of its current health. Once per enemy, bosses too; in Horde, once for the whole team. No upgrades.
+- New icons for Leviathan's Contract, Critical Hit, Adrenaline Rush, Infinite Sprite and Shattered Missiles, from the wiki's Testing tab. The tab now keeps the ones that weren't picked.
+
 ## 1.40.0
 - Wiki, Testing tab: two more takes each on the icons of Leviathan's Contract, Critical Hit, Adrenaline Rush and the Car, and two each for Infinite Sprite, Wisdom, Courage, Alacrity, Shattered Missiles and Soul Stealer. Each has a letter. The game still uses the current ones.
 

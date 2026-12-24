@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.40.0">
+<meta name="application-version" content="1.41.1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -85,6 +85,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .wcard small{font-weight:500;color:#a99cc4;font-size:9.5px;text-align:center;line-height:1.15;min-height:22px}
 .card{background:#1f1830;border:2px solid #34294a;border-radius:16px;padding:11px 12px;display:flex;align-items:center;gap:11px;width:100%;text-align:left;position:relative;min-height:70px}
 .card.gold{border-color:#ffd54f;box-shadow:0 0 14px rgba(255,213,79,.25)}
+.card.rar{border-color:var(--rc);box-shadow:0 0 14px var(--rg)}.card.rar.leg{box-shadow:0 0 20px var(--rg),inset 0 0 18px rgba(255,167,38,.10)}.rarlab{font-size:10.5px;font-weight:900;letter-spacing:.3px;white-space:nowrap}.rartab{display:flex;flex-direction:column;gap:3px;margin:7px 0 2px}.rartab div{display:flex;justify-content:space-between;font-size:12.5px}.rartab i{font-style:normal;color:#a99cc4}
 .card .nm{font-weight:900;font-size:15px}
 .card .ds{font-size:12px;color:#c9bfdf;margin-top:2px;line-height:1.25}
 .card .ch{font-size:14px;font-weight:800;margin-top:3px}
@@ -214,7 +215,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .vchips{display:flex;gap:5px;overflow-x:auto;padding-bottom:7px;touch-action:pan-x;-webkit-overflow-scrolling:touch}
 .vchips .pill{flex:none}
 .vbot .row{gap:6px}
-.wkcard{background:#1f1830;border:1.5px solid #34294a;border-radius:14px;padding:9px 11px}
+.wkcard{background:#1f1830;border:1.5px solid #34294a;border-radius:14px;padding:9px 11px}.wkcard.rar{border-color:var(--rc)}
 .wktop{display:flex;align-items:center;gap:9px}
 .wktop canvas{flex:none}
 .wkname{font-size:15px;font-weight:900;color:#ffd54f;line-height:1.15}
@@ -262,7 +263,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.40.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.41.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -759,12 +760,35 @@ function drawTwister(c, x, y, R, t) {
   for (let i = 0; i < 3; i++) { const a = -t * 7 + i * 2.1, q = 0.25 + 0.28 * i, w = R * (0.35 + 0.8 * q); circle(c, x + Math.cos(a) * w, y + R * 0.55 - q * R * 1.75 + Math.sin(a) * w * 0.34, Math.max(0.7, R * 0.07), '#6d4c41'); }   // (bits it's picked up)
 }
 function drawTwisters(c, p) { const g = gear('twister'); if (!g || p.hp <= 0) return; for (let i = 0; i < g.count; i++) { const T = twisterAt(p, g, i); if (inView(T.x, T.y, g.r * 2)) drawTwister(c, T.x, T.y, g.r, G.time + i); } }
+// ---------- In Half: the first attack to land on an enemy (your weapon's or a spell's; not your other gears') also takes HALF_K of the
+// health it has at that moment. Once an enemy, bosses too, and in Horde once for the whole team. A hit the Titan's shield catches doesn't
+// use it up. That part of the hit is only itself: no crit, Venom, life steal, Soul Sucker or shrapnel comes of it
+const HALF_K = 0.5, GEAR_SHOT = { thorn: 1, drone: 1, shrap: 1 };
+GEARS.inHalf = { name: 'In Half', desc: 'Your first attack on each enemy also takes 50% of its current health. Once per enemy, bosses too.' };
+function takeHalf(e) {
+  if (e.halved && !(e.type === 'dummy' && e.hp >= e.maxHp) || !(e.hp > 0) || e.type === 'dummy' && e.infinite || !hasGear('inHalf')) return 0;   // (a target dummy: again once it's back to full)
+  e.halved = true; if (!G.coop || inView(e.x, e.y, 0)) { addFx({ kind: 'half', x: e.x, y: e.y, r: e.r, dur: 0.32 }); burst(e.x, e.y, 6, '#ffd54f', 130, 0.3, 2); sfx('swing', 0.5); } return e.hp * HALF_K;
+}
 GEARS.salt = { name: 'Salt Water', desc: 'Ordinary enemies take double damage from your water and are knocked back by it, and bosses take its full slow (up to 50%).', weapons: ['hose'] };
 // the Staff: its fire rate is fixed and nothing it casts travels like a shot, so these do nothing for it
 for (const id of ['tickle', 'bigshot', 'drones', 'fromAfar']) GEARS[id].no = (GEARS[id].no || []).concat('staff');
 GEARS.fromAfar.no.push('hose');
 for (const id of CERB_HEADS) GEARS[id].no = ['flamethrower'];   // (Venom goes on with a hit, and flames only burn: it would never do anything)
-const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister'];   /* (the newest gears, in the order they came: listed last) */
+const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister', 'inHalf'];   /* (the newest gears, in the order they came: listed last) */
+// Rarity: gears only. It colours them (cards, the slots by your health, Inspect, the wiki) and tilts what a gear pull offers a little:
+// w is how likely a new one is to come up next to a Common. An evolution keeps its gear's
+const RARITY = { common: { name: 'Common', col: '#b0bec5', w: 1 }, rare: { name: 'Rare', col: '#42a5f5', w: 0.9 }, epic: { name: 'Epic', col: '#ba68c8', w: 0.8 }, legendary: { name: 'Legendary', col: '#ffa726', w: 0.7 }, secret: { name: 'Secret', col: '#66bb6a', w: 0 } };
+const GEAR_RARITY = {};
+for (const [k, ids] of Object.entries({
+  common: 'crit rejuv secondWind mash tickle bigshot drones aim mirror painless puddles trap',
+  rare: 'chain bomb boomerang frost cactus soul ctt fromAfar adrenaline skateboard wine split bulletHell primordial block sentry',
+  epic: 'stinky shotgun overload twister overkill revive ricochet obliterate salt shield cerbL cerbM cerbR inHalf',
+  legendary: 'arcane leviathan excalibur hellfire boxing',
+  secret: 'bushfavor',
+})) for (const id of ids.split(' ')) GEAR_RARITY[id] = k;
+const rarOf = id => RARITY[GEAR_RARITY[id]] || RARITY.common;
+const rarLabel = id => `<span class="rarlab" style="color:${rarOf(id).col}">${rarOf(id).name}</span>`;
+const rarOutline = (n, id) => { const R = rarOf(id); n.classList.add('rar'); if (R === RARITY.legendary) n.classList.add('leg'); n.style.setProperty('--rc', R.col); n.style.setProperty('--rg', R.col + (R === RARITY.common ? '30' : R === RARITY.legendary ? '77' : '50')); return n; };
 const GEAR_ORDER = Object.keys(GEARS).filter(k => !GEAR_NEW.includes(k)).concat(GEAR_NEW);
 let COOP_RUN = false;   // (a Horde run on: set when one starts)
 const gearCreativeOnly = id => !!GEARS[id].creative && !COOP_RUN;   // (never rolled in a real run: the creative lab only)
@@ -1351,7 +1375,7 @@ function frostNova(p, g) {
   const R = g.r, dm = g.dmg + 0.2 * p.st.damage;
   for (const e of gridQuery(p.x, p.y, R + 70, [])) {
     if (e.dead || e.air || d2(e.x, e.y, p.x, p.y) > (R + e.r) ** 2) continue;
-    hitEnemy(e, dm, { fx: p.x, fy: p.y });
+    hitEnemy(e, dm, { fx: p.x, fy: p.y, gear: true });
     if (!e.dead && !e.untouchable) { e.slowAmt = e.isBoss ? 0.2 : 0.4; e.slowT = e.slowMax = 2; e.frostT = 2; }
   }
   addFx({ kind: 'nova', x: p.x, y: p.y, r: R, dur: 0.45 }); sfx('zap', 0.6); sfx('shatter', 0.3);
@@ -1619,7 +1643,7 @@ function updateFlames() {
       const list = gridQuery(f.x, f.y, r + 60, _q2);
       for (let j = 0; j < list.length && f.left > 0; j++) {
         const e = list[j]; if (e.dead || e.air || f.hit.has(e)) continue;
-        if (d2(e.x, e.y, f.x, f.y) <= (e.r + r) ** 2) { f.hit.add(e); if (!e.noPierce) f.left--; let k = 1; if (titanBlocks(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) { e.shieldHit = 0.15; f.left = 0; if (e.hard) continue; k = 1 - TITAN_BLOCK; } if (e.boss === 'shade' && shadeEvade(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) continue; e.heatHit = G.time; if (hasGear('hellfire')) e.hell = true; ignite(e, f.dps * k * cttMult(G.player), 3); overloadCharge(e); }   // (flames hitting the Titan's shield go out: a quarter gets through, none in Hard)
+        if (d2(e.x, e.y, f.x, f.y) <= (e.r + r) ** 2) { f.hit.add(e); if (!e.noPierce) f.left--; let k = 1; if (titanBlocks(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) { e.shieldHit = 0.15; f.left = 0; if (e.hard) continue; k = 1 - TITAN_BLOCK; } if (e.boss === 'shade' && shadeEvade(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) continue; e.heatHit = G.time; if (hasGear('hellfire')) e.hell = true; ignite(e, f.dps * k * cttMult(G.player), 3); overloadCharge(e); if (k === 1 && !e.untouchable) { const h = takeHalf(e); if (h) hitEnemy(e, h, { raw: true, gear: true, sentry: true, fx: f.x, fy: f.y }); } }   // (flames hitting the Titan's shield go out: a quarter gets through, none in Hard)
       }
       if (f.left <= 0) land = true;
     }
@@ -1762,7 +1786,7 @@ function updateBullets() {
       for (const h of hits) {
         const e = h.e; b.hit.push(e.id);
         const cost = pierceCost(e, px, py);
-        if (b.onHit) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); b.onHit(b, e, px, py); } else { const dealt = hitEnemy(e, b.dmg, { far: b.trav - step * (1 - h.t), fx: px, fy: py }); if (b.kind === 'gun' && dealt > 0 && hasGear('split')) splitShot(b, e, dealt); }   // (The Split: shrapnel out of its far side)
+        if (b.onHit) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); b.onHit(b, e, px, py); } else { const dealt = hitEnemy(e, b.dmg, { far: b.trav - step * (1 - h.t), fx: px, fy: py, gear: !!GEAR_SHOT[b.kind] }); if (b.kind === 'gun' && dealt > 0 && hasGear('split')) splitShot(b, e, dealt); }   // (The Split: shrapnel out of its far side)
         if (b.keepOnKill && e.dead) b.home = null;   // (Shattered Missiles: a kill doesn't stop it; it finds another)
         else if ((e.isBoss && !e.noPierce) || e.stopAll) b.pierce = 0; else b.pierce -= cost;
         if (b.pierce <= 0) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); dead = true; break; }
@@ -1983,7 +2007,7 @@ const SPELLS = {
     desc: `Super Spell. Goes when Heal would (never at full health; 25% likelier below half): heals <b>100%</b> of your max health at once, and another <b>100%</b> over the next ${SHEAL_T}s. <b>Horde only</b>: it heals all the rest of you the same way, the bots too (and goes when any of you is hurt).`,
     weight: (x, s) => { if (s && s.cdT > 0 || !hasGear('arcane')) return 0; const k = G.coop ? Math.min(x.hpK, teamHpK()) : x.hpK; return k >= 1 ? 0 : k < 0.5 ? 1.5 : 1.2; }, cast: castSuper },   // (Horde: whoever's hurt worst)
   undead: { name: 'Raise Undead', type: 'both', super: true, color: '#9ccc65',
-    desc: `Super Spell. Raises ${UNDEAD_VAL} or more worth of undead round you over ${UNDEAD_T}s, a random mix of Tanks (3), Walkers (2), Shooters (2) and Runners (1); some are Tramplers. From ${UNDEAD_BOSS_POW} Power, a huge undead boss rises too. They fight for you, take shots and blows meant for you. Their hits leave a decay that hurts over time. From ${UNDEAD_TURN_POW} Power, Runners, Walkers, Shooters and Tanks that die with it turn undead. They rot away over ${UNDEAD_LIFE[0]} to ${UNDEAD_LIFE_MAX}s. The more Power you have, the more of them, and the tougher, stronger and quicker.`,
+    desc: `Super Spell. Raises a random mix of undead over ${UNDEAD_T}s: Tanks, Walkers, Shooters and Runners. They fight for you, take hits meant for you, and their attacks leave a decay that hurts over time. The more Power you have, the more of them and the stronger. ${UNDEAD_BOSS_POW} Power: an undead boss too. ${UNDEAD_TURN_POW} Power: enemies that die decaying turn undead.`,
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt || x.mid ? 1.5 : 0, cast: castSuper },
   soul: { name: 'Soul Stealer', type: 'util', super: true, passive: true, color: '#80deea',
     desc: `Super Spell, passive: it's never cast. You steal the soul of every XP-full enemy killed (<b>+${SOUL_POWER} Power</b> each; XP-less ones have none) and every boss (<b>+${SOUL_BOSS} Power</b>), for the rest of the run. Soul Power is its own: it's added after your Power cards and multipliers (they don't grow it), and You doesn't copy it.`,
@@ -2664,6 +2688,7 @@ const INF_CHARGE = 1.5, INF_FIRE = 4, INF_LEN = 640, INF_W = 22, INF_DPS = 5, SH
 const basicCount = p => p.spells.filter(s => !SPELLS[s.id].super).length;
 const superOf = p => p.spells.find(s => SPELLS[s.id].super);
 const superBaseCd = id => SUPER_CD;
+const UNDEAD_ROWS = () => { const Q = [UNDEAD_LOW.pow, UNDEAD_FULL.pow, UNDEAD_BOSS_POW], S = Q.map(undeadScale), f = k => S.map(x => Math.round(x[k] * 100) + '%').join(' / '); return [['At Power', Q.join(' / ')], ['Cast worth', Q.map(undeadVal).join(' / ')], ['Health', f('hp')], ['Damage', f('dmg')], ['Attack rate', f('k')], ['Move speed', f('spd')], ['Last', S.map(x => Math.round(x.life) + 's').join(' / ')]]; };   // (the wiki's table)
 function superCd(id) { const g = gear('arcane'); return Math.max(5, superBaseCd(id) - (g ? g.cdCut : 0)); }
 const superK = () => { const g = gear('arcane'); return g ? g.dmgK : 1; };
 const STAR_BOSS_K = 2;   // (Stars: double damage to bosses)
@@ -2998,17 +3023,7 @@ function drawSpellIcon(c, id, x, y, s) {   // s: size in px
     case 'vortex': for (let k = 0; k < 3; k++) { c.beginPath(); for (let j = 0; j <= 10; j++) { const q = j / 10, r = 9 * (1 - q * 0.85), u = k * TAU / 3 + q * 3; j ? c.lineTo(Math.cos(u) * r, Math.sin(u) * r) : c.moveTo(Math.cos(u) * r, Math.sin(u) * r); } c.strokeStyle = '#b39ddb'; c.lineWidth = 1.6; c.stroke(); } circle(c, 0, 0, 2.2, '#ede7f6'); break;
     case 'infinity': { ring(c, -5, 5, 5.5, 'rgba(64,196,255,0.9)', 1.3); for (let k = 0; k < 6; k++) { const u = k * TAU / 6 + 0.3; circle(c, -5 + Math.cos(u) * 5.5, 5 + Math.sin(u) * 5.5, 0.9, '#e1f5fe'); }   // Arcane Ray: a beam out of a rune circle
       c.lineCap = 'round'; line(c, -5, 5, 9, -9, 'rgba(64,196,255,0.55)', 7); line(c, -5, 5, 9, -9, '#e1f5fe', 2.4); c.lineCap = 'butt'; circle(c, -5, 5, 2.4, '#ffffff'); break; }
-    case 'sprite': {   // (red lightning striking a foe, then a smaller arc leaping on to the next: flat, no outlines)
-      c.save(); c.translate(0, 1); c.scale(0.9, 0.9);
-      const glow = (x, y, r, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,82,82,${a})`); g.addColorStop(1, 'rgba(255,23,68,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
-      glow(-2, 5, 10, 0.6); glow(9, 7, 6, 0.45);
-      c.beginPath(); c.moveTo(-4, -13); c.lineTo(4, -13); c.lineTo(0, -5); c.lineTo(5, -5); c.lineTo(-3, 6); c.lineTo(-1, -2); c.lineTo(-6, -2); c.closePath(); c.fillStyle = '#ff1744'; c.fill();   // (the bolt)
-      c.beginPath(); c.moveTo(-2.5, -11.5); c.lineTo(1.5, -11.5); c.lineTo(-1.5, -5.5); c.lineTo(-4, -3.5); c.closePath(); c.fillStyle = 'rgba(255,205,210,0.75)'; c.fill();   // (its bright face)
-      c.fillStyle = '#ffebee'; c.beginPath(); c.arc(-2, 6.5, 2.6, 0, TAU); c.fill();   // (where it strikes)
-      c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 6); c.lineTo(3, 3); c.lineTo(5, 7); c.lineTo(8, 4.5); c.lineTo(9.5, 7.5); c.strokeStyle = '#ff5252'; c.lineWidth = 1.8; c.stroke();   // (and leaps on)
-      c.fillStyle = '#ff8a80'; c.beginPath(); c.arc(10, 8, 1.8, 0, TAU); c.fill();
-      for (const [x, y] of [[-7, 9], [3, 10], [-8, 4]]) { c.fillStyle = 'rgba(255,138,128,0.8)'; c.fillRect(x, y, 1.4, 1.4); }   // (sparks)
-      c.restore(); break; }
+    case 'sprite': drawTestIcon(c, 'x_spr1'); break;   // (red lightning in an endless loop)
     case 'foresight': { c.beginPath(); c.moveTo(-10, -1); c.quadraticCurveTo(0, -10, 10, -1); c.quadraticCurveTo(0, 8, -10, -1); c.fillStyle = '#fff3f3'; c.fill();   // an eye, a dashed red path under it
       circle(c, 0, -1, 4, '#ff5252'); circle(c, 0, -1, 1.8, '#1a0a0a'); circle(c, 1.3, -2.3, 0.8, '#ffffff'); c.setLineDash([2.5, 2]); line(c, -10, 8.5, 10, 5.5, '#ff5252', 1.7); c.setLineDash([]); break; }
     case 'agility': { c.lineCap = 'round'; c.lineJoin = 'round';   // two chevrons, streaking
@@ -3022,7 +3037,7 @@ function drawSpellIcon(c, id, x, y, s) {   // s: size in px
     case 'soul': { circle(c, 0, 4, 5.5, '#1a1030'); ring(c, 0, 4, 5.5, '#80deea', 1.2);   // Soul Stealer: three souls streaming into a dark vessel
       for (const [sx, sy, k] of [[-8, -7, 1], [1, -10, 0.85], [8, -5, 0.95]]) { c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx * 0.25 + 1, sy * 0.35, 0, 2); c.strokeStyle = `rgba(178,235,242,${0.55 * k})`; c.lineWidth = 2.2; c.stroke(); circle(c, sx, sy, 2.2 * k, '#e0f7fa'); }
       circle(c, 0, 4, 2, '#b2ebf2'); break; }
-    case 'shattered': { c.beginPath(); const P2 = [[0, -9], [3, -3], [1, 0], [4, 4], [0, 2], [1, 9], [-2, 3], [-4, 4], [-1, -1], [-3, -5]]; P2.forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath(); c.fillStyle = '#1a0630'; c.fill(); c.strokeStyle = '#ea80fc'; c.lineWidth = 1.3; c.stroke(); for (const [a, b] of [[7, -6], [8, 3], [-7, 6]]) circle(c, a, b, 1.6, '#ffffff'); break; }
+    case 'shattered': drawTestIcon(c, 'x_sha1'); break;   // (missiles fanning out of the rift)
     case 'obliteration': {   // a column of light from the sky slamming down onto a target ring on the ground
       c.save(); c.translate(0, 6.5); c.scale(1, 0.42);
       circle(c, 0, 0, 10.5, 'rgba(255,82,82,0.3)'); ring(c, 0, 0, 10.5, '#ff8a80', 2.2); ring(c, 0, 0, 6, 'rgba(255,205,210,0.9)', 1.6);
@@ -4624,7 +4639,7 @@ function makeGearPull() {
     }
     const cat = canNew && canUp ? (Math.random() * 2.15 < 1.15 ? 'up' : 'new') : canUp ? 'up' : 'new';
     if (cat === 'new') {
-      const hd = cerbHeads(p), id = weighted(newPool, x => hd && GEARS[x].head ? CERB_PULL * hd : 1); newPool =   /* (a head of Cerberus held: the others come up more often) */ newPool.filter(x => x !== id && !(GEARS[id].conflicts || []).includes(x));
+      const hd = cerbHeads(p), id = weighted(newPool, x => rarOf(x).w * (hd && GEARS[x].head ? CERB_PULL * hd : 1)); newPool =   /* (a head of Cerberus held: the others come up more often) */ newPool.filter(x => x !== id && !(GEARS[id].conflicts || []).includes(x));
       out.push({ type: 'new', id });
     } else {
       const g = pick(upPool); upPool = upPool.filter(x => x !== g);
@@ -4826,13 +4841,15 @@ function hitEnemy(e, amt, o = {}) {
   if (SET.oneHit && !o.dot && e.type !== 'dummy') dmg = Math.max(dmg, e.hp);
   if (SET.oneHit && !o.dot && e.type === 'dummy' && !e.infinite) dmg = Math.max(dmg, e.hp);
   if (!o.dot && !o.sentry && dmg > 0) { const vn = venomOf(p); if (vn) addVenom(e, dmg, vn); }   // (Cerberus: Venom)
+  const half = !o.dot && !o.raw && !o.sentry && !o.blocked && !o.gear && !o.chain && !o.boom && !o.bomb && !o.mirror && dmg > 0 ? takeHalf(e) : 0; dmg += half;   // (In Half)
   if (e.isBoss) bossOnHit(e, dmg, o);
   const before = e.hp;
   if (!(e.type === 'dummy' && e.infinite)) e.hp -= dmg;
   if (e.boss === 'shade' && dmg > 0) shadeWakeUp(e);   // (any damage wakes You fully)
   const dealt = e.type === 'dummy' && e.infinite ? dmg : Math.min(dmg, Math.max(0, before));
   G.dmgDealt += dealt;
-  if (dealt > 0) soulFeed(e, dealt);   // (Soul Sucker)
+  const own = half ? Math.min(dmg - half, Math.max(0, dealt - half)) : dealt;   // (what the hit itself did: life steal and the like go by this)
+  if (own > 0) soulFeed(e, own);   // (Soul Sucker)
   if (e.type === 'dummy') { const s = e.dstat; s.total += dmg; if (o.dot) s.dot += dmg; else { s.last = dmg; s.hits++; if (crit) s.crits++; } s.hist.push({ t: G.time, d: dmg }); }
   if (o.dot) e.dotAcc += dmg;
   else if (o.batch) { e.dotAcc += dmg; e.flash = 0.06; }   // (the Hose's many small hits: numbers gathered like damage over time)
@@ -4850,7 +4867,7 @@ function hitEnemy(e, amt, o = {}) {
     else killEnemy(e, true);
     if (e.dead && !o.dot && before > 0) overkillJump(e, dmg - before, o.overkill || 0);
   }
-  return dealt;
+  return own;
 }
 // Overkill: what's left of a killing hit jumps to the nearest enemy (bosses too). Each chain upgrade lets a jump that
 // kills jump again, at half the leftover. You see it: the slain enemy's body is hurled in an arc onto the next one
@@ -6014,6 +6031,7 @@ function drawFx(c, f) {
     case 'blast': circle(c, f.x, f.y, f.r * (0.4 + 0.6 * k), rgba(f.color, 0.3 * (1 - k))); ring(c, f.x, f.y, f.r * (0.4 + 0.6 * k), rgba(f.color, 1 - k), 3); break;
     case 'ring': ring(c, f.x, f.y, f.r * (0.3 + 0.7 * k), rgba(f.color, 1 - k), 3); break;
     case 'flash': circle(c, f.x, f.y, f.r, `rgba(255,255,255,${0.7 * (1 - k)})`); break;
+    case 'half': { const L = f.r + 16, u = Math.min(1, k * 2.6), a = k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6; c.save(); c.globalAlpha = a; c.translate(f.x, f.y); c.rotate(-0.72); c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo(0, -4.5, -L + 2 * L * u, 0); c.quadraticCurveTo(0, 4.5, -L, 0); c.fillStyle = '#ff7043'; c.fill(); line(c, -L, 0, -L + 2 * L * u, 0, '#ffffff', 2.2); c.restore(); break; }   // (In Half: a cut right through it)
     case 'star': drawStar(c, f.x, f.y, 10 * (1 - k * 0.5), `rgba(255,112,67,${1 - k})`); break;
     case 'puff': circle(c, f.x, f.y, (f.dark ? 4 + 8 * k : 6 + 12 * k), f.dark ? `rgba(49,27,146,${0.55 * (1 - k)})` : `rgba(255,255,255,${0.6 * (1 - k)})`); break;
     case 'spark': { const x = lerp(f.x, f.x2, k), y = lerp(f.y, f.y2, k) - Math.sin(Math.PI * k) * 10; circle(c, x, y, 3, '#ffab40'); circle(c, x, y, 1.5, '#fff'); break; }
@@ -6166,7 +6184,7 @@ function drawHUD(c) {
         if (glow) { const q = 0.5 + 0.5 * Math.sin(G.time * 8); circle(c, gx, gy, 14 + 2.5 * q, `rgba(255,82,82,${0.18 + 0.2 * q})`); circle(c, gx, gy, 11, `rgba(255,138,128,${0.35 + 0.25 * q})`); }
         if (skate) { const q = 0.5 + 0.5 * Math.sin(G.time * 10); circle(c, gx, gy, 14 + 2.5 * q, `rgba(255,171,64,${0.2 + 0.2 * q})`); circle(c, gx, gy, 11, `rgba(255,204,128,${0.35 + 0.25 * q})`); }
         if (head && cerbN > 2) circle(c, gx, gy, 12.5, `rgba(118,255,3,${0.16 + 0.1 * Math.sin(G.time * 3)})`);
-        circle(c, gx, gy, 9, glow ? '#5c1f2e' : skate ? '#5a3410' : head ? '#1f3314' : '#3a2c52'); drawIcon(c, gearIcon(g), gx, gy, 13); if (glow) ring(c, gx, gy, 10, '#ff8a80', 1.5); if (skate) ring(c, gx, gy, 10, '#ffab40', 1.5); if (head) ring(c, gx, gy, 10, cerbN > 2 ? CERB_COL : 'rgba(118,255,3,0.45)', 1.3);
+        circle(c, gx, gy, 9, glow ? '#5c1f2e' : skate ? '#5a3410' : head ? '#1f3314' : '#3a2c52'); drawIcon(c, gearIcon(g), gx, gy, 13); if (glow) ring(c, gx, gy, 10, '#ff8a80', 1.5); if (skate) ring(c, gx, gy, 10, '#ffab40', 1.5); if (!glow && !skate) ring(c, gx, gy, 9.6, head && cerbN > 2 ? CERB_COL : rarOf(g.id).col, 1.3);   // (its rarity)
         drawGearTimer(c, gearTimer(g, p), gx, gy);
         { let nm = skate ? '+' + g.spd + ' speed' : head ? GEARS[g.id].name.split(' ')[1] + ' Head' + (cerbN > 2 ? ' ✦' : ` ${cerbN}/3`) : gearName(g) + (g.ulv ? ' +' + g.ulv : '');   /* (riding the Skateboard: its own speed, not your Move Speed's) */ c.font = '600 8px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';   // (a long name is cut to its slot with …; same font as txt)
           const room = (i < p.gears.length - 1 ? 100 - 13 : pw - (gx - px) - 2) - 13;   // (clear of the next gear's ring)
@@ -6366,18 +6384,19 @@ function drawJoystick(c) {
 }
 
 // ---------- icons (canvas, used in world, HUD and DOM cards) ----------
-// ---------- icon redesigns on trial: only shown in the wiki's Testing tab, nothing in the game uses them ----------
+// ---------- icon designs from the wiki's Testing tab. In the game now: x_lev2, x_crit2, x_adr2, x_crit3 (In Half), x_spr1 and x_sha1; the tab
+// keeps the ones that weren't picked ----------
 // each: its kind, name, the icon it has now, and the takes on it (letter, icon, what it is)
 const TEST_ICONS = [
-  ['Gears', "Leviathan's Contract", 'g_leviathan', [['A', 'x_leviathan', 'a sea serpent over a gold seal'], ['B', 'x_lev2', 'the real leviathan, a starry eel, coiled round the seal'], ['C', 'x_lev3', 'the eel bursting out of the signed contract']]],
-  ['Gears', 'Critical Hit', 'g_crit', [['A', 'x_crit', 'a shot cracking the bullseye'], ['B', 'x_crit2', 'the orange crit star as a comic-book burst'], ['C', 'x_crit3', 'an enemy cut clean in two']]],
-  ['Gears', 'Adrenaline Rush', 'g_adrenaline', [['A', 'x_adrenaline', 'a syringe over a heartbeat'], ['B', 'x_adr2', 'a heart on fire, racing'], ['C', 'x_adr3', 'a cracked heart: damage, fire rate and speed burst out']]],
+  ['Gears', "Leviathan's Contract", 'g_leviathan', [['A', 'x_leviathan', 'a sea serpent over a gold seal'], ['C', 'x_lev3', 'the eel bursting out of the signed contract']]],
+  ['Gears', 'Critical Hit', 'g_crit', [['A', 'x_crit', 'a shot cracking the bullseye']]],
+  ['Gears', 'Adrenaline Rush', 'g_adrenaline', [['A', 'x_adrenaline', 'a syringe over a heartbeat'], ['C', 'x_adr3', 'a cracked heart: damage, fire rate and speed burst out']]],
   ['Gears', 'Car', 'g_car', [['A', 'x_car', 'from the side, at full speed'], ['B', 'x_car2', 'head on, about to hit you'], ['C', 'x_car3', 'from above, flames out the back and a ram up front']]],
-  ['Spells', 'Infinite Sprite', 's_sprite', [['A', 'x_spr1', 'red lightning in an endless loop'], ['B', 'x_spr2', 'as in play: crackling round one enemy, leaping to the next']]],
+  ['Spells', 'Infinite Sprite', 's_sprite', [['B', 'x_spr2', 'as in play: crackling round one enemy, leaping to the next']]],
   ['Spells', 'Wisdom', 's_wisdom', [['A', 'x_wis1', 'an open book, a star of Power rising'], ['B', 'x_wis2', 'an owl']]],
   ['Spells', 'Courage', 's_courage', [['A', 'x_cou1', 'an open book, a heart rising'], ['B', 'x_cou2', 'a lion']]],
   ['Spells', 'Alacrity', 's_alacrity', [['A', 'x_ala1', 'an open book, a bolt rising'], ['B', 'x_ala2', 'a hare']]],
-  ['Spells', 'Shattered Missiles', 's_shattered', [['A', 'x_sha1', 'as in play: missiles fanning out of the rift'], ['B', 'x_sha2', 'a missile breaking up into shards']]],
+  ['Spells', 'Shattered Missiles', 's_shattered', [['B', 'x_sha2', 'a missile breaking up into shards']]],
   ['Spells', 'Soul Stealer', 's_soul', [['A', 'x_sou1', 'a lantern with a soul caught in it'], ['B', 'x_sou2', 'a soul in the grip of a dark claw']]],
 ];
 const testPoly = (c, pts, f, st, w) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); if (f) { c.fillStyle = f; c.fill(); } if (st) { c.strokeStyle = st; c.lineWidth = w || 1; c.stroke(); } };
@@ -6455,7 +6474,6 @@ const TEST_DRAW = {
     const at = u => [11 * Math.cos(u), 6.6 * Math.sin(2 * u)], N = 44, pts = []; for (let i = 0; i < N; i++) { const u = (i + 0.5) / N * TAU, [x, y] = at(u), [x2, y2] = at(u + 0.01), l = Math.hypot(x2 - x, y2 - y), j = i % 2 ? 0.95 : -0.95; pts.push([x - (y2 - y) / l * j, y + (x2 - x) / l * j]); }
     const go = (P, col, w) => { c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
     go(Array.from({ length: 60 }, (_, i) => at(i / 60 * TAU)), 'rgba(255,23,68,0.28)', 6.6); go(pts, '#ff1744', 3.2); go(pts, '#ffebee', 1.05);
-    for (const [x, y, a] of [[-7.8, -8.4, -2], [7.8, 8.4, 1.1], [8.4, -8, -1], [-8.4, 8, 2.2]]) { const m = [x + Math.cos(a) * 1.8 + 0.9, y + Math.sin(a) * 1.8]; line(c, x, y, m[0], m[1], '#ff5252', 1.2); line(c, m[0], m[1], x + Math.cos(a) * 4.2, y + Math.sin(a) * 4.2, '#ff5252', 1); }
   },
   x_spr2(c) {
     const crackle = (x, y, r, n, s) => { const P = Array.from({ length: n * 2 }, (_, i) => { const u = i * Math.PI / n + s, q = i % 2 ? r + 0.6 : r + 3.2 + (i % 3) * 0.5; return [x + Math.cos(u) * q, y + Math.sin(u) * q]; }); testPoly(c, P, 'rgba(255,23,68,0.22)', 'rgba(255,23,68,0.4)', 2.8); testPoly(c, P, null, '#ff5252', 1.4); testPoly(c, P, null, 'rgba(255,255,255,0.75)', 0.5); };
@@ -6584,10 +6602,12 @@ function drawIcon(c, id, x, y, s) {
     case 'g_bigshot': circle(c, 0, 0, 7, '#ff7043'); circle(c, 0, 0, 3, '#ffe0b2'); break;
     case 'g_stinky': circle(c, 0, 0, 8, 'rgba(118,255,3,0.35)'); circle(c, -3, 2, 2.5, '#76ff03'); circle(c, 3, -2, 2, '#76ff03'); circle(c, 2, 4, 1.5, '#76ff03'); break;
     case 'g_chain': c.beginPath(); c.moveTo(2, -9); c.lineTo(-4, 1); c.lineTo(1, 1); c.lineTo(-2, 9); c.lineTo(5, -2); c.lineTo(0, -2); c.closePath(); c.fillStyle = '#b3e5fc'; c.fill(); break;
+    case 'g_leviathan': drawTestIcon(c, 'x_lev2'); break;
+    case 'g_crit': drawTestIcon(c, 'x_crit2'); break;
+    case 'g_adrenaline': drawTestIcon(c, 'x_adr2'); break;
+    case 'g_inHalf': drawTestIcon(c, 'x_crit3'); break;
     case 'g_twister': drawTwister(c, 0, 2.6, 9.4, 0.35); break;
     case 'g_boomerang': c.scale(1.5, 1.5); drawBoomerang(c, 0, 0, -0.6, 1); break;
-    case 'g_adrenaline': { c.fillStyle = '#ff3d00'; c.beginPath(); c.moveTo(0, 8); c.bezierCurveTo(-12, 0, -7, -10, 0, -4); c.bezierCurveTo(7, -10, 12, 0, 0, 8); c.fill();
-      c.fillStyle = '#fff59d'; c.beginPath(); c.moveTo(1.5, -6); c.lineTo(-3, 1); c.lineTo(0, 1); c.lineTo(-1.5, 6.5); c.lineTo(3.5, -1); c.lineTo(0.5, -1); c.closePath(); c.fill(); break; }
     case 'g_painless': { c.fillStyle = '#ffffff'; c.save(); c.rotate(-0.6); rrect(c, -9, -4, 18, 8, 4); c.fill(); c.fillStyle = '#4fc3f7'; rrect(c, -9, -4, 9, 8, 4); c.fill(); c.fillRect(-2, -4, 2, 8); c.strokeStyle = '#263238'; c.lineWidth = 1; rrect(c, -9, -4, 18, 8, 4); c.stroke(); c.restore(); break; }   // (a capsule)
     case 'g_overload': drawOverpowerGlyph(c); break;   // Overpower: a golden pyramid, its capstone charged with power
 
@@ -6633,17 +6653,6 @@ function drawIcon(c, id, x, y, s) {
       c.fillStyle = '#ff6d00'; c.beginPath(); c.moveTo(0, -5); c.quadraticCurveTo(5, 1, 3, 6); c.quadraticCurveTo(0, 9, -3, 6); c.quadraticCurveTo(-4, 2, 0, -5); c.fill(); circle(c, 0, 5, 2.2, '#ffe082'); break; }
     case 'g_puddles': { c.fillStyle = 'rgba(41,182,246,0.55)'; c.beginPath(); c.ellipse(-2, 4, 9, 4.5, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(5, 1, 5, 2.8, 0, 0, TAU); c.fill(); ring(c, -2, 4, 4, 'rgba(225,245,254,0.7)', 1);
       c.fillStyle = '#81d4fa'; c.beginPath(); c.moveTo(-1, -10); c.quadraticCurveTo(3, -4, 2, -2); c.quadraticCurveTo(0, 0, -2, -2); c.quadraticCurveTo(-4, -4, -1, -10); c.fill(); break; }
-    case 'g_leviathan': {   // Leviathan's Contract: a contract seal, like Arcane Mastery's circle: wave runes round a ring, and inside it the eel coiled round a gold star, its eye burning
-      circle(c, 0, 0, 10, 'rgba(41,98,255,0.3)'); ring(c, 0, 0, 9, '#4dd0e1', 1.4); ring(c, 0, 0, 6.8, 'rgba(178,235,242,0.7)', 0.8);
-      c.lineCap = 'round'; for (let i = 0; i < 8; i++) { const u = i * TAU / 8 + TAU / 16; c.beginPath(); c.arc(Math.cos(u) * 7.9, Math.sin(u) * 7.9, 0.9, u + 0.6, u + 0.6 + Math.PI); c.strokeStyle = '#b2ebf2'; c.lineWidth = 0.9; c.stroke(); }   // (wave runes)
-      const A0 = -0.35 * Math.PI, A1 = 1.45 * Math.PI, R = 4.4, N = 18;   // (the eel: tail thin, body thickening round to its head)
-      for (let k = 0; k < N; k++) { const t0 = k / N, t1 = (k + 1) / N, a0 = A0 + (A1 - A0) * t0, a1 = A0 + (A1 - A0) * t1; c.beginPath(); c.moveTo(Math.cos(a0) * R, Math.sin(a0) * R); c.lineTo(Math.cos(a1) * R, Math.sin(a1) * R);
-        c.strokeStyle = t0 < 0.5 ? '#7c4dff' : '#3d5afe'; c.lineWidth = 0.8 + 2.4 * t0; c.stroke(); }
-      const ha = A1, hx = Math.cos(ha) * R, hy = Math.sin(ha) * R; c.save(); c.translate(hx, hy); c.rotate(ha + Math.PI / 2);
-      c.fillStyle = '#3d5afe'; c.beginPath(); c.ellipse(1.2, 0, 2.8, 1.9, 0, 0, TAU); c.fill(); c.fillStyle = '#ffd54f'; c.beginPath(); c.moveTo(-0.5, -1.4); c.lineTo(-2.8, -3); c.lineTo(0.4, -1.8); c.closePath(); c.fill();
-      circle(c, 1.8, -0.6, 0.8, '#18ffff'); c.restore();
-      c.beginPath(); for (let i = 0; i < 8; i++) { const u = i * TAU / 8 - Math.PI / 2, r = i % 2 ? 0.8 : 2.4; i ? c.lineTo(Math.cos(u) * r, Math.sin(u) * r) : c.moveTo(Math.cos(u) * r, Math.sin(u) * r); } c.closePath(); c.fillStyle = '#ffd54f'; c.fill();   // (the star it's bound to)
-      break; }
     case 'g_shotgun': { c.save(); c.rotate(-0.5); c.fillStyle = '#6d4c41'; rrect(c, -10, -1, 7, 5, 1.5); c.fill(); c.fillStyle = '#455a64'; rrect(c, -4, -2.5, 14, 2.4, 1); c.fill(); rrect(c, -4, 0.2, 14, 2.4, 1); c.fill(); c.restore();
       for (const [x, y] of [[7, -7], [10, -3], [4, -9.5]]) circle(c, x, y, 1.3, '#ffcc80'); break; }
     case 'g_relinquish': { c.save(); c.rotate(0.15); c.fillStyle = '#ede7f6'; c.beginPath(); c.moveTo(-8, -10); c.lineTo(6, -10); c.lineTo(9, -7); c.lineTo(9, 10); c.lineTo(1, 10); c.lineTo(-1, 7); c.lineTo(-3, 10); c.lineTo(-8, 10); c.closePath(); c.fill();
@@ -6674,7 +6683,6 @@ function drawIcon(c, id, x, y, s) {
     case 'g_revive': c.beginPath(); c.ellipse(0, -6, 6, 2, 0, 0, TAU); c.strokeStyle = '#ffd54f'; c.lineWidth = 1.8; c.stroke(); circle(c, 0, 3, 5, '#fff8e1'); break;
     case 'g_fromAfar': ring(c, 0, 0, 8, '#ffd54f', 1.5); ring(c, 0, 0, 4, '#ffd54f', 1.5); L(-9, 9, -2, 2, '#fff59d', 2); break;
     case 'g_ctt': c.beginPath(); c.arc(0, 0, 7, -Math.PI / 2, Math.PI); c.strokeStyle = '#ffd54f'; c.lineWidth = 2.5; c.stroke(); break;
-    case 'g_crit': drawStar(c, 0, 0, 9, '#ff7043'); textOut(c, '!', 0, 0.5, 9, '#fff'); break;
     case 'g_drones': circle(c, 0, 0, 6, '#b0bec5'); circle(c, 0, 0, 2.5, '#00e5ff'); break;
     case 'g_bomb': drawBombShape(c, 'sticky', -5, 4, 0.85, 0); drawBombShape(c, 'grenade', 0, -1, 0.95, 0); drawBombShape(c, 'dynamite', 6, 3, 0.8, 0.05); break;   // all three kinds
     case 'g_frost': { for (let i = 0; i < 6; i++) { const q = i * TAU / 6; L(0, 0, Math.cos(q) * 8, Math.sin(q) * 8, '#b3e5fc', 2); L(Math.cos(q) * 5, Math.sin(q) * 5, Math.cos(q + 0.5) * 7, Math.sin(q + 0.5) * 7, '#e1f5fe', 1.2); } ring(c, 0, 0, 9, 'rgba(129,212,250,0.6)', 1.2); break; }
@@ -7275,6 +7283,7 @@ function aiUtility(p, bonus, gears, spells) {
   const dg = g('drones'); if (dg) dps += dg.count * 0.25 * dmg * 0.25 * fr;
   const bg = g('boomerang'); if (bg) dps += bg.count * bg.dmg * (1 + bg.bounces * 0.7) / 1.4;
   const twg = g('twister'); if (twg) dps += twg.count * twg.dmg * (0.5 + 0.35 * twg.r / TW_R) * (shortW(w) ? 1.5 : 1.1);   // (a hit or two a lap on each of the few it passes; more for those who fight up close)
+  if (has('inHalf')) dps *= 1.55;   // (half of every enemy, for one hit: more on bosses, less on what dies in a hit or two)
   if (has('leviathan')) dps += LEV_AI_DPS * levSegs(st.levLost || 0);   // (its leviathan: about this much a second per segment)
   const sgn = g('shotgun'); if (sgn) dps *= 1 + sgn.max / 100 * (w === 'sword' ? 0.75 : shortW(w) ? 0.45 : 0.12) * Math.min(1.5, (st.reach + SHOTGUN_BASE + sgn.ext) / 120);   // (most of a close-range weapon's hits are up close)
   const sg = g('stinky'); if (sg) dps += (sg.lv ? 20 : 10) * (sg.lv ? 2.2 : 1.6) * (shortW(w) ? 1.6 : 1);
@@ -9124,7 +9133,7 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
   }
   // gears
   add(el('div', 'slab', `Gears ${p.gears.length}/3`)); if (!p.gears.length) add(el('div', 'sub', 'No gears yet.'));
-  for (const g of p.gears) { const hd = GEARS[g.id].head, w = wkCard(iconCanvas(gearIcon(g), 34), `${gearName(g)} <small style="display:inline">Lv ${(g.ulv || 0) + 1}</small>`, gearGroupName(g.id), null, [hd ? CERB_DESC + ` Yours lasts ${venomOf(p).dur}s.` : gearDesc(g)]); if (hd) w.appendChild(cerbSetRow(p, g.id)); add(w); }
+  for (const g of p.gears) { const hd = GEARS[g.id].head, w = wkCard(iconCanvas(gearIcon(g), 34), `${gearName(g)} <small style="display:inline">Lv ${(g.ulv || 0) + 1}</small>`, rarLabel(g.id) + ' · ' + gearGroupName(g.id), null, [hd ? CERB_DESC + ` Yours lasts ${venomOf(p).dur}s.` : gearDesc(g)]); if (hd) w.appendChild(cerbSetRow(p, g.id)); add(rarOutline(w, g.id)); }
   // bosses
   const met = bossesMet(), next = bossFight(G.seq, G.round);
   add(el('div', 'slab', 'Bosses'));
@@ -9531,12 +9540,12 @@ function cardNode(c) {
     n.appendChild(mid); n.appendChild(el('div', 'tag evo', 'SWAP'));
   } else if (c.type === 'drop') {
     if (!c.g) { n.classList.add('off'); n.appendChild(el('div', 'emptyslot', '')); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', 'Empty slot')); mid.appendChild(el('div', 'ds', 'Nothing to give up here: the Dice swaps a gear you have.')); n.appendChild(mid); }
-    else { n.classList.add('gold'); n.appendChild(iconCanvas(gearIcon(c.g), 38)); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', gearName(c.g) + (c.g.ulv ? ` <span style="font-size:11px;color:#a99cc4">Lv ${c.g.ulv + 1}</span>` : '')));
+    else { rarOutline(n, c.g.id); n.appendChild(iconCanvas(gearIcon(c.g), 38)); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', gearName(c.g) + (c.g.ulv ? ` <span style="font-size:11px;color:#a99cc4">Lv ${c.g.ulv + 1}</span>` : '')));
       mid.appendChild(el('div', 'ds', ['block', 'sentry', 'trap'].includes(c.g.id) ? 'Give this up (and everything of it you\'ve put down).' : 'Give this up.')); n.appendChild(mid); n.appendChild(el('div', 'tag red', 'DROP')); }
   } else {
-    const g = GEARS[c.id]; n.classList.add('gold'); n.appendChild(iconCanvas(c.type === 'evolve' ? EVOS[c.id].icon : c.g ? gearIcon(c.g) : 'g_' + c.id, 38));
+    const g = GEARS[c.id]; rarOutline(n, c.id); n.appendChild(iconCanvas(c.type === 'evolve' ? EVOS[c.id].icon : c.g ? gearIcon(c.g) : 'g_' + c.id, 38));
     const mid = el('div'); mid.style.flex = '1';
-    mid.appendChild(el('div', 'nm', c.type === 'evolve' ? EVOS[c.id].name : c.g ? gearName(c.g) : g.name));
+    mid.appendChild(el('div', 'nm', (c.type === 'evolve' ? EVOS[c.id].name : c.g ? gearName(c.g) : g.name) + ' ' + rarLabel(c.id)));
     if (c.type === 'evolve') { mid.appendChild(el('div', 'ds', 'Evolve your ' + g.name + '. ' + (c.id === 'wine' ? `Aged ${wineAge(c.g)} round${wineAge(c.g) === 1 ? '' : 's'}: +${Math.round(WINE_PER * wineAge(c.g) * 100)}% to max health, damage, Power, fire rate, move speed, reach and steering. It stops aging.` : EVOS[c.id].card))); n.appendChild(el('div', 'tag evo', 'EVOLVE')); }
     else if (c.type === 'new') { mid.appendChild(el('div', 'ds', g.head ? CERB_DESC : g.desc)); if (g.head) { n.classList.add('cerb'); mid.appendChild(cerbSetRow(G.player, c.id)); } n.appendChild(el('div', 'tag', g.head && cerbHeads(G.player) === 2 ? 'COMPLETES SET' : 'NEW')); }
     else { const lv = (c.g.ulv || 0) + 1; mid.appendChild(el('div', 'ch', `<b>${c.opt.t}</b>`)); n.appendChild(el('div', 'tag up', `UPGRADE Lv ${lv} → ${lv + 1}`)); }
@@ -9755,7 +9764,7 @@ function labGears(b) {
     const G0 = GEARS[id];
     const wk = gearGroupName(id); if (wk !== lastW) { lsec(b, wk); lastW = wk; } const held = gear(id); const ok = gearAllowed(id, p.weapon);
     const row = el('div', 'gl'); row.appendChild(iconCanvas(held ? gearIcon(held) : 'g_' + id, 26));
-    const nm = el('div', 'gn', (held ? gearName(held) : G0.name) + (held && held.ulv ? ` <span style="color:#4fc3f7">+${held.ulv}</span>` : '') + `<small>${ok ? G0.desc : 'Not for ' + WEAPONS[p.weapon].name}</small>`); row.appendChild(nm);
+    const nm = el('div', 'gn', `<span style="color:${rarOf(id).col}">${held ? gearName(held) : G0.name}</span>` + (held && held.ulv ? ` <span style="color:#4fc3f7">+${held.ulv}</span>` : '') + `<small>${ok ? G0.desc : 'Not for ' + WEAPONS[p.weapon].name}</small>`); row.appendChild(nm);
     const bs = el('div', 'gbs'); row.appendChild(bs);   // (its buttons: they wrap onto a line of their own when there are many)
     if (held) {
       const ups = G0.ups ? G0.ups(held) : [];
@@ -9881,7 +9890,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -9973,7 +9982,14 @@ const WIKI_SPELL = {
   detonate: ['<b>When</b>: you have a target in range (weight 1). Can be your first spell. The target swells for ' + DET_T + 's, then blows: 350% Power, <b>' + DET_BOSS + '× to bosses</b>. It comes from inside, so the Titan\'s shield doesn\'t stop it.', `<b>If it dies</b> (of this, or of anything while it swells) it explodes, by its size: a Runner ${Math.round(detR(ENEMY.runner.r))} wide for ${Math.round(detDmgK(ENEMY.runner.r) * 100)}% of Detonate\'s damage, a Walker ${Math.round(detR(ENEMY.walker.r))} for ${Math.round(detDmgK(ENEMY.walker.r) * 100)}%, a Tank ${Math.round(detR(ENEMY.tank.r))} for ${Math.round(detDmgK(ENEMY.tank.r) * 100)}%, a boss up to 170 for ${Math.round(detDmgK(BOSS.titan.r) * 100)}%, throwing ordinary enemies back harder the bigger it was. That blast doesn\'t set off another.`, '<b>Upgrades</b>: +25% damage (twice at most).'],
   hex: [`<b>When</b>: you have a target in range (weight 1). Can be your first spell. The needles hang evenly round the target for ${HEX_CHARGE}s, moving with it, then all go at once, each at its own speed (about ${HEX_FLY}s to get there). Each hit: 45% Power + ${HEX_PCT * 100}% of the enemy\'s missing health.`, 'They fly straight at where it\'s heading, so one that turns, stops or is knocked away can slip them, and the first enemy in a needle\'s way takes it. If the target dies before they go, they move on to the nearest enemy. The Titan\'s shield blocks the ones that come at its front.', '<b>Horde</b>: walls and crates stop them (needles by a wall draw in close to the target); they pass doors, Blocks and Sentries.', `<b>Upgrades</b>: +25% damage (twice at most); +5 needles (up to ${HEX_MAX}).`],
   timezone: [`<b>When</b>: 3+ enemies within 250, 3+ enemy shots within 220 or a boss within 200 (weight 0.15 + 0.08 per enemy within 250 + 0.12 per enemy within 110 + 0.1 per shot + 0.4 for a boss + 0.5 below half health, up to 2.2). It has its own <b>${TZ_CD}s cooldown</b>, from cast to cast, and it\'s only ever held over your head when it can go.`, `It\'s thrown to guard you: on you, or at most ${TZ_NEAR} to one side, wherever it will stop the most of what\'s about to reach you (the nearer to you something will be when it lands, the more it counts; a boss up to 5, less the less it can be held, Tanks 2, shots 0.6). Lobbed overhead: it goes over walls and crates.`, `The enemies in it as it lands are held: no moving, no attacking, no touch damage. You can hurt what\'s held, and push it: one that ends up outside the area is let go. Any enemy shot in it, or that flies in while it lasts, hangs there harmless till it ends. Catching one of the Ghost\'s clones holds the Ghost and all of them.`, WIKI_TIMEBAR, '<b>Upgrades</b>: +1s (up to 8s); +20 area (up to 150).'],
-  get undead() { return [`<b>When</b>: off cooldown and an enemy in range or within 250 (weight 1.5). It holds the cast while they rise, one by one over ${UNDEAD_T}s, quicker the higher your cast rate. The mix and order are random, worth <b>${UNDEAD_VAL}</b> in all at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_VAL_FULL}</b> at ${UNDEAD_FULL.pow}, and on at that rate (30 Power: ${undeadVal(30)}), with no limit: a Tank ${UNDEAD_COST.tank}, a Walker ${UNDEAD_COST.walker}, a Shooter ${UNDEAD_COST.shooter}, a Runner ${UNDEAD_COST.runner}.`, `Each copies this round\'s living one, how well by <b>your Power</b> as it rises. At <b>${UNDEAD_LOW.pow} Power</b>: ${UNDEAD_LOW.hp * 100}% of its max health, ${UNDEAD_LOW.dmg * 100}% of its damage, ${UNDEAD_LOW.k * 100}% of its attack rate and speed. At <b>${UNDEAD_FULL.pow}</b>: ${UNDEAD_FULL.hp * 100}%, ${UNDEAD_FULL.dmg * 100}% and ${UNDEAD_FULL.k * 100}%. In between it grows evenly, and past ${UNDEAD_FULL.pow} it all goes on growing: health up to ${UNDEAD_HP_MAX * 100}%, speed up to ${UNDEAD_SPD_MAX * 100}%, damage and attack rate without limit.`, `This round at ${UNDEAD_FULL.pow} Power: ` + ['tank', 'walker', 'runner'].map(t => `${ENEMY[t].name} ${wn(ENEMY[t].hp * whp() * UNDEAD_FULL.hp, 1)} health, ${wn(ENEMY[t].dmg * wsc() * UNDEAD_FULL.dmg, 1)} a hit`).join('; ') + `. Your gears don\'t change their damage; Arcane Mastery\'s damage upgrade does.`, `<b>They rot</b>: from the moment one is up its health drains away, all of it over <b>${UNDEAD_LIFE[0]}s</b> at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_LIFE[1]}s</b> at ${UNDEAD_LIFE_POW}, and on at that rate up to <b>${UNDEAD_LIFE_MAX}s</b> (from 29 Power). Damage they take ends them sooner.`, `<b>Decay</b>: every hit of theirs, the undead boss\'s blast too, leaves <b>${UNDEAD_ROT_HIT}s</b> of decay on its victim. More hits add to its time, up to <b>${UNDEAD_ROT_MAX}s</b>. It does <b>${UNDEAD_ROT} + ${UNDEAD_ROT_PCT * 100}% of the enemy\'s missing health</b> a second, bosses included, and a shield doesn\'t stop it.`, `<b>Turning</b>: only while you have <b>${UNDEAD_TURN_POW} Power or more</b>. A Runner, Walker, Shooter or Tank that dies with decay on it <b>turns undead</b> right where it stands, whoever killed it: the undead, the decay, you or a teammate. It gets the same shares of its own kind\'s stats as a raised one and a full bar, but lasts only <b>${UNDEAD_TURN_K * 100}%</b> as long (${UNDEAD_LIFE_MAX * UNDEAD_TURN_K}s), without the ${UNDEAD_GUARD * 100}% protection of fresh ones. Its own hits leave decay too, so <b>the spread never ends</b> as long as there are enemies to turn. Up to ${UNDEAD_TURN_MAX} of these a player at once, on top of what you raise.`, `<b>Shooters</b> keep about ${UNDEAD_SHOT_KEEP} away and fire bolts (${UNDEAD_SHOT_SP} px/s) at enemies within ${UNDEAD_SHOT_R}. A bolt hits like any undead\'s blow: their damage, +${UNDEAD_PCT * 100}% of current health, and decay. Walls stop it. They\'re never Tramplers.`, `<b>Every hit</b> of theirs does +${UNDEAD_PCT * 100}% of its victim\'s current health.`, `<b>Undead boss</b>: from <b>${UNDEAD_BOSS_POW} Power</b> each cast ends with one, on top of its worth, one at a time. <b>${wn(UNDEAD_BOSS.hp * whp(), 0)} health</b> (${UNDEAD_BOSS.hp} × ${wn(whp())}, like a boss\'s), nearly as big as the Robot and slow (${UNDEAD_BOSS.spd} px/s, whatever your Power). It hits for ${UNDEAD_BOSS.dmg}, and each blow sets off a blast (radius ${UNDEAD_BOSS.blastR}) on that side: ${UNDEAD_BOSS.blast} more to everything in it, thrown back (bosses aren\'t). Both grow with the round and your Power like the others\' damage. Walls stop the blast.`, `<b>Fresh out of the ground</b> they\'re hard to put down: ${UNDEAD_GUARD * 100}% less damage taken, fading to none over their first ${UNDEAD_GUARD_T}s. <b>Tramplers</b>: ${TRAMPLER_P * 100}% of them, any kind but Shooters, with speed lines at their back. They charge like the <b>Titan tramples</b>: runs of 1.2 to 1.8s at ${TRAMPLER_SPD}× their speed that bend at only ${TRAMPLE_TURN * 100}% of their Footwork, so they overshoot, then ${TRAMPLE_ADJ}s slower, coming round. They shove ordinary enemies aside, and each one they run into takes a usual hit. With a wall in the way they walk round it first.`, `They fight what comes within ${UNDEAD_LEASH} of you, circle you otherwise, find their way round walls and crates, and go through doors, Blocks and Sentries like you. They go when you fall, and there are at most two casts\' worth up at once (not counting those they turned): past that the oldest crumble. Heavy ones shoulder light ones aside, not the other way round.`, `<b>What enemies make of them</b>: about ${UNDEAD_LURE.runner * 100}% of Runners, ${UNDEAD_LURE.walker * 100}% of Walkers and ${UNDEAD_LURE.spiker * 100}% of Spikers turn on one they see within ${UNDEAD_SEE}, if it\'s nearer than you. Tanks, Shooters, Bombers and bosses ignore them and keep after you, but hit any that get in the way. Enemy shots, blasts, beams and thunder hurt them, so they shield you.`]; },   // (worked out when it's shown: its numbers follow the wiki's round)
+  get undead() { return [`Each has a share of the same living enemy\'s stats this round, by your Power (above). Health stops at ${UNDEAD_HP_MAX * 100}%, speed at ${UNDEAD_SPD_MAX * 100}%, time at ${UNDEAD_LIFE_MAX}s; the rest has no limit.`,
+    `<b>Cost</b> of a cast\'s worth: Tank ${UNDEAD_COST.tank}, Walker ${UNDEAD_COST.walker}, Shooter ${UNDEAD_COST.shooter}, Runner ${UNDEAD_COST.runner}. At most two casts\' worth are up at once.`,
+    `<b>Health</b>: it drains away over their time. Just raised, they take ${UNDEAD_GUARD * 100}% less damage, fading over ${UNDEAD_GUARD_T}s.`,
+    `<b>Hits</b>: their damage + ${UNDEAD_PCT * 100}% of current health, and ${UNDEAD_ROT_HIT}s of <b>decay</b> (adds up to ${UNDEAD_ROT_MAX}s): ${UNDEAD_ROT} + ${UNDEAD_ROT_PCT * 100}% of missing health a second.`,
+    `<b>Tramplers</b>: ${TRAMPLER_P * 100}% of them, never Shooters. They charge ${TRAMPLER_SPD}× as fast but turn badly, shoving enemies aside.`,
+    `<b>Undead boss</b> (${UNDEAD_BOSS_POW} Power): one at a time, on top of the cast. ${wn(UNDEAD_BOSS.hp * whp(), 0)} health (${UNDEAD_BOSS.hp} × ${wn(whp())}) and slow. Its hits set off a blast that throws enemies back.`,
+    `<b>Turning</b> (${UNDEAD_TURN_POW} Power): a Runner, Walker, Shooter or Tank that dies decaying turns undead on the spot, whoever killed it. Turned ones last ${UNDEAD_TURN_K * 100}% as long, and up to ${UNDEAD_TURN_MAX} can be up.`,
+    'Some Runners, Walkers and Spikers go for the undead instead of you. Your undead crumble if you fall.']; },   // (worked out when it's shown: its numbers follow the wiki's round)
   fireball: ['<b>When</b>: you have a target in range (weight 1). Never pierces; the blast has radius 55.', '<b>Horde</b>: it also goes off on a wall or crate, and the blast reaches enemies behind it. It still flies through doors, Blocks and Sentries, like all your shots.', '<b>Upgrades</b>: +25% damage (twice at most); +1 fireball (up to 4, fanned by the Staff\'s Spread).'],
   strike: ['<b>When</b>: you have a target in range (weight 1). Each chain jumps up to 140 to an enemy not yet struck. Every ordinary enemy it strikes is <b>stunned ' + STRIKE_STUN + 's</b> (bosses aren\'t; not upgradable). It leaves from your staff, so the Titan\'s shield blocks it from the front like any other hit.', '<b>Upgrades</b>: +25% damage (twice at most); +1 chain (up to 6).'],
   icicle: ['<b>When</b>: you have a target in range (weight 1). A frozen enemy can\'t move or attack. Bosses are slowed 50% for 3s instead (stacking with other slows). Flies 520 px/s.', '<b>Upgrades</b>: +25% damage (twice at most); +1 icicle (up to 4); pierce +1 (up to 6). Its pierce works like any shot\'s: each enemy costs its own pierce value (Walker 2, Runner 1, Tank 3...).'],
@@ -10033,6 +10049,7 @@ const WIKI_GEAR = {
   wine: () => ['Does nothing on its own. It counts its <b>age</b>: the rounds since you took it, with no limit (give it up and it starts again). In creative, the lab can age it up or down.', `Evolution: every upgrade card for it is its EVOLVE card, so <b>Aged Wine</b> comes up far more often than other evolutions. The longer you wait, the better it gets, but evolving stops its aging for good.`],
   secondWind: () => ['Below 30% of your max health you get <b>+30% move speed and fire rate</b>, for as long as you stay that low (the stats panel shows it live, ' + svgI('up', 'gold') + ').', 'Upgrades: kicks in below 10% more health (up to 50%); +15% to the bonus (up to +75%).'],
   cactus: () => ['Every hit you take bursts a <b>ring of thorns</b> out from you, spread evenly all round: <b>6 thorns</b>, plus 1 for every 5 damage that hit did (up to 36). Each does <b>6 damage</b>, flies 420 px/s for 240, pierce 1.', 'Bursts come at most every 0.3s: hits in between are saved up into the next, bigger burst. Burning and other damage over time is saved up too, and bursts once 15 of it has built up.', 'Upgrades: +3 thorn damage; +3 thorns per burst (up to 15 before the damage bonus); thorns pierce +1 (up to 4).'],
+  inHalf: () => [`The <b>first attack</b> you land on an enemy also takes <b>${HALF_K * 100}% of the health it has at that moment</b>, on top of the hit. Best on an enemy at full health.`, 'Once per enemy, <b>bosses too</b>. In Horde it\'s once for the whole team, whoever has it.', 'Your weapon and your spells set it off (with the Flamethrower, its flames). Your other gears\' hits, damage over time, Sentries, undead and the like don\'t, so they never waste it.', 'A hit the Titan\'s shield catches doesn\'t use it up.', 'The half is only itself: it can\'t crit, and adds nothing to Venom, life steal, Soul Sucker or The Split.', 'No upgrades.'],
   twister: () => [`A tornado circles you at your <b>Reach</b>, ${TW_FAR} away at most, always the same way (clockwise on screen): a lap every ${(TAU / TW_SPIN).toFixed(1)}s. More Reach takes it further out.`, `It hits what it touches for <b>12 damage</b>, again every ${TW_GAP}s while it\'s on it, and sweeps ordinary enemies along and flings them on. Heavy ones move less; bosses don\'t move.`, `<b>How you move matters.</b> Circle an enemy <b>against</b> its spin and it passes more often. Circle <b>with</b> it and it passes less often, unless you keep pace with it: then it stays right on the enemy (${(1 / TW_GAP).toFixed(1)} hits a second), or never touches it.`, `Upgrades: +6 damage (no limit); +25% size (radius ${TW_R} to ${TW_R_MAX} at most); +1 tornado (${TW_MAX} at most), evenly spaced.`],
   soul: () => ['A small aura around you (radius 60). Enemies in it take only <b>3 damage per second</b>, but you <b>heal 5% of all the damage they take</b> while they\'re in it, from anything (your weapon, gears, burning). Red wisps fly to you as it feeds.', 'Upgrades: +20 aura size (up to 140); +3% healing (up to 20%).'],
   excalibur: () => ['Sword only. Taking it pulls the sword once: a <b>25%</b> chance it becomes <b>Excalibur</b>, its base Damage, Fire rate and Attack range up <b>50%</b> (×1.5); otherwise it\'s a <b>dull blade</b>, those down <b>10%</b> (×0.9). Level-ups and other gears work from the new base.', 'Excalibur is final: the gear can\'t be upgraded again. A dull blade\'s upgrade is another pull for Excalibur. No stacking: fail again and it simply stays a dull blade at ×0.9. The blade glows gold as Excalibur, dull grey while dull.'],
@@ -10329,7 +10346,7 @@ const WIKI_RULES = () => [
   ['XP and levels', [`Killing an enemy drops an XP orb by its tier: ${XP_TIER.map((t, i) => ['small', 'medium', 'large'][i] + ' ' + t.v + ' XP').join(', ')}. Level n needs 140 + 12 × (n − 1) XP.`,
     'A level-up shows 3 different stat cards from your weapon\'s stats (Health and Steering always count; Spread never does). Projectile and Pierce cards are rare (weight 0.15), Life steal uncommon (0.4), the rest 1.',
     'Card gains: Damage and Fire rate +5 to 25% of base; Projectile and Pierce +1; Life steal +1 to 3%; Attack range +10 to 30; Move speed +5 to 15; Reach +10 to 30; Steering +10 to 25; Health +5, 10, 15 or 20.', `After any pick (a level-up card, an upgrade, a gear, a spell and the like) you\'re <b>untouchable for ${LVL_INV}s</b> (a fading gold ring).`]],
-  ['Gears', ['A gear pickup opens a gear pull: 3 cards, each a new gear or an upgrade of one you have (about even odds when both are possible). You can carry 3 gears.',
+  ['Gears', ['A gear pickup opens a gear pull: 3 cards, each a new gear or an upgrade of one you have (about even odds when both are possible). You can carry 3 gears.', '<b>Rarity</b>: gears are Common, Rare, Epic or Legendary, shown by their colour. Each step is about 10% less likely to come up as a new gear than the one before. Spells have none.',
     'When there\'s nothing left to give (3 gears, none upgradable), the cards are stat cards at their best value.', '<b>Evolutions</b>: some gears can evolve (the Skateboard into the Car, the Shield into the Golden Shield, Frost Nova into Winter Storm, Wine into Aged Wine): now and then an upgrade card for one is its EVOLVE card. It stays the same gear, upgrades and all. Once you have an evolution, the gear it came from never comes up again.',
     'With the Staff, every boss fight also drops a <b>spell book</b>: 3 cards, each a new spell (up to 6) or an upgrade of one you know.']],
   ['Gifts', [`Any kill can drop a gift (Tanks 3× as often): Magnet ${GIFTS.magnet.chance * 100}%, Medkit ${GIFTS.medkit.chance * 100}%, Hourglass ${GIFTS.hourglass.chance * 100}%, Nuke ${GIFTS.nuke.chance * 100}%. Gifts vanish after 20s.`,
@@ -10372,8 +10389,8 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
     const keep = body.scrollTop; controls(); body.innerHTML = '';
     const add = n => body.appendChild(n);
     if (WK.tab === 'test') {
-      add(el('div', 'sub', 'Unfinished things on trial. Nothing here is in the game yet, and it may change or go. Each new take has a letter, to tell them apart.'));
-      add(el('div', 'wktesth', 'Icon redesigns'));
+      add(el('div', 'sub', 'For unfinished things and tests. Nothing here is in the game.'));
+      add(el('div', 'wktesth', 'Icons not picked')); add(el('div', 'sub', 'Other takes on icons, kept in case. Now is the one the game uses. The letters are the ones they were tried under.'));
       let lastK; for (const [kind, name, old, takes] of TEST_ICONS) {
         if (kind !== lastK) { add(el('div', 'slab', kind)); lastK = kind; }
         const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkname', name)); const row = el('div', 'wktest' + (takes.length > 2 ? ' four' : ''));
@@ -10393,10 +10410,13 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
       }
     } else if (WK.tab === 'gears') {
       add(el('div', 'sub', 'You can carry 3 gears. Each card in a gear pull is a new gear or an upgrade of one you have.'));
-      for (const id of GEAR_LAB_ORDER) { const g = GEARS[id]; add(card(iconCanvas('g_' + id, 36), g.name, gearGroupName(id) + (g.conflicts ? ' · not with ' + g.conflicts.map(x => GEARS[x].name).join(', ') : ''), null, WIKI_GEAR[id] ? WIKI_GEAR[id]() : [g.desc]));
-        if (WIKI_EVO[id]) add(card(iconCanvas(EVOS[id].icon, 36), EVOS[id].name, 'Evolved ' + g.name + ' · ' + gearGroupName(id).toLowerCase(), null, WIKI_EVO[id]()));
-        if (id === 'cerbR') add(card(iconCanvas('g_cerbset', 36), 'Cerberus Set', 'All three heads · ' + gearGroupName(id).toLowerCase(), null, WIKI_CERBSET()));
-        if (id === 'skateboard') add(card(iconCanvas('g_car', 36), 'Car', 'Evolved Skateboard · all weapons', [['Speed', '+' + CAR_SPD], ['Damage taken', '−' + CAR_ARMOR * 100 + '% while driving'], ['Ram damage', Math.round(CAR_DMG * whp()) + ' this round']], WIKI_CAR())); }
+      { const c = card(null, 'Rarity', '', null, ['Every gear has one. It gives the gear its colour, and makes the rarer ones a little less likely to come up as a <b>new</b> gear.', 'Upgrades of gears you have aren\'t affected, and spells have no rarity.']);
+        const T = el('div', 'rartab'); for (const k of ['common', 'rare', 'epic', 'legendary']) { const R = RARITY[k]; T.appendChild(el('div', '', `<b style="color:${R.col}">${R.name}</b><i>${R.w === 1 ? 'the usual chance' : Math.round((1 - R.w) * 100) + '% less likely than a Common'}</i>`)); } c.insertBefore(T, c.lastChild); add(c); }
+      const card0 = card, rcard = (id, ...a) => rarOutline(card0(...a), id);
+      for (const id of GEAR_LAB_ORDER) { const g = GEARS[id]; add(rcard(id, iconCanvas('g_' + id, 36), g.name, rarLabel(id) + ' · ' + gearGroupName(id) + (g.conflicts ? ' · not with ' + g.conflicts.map(x => GEARS[x].name).join(', ') : ''), null, WIKI_GEAR[id] ? WIKI_GEAR[id]() : [g.desc]));
+        if (WIKI_EVO[id]) add(rcard(id, iconCanvas(EVOS[id].icon, 36), EVOS[id].name, 'Evolved ' + g.name + ' · ' + gearGroupName(id).toLowerCase(), null, WIKI_EVO[id]()));
+        if (id === 'cerbR') add(rcard(id, iconCanvas('g_cerbset', 36), 'Cerberus Set', 'All three heads · ' + gearGroupName(id).toLowerCase(), null, WIKI_CERBSET()));
+        if (id === 'skateboard') add(rcard(id, iconCanvas('g_car', 36), 'Car', 'Evolved Skateboard · all weapons', [['Speed', '+' + CAR_SPD], ['Damage taken', '−' + CAR_ARMOR * 100 + '% while driving'], ['Ram damage', Math.round(CAR_DMG * whp()) + ' this round']], WIKI_CAR())); }
       add(card(iconCanvas('g_dice', 36), 'Dice', 'A gear-pull card', null, [`Sometimes a gear pull offers the <b>Dice</b>, even when your gear slots are full. Take it to give up one of your gears and get a new gear pull.`, `Offered in ${DICE_P * 100}% of gear pulls once you have a gear. Real players only.`]));
     } else if (WK.tab === 'spells') {
       add(el('div', 'sub', `The Staff's spells. It knows up to ${SPELL_MAX}: one offensive spell to start, then a spell book per boss fight. Right after each cast it picks and holds the next spell: a random one you know, weighted by the moment (the weights below), never the one it just cast unless it's the only one. Power is the Staff's own stat (it has no Damage). Spells are only upgraded in spell books, never on a level-up. The passive ones (Wisdom, Courage, Alacrity) are never cast: each just makes you stronger while you know it. They take spell slots, you can know any number of each, and books only offer them once you know a spell you can cast (Relinquish won\'t take that last one). With Arcane Mastery, a book can offer one of its upgrades too.`));
@@ -10406,7 +10426,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
       for (const id of SP_WIKI) { const S = SPELLS[id], sp = { id }; if (S.init) S.init(sp);
         if (id === SUPERS[0]) add(el('div', 'slab', 'Spell Book')), add(card(iconCanvas('g_relinquish', 36), 'Relinquish', 'A spell-book card', null, [`Sometimes a spell book offers <b>Relinquish</b>, even when your spells are full. Take it to give up one of your basic spells and get a new spell book.`, `Offered in ${RELINQ_P * 100}% of spell books once you have a basic spell. Real players only.`])),
           add(el('div', 'slab', 'Super Spells (Arcane Mastery)')), add(el('div', 'sub', `The Staff-only gear Arcane Mastery adds a 7th spell slot for one Super Spell: you pick 1 of 3, drawn at random from these 7, when you take it. A Super Spell joins the picks whenever it\'s off its ${SUPER_CD}s cooldown and can go. Arcane Ray, Shattered Missiles, Obliteration Beam and Raise Undead hold the cast while they charge or run (nothing else goes, and the icon, ringed gold, stays over your head); Infinite Sprite and Super Heal go at once; Soul Stealer is passive. You can\'t copy them.`));
-        add(card(iconCanvas('s_' + id, 36), S.name, (S.super ? 'Super Spell · ' : '') + SPELL_TYPE[S.type] + (S.rare ? ' · rare' : '') + (SPELL_START.includes(id) ? ' · can be your first spell' : ''), S.super ? [['Cooldown', superBaseCd(id) + 's']] : S.passive ? [['Each copy', '+' + PASSIVE_K[id][1] * 100 + '% total ' + { power: 'Power', health: 'max health', fireRate: 'cast rate' }[PASSIVE_K[id][0]]]] : spellRows(sp), [S.desc].concat(WIKI_SPELL[id] || []))); }
+        add(card(iconCanvas('s_' + id, 36), S.name, (S.super ? 'Super Spell · ' : '') + SPELL_TYPE[S.type] + (S.rare ? ' · rare' : '') + (SPELL_START.includes(id) ? ' · can be your first spell' : ''), S.super ? [['Cooldown', superBaseCd(id) + 's']].concat(id === 'undead' ? UNDEAD_ROWS() : []) : S.passive ? [['Each copy', '+' + PASSIVE_K[id][1] * 100 + '% total ' + { power: 'Power', health: 'max health', fireRate: 'cast rate' }[PASSIVE_K[id][0]]]] : spellRows(sp), [S.desc].concat(WIKI_SPELL[id] || []))); }
     } else if (WK.tab === 'enemies') {
       add(el('div', 'sub', `True stats in round ${WK.round}. Speed varies ±10% per enemy. Every enemy turns its body, eyes and aim at its Steering (${ENEMY_STEER}°/s, ±10%); Footwork is how fast it bends its path, as a share of that.`));
       for (const k of ENEMY_WIKI_ORDER) {
