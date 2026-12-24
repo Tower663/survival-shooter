@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.42.0">
+<meta name="application-version" content="1.44.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -264,7 +264,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.42.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.44.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -532,7 +532,7 @@ const GEARS = {
               ups: g => g.lv < 1 ? [{ t: 'Doubles it (20/s, 2% missing health) and +50% bigger clouds', f: g => g.lv++ }] : [] },
   chain:    { name: 'Chain Lightning', desc: 'Every 0.9s strikes the nearest enemy for 12 damage, jumping on to 4 more at 85% each.', init: g => { g.dmg = 12; g.jumps = 4; g.cd = 0.9; },
               ups: g => { const o = [{ t: '+6 damage', f: g => g.dmg += 6 }]; if (g.jumps < 12) o.push({ t: '+2 jumps', f: g => g.jumps += 2 }); if (g.cd > 0.45) o.push({ t: '0.15s faster', f: g => g.cd = Math.max(0.45, +(g.cd - 0.15).toFixed(2)) }); return o; } },
-  frost:    { name: 'Frost Nova', desc: 'Every 6s a frost ring bursts around you: 10 + 20% of your damage to enemies in it, and slows them 40% for 2s (bosses 20%). Can evolve into Winter Storm.', init: g => { g.cd = 6; g.dmg = 10; g.r = 130; },
+  frost:    { name: 'Frost Nova', desc: 'Every 6s a frost ring bursts around you: 10 + 20% of your Damage or Power to enemies in it, and slows them 40% for 2s (bosses 20%). Can evolve into Winter Storm.', init: g => { g.cd = 6; g.dmg = 10; g.r = 130; },
               ups: g => { const o = [{ t: '+10 base damage', f: g => g.dmg += 10 }]; if (g.r < 220) o.push({ t: '+30 ring size', f: g => g.r += 30 }); if (g.cd > 3) o.push({ t: '1s faster', f: g => g.cd-- }); return o; } },
   secondWind:{ name: 'Second Wind', desc: 'Below 30% health you get +30% move speed and fire rate.', init: g => { g.thr = 30; g.bonus = 30; },
               ups: g => { const o = []; if (g.thr < 50) o.push({ t: 'Kicks in below 10% more health', f: g => g.thr += 10 }); if (g.bonus < 75) o.push({ t: '+15% move speed and fire rate', f: g => g.bonus += 15 }); return o; } },
@@ -545,13 +545,13 @@ const GEARS = {
   boomerang:{ name: 'Boomerang', desc: 'Every 0.5s throws a 15 damage boomerang that bounces 3 more times.', init: g => { g.dmg = 15; g.bounces = 3; g.count = 1; },
               ups: g => [{ t: '+15 damage', f: g => g.dmg += 15 }, { t: '+3 bounces', f: g => g.bounces += 3 }, { t: '+1 boomerang', f: g => g.count++ }] },
   rejuv:    { name: 'Rejuvenate', desc: 'Regenerate 1.0 health per second.', ups: g => [{ t: '+25% regeneration', f: g => g.lv++ }] },
-  boxing:   { name: 'Boxing', desc: 'Attack range becomes 50. Damage and fire rate are each multiplied by 1 + 0.3% per range point lost.' },
+  boxing:   { name: 'Boxing', desc: 'Attack range becomes 50. Damage or Power and fire rate are each multiplied by 1 + 0.3% per range point lost.' },
   revive:   { name: 'Back From The Dead', desc: 'On death, revive at 25% health, invincible 2.5s. 60s cooldown.', init: g => { g.pct = 25; g.cd = 60; },
               ups: g => { const o = []; if (g.pct < 100) o.push({ t: '+25% revive health', f: g => g.pct = Math.min(100, g.pct + 25) }); if (g.cd > 30) o.push({ t: '10s less cooldown', f: g => g.cd = Math.max(30, g.cd - 10) }); return o; } },
   fromAfar: { name: 'From Afar', desc: '+0.25% damage for every 1 range an attack travels.', no: ['flamethrower', 'sword'] },
-  ctt:      { name: "Can't Touch This", desc: 'Builds to +50% damage over 60s. Taking damage resets it.', init: g => { g.max = 50; },
+  ctt:      { name: "Can't Touch This", desc: 'Builds to +50% Damage or Power over 60s. Taking damage resets it.', init: g => { g.max = 50; },
               ups: g => [{ t: '+12.5% max bonus', f: g => g.max += 12.5 }] },
-  crit:     { name: 'Critical Hit', desc: '30% chance to deal 30% more damage.', init: g => { g.chance = 30; g.bonus = 30; },
+  crit:     { name: 'Critical Hit', desc: 'Hits and spells have a 30% chance to deal 30% more of your Damage or Power.', init: g => { g.chance = 30; g.bonus = 30; },
               ups: g => { const o = [{ t: '+15% crit damage', f: g => g.bonus += 15 }]; if (g.chance < 100) o.push({ t: '+15% crit chance', f: g => g.chance = Math.min(100, g.chance + 15) }); return o; } },
   drones:   { name: 'Drone Support', desc: 'An orbiting drone fires laser bullets with 25% of your damage and fire rate.', init: g => { g.count = 1; },
               ups: g => g.count < 8 ? [{ t: '+1 drone', f: g => g.count++ }] : [] },
@@ -577,7 +577,7 @@ GEARS.arcane = { name: 'Arcane Mastery', desc: 'Adds a 7th spell slot for a Supe
     if (id !== 'soul' && g.cdCut < 12) o.push({ t: '−3s Super Spell cooldown', f: g => g.cdCut += 3 }); return o; } };
 // Adrenaline Rush: every bit of damage you take gives a burst of Damage, Fire rate and Move speed, ADREN per 1% of
 // your max health lost, fading to nothing over its time; bursts stack (see the Adrenaline section)
-GEARS.adrenaline = { name: 'Adrenaline Rush', desc: 'Taking damage gives a burst of damage, fire rate and move speed: +3% per 1% of your health lost, fading over 1s. Bursts stack.',
+GEARS.adrenaline = { name: 'Adrenaline Rush', desc: 'Taking damage gives a burst of Damage or Power, fire rate and move speed: +3% per 1% of your health lost, fading over 1s. Bursts stack.',
   init: g => { g.k = 3; g.dur = 1; }, ups: g => { const o = []; if (g.k < 6) o.push({ t: '+1% per 1% health lost', f: g => g.k++ }); if (g.dur < 2.5) o.push({ t: '+0.5s before it fades', f: g => g.dur += 0.5 }); return o; } };
 // Painless: damage you take doesn't land at once: each hit is dealt to you evenly over its time (see the Painless section)
 GEARS.painless = { name: 'Painless', desc: 'Damage you take is dealt to you over 3s instead of all at once.',
@@ -588,7 +588,7 @@ GEARS.painless = { name: 'Painless', desc: 'Damage you take is dealt to you over
 // stacks that are each worth a lot, a light, fast one many small ones: the Gun (5 damage) +0.1% a stack, the Railgun
 // (50) +1% (×1.5 since: +0.15% and +1.5%). Burning ticks add none. Stacks stay till it dies
 const overloadPct = (g, p) => g.per * Math.max(0, p.st.damage || 0);   // (% more damage per stack, right now)
-GEARS.overload = { name: 'Overpower', desc: 'Every hit adds an Overpower stack to the enemy. Each stack makes it take +0.03% more damage from you per point of your weapon\'s damage.',
+GEARS.overload = { name: 'Overpower', desc: 'Every hit adds an Overpower stack to the enemy. Each stack makes it take +0.03% more damage from you per point of your weapon\'s Damage or Power.',
   init: g => { g.per = 0.03; g.rate = 1; }, ups: g => { const o = []; if (g.per < 0.09) o.push({ t: '+50% damage per stack', f: g => g.per = +(g.per + 0.015).toFixed(3) }); if (g.rate < 2.5) o.push({ t: '+0.5 stacks per hit', f: g => g.rate += 0.5 }); return o; } };
 function overloadCharge(e) { const og = gear('overload'); if (og) e.ovl = (e.ovl || 0) + og.rate; }   // (a hit's charge; a flame's touch too)
 // Block: metal blocks you place (the Block button by the bottom-right corner, or B). See the Blocks section.
@@ -611,7 +611,7 @@ function shieldBlocks(p, src) {   // (where the hit comes from: the enemy, the s
 }
 // Shotgun: 0-100% more damage the closer the enemy, from touching you (all of it) to your Reach + SHOTGUN_BASE away (none)
 const SHOTGUN_BASE = 50;
-GEARS.shotgun = { name: 'Shotgun', desc: 'Deal up to 100% more damage the closer an enemy is: all of it up close, fading to none at your Reach + 50 away.',
+GEARS.shotgun = { name: 'Shotgun', desc: 'Deal up to 100% more of your Damage or Power the closer an enemy is: all of it up close, fading to none at your Reach + 50 away.',
   init: g => { g.max = 100; g.ext = 0; }, ups: g => [{ t: '+25% max bonus', f: g => g.max += 25 }, { t: '+25 shotgun distance', f: g => g.ext += 25 }] };
 const shotgunR = (p, g) => p.st.reach + SHOTGUN_BASE + (g.ext || 0);
 // ---- weapon-only gears ----
@@ -685,7 +685,7 @@ const EVOS = {   // (each: the flag on the gear, its name and icon, how often an
   skateboard: { flag: 'car', name: 'Car', icon: 'g_car', p: CAR_EVO_P, color: '#ff7043', card: CAR_DESC.replace('The evolved Skateboard. ', ''), desc: () => CAR_DESC, apply: g => { g.spd += CAR_SPD - SKATE_SPD; g.dmgK = g.dmgK || 1; } },
   wine: { flag: 'aged', name: 'Aged Wine', icon: 'g_agedwine', p: WINE_EVO_P, color: '#ad1457', card: 'It stops aging, and its age turns into bonus stats.', desc: g => `+${Math.round(wineK(g) * 100)}% max health, damage, Power, fire rate, move speed, reach and steering. Done aging, at ${g.agedAt} round${g.agedAt === 1 ? '' : 's'}.`, apply: g => { g.agedAt = wineAge(g); } },
   shield: { flag: 'gold', name: 'Golden Shield', icon: 'g_goldshield', p: EVO_P, color: '#ffd54f', card: 'A sliver in its middle stops 95% of a hit. Keeps its upgrades.', desc: () => 'A golden shield in front of you that slowly follows your aim. Hits from within its arc deal 75% less damage; from the sliver in its middle, 95% less.', apply: g => {} },
-  frost: { flag: 'winter', name: 'Winter Storm', icon: 'g_winter', p: EVO_P, color: '#80deea', card: 'Enemies near you are always slowed 20%, as well as the frost ring. Keeps its upgrades.', desc: () => 'Every 6s a frost ring bursts around you: 10 + 20% of your damage, slowing 40% for 2s. Enemies within its size are always slowed 20% too (bosses 10%).', apply: g => {} },
+  frost: { flag: 'winter', name: 'Winter Storm', icon: 'g_winter', p: EVO_P, color: '#80deea', card: 'Enemies near you are always slowed 20%, as well as the frost ring. Keeps its upgrades.', desc: () => 'Every 6s a frost ring bursts around you: 10 + 20% of your Damage or Power, slowing 40% for 2s. Enemies within its size are always slowed 20% too (bosses 10%).', apply: g => {} },
 };
 const evolved = g => !!(g && EVOS[g.id] && g[EVOS[g.id].flag]);
 const gearIcon = g => evolved(g) ? EVOS[g.id].icon : 'g_' + g.id, gearName = g => evolved(g) ? EVOS[g.id].name : GEARS[g.id].name;
@@ -1988,7 +1988,7 @@ const SPELLS = {
     ups: s => { const o = dmgUp(s, '+25% needle damage', 1.25); if (s.count < HEX_MAX) o.push({ t: '+5 needles', f: s => s.count = Math.min(HEX_MAX, s.count + 5) }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castHex },
   timezone: { name: 'Timezone', type: 'def', color: '#ffd54f',
-    desc: 'Lobs a time capsule that lands in 1s and stops time in a small area by you for 5s: the enemies caught, and any enemy shot in it, are frozen and harmless. Bosses break free after 3s. Only in a tight spot: 3+ enemies or shots near, or a boss close; likelier the more, and below half health. 10s cooldown.',
+    desc: 'Lobs a time capsule that lands in 1s and stops time in a small field by you for 5s: every enemy and enemy shot that touches it is frozen and harmless until the field is gone. Bosses break free after 3s. Only in a tight spot: 3+ enemies or shots near, or a boss close; likelier the more, and below half health. 10s cooldown.',
     init: s => { s.area = 90; s.dur = 5; },
     ups: s => { const o = []; if (s.dur < 8) o.push({ t: 'Timezone lasts +1s', f: s => s.dur++ }); if (s.area < 150) o.push({ t: '+20 Timezone area', f: s => s.area += 20 }); return o; },
     weight: (x, s) => s && s.cdT > 0 || G.zones.length || !(x.mid >= 3 || x.shots >= 3 || x.bossNear) ? 0 : Math.min(2.2, 0.15 + 0.08 * x.mid + 0.12 * x.close + 0.1 * x.shots + (x.bossNear ? 0.4 : 0) + (x.hpK < 0.5 ? 0.5 : 0)), cast: castTimezone },
@@ -2008,7 +2008,7 @@ const SPELLS = {
     desc: `Super Spell. Goes when Heal would (never at full health; 25% likelier below half): heals <b>100%</b> of your max health at once, and another <b>100%</b> over the next ${SHEAL_T}s. <b>Horde only</b>: it heals all the rest of you the same way, the bots too (and goes when any of you is hurt).`,
     weight: (x, s) => { if (s && s.cdT > 0 || !hasGear('arcane')) return 0; const k = G.coop ? Math.min(x.hpK, teamHpK()) : x.hpK; return k >= 1 ? 0 : k < 0.5 ? 1.5 : 1.2; }, cast: castSuper },   // (Horde: whoever's hurt worst)
   undead: { name: 'Raise Undead', type: 'both', super: true, color: '#9ccc65',
-    desc: `Super Spell. Raises a random mix of undead over ${UNDEAD_T}s: Tanks, Walkers, Shooters and Runners. They fight for you, take hits meant for you, and their attacks leave a decay that hurts over time. The more Power you have, the more of them and the stronger. ${UNDEAD_BOSS_POW} Power: an undead boss too. ${UNDEAD_TURN_POW} Power: enemies that die decaying turn undead.`,
+    desc: `Super Spell. Raises a random mix of undead over ${UNDEAD_T}s: Tanks, Walkers, Runners and the odd Shooter. They fight for you, take hits meant for you, and their attacks leave a decay that hurts over time. The more Power you have, the more of them and the stronger. ${UNDEAD_BOSS_POW} Power: an undead boss too. ${UNDEAD_TURN_POW} Power: enemies that die decaying turn undead.`,
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt || x.mid ? 1.5 : 0, cast: castSuper },
   soul: { name: 'Soul Stealer', type: 'util', super: true, passive: true, color: '#80deea',
     desc: `Super Spell, passive: it's never cast. You steal the soul of every XP-full enemy killed (<b>+${SOUL_POWER} Power</b> each; XP-less ones have none) and every boss (<b>+${SOUL_BOSS} Power</b>), for the rest of the run. Soul Power is its own: it's added after your Power cards and multipliers (they don't grow it), and You doesn't copy it.`,
@@ -2441,9 +2441,9 @@ function tickBossTime(b, frozen) {
   const on = frozen || b.tzT > 0, was = b.tzBar || 0; b.tzBar = on ? Math.min(TB_MAX, was + DT) : Math.max(0, was - DT);
   if (on && was <= TB_HOLD && b.tzBar > TB_HOLD) { addText(b.x, b.y - b.r - 16, 'BREAKS FREE', '#ffab40', 13, 1.2); addFx({ kind: 'ring', x: b.x, y: b.y, r: b.r + 46, color: '#ffd54f', dur: 0.45 }); addFx({ kind: 'flash', x: b.x, y: b.y, r: b.r + 14, dur: 0.14 }); burst(b.x, b.y, 18, '#ffe082', 210, 0.5, 2.8); G.shake = Math.max(G.shake, 0.18); sfx('shatter', 0.8); }
 }
-// Timezone: a time capsule lobbed overhead, landing TZ_FLY s later. The enemies and bosses within its area at that moment are
-// held for its time, harmless (you can still hurt and push them, and one pushed out of it is let go); so is any enemy shot there, or that flies in while it lasts, but for
-// the timeless ones. TZ_CD s from one cast to the next at least
+// Timezone: a time capsule lobbed overhead, landing TZ_FLY s later. The enemies, bosses and enemy shots within its area
+// then, or that come in while it lasts, are held till it ends, harmless (you can still hurt and push them, and one pushed out of it is let go), but for
+// the timeless shots. TZ_CD s from one cast to the next at least
 const TZ_FLY = 1, TZ_CD = 10, TZ_NEAR = 80;
 function castTimezone(p, s) {
   // it's a shield: thrown on or just beside you (never past TZ_NEAR), where it stops the most of what's about to reach you. The
@@ -2463,14 +2463,28 @@ function timeStop(e, dur, Z) {   // (Z: the Timezone it's in; out of that, it's 
   if (e.isBoss && bossFree(e)) return;   // (its time bar's still too full: it can't be caught)
   if (dur > (e.tzT || 0)) { e.tzT = e.tzMax = dur; e.tzZ = Z || null; }
 }
+const TZ_BOSS_MIN = 0.5;
+function timeEnter(e, Z) {   // (an enemy that's walked into a Timezone: held till it ends. A boss only once by each, and not for a mere moment, or it'd be caught over and over at its edge)
+  const left = Z.dur - Z.t; if (e.air && e.thrown) { if (!e.thrown.timeless && !(e.tzT > 0)) { e.tzT = e.tzMax = left; e.tzZ = Z; } return; }   // (one thrown by the Titan: it hangs in the air)
+  const b = e.type === 'phantom' ? e.master : e; if (!b || b.dead || e.held || b.tzT > 0 && (b.isBoss || b.tzT >= left - 0.05)) return;
+  if (b.isBoss && (Z.had.includes(b) || (b.tzBar || 0) > TB_HOLD - TZ_BOSS_MIN)) return;
+  const was = b.tzT > 0; timeStop(e, left, Z); if (was || !(b.tzT > 0)) return;
+  if (b.isBoss) Z.had.push(b); if (inView(e.x, e.y, 20)) burst(e.x, e.y, 4, '#ffe082', 90, 0.35, 1.8);
+}
+// (for the AI) where a Timezone stands, yours or a teammate's: an ordinary enemy stops as it comes in, so well inside one, none can reach you
+function aiWards() { const L = []; for (const q of G.coop ? G.players : [G.player]) for (const Z of (q === G.player ? G.zones : q.own && q.own.zones) || []) if (Z.st === 'on') L.push({ x: Z.x, y: Z.y, R: Z.R, left: Z.dur - Z.t }); return L; }
+const warded = (L, x, y, t, reach) => { for (const Z of L) if (Z.left > t && Z.R - Math.hypot(x - Z.x, y - Z.y) > reach) return true; return false; };
 function updateZones() {
   for (let i = G.zones.length - 1; i >= 0; i--) {
     const Z = G.zones[i]; Z.t += DT;
     if (Z.st === 'on') { if (Z.t >= Z.dur) { G.zones.splice(i, 1); continue; }
-      for (const b of G.eb) if (!(b.tzT > 0) && !b.refl && !b.timeless && !(b.hexT > 0) && d2(b.x, b.y, Z.x, Z.y) < Z.R * Z.R) b.tzT = Z.dur - Z.t;   // (a shot flying in: held till it ends)
+      for (const b of G.eb) if (!(b.tzT > 0) && !b.refl && !b.timeless && !(b.hexT > 0) && d2(b.x, b.y, Z.x, Z.y) < (Z.R + (b.r || 0)) ** 2) b.tzT = Z.dur - Z.t;   // (a shot flying in: held till the field's gone)
+      for (const B of G.blades) if (B.foe && !B.timeless && !(B.tzT > 0) && d2(B.x, B.y, Z.x, Z.y) < (Z.R + 12) ** 2) B.tzT = Z.dur - Z.t;
+      for (const e of G.enemies) if (!e.dead && d2(e.x, e.y, Z.x, Z.y) < (Z.R + e.r) ** 2) timeEnter(e, Z);   // (and an enemy, the moment it touches the field)
       continue; }
     if (Z.t < TZ_FLY) continue; Z.st = 'on'; Z.t = 0;
     for (const e of G.enemies) if (!e.dead && d2(e.x, e.y, Z.x, Z.y) < (Z.R + e.r) ** 2) timeStop(e, Z.dur, Z);
+    Z.had = G.enemies.filter(e => e.isBoss && e.tzT > 0);
     for (const b of G.eb) if (!b.refl && !b.timeless && !(b.hexT > 0) && d2(b.x, b.y, Z.x, Z.y) < (Z.R + (b.r || 0)) ** 2) b.tzT = Z.dur;
     for (const B of G.blades) if (B.foe && !B.timeless && d2(B.x, B.y, Z.x, Z.y) < (Z.R + 12) ** 2) B.tzT = Z.dur;
     addFx({ kind: 'blast', x: Z.x, y: Z.y, r: Z.R, color: '#ffd54f', dur: 0.4 }); addFx({ kind: 'flash', x: Z.x, y: Z.y, r: Z.R * 0.5, dur: 0.15 }); burst(Z.x, Z.y, 16, '#ffe082', 170, 0.5, 2.4); if (!G.coop || inView(Z.x, Z.y, 40)) { sfx('shatter', 0.6); sfx('zap', 0.4); }
@@ -2510,21 +2524,21 @@ const UNDEAD_LOW = { pow: 8, hp: 0.3, k: 1, dmg: 0.5 }, UNDEAD_FULL = { pow: 15,
 const UNDEAD_TURNS = { runner: 1, walker: 1, shooter: 1, tank: 1 }, UNDEAD_SHOT_SP = 300, UNDEAD_SHOT_R = 300, UNDEAD_SHOT_KEEP = 210, UNDEAD_TURN_K = 0.25, UNDEAD_TURN_MAX = 40, UNDEAD_ROT = 1, UNDEAD_ROT_PCT = 0.01, UNDEAD_ROT_HIT = 1, UNDEAD_ROT_MAX = 10;
 const UNDEAD_VAL_FULL = 21, UNDEAD_GUARD = 0.9, UNDEAD_GUARD_T = 3, UNDEAD_PCT = 0.01;
 const TRAMPLER_P = 0.15, TRAMPLER_SPD = 1.5;
-const UNDEAD_BOSS = { name: 'Undead boss', r: 27, hp: 2000, dmg: 30, atk: 0.8, spd: 42, mass: 24, blast: 25, blastR: 62, push: 420 };
+const UNDEAD_BOSS = { name: 'Undead boss', r: 27, hp: 2000, dmg: 30, atk: 0.8, spd: 42, steer: 120, foot: 0.6, mass: 24, blast: 25, blastR: 62, push: 420 };
 const undeadVal = P => Math.floor(Math.max(12, lerp(UNDEAD_VAL, UNDEAD_VAL_FULL, ((P || 0) - UNDEAD_LOW.pow) / (UNDEAD_FULL.pow - UNDEAD_LOW.pow)) + 1e-6)), undeadMax = P => 2 * undeadVal(P);   // (a cast's worth at this much Power; how much can be up at once)
 function undeadScale(P) {   // (at this much Power: health, damage, attack rate (k) and speed as shares of the living one's, and how long it lasts)
   const L = UNDEAD_LOW, F = UNDEAD_FULL, u = ((P || 0) - L.pow) / (F.pow - L.pow);
   return { hp: clamp(lerp(L.hp, F.hp, u), 0.05, UNDEAD_HP_MAX), k: Math.max(0.7, lerp(L.k, F.k, u)), spd: clamp(lerp(L.k, F.k, u), 0.7, UNDEAD_SPD_MAX), dmg: Math.max(0.2, lerp(L.dmg, F.dmg, u)), life: clamp(lerp(UNDEAD_LIFE[0], UNDEAD_LIFE[1], ((P || 0) - L.pow) / (UNDEAD_LIFE_POW - L.pow)), UNDEAD_LIFE[0], UNDEAD_LIFE_MAX) };
 }
-const UNDEAD_COST = { tank: 3, walker: 2, shooter: 2, runner: 1 }, UNDEAD_LEASH = 380, UNDEAD_LOST = 700, _qU = [];
-function undeadRoll(val = UNDEAD_VAL) { const L = []; let left = val; while (left > 0) { const t = pick(Object.keys(UNDEAD_COST).filter(k => UNDEAD_COST[k] <= left)); L.push(t); left -= UNDEAD_COST[t]; } return L; }
+const UNDEAD_COST = { tank: 3, walker: 2, shooter: 2, runner: 1 }, UNDEAD_ODDS = { tank: 1, walker: 1, shooter: 0.15, runner: 1 },   /* (Shooters are rare: about 1 in 20) */ UNDEAD_LEASH = 380, UNDEAD_LOST = 700, _qU = [];
+function undeadRoll(val = UNDEAD_VAL) { const L = []; let left = val; while (left > 0) { const t = weighted(Object.keys(UNDEAD_COST).filter(k => UNDEAD_COST[k] <= left), k => UNDEAD_ODDS[k]); L.push(t); left -= UNDEAD_COST[t]; } return L; }
 function undeadSpot(p, r, a, d) {   // (a spot by its raiser with nothing solid between)
   let x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; const t = G.blocks.length ? lineBlockT(p.x, p.y, x, y, Math.min(r, PR), true) : -1; if (t >= 0) { x = lerp(p.x, x, Math.max(0, t - 0.05)); y = lerp(p.y, y, Math.max(0, t - 0.05)); } return inMap(x, y, r + 2);
 }
 function raiseOne(p, type, k, from = null) {   // (from: one that died decaying, turned: where it stood, and the shares (S, k) of the undead whose decay it was)
   const boss = type === 'boss', d = boss ? UNDEAD_BOSS : ENEMY[type], n = p.udN = (p.udN || 0) + 1, q = from ? inMap(from.x, from.y, d.r + 2) : undeadSpot(p, d.r, n * 2.4, rand(42, 95)), S = from ? from.S : undeadScale(p.st.power), hp = d.hp * hpScale(G.round) * (boss ? 1 : S.hp), sk = boss ? 1 : S.k;   // (a boss: a boss's health, whole, and always as slow)
   if (boss) { for (const m of G.minions) if (m.type === 'boss') m.hp = 0; G.shake = Math.max(G.shake, 0.25); sfx('roar', 0.8); }   // (one at a time)
-  G.minions.push({ minion: true, type, x: q.x, y: q.y, r: d.r, hp, max: hp, S, k, own: p, turned: !!from, turnT: from ? 0.35 : 0, was: from && from.color, dmg: d.dmg * dmgScale(G.round) * S.dmg * k, atk: d.atk * sk, spd: d.spd * (boss ? 1 : S.spd), blast: boss ? d.blast * dmgScale(G.round) * S.dmg * k : 0, life: S.life * (from ? UNDEAD_TURN_K : 1), age: from ? UNDEAD_GUARD_T : 0, trampler: !boss && type !== 'shooter' && Math.random() < TRAMPLER_P, run: false, runT: rand(0.1, 0.4), ran: null, steer: ENEMY_STEER * DEG * (d.foot || 1), mass: d.mass, look: from ? from.look : rand(0, TAU), heading: from ? from.look : rand(0, TAU), cd: 0.2, rise: from ? 0 : 0.6, flash: 0, bump: 0, tgt: null, n, seed: Math.random() * 9 });
+  G.minions.push({ minion: true, type, x: q.x, y: q.y, r: d.r, hp, max: hp, S, k, own: p, turned: !!from, turnT: from ? 0.35 : 0, was: from && from.color, dmg: d.dmg * dmgScale(G.round) * S.dmg * k, atk: d.atk * sk, spd: d.spd * (boss ? 1 : S.spd), blast: boss ? d.blast * dmgScale(G.round) * S.dmg * k : 0, life: S.life * (from ? UNDEAD_TURN_K : 1), age: from ? UNDEAD_GUARD_T : 0, trampler: !boss && type !== 'shooter' && Math.random() < TRAMPLER_P, run: false, runT: rand(0.1, 0.4), ran: null, steer: (d.steer || ENEMY_STEER) * rand(0.9, 1.1) * DEG, foot: d.foot, bend: boss ? 1 : S.spd, strafe: n % 2 ? 1 : -1, strafeT: rand(2, 4), mass: d.mass, look: from ? from.look : rand(0, TAU), heading: from ? from.look : rand(0, TAU), cd: 0.2, rise: from ? 0 : 0.6, flash: 0, bump: 0, tgt: null, n, seed: Math.random() * 9 });
   if (from) { burst(q.x, q.y, 4, '#9ccc65', 60, 0.4, 2); if (!G.coop || inView(q.x, q.y, 0)) sfx('shadesplit', 0.18); return; }
   let tot = 0; const cap = undeadMax(p.st.power); for (let i = G.minions.length - 1; i >= 0; i--) { const u = G.minions[i].turned ? 0 : UNDEAD_COST[G.minions[i].type] || 0; tot += u; if (u && tot > cap) G.minions[i].hp = 0; }
   burst(q.x, q.y, 8, '#6d4c41', 90, 0.5, 2.6); burst(q.x, q.y, 5, '#9ccc65', 60, 0.6, 2); addFx({ kind: 'ring', x: q.x, y: q.y, r: d.r + 14, color: '#9ccc65', dur: 0.4 }); if (n % 2) sfx('thud', 0.4); else sfx('shadesplit', 0.25);
@@ -2594,18 +2608,20 @@ function updateMinions(p) {
       if (gun) st = 4;   // (no clear shot: closer, till there is)
       if (!m.wp || (G.tick + m.n) % 15 === 0 || dist(m.x, m.y, m.wp.x, m.wp.y) < 7) m.wp = pathWaypoint(m, gx, gy);
       wx = m.wp.x; wy = m.wp.y; if (m.wp.far) st = 0; } else m.wp = null;
-    const dx = wx - m.x, dy = wy - m.y, d = Math.hypot(dx, dy), tr = m.trampler && !!T && !m.wp, go = !tr && d > st + 0.5; if (go) m.heading = turnTo(m.heading, Math.atan2(dy, dx), 10 * DT);
-    const ox = m.x, oy = m.y; if (go) { const sp = Math.min((d - st) / DT, m.spd * (T || dp > 170 ? 1 : 0.6)), a = Math.atan2(dy, dx); m.x += Math.cos(a) * sp * DT; m.y += Math.sin(a) * sp * DT; }
+    const dx = wx - m.x, dy = wy - m.y, d = Math.hypot(dx, dy), tr = m.trampler && !!T && !m.wp, go = !tr && d > st + 0.5, W = m.steer * m.foot * m.bend; let sp = 0;   // (W: how fast its path bends, Steering × Footwork like the living, quicker with its speed so it takes the same curves)
+    const ox = m.x, oy = m.y; if (go) { const a = Math.atan2(dy, dx); m.heading = turnTo(m.heading, a, W * DT); const off = Math.abs(angDiff(m.heading, a));
+      sp = Math.min((d - st) / DT, m.spd * (T || dp > 170 ? 1 : 0.6), off < 0.05 ? Infinity : Math.max(m.spd * 0.12, W * Math.max(d - st * 0.5, 6) / (2 * Math.sin(Math.min(off, Math.PI / 2))))); }   // (close by and facing off it: slower, or it'd circle it for good)
+    else if (gun && !m.wp) { if ((m.strafeT -= DT) <= 0) { m.strafe *= -1; m.strafeT = rand(2, 4); } const near = d < T.r + 120; m.heading = turnTo(m.heading, Math.atan2(dy, dx) + (near ? Math.PI : m.strafe * Math.PI / 2), W * DT); sp = m.spd * (near ? 0.6 : 0.4); }   // (a Shooter in range sidesteps as it fires, like a living one; too close, it backs off)
+    if (sp > 0) { m.x += Math.cos(m.heading) * sp * DT; m.y += Math.sin(m.heading) * sp * DT; }
     if (gun) { if (m.recoil > 0) m.recoil -= DT;
-      if (!m.wp && d < T.r + 120) { const a = Math.atan2(dy, dx); m.x -= Math.cos(a) * m.spd * 0.6 * DT; m.y -= Math.sin(a) * m.spd * 0.6 * DT; }   // (too close: it backs off)
       if (!m.wp && m.cd <= 0 && d - T.r < UNDEAD_SHOT_R && Math.abs(angDiff(m.look, Math.atan2(T.y - m.y, T.x - m.x))) < 12 * DEG) { m.cd = Math.max(m.cd, -DT) + 1 / m.atk; undeadShoot(p, m, T); } }
     if (tr) {   // (a Trampler, with a clear way to its target: the Titan's runs, and turns between them)
       if ((m.runT -= DT) <= 0) { m.run = !m.run; m.runT = m.run ? rand(1.2, 1.8) : TRAMPLE_ADJ; }
-      m.heading = turnTo(m.heading, Math.atan2(T.y - m.y, T.x - m.x), m.steer * (m.run ? TRAMPLE_TURN : TRAMPLE_ADJ_FOOT) * DT);
+      m.heading = turnTo(m.heading, Math.atan2(T.y - m.y, T.x - m.x), m.steer * m.foot * (m.run ? TRAMPLE_TURN : TRAMPLE_ADJ_FOOT) * DT);
       const sp = m.spd * TRAMPLER_SPD * (m.run ? 1 : TRAMPLE_ADJ_SPEED); m.x += Math.cos(m.heading) * sp * DT; m.y += Math.sin(m.heading) * sp * DT;
       if (m.run && G.tick % 4 === 0 && (!G.coop || inView(m.x, m.y, 0))) G.parts.push({ x: m.x - Math.cos(m.heading) * m.r + rand(-4, 4), y: m.y - Math.sin(m.heading) * m.r + rand(-4, 4), vx: rand(-14, 14), vy: rand(-14, 14), life: 0.35, max: 0.35, r: 2.4, c: '#8d6e63' });
     } else if (m.run) { m.run = false; m.runT = 0.2; }
-    m.look = turnTo(m.look, tr ? m.heading : T ? Math.atan2(T.y - m.y, T.x - m.x) : m.heading, 9 * DT);
+    m.look = turnTo(m.look, tr ? m.heading : T ? Math.atan2(T.y - m.y, T.x - m.x) : m.heading, m.steer * m.bend * DT);
     // bodies: they shoulder each other apart, and the enemies and they block each other
     for (let j = 0; j < i; j++) { const o = M[j]; if (o.hp <= 0) continue; const ax = m.x - o.x, ay = m.y - o.y, mn = m.r + o.r, q = ax * ax + ay * ay; if (q >= mn * mn) continue; const l = Math.sqrt(q) || 0.01, ov = mn - l, k = o.mass / (m.mass + o.mass), nx = q ? ax / l : 1, ny = q ? ay / l : 0; m.x += nx * ov * k; m.y += ny * ov * k; o.x -= nx * ov * (1 - k); o.y -= ny * ov * (1 - k); }   // (by weight: a Tank shoulders a Runner aside, not the other way round)
     let touch = null; const over = m.run ? [] : null;   // (over: whom a Trampler's running into)
@@ -2615,7 +2631,7 @@ function updateMinions(p) {
       if (l >= mn || e.ghost || leapingTitan(e)) continue; const ov = mn - l, k = e.isBoss || e.type === 'dummy' || e.held ? 1 : m.run ? 0 : e.mass / (e.mass + m.mass); m.x += ax / l * ov * k; m.y += ay / l * ov * k; if (k < 1) { e.x -= ax / l * ov * (1 - k); e.y -= ay / l * ov * (1 - k); } }
     if (blk) pushOutBlocks(m, Math.min(m.r, 18), true); if (G.coop) pushOutTrees(m, m.r); m.x = clamp(m.x, m.r, MAP - m.r); m.y = clamp(m.y, m.r, MAP - m.r);   // (the boss squeezes through a door a Tank can)
     if (m.run && !touch && Math.hypot(m.x - ox, m.y - oy) < m.spd * TRAMPLER_SPD * DT * 0.4) { m.run = false; m.runT = TRAMPLE_ADJ; }   // (into a wall: that run's over)
-    m.stuck = go && d - st > 6 && Math.hypot(m.x - ox, m.y - oy) < 0.25 ? (m.stuck || 0) + DT : 0;   // (caught on a corner: a step along the wall)
+    m.stuck = go && d - st > 6 && Math.hypot(m.x - ox, m.y - oy) < Math.min(0.25, sp * DT * 0.5) ? (m.stuck || 0) + DT : 0;   // (caught on a corner: a step along the wall)
     if (m.stuck > 0.25) { const a = Math.atan2(dy, dx) + (m.side || (m.side = m.n % 2 ? 1 : -1)) * Math.PI / 2; m.x += Math.cos(a) * 2.5; m.y += Math.sin(a) * 2.5; if (blk) pushOutBlocks(m, Math.min(m.r, 18), true); if (m.stuck > 0.9) { m.side = -m.side; m.stuck = 0; m.wp = null; } }
     if (over && over.length) { const H = m.ran || (m.ran = new WeakMap()); for (const e of over) if (!e.dead && G.time >= (H.get(e) || 0)) { H.set(e, G.time + 1 / m.atk); m.cd = 1 / m.atk; undeadHit(m, e); } }   // (each one it runs into takes a usual hit, no oftener than it could strike)
     else if (touch && m.cd <= 0 && !gun) { m.cd = Math.max(m.cd, -DT) + 1 / m.atk; if (m.trampler) (m.ran || (m.ran = new WeakMap())).set(touch, G.time + 1 / m.atk); m.bump = 0.14; m.bumpA = Math.atan2(touch.y - m.y, touch.x - m.x); undeadHit(m, touch); if (m.type === 'boss') undeadSlam(m, m.bumpA); }
@@ -5062,9 +5078,8 @@ function skipPlan() {
 }
 function skipRound() {
   if (!G || G.over || G.mode === 'creative' || G.mode === 'viewer') return; const Q = skipPlan(), p = G.player;
-  // the gifts its enemies would have dropped, rolled as ever, land round you
-  if (!SET.noGift) { const L = G.phase === 'normal' ? G.roster.flatMap(g => g.members.map(() => g.type)) : []; for (const e of G.enemies) if (!e.dead && !e.isBoss && !e.xpless && e.type !== 'dummy' && e.tier >= 0) L.push(e.type);
-    for (const type of L) { const a = rand(0, TAU), d = rand(60, 120); rollGift({ type, x: clamp(p.x + Math.cos(a) * d, 30, MAP - 30), y: clamp(p.y + Math.sin(a) * d, 30, MAP - 30) }); } }
+  // its bosses count as met, as if they'd spawned (the Robot's drones and the Ghost's clones go by it). In a boss fight they already have
+  if (G.phase === 'normal') for (const t of bossFight(G.seq, G.round)) for (let i = t === 'shade' && G.coop ? Math.max(1, Math.floor(G.players.filter(q => !q.dead).length / 2)) : 1; i > 0; i--) bossSpawnNo(t);
   for (const e of G.enemies) { if (e.dead || e.type === 'dummy') continue; if (e.boss === 'titan') titanRelease(e); if (e.boss === 'ghost') ghostEnd(e); }
   for (const e of G.enemies) { if (e.dead || e.type === 'dummy') continue; if (inView(e.x, e.y, 20)) addFx({ kind: 'puff', x: e.x, y: e.y, dur: 0.35 }); e.dead = true; e.refunded = true; }
   G.enemies = G.enemies.filter(e => !e.dead); G.eb.length = 0; G.orbs = G.orbs.filter(o => o.lvl || o.hut || o.well); refreshBosses();
@@ -5497,7 +5512,6 @@ function statusList(o) {
   if (o.burn) L.push(o.shadowBurn ? ['#b388ff', o.burn.t / (o.burn.max || o.burn.t), 'shadowFire'] : ['#ff7043', o.burn.t === Infinity ? 1 : o.burn.t / (o.burn.max || o.burn.t)]);   // (you only ever burn in You's shadow fire)
   if (o.wet > 0) L.push([o.shadowWet ? '#7c4dff' : '#4fc3f7', o.wet / WET_MAX]);   // (soaked by You: shadow water)
   if (o.isBoss) { if (o.tzBar > 0) L.push(bossFree(o) ? ['#ff7043', (o.tzBar - TB_HOLD) / (TB_MAX - TB_HOLD)] : ['#ffd54f', 1 - o.tzBar / TB_HOLD]); }   // (a boss: gold, how much hold is left; orange, how long till it can be held again)
-  else if (o.tzT > 0) L.push(['#ffd54f', o.tzT / (o.tzMax || o.tzT)]);
   if (o.freezeT > 0) L.push(['#e1f5fe', o.freezeT / (o.freezeMax || o.freezeT)]);
   if (o.slowT > 0 && o.slowMax) L.push(['#4db6ac', o.slowT / o.slowMax]);
   if (o.chillT > 0) L.push(['#80d8ff', o.chillT / (o.chillMax || o.chillT)]);
@@ -6420,7 +6434,7 @@ function drawJoystick(c) {
 const TEST_ICONS = [
   ['Gears', "Leviathan's Contract", 'g_leviathan', [['A', 'x_leviathan', 'a sea serpent over a gold seal'], ['C', 'x_lev3', 'the eel bursting out of the signed contract']]],
   ['Gears', 'Critical Hit', 'g_crit', [['A', 'x_crit', 'a shot cracking the bullseye']]],
-  ['Gears', 'Adrenaline Rush', 'g_adrenaline', [['A', 'x_adrenaline', 'a syringe over a heartbeat'], ['C', 'x_adr3', 'a cracked heart: damage, fire rate and speed burst out']]],
+  ['Gears', 'Adrenaline Rush', 'g_adrenaline', [['A', 'x_adrenaline', 'a syringe over a heartbeat, no outlines'], ['C', 'x_adr3', 'a cracked heart: damage, fire rate and speed burst out, no outlines'], ['D', 'x_adr4', 'the burning heart the game uses now, no outlines']]],
   ['Gears', 'Car', 'g_car', [['A', 'x_car', 'from the side, at full speed'], ['B', 'x_car2', 'head on, about to hit you'], ['C', 'x_car3', 'from above, flames out the back and a ram up front']]],
   ['Spells', 'Infinite Sprite', 's_sprite', [['B', 'x_spr2', 'as in play: crackling round one enemy, leaping to the next']]],
   ['Spells', 'Wisdom', 's_wisdom', [['A', 'x_wis1', 'an open book, a star of Power rising'], ['B', 'x_wis2', 'an owl']]],
@@ -6480,10 +6494,15 @@ const TEST_DRAW = {
     c.save(); c.translate(0, 3); c.scale(1, 0.98); testPath(c, TEST_HEART, '#d50000', '#5f0000', 1); testPath(c, 'M-6.6 -2.8 C-6.6 -5 -4.4 -5.8 -2.8 -5', null, '#ff8a80', 1.5); c.restore();
     c.beginPath(); [[-12.4, 4], [-5, 4], [-3, 0.4], [-0.6, 8], [1.8, -0.6], [3.6, 4], [12.4, 4]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = '#5f0000'; c.lineWidth = 3; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
   },
-  x_adr3(c) {
-    for (const [x, col, h] of [[-6.6, '#ff7043', 0], [0, '#ffd54f', -2.4], [6.6, '#69f0ae', 0]]) testPoly(c, [[x, -13 + h * 0.4], [x + 4, -7.6 + h], [x + 1.7, -7.6 + h], [x + 1.7, 1], [x - 1.7, 1], [x - 1.7, -7.6 + h], [x - 4, -7.6 + h]], col, '#1a1226', 0.8);   // (damage, fire rate, move speed)
-    c.save(); c.translate(0, 4.4); c.scale(1.02, 0.95); testPath(c, TEST_HEART, '#e53935', '#5f0000', 1); testPath(c, 'M-6.6 -2.8 C-6.6 -5 -4.4 -5.8 -2.8 -5', null, '#ff8a80', 1.4);
-    testPoly(c, [[0.4, -5], [-2.4, -1.4], [0.6, 0.4], [-1.6, 3.8], [0.2, 8], [2, 3.6], [3.4, -0.4], [0.6, -1.8], [2, -5.2]], '#fff59d', '#5f0000', 0.7); c.restore();
+  x_adr3(c) {   // (no outlines: each shape stands off the next by colour, and by a darker side)
+    for (const [x, col, dk, h] of [[-7.6, '#ff7043', '#d84315', 0], [0, '#ffd54f', '#ffa000', -1.6], [7.6, '#69f0ae', '#00c853', 0]]) { const A = k => [[x, -13 + h * 0.4], [x + 4 * k, -7.6 + h], [x + 1.7 * k, -7.6 + h], [x + 1.7 * k, 1], [x, 1]]; testPoly(c, A(-1), col); testPoly(c, A(1), dk); }   // (damage, fire rate, move speed)
+    c.save(); c.translate(0, 4.4); c.scale(1.02, 0.95); testPath(c, TEST_HEART, '#e53935'); testPath(c, 'M-6.6 -2.8 C-6.6 -5 -4.4 -5.8 -2.8 -5', null, '#ff8a80', 1.4);
+    testPoly(c, [[0.4, -5], [-2.4, -1.4], [0.6, 0.4], [-1.6, 3.8], [0.2, 8], [2, 3.6], [3.4, -0.4], [0.6, -1.8], [2, -5.2]], '#fff59d'); c.restore();
+  },
+  x_adr4(c) {   // (x_adr2 without its outlines: a deeper shade behind the heart and a plain white pulse do their work)
+    testPath(c, 'M-9.4 3 C-13 -3.4 -9.6 -6.6 -9 -11 C-6.6 -9.6 -5.8 -8 -5.6 -6.4 C-3.8 -8.4 -3.4 -11 -4 -13.4 C0.4 -11.6 1.8 -9 1.8 -6.6 C3.4 -7.8 4 -9.6 3.8 -11.6 C8 -8.8 8.6 -6.6 8.6 -4.6 C9.6 -5.2 10 -6.2 10.2 -7.4 C13 -2.6 11.4 2 9 4.6 Z', '#ff6d00'); testPath(c, 'M-7.6 2 C-10 -3 -7.4 -4.6 -6.6 -7 C-4.6 -5.6 -4.4 -4.8 -4 -3.8 C-2 -5.6 -1.8 -7.4 -1.8 -9 C1.4 -7 1.8 -4.8 2 -3.6 C3.6 -4.4 4.4 -5.4 4.6 -6.8 C8.6 -3 7.8 0.6 6.6 2.6 Z', '#ffca28');
+    c.save(); c.translate(0, 3); testPath(c, TEST_HEART, '#d50000'); testPath(c, 'M-6.6 -2.8 C-6.6 -5 -4.4 -5.8 -2.8 -5', null, '#ff8a80', 1.5); c.restore();
+    c.beginPath(); [[-8.2, 4], [-5, 4], [-3, 0.4], [-0.6, 8], [1.8, -0.6], [3.6, 4], [8.2, 4]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = '#fff'; c.lineWidth = 1.8; c.stroke();
   },
   x_car2(c) {
     c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(0, 10, 11.6, 1.6, 0, 0, TAU); c.fill(); c.fillStyle = '#1c1c1c'; for (const q of [-1, 1]) { rrect(c, q * 9 - 2.3, 4, 4.6, 6.4, 1.4); c.fill(); }
@@ -6572,11 +6591,11 @@ function drawTestIcon(c, id) {
     c.beginPath(); for (let i = 0; i < 16; i++) { const u = i * TAU / 16 - 0.35, q = i % 2 ? 2.4 : i % 4 ? 5 : 7.6; i ? c.lineTo(Math.cos(u) * q, Math.sin(u) * q) : c.moveTo(Math.cos(u) * q, Math.sin(u) * q); } c.closePath(); c.fillStyle = '#ffca28'; c.fill(); c.strokeStyle = '#fff8e1'; c.lineWidth = 0.7; c.stroke();
     P([[12, -12], [3.2, -0.6], [0, 0], [0.6, -3.2]], '#fff', '#ff8f00', 0.6);   // (the shot, still coming in)
   } else if (id === 'x_adrenaline') {
-    c.beginPath(); [[-12, 2], [-8, 2], [-6, -4], [-3.5, 8.5], [-1, -9], [1.5, 6], [3.5, 2], [12, 2]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = 'rgba(255,82,82,0.35)'; c.lineWidth = 3.6; c.stroke(); c.strokeStyle = '#ff1744'; c.lineWidth = 1.5; c.stroke();   // (a racing pulse)
+    c.beginPath(); [[-12, 2], [-8, 2], [-6, -4], [-3.5, 8.5], [-1, -9], [1.5, 6], [3.5, 2], [12, 2]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = '#ff1744'; c.lineWidth = 1.8; c.stroke();   // (a racing pulse)
     c.save(); c.rotate(-Math.PI / 4);   // (the syringe, needle up and to the right)
     line(c, 7, 0, 13.5, 0, '#eceff1', 1.1); P([[5, -1.4], [7.6, -0.8], [7.6, 0.8], [5, 1.4]], '#90a4ae');
     c.fillStyle = '#eceff1'; rrect(c, -6.5, -3.3, 11.8, 6.6, 1.2); c.fill(); c.fillStyle = '#ff6d00'; rrect(c, -2.4, -2.4, 7, 4.8, 0.8); c.fill(); c.fillStyle = '#ffd180'; c.fillRect(-2, -1.9, 6, 1.2);
-    c.strokeStyle = '#37474f'; c.lineWidth = 0.9; rrect(c, -6.5, -3.3, 11.8, 6.6, 1.2); c.stroke(); for (const q of [0, 2, 4]) line(c, q - 0.6, 2.4, q - 0.6, 0.8, '#5d2200', 0.7);
+    for (const q of [0, 2, 4]) line(c, q - 0.6, 2.4, q - 0.6, 0.8, '#5d2200', 0.7);
     line(c, -10.6, 0, -2.6, 0, '#b0bec5', 1.7); c.fillStyle = '#37474f'; c.fillRect(-3.4, -2.6, 1.3, 5.2); line(c, -6.9, -4.6, -6.9, 4.6, '#cfd8dc', 1.6); line(c, -11, -3, -11, 3, '#eceff1', 1.9); c.restore();
     circle(c, 10.6, -10.6, 1.4, '#ff9100');   // (a drop at the tip)
   } else if (id === 'x_car') {
@@ -6856,7 +6875,7 @@ function aiGather(p) {
   const shield = p.barrier ? p.barrier.hp : 0;   // the Staff's Barrier: shots it will soak up aren't a threat
   for (const b of G.eb) { if (!b.refl && d2(b.x, b.y, p.x, p.y) < 650 * 650 && !(shield > (b.dmg || 1) * 1.5)) buls.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, delay: b.tzT > 0 ? b.tzT : 0, fr: !!b.timeless, life: b.shade ? b.life : 5 }); }
   const lands = [];
-  for (const e of G.enemies) if (!e.dead && e.air && e.thrown) lands.push({ x: e.thrown.tx, y: e.thrown.ty, fr: !!e.thrown.timeless, t: e.thrown.dur - e.thrown.t, r: e.r, dmg: e.dmg });
+  for (const e of G.enemies) if (!e.dead && e.air && e.thrown) lands.push({ x: e.thrown.tx, y: e.thrown.ty, fr: !!e.thrown.timeless, t: e.thrown.dur - e.thrown.t + Math.max(0, e.tzT || 0), r: e.r, dmg: e.dmg });
   // shots that are about to be fired: the AI knows each shooter's timer, so it is already moving when they fire.
   // Aimed shots are re-aimed per candidate move: they fly at wherever that move would put the player when they fire.
   const shotAt = (sx, sy, tx, ty, sp, r, dmg, delay, aimed, life) => { const a = Math.atan2(ty - sy, tx - sx); buls.push({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r, dmg, delay, fr: true, life: life || 5, aimed: aimed ? { sp } : null }); };   // (delay counts any time stop in already: see timeLeft)
@@ -6929,7 +6948,7 @@ function aiThink() {
   const p = G.player, st = p.st;
   const spd = st.moveSpeed * playerSpeedK(p);   // (the whole speed chain: Agility, Coffee, Second Wind, slows)
   aiBlocks(p);
-  const W = aiGather(p); const ens = W.ens, buls = W.buls, boss = W.boss, bosses = W.bosses; const mgr = gear('mirror'), mirReady = !!(mgr && mgr.t <= 0.3);
+  const wards = aiWards(), W = aiGather(p); const ens = W.ens, buls = W.buls, boss = W.boss, bosses = W.bosses; const mgr = gear('mirror'), mirReady = !!(mgr && mgr.t <= 0.3);
   const hpF = clamp(p.hp / p.maxHp, 0, 1), wDanger = 1 + 2.2 * (1 - hpF);
   const frz = G.freeze;
   // engagement target and preferred distance
@@ -7082,7 +7101,7 @@ function aiThink() {
       }
       // --- enemies: worst-case pursuit, frozen enemies can't hurt
       let crowd = 0, future = 0;
-      for (const e of ens) {
+      for (const e of ens) { const wd = wards.length > 0 && !e.isBoss && e.type !== 'phantom';
         const cs = aiChaseSpeed(e) * (G.coop && e.goAltar && !e.isBoss && altarTarget() && d2(e.x, e.y, ALTAR.x, ALTAR.y) < d2(e.x, e.y, p.x, p.y) && e._aid > HORDE_NEAR + 20 ? 0.35 : 1), contact = e.r + PR + 4, ez = timeLeft(e), after = ez < AI_T;   // (mid-Hourglass: harmless till time runs again, then a threat)
         const hit = e.isBoss ? (titanRushing(e) ? bdmg(e, BOSS.titan.trample) * (e.hard ? TRAMPLE_HARD_DMG : 1) : e.dmg) : e.dmg;
         if (e.isBoss && e.boss === 'titan' && (e.bs.state === 'trample' || e.bs.rush) && ez <= 0) {   // (the whole trample: the next dash too)
@@ -7105,7 +7124,7 @@ function aiThink() {
         }
         else if (e._aid > 260 && cs < 200) { /* too far to matter this second */ }
         else if (cs > 0 && after) for (let i = 0; i < AI_ETS.length; i++) {
-          const t = AI_ETS[i]; if (t < ez) continue; const px = clamp(p.x + vx * t, PR, MAP - PR), py = clamp(p.y + vy * t, PR, MAP - PR);
+          const t = AI_ETS[i]; if (t < ez) continue; const px = clamp(p.x + vx * t, PR, MAP - PR), py = clamp(p.y + vy * t, PR, MAP - PR); if (wd && warded(wards, px, py, t, PR + 9)) continue;
           const de = Math.hypot(px - e.x, py - e.y) - cs * (t - ez) * 0.92;
           // expected damage: an enemy whose attack is still cooling down can't hit yet, and each one hits once
           if (de < contact + 5) { const inv = p.invuln > t ? 0.1 : 1, ready = (e.atkCd || 0) <= t + 0.05 ? 1 : 0.35; if (de < contact) hits += hit * inv * (ready === 1 ? 1 : 0.5); danger += hit * inv * ready * (1.5 - 0.9 * t / AI_ET) * (1 + 0.4 * clamp((contact + 5 - de) / contact, 0, 1)); break; }
@@ -7114,7 +7133,7 @@ function aiThink() {
         const dm = Math.hypot(mx - e.x, my - e.y) - e.r; if (dm < 160 && cs > 0 && ez < pm) crowd += Math.exp(-dm / 55) * (e.isBoss ? 2 : 1);
         // what it costs to *end up* here: enemies still on top of you keep hitting after this second
         const dEnd = Math.hypot(clamp(p.x + vx * AI_T, PR, MAP - PR) - e.x, clamp(p.y + vy * AI_T, PR, MAP - PR) - e.y) - e.r - PR;
-        if (dEnd < 70 && cs > 0 && after) future += hit * Math.exp(-Math.max(0, dEnd - 4) / 30) * 0.7;
+        if (dEnd < 70 && cs > 0 && after && !(wd && warded(wards, clamp(p.x + vx * AI_T, PR, MAP - PR), clamp(p.y + vy * AI_T, PR, MAP - PR), AI_T + 0.3, PR + 9))) future += hit * Math.exp(-Math.max(0, dEnd - 4) / 30) * 0.7;
       }
       // --- telegraphed landings (thrown enemies, thunder, You's blade and shadow fire)
       for (const t of AI_TS) {
@@ -9021,7 +9040,7 @@ const TRAIT_ORDER = ['none', 'carpenter', 'medic', 'huntsman', 'destroyer', 'man
 const TRAITS = {
   none: { name: 'None', short: 'Nothing gained, nothing lost', cost: () => ({}) },
   carpenter: { name: 'Carpenter', short: 'Mends walls, Blocks, Traps and Sentries near you, rebuilds doors · −30% move speed', cost: w => ({ moveSpeed: -0.3 * WEAPONS[w].stats.moveSpeed }) },
-  medic: { name: 'Medic', short: 'Heals teammates beside you, 6 health a second shared · −10% health, damage, speed', cost: w => ({ health: -10, damage: -10, power: -10, moveSpeed: -0.1 * WEAPONS[w].stats.moveSpeed }) },
+  medic: { name: 'Medic', short: 'Heals teammates beside you, 6 health a second shared · −10% health, Damage or Power, speed', cost: w => ({ health: -10, damage: -10, power: -10, moveSpeed: -0.1 * WEAPONS[w].stats.moveSpeed }) },
   huntsman: { name: 'Huntsman', short: 'Your kills drop +30% XP · −30% max health', cost: () => ({ health: -30 }) },
   destroyer: { name: 'Destroyer', short: '+30% damage to bosses · −30% to other enemies', cost: () => ({}) },
   maniac: { name: 'Maniac', short: '+30% damage to enemies · −30% to bosses', cost: () => ({}) },
@@ -9927,7 +9946,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, aiWards, warded, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -10018,9 +10037,9 @@ const WIKI_SPELL = {
   obliteration: ['<b>When</b>: off cooldown and a target in range (weight 1.5). It picks the spot covering the most enemies (bosses count 3×). From the sky, so no shield stops it. You keep moving while it charges, but cast nothing else.'],
   detonate: ['<b>When</b>: you have a target in range (weight 1). Can be your first spell. The target swells for ' + DET_T + 's, then blows: 350% Power, <b>' + DET_BOSS + '× to bosses</b>. It comes from inside, so the Titan\'s shield doesn\'t stop it.', `<b>If it dies</b> (of this, or of anything while it swells) it explodes, by its size: a Runner ${Math.round(detR(ENEMY.runner.r))} wide for ${Math.round(detDmgK(ENEMY.runner.r) * 100)}% of Detonate\'s damage, a Walker ${Math.round(detR(ENEMY.walker.r))} for ${Math.round(detDmgK(ENEMY.walker.r) * 100)}%, a Tank ${Math.round(detR(ENEMY.tank.r))} for ${Math.round(detDmgK(ENEMY.tank.r) * 100)}%, a boss up to 170 for ${Math.round(detDmgK(BOSS.titan.r) * 100)}%, throwing ordinary enemies back harder the bigger it was. That blast doesn\'t set off another.`, '<b>Upgrades</b>: +25% damage (twice at most).'],
   hex: [`<b>When</b>: you have a target in range (weight 1). Can be your first spell. The needles hang evenly round the target for ${HEX_CHARGE}s, moving with it, then all go at once, each at its own speed (about ${HEX_FLY}s to get there). Each hit: 45% Power + ${HEX_PCT * 100}% of the enemy\'s missing health.`, 'They fly straight at where it\'s heading, so one that turns, stops or is knocked away can slip them, and the first enemy in a needle\'s way takes it. If the target dies before they go, they move on to the nearest enemy. The Titan\'s shield blocks the ones that come at its front.', '<b>Horde</b>: walls and crates stop them (needles by a wall draw in close to the target); they pass doors, Blocks and Sentries.', `<b>Upgrades</b>: +25% damage (twice at most); +5 needles (up to ${HEX_MAX}).`],
-  timezone: [`<b>When</b>: 3+ enemies within 250, 3+ enemy shots within 220 or a boss within 200 (weight 0.15 + 0.08 per enemy within 250 + 0.12 per enemy within 110 + 0.1 per shot + 0.4 for a boss + 0.5 below half health, up to 2.2). It has its own <b>${TZ_CD}s cooldown</b>, from cast to cast, and it\'s only ever held over your head when it can go.`, `It\'s thrown to guard you: on you, or at most ${TZ_NEAR} to one side, wherever it will stop the most of what\'s about to reach you (the nearer to you something will be when it lands, the more it counts; a boss up to 5, less the less it can be held, Tanks 2, shots 0.6). Lobbed overhead: it goes over walls and crates.`, `The enemies in it as it lands are held: no moving, no attacking, no touch damage. You can hurt what\'s held, and push it: one that ends up outside the area is let go. Any enemy shot in it, or that flies in while it lasts, hangs there harmless till it ends. Catching one of the Ghost\'s clones holds the Ghost and all of them.`, WIKI_TIMEBAR, '<b>Upgrades</b>: +1s (up to 8s); +20 area (up to 150).'],
-  get undead() { return [`Each has a share of the same living enemy\'s stats this round, by your Power (above). Health stops at ${UNDEAD_HP_MAX * 100}%, speed at ${UNDEAD_SPD_MAX * 100}%, time at ${UNDEAD_LIFE_MAX}s; the rest has no limit.`,
-    `<b>Cost</b> of a cast\'s worth: Tank ${UNDEAD_COST.tank}, Walker ${UNDEAD_COST.walker}, Shooter ${UNDEAD_COST.shooter}, Runner ${UNDEAD_COST.runner}. At most two casts\' worth are up at once.`,
+  timezone: [`<b>When</b>: 3+ enemies within 250, 3+ enemy shots within 220 or a boss within 200 (weight 0.15 + 0.08 per enemy within 250 + 0.12 per enemy within 110 + 0.1 per shot + 0.4 for a boss + 0.5 below half health, up to 2.2). It has its own <b>${TZ_CD}s cooldown</b>, from cast to cast, and it\'s only ever held over your head when it can go.`, `It\'s thrown to guard you: on you, or at most ${TZ_NEAR} to one side, wherever it will stop the most of what\'s about to reach you (the nearer to you something will be when it lands, the more it counts; a boss up to 5, less the less it can be held, Tanks 2, shots 0.6). Lobbed overhead: it goes over walls and crates.`, `<b>The field itself is what holds them.</b> Anything that touches it freezes at once and stays frozen until the field is gone, however late it came in: no moving, no attacking, no touch damage. That goes for enemies, shots, You\'s spellblades, and enemies the Titan has thrown. You can hurt what\'s held, and push it: one that ends up outside is let go, and held again if it comes back. A boss is caught only once by each Timezone, and not at all if it could hold it for under ${TZ_BOSS_MIN}s. Catching one of the Ghost\'s clones holds the Ghost and all of them.`, WIKI_TIMEBAR, '<b>Upgrades</b>: +1s (up to 8s); +20 area (up to 150).'],
+  get undead() { return [`Each has a share of the same living enemy\'s stats this round, by your Power (above), and turns and bends its path like it (its Steering and Footwork). Health stops at ${UNDEAD_HP_MAX * 100}%, speed at ${UNDEAD_SPD_MAX * 100}%, time at ${UNDEAD_LIFE_MAX}s; the rest has no limit.`,
+    `<b>Cost</b> of a cast\'s worth: Tank ${UNDEAD_COST.tank}, Walker ${UNDEAD_COST.walker}, Shooter ${UNDEAD_COST.shooter} (rare, about 1 in 20), Runner ${UNDEAD_COST.runner}. At most two casts\' worth are up at once.`,
     `<b>Health</b>: it drains away over their time. Just raised, they take ${UNDEAD_GUARD * 100}% less damage, fading over ${UNDEAD_GUARD_T}s.`,
     `<b>Hits</b>: their damage + ${UNDEAD_PCT * 100}% of current health, and ${UNDEAD_ROT_HIT}s of <b>decay</b> (adds up to ${UNDEAD_ROT_MAX}s): ${UNDEAD_ROT} + ${UNDEAD_ROT_PCT * 100}% of missing health a second.`,
     `<b>Tramplers</b>: ${TRAMPLER_P * 100}% of them, never Shooters. They charge ${TRAMPLER_SPD}× as fast but turn badly, shoving enemies aside.`,
@@ -10046,7 +10065,7 @@ const WIKI_SPELL = {
 const WIKI_STAT = {
   health: 'Your maximum health. You start every run at 100. Health cards also heal you by what they add.',
   damage: 'Damage of each hit (burn per second for the Flamethrower). Damage cards add a % of your weapon\'s base damage. (The Staff has Power instead.)',
-  power: 'The Staff\'s stat, in place of Damage: its spells deal a share of it (Fireball 220% Power, and so on). Power cards add a % of its base Power. Gears that scale on damage (Frost Nova, Critical Hit...) use it too.',
+  power: 'The Staff\'s stat, in place of Damage: its spells deal a share of it (Fireball 220% Power, and so on). Power cards add a % of its base Power. Gears that scale on Damage (Frost Nova, Critical Hit...) use Power instead for the Staff.',
   fireRate: 'Attacks per second. Fire-rate cards add a % of your weapon\'s base. The Staff\'s is fixed at 0.6 casts a second: no cards.',
   projectile: 'How many shots each attack fires (Gun bullets, Railgun slugs, flames).',
   pierce: 'How much a shot can pass through. Each enemy costs its own pierce value (Walker 2, Runner 1, Tank 3, Shooter 1, Spiker 1). Bosses stop shots outright, except the Ghost and You. For flames, it\'s how many enemies one flame can ignite.',
@@ -10073,7 +10092,7 @@ const WIKI_GEAR = {
   puddles: () => ['Hose only. Every splash leaves a <b>puddle</b> where it lands, a little wider than the splash. An enemy standing in one is soaked: <b>' + PUDDLE_WET + 's of Wet a second</b> (Wet slows: 10%, +6% a second of it, up to 70%), and takes <b>' + PUDDLE_DMG * 100 + '% more damage</b> from everything (yours, your team\'s, burns, all of it) while it stands there. Puddles last <b>' + PUDDLE_T + 's</b>, drying from the edge in; a splash on the same spot tops its puddle back up. Puddles that overlap merge into one.', 'Upgrades: +1.5s puddle time.'],
   leviathan: () => ['You lose <b>90% of your Power</b> (after everything else), and it feeds a huge cosmic eel that guards you. It passes through everything and goes for the enemy nearest you.', `<b>${LEV_SEG0} segments</b>, +1 for every Power lost (up to ${LEV_SEG_MAX}). The longer it is, the harder it hits.`, `<b>Dash</b>: every ${LEV_REST}s it surges through its target, dealing <b>${LEV_DASH} a segment plus ${LEV_DASH_PCT * 100}% of current health</b> to everything it passes and knocking them aside.`, `Its body hurts what it touches (${LEV_TOUCH_K * 100}% of a dash hit), soaks up enemy shots, and its wake nudges enemies away.`],
   shield: () => ['A steel shield in front of you (an arc ±' + Math.round(SHIELD_ARC / DEG) + '° round where it points). It follows your aim round at <b>' + SHIELD_TURN * 100 + '% of your Steering</b> (a Gun\'s 360°/s: ' + Math.round(360 * SHIELD_TURN) + '°/s), so it trails a quick turn; but it\'s dragged along once ' + Math.round(SHIELD_LAG / DEG) + '° behind your aim, like the Titan\'s, so it can never end up at your back.', 'Any hit that comes from within its arc (an enemy\'s blow, a shot, a blast) deals <b>' + SHIELD_DR * 100 + '% less damage</b>. Hits with nowhere they come from (the Storm\'s thunder from above, You\'s waves) and burning get round it.', 'Upgrades: +15° shield width (up to ±' + Math.round(SHIELD_ARC_MAX / DEG) + '°).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into the <b>Golden Shield</b>.`],
-  shotgun: () => ['All weapons. Each hit deals up to <b>+100% damage</b>, the more the closer its enemy: all of it when it\'s touching you, fading evenly to nothing at your <b>Reach + ' + SHOTGUN_BASE + '</b> away (edge to edge). With the Gun\'s Reach of 50 that\'s 100 px; the Sword\'s 100, 150. Reach cards make it reach further.', 'Upgrades: +25% max bonus; +25 shotgun distance.'],
+  shotgun: () => ['All weapons. Each hit or spell deals up to <b>+100% of your Damage or Power</b>, the more the closer its enemy: all of it when it\'s touching you, fading evenly to nothing at your <b>Reach + ' + SHOTGUN_BASE + '</b> away (edge to edge). With the Gun\'s Reach of 50 that\'s 100 px; the Sword\'s 100, 150. Reach cards make it reach further.', 'Upgrades: +25% max bonus; +25 shotgun distance.'],
   arcane: () => ['A 7th spell slot for a <b>Super Spell</b>: pick 1 of 3 from the 7 (' + SUPERS.map(id => SPELLS[id].name).join(', ') + '). See Spells.', `Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls); −3s cooldown (down to ${SUPER_CD - 12}s). They come up in gear pulls and spell books.`, 'Lose the gear and its Super Spell goes with it.'],
   salt: () => ['Hose only. Ordinary enemies take <b>double damage</b> from your water (hits and splashes).', 'Each hit <b>knocks ordinary enemies back</b>, from your very first drop (no fire rate needed): 12 at the Hose\'s base 12/s, +4 for every 1/s faster, up to 40. Heavier enemies fly less far. Without Salt Water, the Hose doesn\'t push.', 'Bosses take its <b>full slow</b> instead of half, up to 50%.'],
   tickle: () => [`All your Damage bonus % is moved into Fire rate at ${CONVERT * 100}%, and your total fire rate gets ×${CONV_TOTAL}. Can't be taken with Big Shot.`],
@@ -10081,7 +10100,7 @@ const WIKI_GEAR = {
   bigshot: () => [`All your Fire rate bonus % is moved into Damage at ${CONVERT * 100}%, and your total damage gets ×${CONV_TOTAL}. Can't be taken with Tickle Monster.`],
   stinky: () => [`You leave a trail of green smoke behind you: a puff (radius 36) every 0.1s as you move. Each puff lasts ${SMOKE_FULL}s, then shrinks away to nothing over ${SMOKE_SHRINK}s. The puffs run together into one seamless cloud.`,
     'Anything in the smoke takes 10 damage per second plus 1% of its missing health per second, once however many puffs it\'s in.', 'Upgrade (once): 20 per second plus 2%, and puffs half as big again (radius 54).'],
-  frost: () => ['Every 6s a ring of frost bursts out around you (radius 130): <b>10 + 20% of your Damage</b> to every enemy in it, and they\'re slowed 40% for 2s. Bosses are only slowed 20%.', 'Upgrades: +10 base damage; +30 ring size (up to 220); 1s faster (down to 3s).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into <b>Winter Storm</b>.`],
+  frost: () => ['Every 6s a ring of frost bursts out around you (radius 130): <b>10 + 20% of your Damage or Power</b> to every enemy in it, and they\'re slowed 40% for 2s. Bosses are only slowed 20%.', 'Upgrades: +10 base damage; +30 ring size (up to 220); 1s faster (down to 3s).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into <b>Winter Storm</b>.`],
   cerbL: () => WIKI_HEAD(), cerbM: () => WIKI_HEAD(), cerbR: () => WIKI_HEAD(),
   wine: () => ['Does nothing on its own. It counts its <b>age</b>: the rounds since you took it, with no limit (give it up and it starts again). In creative, the lab can age it up or down.', `Evolution: every upgrade card for it is its EVOLVE card, so <b>Aged Wine</b> comes up far more often than other evolutions. The longer you wait, the better it gets, but evolving stops its aging for good.`],
   secondWind: () => ['Below 30% of your max health you get <b>+30% move speed and fire rate</b>, for as long as you stay that low (the stats panel shows it live, ' + svgI('up', 'gold') + ').', 'Upgrades: kicks in below 10% more health (up to 50%); +15% to the bonus (up to +75%).'],
@@ -10095,7 +10114,7 @@ const WIKI_GEAR = {
     'Grenades and dynamite are lobbed (0.5s); stickies fly flat at 420 px/s. Blast damage is full within 20 px of the centre, falling to 50% at the edge. Every enemy caught (not bosses) is knocked back.',
     'Upgrades: +10 damage; +1 bomb per throw (up to 4, at the next nearest enemies); 0.4s faster (down to 1.3s).'],
   boomerang: () => ['When ready, throws a boomerang at an enemy within 260 (curving in from the side). It deals 15 damage, then bounces to the nearest new enemy within 150, 3 more times, then flies back to you; 0.5s after it\'s back, it can be thrown again. It gives up and returns after 6s.', 'Each hit knocks the enemy back (light enemies much further).', 'Upgrades: +15 damage, +3 bounces, +1 boomerang.'],
-  adrenaline: () => ['Every bit of health you lose gives a burst of <b>+Damage, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost, fading to nothing over <b>1s</b>. Bursts stack, so hits close together add up.', 'Upgrades: +1% per 1% health lost (up to 6%); +0.5s before it fades (up to 2.5s).'],
+  adrenaline: () => ['Every bit of health you lose gives a burst of <b>+Damage or Power, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost, fading to nothing over <b>1s</b>. Bursts stack, so hits close together add up.', 'Upgrades: +1% per 1% health lost (up to 6%); +0.5s before it fades (up to 2.5s).'],
   overload: () => ['Each hit you land adds <b>1 Overpower stack</b> to what it hits, so the faster you fire, the faster they build. Each stack makes that enemy take <b>+0.03% more damage</b> from you for every point of your weapon\'s Damage (the Staff: Power): ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}%`; }).join(', ') + ' a stack at base. Stacks last until it dies.', 'Upgrades: +50% damage per stack (up to 0.09%); +0.5 stacks per hit (up to 2.5).'],
   painless: () => ['All damage you take is dealt to you <b>evenly over 3s</b> instead of all at once. What\'s still to come shows in amber on your health bar, and healing in that time still counts. It can still kill you.', 'Upgrades: +1s to spread it over (up to 6s); 10% of it never lands (up to 30%).'],
   skateboard: () => [`Keep moving one way for <b>${SKATE_T}s</b> and you ride a skateboard: <b>+${SKATE_SPD} move speed</b>. You can steer on it gently (at ${SKATE_STEER_K * 100}% of your Steering); a sharp turn, stopping or crashing into something knocks you off.`, 'Upgrades: +25 skate speed (up to 3 times); 0.25s quicker onto the board (down to 0.75s).', `Evolution: each upgrade card has a ${CAR_EVO_P * 100}% chance to be an EVOLVE card instead, turning it into the <b>Car</b>.`],
@@ -10104,12 +10123,12 @@ const WIKI_GEAR = {
   sentry: () => ['Gives you <b>1 sentry</b>, placed with the Sentry button.', `A turret with its own gun: it shoots the nearest enemy it can see within ${SENTRY_RANGE}, <b>${SENTRY_FR} shots a second</b> for <b>${SENTRY_DMG}</b> damage each (growing with the rounds). Enemies have to break it; a broken one comes back at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% sentry damage; +25% sentry fire rate; +20% sentry range (up to +60%); +1 sentry (up to 3).'],
   block: () => ['Gives you <b>3 blocks</b>. Tap the <b>Block button</b> (B on a keyboard) to place one: the game stops for up to 5s while you pick a spot on the house\'s grid.', 'Blocks are steel, with half again a wall\'s health. You and your shots go through them; enemies have to break them. Broken ones come back at the end of the round.', WIKI_PLACE, 'Upgrades: +2 blocks (up to 9).'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
-  boxing: () => [`Your Attack range becomes 50. Damage and Fire rate are each multiplied by 1 + ${BOXING_K * 100}% for every point of range lost (a multiplier, so level-ups don't water it down). Any range you gain later is lost too, and makes it stronger.`,
+  boxing: () => [`Your Attack range becomes 50. Damage or Power and Fire rate are each multiplied by 1 + ${BOXING_K * 100}% for every point of range lost (a multiplier, so level-ups don't water it down). Any range you gain later is lost too, and makes it stronger.`,
     'At base range: ' + WEAPON_ORDER.map(w => { const k = 1 + Math.max(0, WEAPONS[w].stats.range - 50) * BOXING_K; return `${WEAPONS[w].name} ×${k.toFixed(2)} each (×${(k * k).toFixed(1)} damage per second)`; }).join(', ') + '.'],
   revive: () => ['When you would die, you revive at 25% health and are invincible for 2.5s; while you are, ordinary enemies freeze in place. 60s cooldown.', 'Upgrades: +25% revive health (up to 100%), 10s less cooldown (down to 30s).'],
   fromAfar: () => ['+0.25% damage for every 1 px a shot has travelled when it hits (Gun bullets, Railgun along its line).', 'Never offered with the Flamethrower, Sword, Hose or Staff.'],
-  ctt: () => ['Builds up to +50% damage over 60s. Taking any damage (even burning) resets it to 0.', 'Upgrade (no limit): +12.5% to the maximum.'],
-  crit: () => ['Each hit (not damage over time) has a 30% chance to deal 30% more.', 'Upgrades: +15% crit damage; +15% crit chance (up to 100%).'],
+  ctt: () => ['Builds up to +50% Damage or Power over 60s. Taking any damage (even burning) resets it to 0.', 'Upgrade (no limit): +12.5% to the maximum.'],
+  crit: () => ['Each hit or spell (not damage over time) has a 30% chance to deal 30% more of your Damage or Power.', 'Upgrades: +15% crit damage; +15% crit chance (up to 100%).'],
   drones: () => ['A drone orbits you (radius 30) and fires at the nearest enemy within 320: bullets at 600 px/s that deal 25% of your Damage, at 25% of your Fire rate, pierce 1, 340 range.', 'With more than one, they take turns round the ring: one evenly spaced stream, each drone still firing at 25% of your Fire rate (3 drones: a shot every third of a drone\'s gap).', 'Upgrade: +1 drone (up to 8).'],
   aim: () => ['Leads moving targets and sticks to one target, only switching to an enemy much closer.', 'With the Flamethrower or Hose it <b>sweeps</b> across the crowd round its target instead, spreading your flames or water over all of them.', 'You also <b>see 25% further</b>.'],
   bulletHell: () => ['Every 10s it rolls: 15% chance (25% in boss fights), +1% for every enemy within 250 (up to +25%). On success: +5 fire rate (multiplied by your fire-rate bonuses) for 6s, then a 10s cooldown before rolling again.'],
@@ -10172,7 +10191,7 @@ function wikiBoss(k) {
       hard('half its dashes are predicted, aiming where you\'re heading; and half of those are reversed, aiming where you aren\'t heading.'),
       hard(`<b>Haunting</b> (team-up): killed while another boss still lives, it doesn\'t die. Its clones go, and it keeps circling and dashing at you alone, see-through and <b>untouchable</b>: nothing hits it, auto-aim and the AI pass it over. Its dashes deal half (${dm(d.dmg * GHOST_HAUNT_DMG)}). It dies for good, drops and all, the moment every other boss is dead.`)];
     case 'shade': return [
-      `Your own shadow. It rises out from under you (${SHADE_RISE + SHADE_SPLIT}s), then fights with your weapon, copying <b>100% of your health</b> and your Attack range and Spread, and ${SHADE_COPY * 100}% of your Damage, Fire rate, Projectiles, Pierce and Move speed (Move speed capped at your weapon's base: ${WEAPON_ORDER.map(w => WEAPONS[w].name + ' ' + WEAPONS[w].stats.moveSpeed).join(', ')}). No damage reduction. Shots pass through it (no pierce cost). It doesn't deal contact damage.`,
+      `Your own shadow. It rises out from under you (${SHADE_RISE + SHADE_SPLIT}s), then fights with your weapon, copying <b>100% of your health</b> and your Attack range and Spread, and ${SHADE_COPY * 100}% of your Damage or Power, Fire rate, Projectiles, Pierce and Move speed (Move speed capped at your weapon's base: ${WEAPON_ORDER.map(w => WEAPONS[w].name + ' ' + WEAPONS[w].stats.moveSpeed).join(', ')}). No damage reduction. Shots pass through it (no pierce cost). It doesn't deal contact damage.`,
       `<b>Dodging</b>: for its first ${SHADE_DODGE_T}s of fighting it dodges <b>every</b> attack, after that ${SHADE_DODGE * 100}% of them: a short dash (${Math.round(SHADE_DODGE_SPD * SHADE_DODGE_DASH)} px), usually back or to the side of the attack, ${SHADE_DODGE_FWD * 100}% of the time forward into it, never into a wall; then ${SHADE_DODGE_INV}s of being untouchable (it flickers) at ${SHADE_INV_MOVE * 100}% speed. Burning can't be dodged, but doesn't hurt it in its first ${SHADE_DODGE_T}s or while it's untouchable. <b>Tiring</b>: after its first ${SHADE_DODGE_T}s its alertness (the violet bar under it) drains from 100% to nothing over ${SHADE_TIRE_T}s, and it grows <b>sluggish</b>: its damage, move speed and fire rate fall with it, to ${SHADE_SLUG * 100}% at nothing. It never stops: it still moves, aims, dodges and fights, just slowly. Sluggish, it dodges less too: its ${SHADE_DODGE * 100}% falls to half that at its slowest. In Hard it takes ${SHADE_TIRE_T_HARD}s to wind down. Any dodge, or any damage at all (burning too), wakes it right up again: it only tires while you leave it alone.`,
       'Played by the standard AI: it picks its spots, dodges your shots and circles you at its range (a Sword steps in to swing, then back out).',
       `Its weapons <b>lag behind you</b>: Gun, Flamethrower and Sword aim at where you were 0.2s ago. Its <b>Railgun</b> locks its line on you and charges 0.25s before firing down it (the line is shown).`,
@@ -10217,7 +10236,7 @@ function wikiProjectiles() {
       ['Boomerang', 'Boomerang gear', '15 (+15 per upgrade)', '420–500 px/s', '8', 'Throws within 260', 'Bounces, knocks back.'],
       ['Reflected shot', 'Mirror Plate gear', '3× the shot\'s damage (+1× per upgrade)', 'Its own speed, reversed', 'Its own', 'Its own', 'Hits the first enemy it touches.'],
       ['Overkill jump', 'Overkill gear', 'Leftover damage (half per extra chain)', 'Hurled in an arc, 0.16–0.34s', '—', '150 (+50 per upgrade)', 'Bosses too.'],
-      ['Frost ring', 'Frost Nova gear', '10 + 20% of your Damage (+10 per upgrade)', 'Bursts out', '130 (+30 per upgrade)', 'Every 6s', 'Slows 40% for 2s (bosses 20%).'],
+      ['Frost ring', 'Frost Nova gear', '10 + 20% of your Damage or Power (+10 per upgrade)', 'Bursts out', '130 (+30 per upgrade)', 'Every 6s', 'Slows 40% for 2s (bosses 20%).'],
       ['Thorn', 'Cactus gear', '6 (+3 per upgrade)', '420 px/s', '2.5', '240', 'A ring of 6 (+3 per upgrade) +1 per 5 damage, every hit you take (0.3s apart at most); pierce 1.'],
       ['Water', 'Hose', 'Your Damage (a splash: half)', `${HOSE_SPEED} px/s (faster above ${HOSE_FR}/s, up to ${HOSE_SPEED_CAP})`, '4', 'Attack range of travel', `No pierce; soaks (slows); splashes within ${HOSE_SPLASH_R}.`],
       ['Fireball', 'Staff: Fireball', '220% Power; burns 15% of that a second for 5s', '300 px/s', '6', 'Attack range + 60', 'Bursts on the first enemy (in Horde, on a wall or crate too): half to those within 55, burning 2.5s.'],
@@ -10229,7 +10248,7 @@ function wikiProjectiles() {
       ['Gust', 'Staff: Gust', '40% Power', 'Instant', '100° cone', '130', 'Throws ordinary enemies back.'],
       ['Detonation', 'Staff: Detonate', '350% Power (×2 to bosses); if it dies, a blast for 32 to 182% of that by its size', `From inside, after ${DET_T}s`, '62–170 blast', 'Your target', 'The bigger what died, the wider, harder and more forceful.'],
       ['Hex needle', 'Staff: Hex', `45% Power + ${HEX_PCT * 100}% missing health each`, `About ${HEX_FLY}s to its target`, String(HEX_R), 'From round your target', `5 (up to ${HEX_MAX}); one enemy each, the first in its way.`],
-      ['Time capsule', 'Staff: Timezone', 'None', `Lands after ${TZ_FLY}s`, '90 (up to 150)', `Within ${TZ_NEAR} of you`, `Holds enemies and shots 5s (up to 8s), bosses ${TB_HOLD}s at most. ${TZ_CD}s cooldown.`],
+      ['Time capsule', 'Staff: Timezone', 'None', `Lands after ${TZ_FLY}s`, '90 (up to 150)', `Within ${TZ_NEAR} of you`, `Holds enemies and shots in it, or coming in, for the 5s it lasts (up to 8s), bosses ${TB_HOLD}s at most. ${TZ_CD}s cooldown.`],
       ['Undead', 'Super Spell: Raise Undead', '50% of its living kind\'s damage at 8 Power, 100% at 15, and on; +1% of current health; then decay: 1 + 1% of missing health a second', '1 to 1.5× its living kind; a Trampler 1.5× that', 'Its body', `Within ${UNDEAD_LEASH} of you`, `${UNDEAD_VAL} worth a cast at 8 Power, ${UNDEAD_VAL_FULL} at 15; rot away in ${UNDEAD_LIFE[0]}–${UNDEAD_LIFE_MAX}s.`],
       ['Undead boss\'s blast', 'Super Spell: Raise Undead (30+ Power)', `${UNDEAD_BOSS.blast} × round × its Power share, on top of its ${UNDEAD_BOSS.dmg} hit`, 'Instant', String(UNDEAD_BOSS.blastR), 'Where it strikes', 'Throws back all but bosses; walls stop it.'],
       ['Vortex', 'Staff: Vortex', '25% Power a second inside', 'Pulls 90 px/s at its edge', '100 (up to 175)', 'On the thickest crowd in range', '2.5s; drags ordinary enemies in, slows bosses 30%.'],
@@ -10362,7 +10381,7 @@ const WIKI_RULES = () => [
     `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too, so you all level up together. While your level-up screen is up, Rex and Nova make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. Rex and Nova pick theirs straight away, without stopping the game.`,
     `<b>Your team</b>: on the Horde screen tap any AI player's name to add them (none: you play alone), up to six, each with a favourite weapon and trait: <b>Rex</b> (Low AI, the Sword, Huntsman), <b>Nova</b> (Best AI, the Railgun, Destroyer), <b>Gus</b> (Average AI, the Gun, Wheelsman), <b>Ash</b> (Low AI, the Flamethrower, Maniac), <b>Brook</b> (Average AI, the Hose, Carpenter) and <b>Sage</b> (Best AI, the Staff, Medic). Rex and Ash lean to hunting, Nova and Brook to guarding the altar, Gus sticks with you, Sage stays with the team. <b>Creative</b>: the Creative tile asks Normal or Horde; Horde's lab has no rounds (nothing comes unless you spawn it, though the Bush still wakes), and its <b>Team</b> tab lets you take over any teammate: the joystick and every lab change go to them while you stand still, till you switch back. It can add or remove AI players too, and the fallen are back at the altar in 2s. The game grows with the team: for each of you past the first, score targets +25%, enemies out at once +25% (up to twice as many), and bosses +60% health (You doesn't: there's one for every two of you standing instead). For three: score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
-  ['Rounds', ['<b>Skip round</b> (pause menu, Normal and Horde): ends the round as if you\'d won it, boss and all. You get the XP of every enemy still left in it and of the orbs lying about, the rest of its score, any gifts those enemies would have dropped, and the boss\'s drops: a level-up, a gear, a spell book for the Staff, and half your missing health. In Horde every one of you gets it, and the fallen are back. A run with skipped rounds can\'t set a record.', `Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
+  ['Rounds', ['<b>Skip round</b> (pause menu, Normal and Horde): ends the round as if you\'d won it, boss and all. You get the XP of every enemy still left in it and of the orbs lying about, the rest of its score, and the boss\'s drops: a level-up, a gear, a spell book for the Staff, and half your missing health. In Horde every one of you gets it, and the fallen are back. No gifts. Its bosses count as met, so the next Robot or Ghost comes with more drones or clones. A run with skipped rounds can\'t set a record.', `Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen (Horde: until it leaves the map, so AI players far from you are in just as much danger); only You\'s shots stop at the end of their range, in a puff of shadow.',
     `Up to ${roundAlive(WK.round, false)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). <b>Hard</b> keeps adding 3 a round after round 9, up to ${HARD_ALIVE_MAX} (${roundAlive(WK.round, true)} this round); if your device starts to lag, it eases those extra ones back until it runs smoothly.`,
     (() => { const w = mixFor(WK.round, null); return `The mix hardens from round 1 to round ${MIX_ROUNDS}: this round ${BASIC_TYPES.filter(t => w[t] > 0).map(t => Math.round(w[t]) + '% ' + ENEMY[t].name + 's').join(', ')} (round 1: ${BASIC_TYPES.map(t => MIX_FIRST[t] + '%').join(' / ')}).`; })(),
@@ -10382,7 +10401,7 @@ const WIKI_RULES = () => [
   ['The map', [`The arena is ${MAP} × ${MAP}. At its edge, enemies and bosses slide along the wall rather than into it, turn out of corners, strafe the other way when a wall is ahead, and still come for you if you're the one against the wall.`]],
   ['XP and levels', [`Killing an enemy drops an XP orb by its tier: ${XP_TIER.map((t, i) => ['small', 'medium', 'large'][i] + ' ' + t.v + ' XP').join(', ')}. Level n needs 140 + 12 × (n − 1) XP.`,
     'A level-up shows 3 different stat cards from your weapon\'s stats (Health and Steering always count; Spread never does). Projectile and Pierce cards are rare (weight 0.15), Life steal uncommon (0.4), the rest 1.',
-    'Card gains: Damage and Fire rate +5 to 25% of base; Projectile and Pierce +1; Life steal +1 to 3%; Attack range +10 to 30; Move speed +5 to 15; Reach +10 to 30; Steering +10 to 25; Health +5, 10, 15 or 20.', `After any pick (a level-up card, an upgrade, a gear, a spell and the like) you\'re <b>untouchable for ${LVL_INV}s</b> (a fading gold ring).`]],
+    'Card gains: Damage, Power and Fire rate +5 to 25% of base; Projectile and Pierce +1; Life steal +1 to 3%; Attack range +10 to 30; Move speed +5 to 15; Reach +10 to 30; Steering +10 to 25; Health +5, 10, 15 or 20.', `After any pick (a level-up card, an upgrade, a gear, a spell and the like) you\'re <b>untouchable for ${LVL_INV}s</b> (a fading gold ring).`]],
   ['Gears', ['A gear pickup opens a gear pull: 3 cards, each a new gear or an upgrade of one you have (about even odds when both are possible). You can carry 3 gears.', '<b>Rarity</b>: gears are Common, Rare, Epic or Legendary, shown by their colour. Each step is about 10% less likely to come up as a new gear than the one before. Spells have none.',
     'When there\'s nothing left to give (3 gears, none upgradable), the cards are stat cards at their best value.', '<b>Evolutions</b>: some gears can evolve (the Skateboard into the Car, the Shield into the Golden Shield, Frost Nova into Winter Storm, Wine into Aged Wine): now and then an upgrade card for one is its EVOLVE card. It stays the same gear, upgrades and all. Once you have an evolution, the gear it came from never comes up again.',
     'With the Staff, every boss fight also drops a <b>spell book</b>: 3 cards, each a new spell (up to 6) or an upgrade of one you know.']],
@@ -10393,7 +10412,7 @@ const WIKI_RULES = () => [
     'Enemies hurt you by touching you, then wait their attack time before they can again. Stragglers more than 1400 away are moved back near you.']],
   ['Slows and damage over time', ['<b>Slows stack by multiplying</b>, for enemies and for you alike: a 20% slow leaves 80% speed, and a 50% slow on top leaves 40%. Stacked slows never quite stop anything; only a freeze does.', `<b>Venom</b> (the Cerberus gears): each hit puts on its own stack, ticking ${VENOM_K * 100}% of that hit\'s damage a second (with all three heads: plus ${VENOM_PCT * 100}% of current health) till it runs out; any number of stacks add up. It\'s damage over time: the Titan\'s shield doesn\'t stop it.`,
     'Speed boosts are in the same chain: your speed is your Move speed stat × every boost × every slow (100 with Second Wind ×1.3 and a 20% slow: 100 → 130 → 104). Move speed cards raise the stat the chain starts from.',
-    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), held in time by a Timezone (gold; on a boss, how much hold is left on its time bar, then orange while it can\'t be held), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal) Corruption (purple, full: it never ends), the undead\'s decay (olive, out of 10s) and Overpower stacks (violet, full at 200).',
+    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), a boss held in time (gold, how much hold is left on its time bar; then orange while it can\'t be held), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal) Corruption (purple, full: it never ends), the undead\'s decay (olive, out of 10s) and Overpower stacks (violet, full at 200).',
     'Damage over time (burning, smoke, auras, Corruption) and healing over time are spread smoothly over every frame: 60 damage over 1 second is exactly 1 per frame at 60 frames a second. Health is kept in decimals and only rounded for display, so small effects never get lost or lumped.']],
 ];
 // ---------- UI ----------

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.44.0
+- Skip round: no more gifts dropped around you. The bosses it skips now count as met, so the next Robot or Ghost comes with the right number of drones or clones.
+- Raise Undead: the undead now steer like the living of their kind (same Steering and Footwork), so they curve and overshoot instead of turning on the spot. Undead Shooters sidestep as they fire. Raised Shooters are rare, about 1 in 20 instead of 1 in 4 of the mix.
+- Timezone: the field itself now does the freezing. Anything that touches it freezes at once and stays frozen until the field is gone, with no timer on each enemy. It also holds You's spellblades and enemies the Titan has thrown. Bosses still break free after 3s.
+- Wiki and gear texts: wherever your Damage stat is meant, Power is named too (Frost Nova, Boxing, Can't Touch This, Critical Hit, Adrenaline Rush, Overpower, Shotgun, the Medic, You and more).
+- Wiki, Testing tab: Adrenaline Rush's icons without outlines, plus the game's current one without them (D).
+
+## 1.43.0
+- Timezone now freezes enemies that walk into it, not just those there when it lands. They're held till it ends, and one pushed out is caught again if it comes back. Bosses too, once per Timezone and still for 3s at most. AI players know they're safe from ordinary enemies well inside one.
+
 ## 1.42.0
 - New in the pause menu, Normal and Horde: Skip round. It ends the round as if you'd won it, boss included, and gives you what was left in it: the XP of every remaining enemy, the rest of the score, their gifts, and the boss's level-up, gear, spell book (Staff) and healing. In Horde the whole team gets it and the fallen come back. It takes two taps, and runs with skipped rounds don't set records.
 
