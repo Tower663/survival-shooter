@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.40.0
+- Wiki, Testing tab: two more takes each on the icons of Leviathan's Contract, Critical Hit, Adrenaline Rush and the Car, and two each for Infinite Sprite, Wisdom, Courage, Alacrity, Shattered Missiles and Soul Stealer. Each has a letter. The game still uses the current ones.
+
+## 1.39.0
+- New gear, Twister: a tornado circles you at your Reach (up to 125 away), hitting for 12 damage and sweeping enemies along. Circling an enemy against its spin makes it hit more often. Upgrades: +6 damage, +25% size (twice at most), +1 tornado (3 at most).
+- Raise Undead: undead Shooters. They cost 2 of a cast's worth, keep their distance and fire bolts that hit like any undead's blow. Living Shooters can turn too.
+- Raise Undead: turning now needs 50 Power or more, and the spread no longer runs out: it goes on as long as there are enemies to turn.
+- Monster Mash, Tickle Monster and Big Shot raise the total they feed by 20% (was 10%).
+- Cerberus's Heads can no longer be upgraded.
+- Wiki: a new Testing tab for unfinished things. First in it: new icons on trial for Leviathan's Contract, Critical Hit, Adrenaline Rush and the Car. The game still uses the current ones.
+
 ## 1.38.0
 - Raise Undead: every undead hit leaves 1s of decay on its victim, adding up to 10s. It does 1 + 1% of the enemy's missing health a second.
 - Raise Undead: Runners, Walkers and Tanks that die with decay on them turn undead, whoever killed them. This replaces turning only what an undead itself killed. Turned ones start with a full bar but last 25% as long as raised ones, and one cast's spread ends soon after its raised undead's time is up.

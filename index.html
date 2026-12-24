@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.38.0">
+<meta name="application-version" content="1.40.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -188,7 +188,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .wkback{top:0;right:0}
 .wktabs{display:flex;gap:4px;width:100%;max-width:360px;overflow-x:auto;padding:6px 0 4px;touch-action:pan-x;-webkit-overflow-scrolling:touch;flex:none}
 .wktab{flex:none;border:0;border-radius:16px;padding:7px 11px;font-size:12px;font-weight:800;background:#241b36;color:#a99cc4}
-.wktab.on{background:#ffd54f;color:#1a1226}
+.wktab.on{background:#ffd54f;color:#1a1226}.wktesth{width:100%;max-width:360px;margin:8px 0 2px;font-size:14px;font-weight:900;color:#d1c4e9}.wktest{display:flex;gap:10px;margin:8px 0 2px}.wktest.four{flex-wrap:wrap}.wktest.four .tc{flex:1 1 40%}.wktest .tc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px 8px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}.wktest .tc.new{border-color:#ffd54f;background:rgba(255,213,79,.07)}.wktest .sm{display:flex;align-items:center;gap:12px}.wktest .slot{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#3a2c52}.wktest b{font-size:12px;color:#a99cc4}.wktest .new b{color:#ffd54f}
 .wkctl{width:100%;max-width:360px;flex:none}
 .wkround{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0}
 .wkround .blab{width:auto}
@@ -262,7 +262,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.38.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.40.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, DT = 1 / 60;
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
@@ -313,6 +313,7 @@ const roundAlive = (r, hard = isHard()) => Math.round((Math.min(70, 16 + 6 * r) 
 const xplessCount = (r, hard = isHard()) => (Math.min(60, 20 + 5 * (r - 1)) + (hard ? Math.min(HARD_XPLESS_MAX - 60, Math.max(0, 3 * (r - 9))) : 0)) * impK();
 const xplessAlive = (r, hard = isHard()) => (40 + crowdExtra(Math.min(HARD_XPLESS_ALIVE_MAX - 40, Math.max(0, 2 * (r - 9))), hard)) * impK();
 const xpNeed = lvl => 140 + 12 * (lvl - 1);
+const CONV_TOTAL = 1.2;   // (and what Tickle Monster, Big Shot and Monster Mash multiply the total they feed by)
 const CONVERT = 0.8;   // Tickle Monster / Big Shot move bonuses across at 80%
 
 // Map edges: anyone heading into a wall slides along it instead, and in a corner turns back out toward the middle.
@@ -522,9 +523,9 @@ const HOURGLASS_T = 10, NUKE_DMG = 100;
 // ---------- Gears ----------
 // weapons: null = all, else list. no: weapons it is never offered with. ups(g): available upgrade options
 const GEARS = {
-  tickle:   { name: 'Tickle Monster', desc: 'Converts damage into fire rate (at 80%) and adds 10% to total fire rate.', conflicts: ['bigshot'] },
-  bigshot:  { name: 'Big Shot', desc: 'Converts fire rate into damage (at 80%) and adds 10% to total damage.', conflicts: ['tickle'] },
-  mash:     { name: 'Monster Mash', desc: 'Converts move speed and steering into max health (at 80%) and adds 10% to total max health.' },
+  tickle:   { name: 'Tickle Monster', desc: 'Converts damage into fire rate (at 80%) and adds 20% to total fire rate.', conflicts: ['bigshot'] },
+  bigshot:  { name: 'Big Shot', desc: 'Converts fire rate into damage (at 80%) and adds 20% to total damage.', conflicts: ['tickle'] },
+  mash:     { name: 'Monster Mash', desc: 'Converts move speed and steering into max health (at 80%) and adds 20% to total max health.' },
   stinky:   { name: 'Stinky', desc: 'You leave a trail of green smoke that lingers, then shrinks away: 10 damage/s plus 1% of missing health/s to enemies in it.',
               ups: g => g.lv < 1 ? [{ t: 'Doubles it (20/s, 2% missing health) and +50% bigger clouds', f: g => g.lv++ }] : [] },
   chain:    { name: 'Chain Lightning', desc: 'Every 0.9s strikes the nearest enemy for 12 damage, jumping on to 4 more at 85% each.', init: g => { g.dmg = 12; g.jumps = 4; g.cd = 0.9; },
@@ -701,15 +702,15 @@ function carRam(p, g) {   // (driving: what you run into takes a hit and a shove
 }
 // ---------- Cerberus: three heads, each its own gear, and a set: a goal to build toward. Each makes your hits poison: Venom, VENOM_K
 // of that hit's damage a second for 1s per head you hold (at most 3s). Each hit's Venom is its own stack, ticking on its own; they
-// all add up. An upgrade makes yours CERB_UP stronger. All three together (every gear slot): the set bonus, VENOM_PCT of the enemy's
+// all add up. No upgrades: the set is the goal. All three together (every gear slot): the set bonus, VENOM_PCT of the enemy's
 // current health a second in each stack too (all its stacks together: at most VENOM_PCT_CAP a second). While you hold a head, the
 // others come up CERB_PULL times as often (twice that for the last)
-const VENOM_K = 0.5, VENOM_PCT = 0.005, VENOM_PCT_CAP = 0.03, VENOM_MAX = 40, CERB_UP = 0.1, CERB_PULL = 3, CERB_HEADS = ['cerbL', 'cerbM', 'cerbR'], CERB_COL = '#76ff03';
+const VENOM_K = 0.5, VENOM_PCT = 0.005, VENOM_PCT_CAP = 0.03, VENOM_MAX = 40, CERB_PULL = 3, CERB_HEADS = ['cerbL', 'cerbM', 'cerbR'], CERB_COL = '#76ff03';
 const CERB_DESC = 'Your attacks apply Venom: 50% of the hit\'s damage a second, for 1s per Cerberus head you hold.', CERB_SET = 'Your Venom also deals 0.5% of the enemy\'s current health a second.';
 for (const [id, name] of [['cerbL', "Cerberus's Left Head"], ['cerbM', "Cerberus's Middle Head"], ['cerbR', "Cerberus's Right Head"]])
-  GEARS[id] = { name, desc: CERB_DESC + ' Set bonus with all three heads: your Venom also deals 0.5% of the enemy\'s current health a second.', head: true, ups: () => [{ t: `+${CERB_UP * 100}% Venom damage`, f: g => { g.lv++; } }] };
+  GEARS[id] = { name, desc: CERB_DESC + ' Set bonus with all three heads: your Venom also deals 0.5% of the enemy\'s current health a second.', head: true };
 const cerbHeads = p => CERB_HEADS.reduce((n, id) => n + (p.gearIds.has(id) ? 1 : 0), 0);
-const venomOf = p => { const n = p && p.gearIds ? cerbHeads(p) : 0; if (!n) return null; let lv = 0; for (const g of p.gears || []) if (GEARS[g.id] && GEARS[g.id].head) lv += g.lv || 0; return { dur: n, k: VENOM_K * (1 + CERB_UP * lv), pct: n >= 3 ? VENOM_PCT : 0 }; };
+const venomOf = p => { const n = p && p.gearIds ? cerbHeads(p) : 0; return !n ? null : { dur: n, k: VENOM_K, pct: n >= 3 ? VENOM_PCT : 0 }; };
 function cerbCheck(p) {   // (the third head: the set's complete)
   if (cerbHeads(p) < 3) return; addFx({ kind: 'ring', x: p.x, y: p.y, r: 80, color: CERB_COL, dur: 0.6 }); if (!G.coop || p === G.view) { banner('Cerberus Complete', 'Set bonus: Venom deals 0.5% of current health a second', 2); sfx('roar', 0.5); }
 }
@@ -724,12 +725,46 @@ function tickVenom(e) {
   const hp = e.type === 'dummy' && e.infinite ? 0 : Math.max(0, e.hp); hitEnemy(e, (d + Math.min(VENOM_PCT_CAP, pc) * hp) * DT,   /* (the current-health part: at most VENOM_PCT_CAP a second in all, however many stacks) */ { dot: true, raw: true, venom: true });
   if (Math.random() < 5 * DT && (!G.coop || inView(e.x, e.y, 0))) G.parts.push({ x: e.x + rand(-e.r, e.r) * 0.6, y: e.y + rand(-e.r, e.r) * 0.6, vx: 0, vy: 22, life: 0.5, max: 0.5, r: 1.8, c: '#76ff03' });   // (green drips)
 }
+// ---------- Twister: a small tornado (up to TW_MAX, evenly spaced) going round you at your Reach (TW_FAR at most), TW_SPIN rad/s, always
+// the same way. It hits what it touches, again every TW_GAP s while it's on it, and sweeps ordinary enemies along. It strikes as it
+// passes, so how you move round an enemy matters: circle it against the spin and it comes by more often; go with it, less often, unless you match its
+// speed and keep it right on the enemy
+const TW_FAR = 125, TW_SPIN = 3, TW_GAP = 0.35, TW_R = 20, TW_R_MAX = 30, TW_MAX = 3, TW_CARRY = 0.28, TW_SWIRL = 60, _qTw = [];
+GEARS.twister = { name: 'Twister', desc: 'A small tornado circles you at your Reach (up to 125 away): 12 damage each time it hits an enemy, sweeping it along. How you circle an enemy changes how often it hits.', init: g => { g.dmg = 12; g.r = TW_R; g.count = 1; },
+  ups: g => { const o = [{ t: '+6 damage', f: g => g.dmg += 6 }]; if (g.r < TW_R_MAX) o.push({ t: '+25% bigger tornado', f: g => g.r = Math.min(TW_R_MAX, g.r + 5) }); if (g.count < TW_MAX) o.push({ t: '+1 tornado', f: g => g.count++ }); return o; } };
+const twisterD = p => Math.min(TW_FAR, p.st.reach);
+function twisterAt(p, g, i) { const a = (p.twA || 0) + i * TAU / g.count, d = twisterD(p); return { a, x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d }; }
+function updateTwister(p, g) {
+  p.twA = ((p.twA || 0) + TW_SPIN * DT) % TAU; const id = p.slot || 0, sp = TW_SPIN * twisterD(p);
+  for (let i = 0; i < g.count; i++) {
+    const T = twisterAt(p, g, i), vx = -Math.sin(T.a) * sp, vy = Math.cos(T.a) * sp;   // (which way it's going)
+    for (const e of gridQuery(T.x, T.y, g.r + 72, _qTw).slice()) {
+      if (e.dead || e.air || e.untouchable || e.haunt) continue; const dx = e.x - T.x, dy = e.y - T.y, d = Math.hypot(dx, dy); if (d > g.r + e.r) continue;
+      const still = e.isBoss || e.type === 'dummy' || e.type === 'phantom' || e.held, kr = Math.max(1, knockRoot(e));
+      if (!still) { const q = d || 1; e.x += (vx * TW_CARRY - dy / q * TW_SWIRL) / kr * DT; e.y += (vy * TW_CARRY + dx / q * TW_SWIRL) / kr * DT; }   // (carried along, and round in it)
+      const k = e.twT || (e.twT = {}); if (G.time - (k[id] === undefined ? -9 : k[id]) < TW_GAP) continue; k[id] = G.time;
+      hitEnemy(e, g.dmg, { raw: true, fx: p.x, fy: p.y });
+      if (!still && !e.dead) { const kb = 90 / kr; e.kx += (vx / sp + Math.cos(T.a) * 0.6) * kb; e.ky += (vy / sp + Math.sin(T.a) * 0.6) * kb; }   // (and flung on, a little outward)
+      if (!G.coop || inView(e.x, e.y, 0)) sfx('whoosh', 0.16);
+    }
+    if (G.tick % 5 === 0 && (!G.coop || inView(T.x, T.y, 0))) { const a = rand(0, TAU); G.parts.push({ x: T.x + Math.cos(a) * g.r * 0.8, y: T.y + g.r * 0.4 + Math.sin(a) * g.r * 0.3, vx: -Math.sin(a) * 50 + vx * 0.3, vy: -22 + vy * 0.3, life: 0.45, max: 0.45, r: 1.7, c: '#bcaaa4' }); }
+  }
+}
+// a funnel on a patch of dust: R its hitting radius, t a clock for its turning
+function drawTwister(c, x, y, R, t) {
+  c.fillStyle = 'rgba(161,136,127,0.2)'; c.beginPath(); c.ellipse(x, y, R, R, 0, 0, TAU); c.fill();
+  const N = 7; for (let i = 0; i < N; i++) { const q = i / (N - 1), w = R * (0.22 + 0.82 * q), yy = y + R * 0.55 - q * R * 1.75, xx = x + Math.sin(t * 5 + q * 4) * R * 0.13;
+    c.fillStyle = `rgba(176,190,197,${0.2 + 0.1 * q})`; c.beginPath(); c.ellipse(xx, yy, w, w * 0.34, 0, 0, TAU); c.fill();
+    const a = -t * 11 - i * 1.1; c.strokeStyle = `rgba(236,239,241,${0.55 + 0.3 * q})`; c.lineWidth = Math.max(0.8, R * 0.075); c.beginPath(); c.ellipse(xx, yy, w, w * 0.34, 0, a, a + 3.4); c.stroke(); }
+  for (let i = 0; i < 3; i++) { const a = -t * 7 + i * 2.1, q = 0.25 + 0.28 * i, w = R * (0.35 + 0.8 * q); circle(c, x + Math.cos(a) * w, y + R * 0.55 - q * R * 1.75 + Math.sin(a) * w * 0.34, Math.max(0.7, R * 0.07), '#6d4c41'); }   // (bits it's picked up)
+}
+function drawTwisters(c, p) { const g = gear('twister'); if (!g || p.hp <= 0) return; for (let i = 0; i < g.count; i++) { const T = twisterAt(p, g, i); if (inView(T.x, T.y, g.r * 2)) drawTwister(c, T.x, T.y, g.r, G.time + i); } }
 GEARS.salt = { name: 'Salt Water', desc: 'Ordinary enemies take double damage from your water and are knocked back by it, and bosses take its full slow (up to 50%).', weapons: ['hose'] };
 // the Staff: its fire rate is fixed and nothing it casts travels like a shot, so these do nothing for it
 for (const id of ['tickle', 'bigshot', 'drones', 'fromAfar']) GEARS[id].no = (GEARS[id].no || []).concat('staff');
 GEARS.fromAfar.no.push('hose');
 for (const id of CERB_HEADS) GEARS[id].no = ['flamethrower'];   // (Venom goes on with a hit, and flames only burn: it would never do anything)
-const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine'];   /* (the newest gears, in the order they came: listed last) */
+const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister'];   /* (the newest gears, in the order they came: listed last) */
 const GEAR_ORDER = Object.keys(GEARS).filter(k => !GEAR_NEW.includes(k)).concat(GEAR_NEW);
 let COOP_RUN = false;   // (a Horde run on: set when one starts)
 const gearCreativeOnly = id => !!GEARS[id].creative && !COOP_RUN;   // (never rolled in a real run: the creative lab only)
@@ -1221,7 +1256,7 @@ function newPlayer(weapon, perm) {
 const gear = id => G.player.gears.find(g => g.id === id);
 const hasGear = id => G.player.gearIds.has(id);
 
-const MASH_K = 1.1;
+const MASH_K = CONV_TOTAL;
 const passiveK = (p, k) => { let n = 0; if (p.spells) for (const s of p.spells) { const P = PASSIVE_K[s.id]; if (P && P[0] === k) n += P[1]; } return n; };
 function computeStats(p, b) {
   const pm = p.perm, ids = p.gearIds, ex = ids.has('excalibur') && p.gears.find(g => g.id === 'excalibur');
@@ -1234,8 +1269,8 @@ function computeStats(p, b) {
   let pierce = base.pierce !== undefined ? base.pierce + b.pierce : undefined;
   if (pierce !== undefined && ids.has('obliterate')) { dmgPct += pierce * 4; pierce = Infinity; }
   // conversions are weaker than the pure stat (80%)
-  if (ids.has('tickle')) { frPct += dmgPct * CONVERT; dmgPct = 0; frMul *= 1.1; }
-  if (ids.has('bigshot')) { dmgPct += frPct * CONVERT; frPct = 0; dmgMul *= 1.1; }
+  if (ids.has('tickle')) { frPct += dmgPct * CONVERT; dmgPct = 0; frMul *= CONV_TOTAL; }
+  if (ids.has('bigshot')) { dmgPct += frPct * CONVERT; frPct = 0; dmgMul *= CONV_TOTAL; }
   st.health = 100 + b.health + pm.hp * 5;
   st.damage = base.damage * (1 + dmgPct / 100) * dmgMul;
   if (base.power !== undefined) { st.power = base.power * (1 + (b.power + pm.dmg * 2) / 100) * dmgMul;
@@ -1255,7 +1290,7 @@ function computeStats(p, b) {
   if (base.lifeSteal !== undefined) st.lifeSteal = base.lifeSteal + b.lifeSteal;
   st.steering = base.steering + b.steering;
   // Monster Mash, like Big Shot and Tickle Monster: the % your level-ups and the shop have raised Move speed and Steering by
-  // (over your weapon's base) moves across into Max health % (of its base 100) at 80%, then ×1.1 max health. A Horde trait's
+  // (over your weapon's base) moves across into Max health % (of its base 100) at 80%, then ×MASH_K max health. A Horde trait's
   // cost (Carpenter's and Medic's slower feet, Wheelsman's slower turning) is left as it is, and so is what gears add on their own
   if (ids.has('mash')) { const tc = p.traitCost || {}, gm = Math.max(0, b.moveSpeed - (tc.moveSpeed || 0) + pm.ms * 3), gs = Math.max(0, b.steering - (tc.steering || 0));
     const pct = (gm / base.moveSpeed + gs / base.steering) * 100 * CONVERT; st.moveSpeed -= gm; st.steering -= gs; st.mashPct = pct; st.health = (st.health + pct) * MASH_K; }
@@ -1838,7 +1873,7 @@ const SPELL_START = ['fireball', 'strike', 'icicle', 'missiles', 'stars', 'spell
 // dies) the sprite leaps on to another enemy within SPRITE_HOP of it (at random; never straight back if it has any other
 // choice) and strikes again, for as long as there's someone in reach. Each strike also takes SPRITE_PCT of its current health
 const SPRITE_DMG = 2, SPRITE_PCT = 0.01, SPRITE_T = 1, SPRITE_HOP = 260;   // (no limit on how many: each cast is its own, for ever)
-const UNDEAD_VAL = 18, UNDEAD_T = 3, UNDEAD_LIFE = [15, 20], UNDEAD_LIFE_MAX = 30, UNDEAD_BOSS_POW = 30;   // (Raise Undead: what a cast is worth at 8 Power, how long it takes, how long they last)
+const UNDEAD_VAL = 18, UNDEAD_T = 3, UNDEAD_LIFE = [15, 20], UNDEAD_LIFE_MAX = 30, UNDEAD_BOSS_POW = 30, UNDEAD_TURN_POW = 50;   // (Raise Undead: what a cast is worth at 8 Power, how long it takes, how long they last)
 const SHEAL_T = 10, SOUL_POWER = 0.006, SOUL_BOSS = 0.6;
 const SPELLS = {
   fireball: { name: 'Fireball', type: 'off', color: '#ff7043',
@@ -1948,7 +1983,7 @@ const SPELLS = {
     desc: `Super Spell. Goes when Heal would (never at full health; 25% likelier below half): heals <b>100%</b> of your max health at once, and another <b>100%</b> over the next ${SHEAL_T}s. <b>Horde only</b>: it heals all the rest of you the same way, the bots too (and goes when any of you is hurt).`,
     weight: (x, s) => { if (s && s.cdT > 0 || !hasGear('arcane')) return 0; const k = G.coop ? Math.min(x.hpK, teamHpK()) : x.hpK; return k >= 1 ? 0 : k < 0.5 ? 1.5 : 1.2; }, cast: castSuper },   // (Horde: whoever's hurt worst)
   undead: { name: 'Raise Undead', type: 'both', super: true, color: '#9ccc65',
-    desc: `Super Spell. Raises ${UNDEAD_VAL} or more worth of undead round you over ${UNDEAD_T}s, a random mix of Tanks (3), Walkers (2) and Runners (1); some are Tramplers. From ${UNDEAD_BOSS_POW} Power, a huge undead boss rises too. They fight for you, take shots and blows meant for you. Their hits leave a decay that hurts over time, and Runners, Walkers and Tanks that die with it turn undead. They rot away over ${UNDEAD_LIFE[0]} to ${UNDEAD_LIFE_MAX}s. The more Power you have, the more of them, and the tougher, stronger and quicker.`,
+    desc: `Super Spell. Raises ${UNDEAD_VAL} or more worth of undead round you over ${UNDEAD_T}s, a random mix of Tanks (3), Walkers (2), Shooters (2) and Runners (1); some are Tramplers. From ${UNDEAD_BOSS_POW} Power, a huge undead boss rises too. They fight for you, take shots and blows meant for you. Their hits leave a decay that hurts over time. From ${UNDEAD_TURN_POW} Power, Runners, Walkers, Shooters and Tanks that die with it turn undead. They rot away over ${UNDEAD_LIFE[0]} to ${UNDEAD_LIFE_MAX}s. The more Power you have, the more of them, and the tougher, stronger and quicker.`,
     weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') ? 0 : x.tgt || x.mid ? 1.5 : 0, cast: castSuper },
   soul: { name: 'Soul Stealer', type: 'util', super: true, passive: true, color: '#80deea',
     desc: `Super Spell, passive: it's never cast. You steal the soul of every XP-full enemy killed (<b>+${SOUL_POWER} Power</b> each; XP-less ones have none) and every boss (<b>+${SOUL_BOSS} Power</b>), for the rest of the run. Soul Power is its own: it's added after your Power cards and multipliers (they don't grow it), and You doesn't copy it.`,
@@ -2429,7 +2464,7 @@ function drawZones(c) {
     c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(x, y, 7, 3.5, 0, 0, TAU); c.fill(); drawCapsule(c, x, y - z, Z.t * 9); }
 }
 // ===================== RAISE UNDEAD =====================
-// Super Spell: undeadVal worth of the dead (a Tank 3, a Walker 2, a Runner 1, in a random mix and order; UNDEAD_VAL at 8 Power,
+// Super Spell: undeadVal worth of the dead (a Tank 3, a Walker 2, a Shooter 2, a Runner 1, in a random mix and order; UNDEAD_VAL at 8 Power,
 // UNDEAD_VAL_FULL at 15 and on at that rate, with no limit), clawing up round you
 // one by one over UNDEAD_T s (quicker the higher your cast rate). Each copies this round's living one, how well by your Power as it
 // rises (undeadScale): UNDEAD_LOW at 8 Power, UNDEAD_FULL at 15, in a straight line between and on past it (attack rate and speed
@@ -2440,13 +2475,14 @@ function drawZones(c) {
 // they charge like the Titan tramples, in runs that bend only a little (TRAMPLE_TURN of their kind's Footwork), then a moment to
 // come round (TRAMPLE_ADJ s). TRAMPLER_SPD × their speed. They shove ordinary enemies out of their way, and each one takes a usual hit. Every hit takes UNDEAD_PCT of its victim's current health too.
 // (UNDEAD_HP_MAX caps the health share.) Every hit of theirs leaves decay on its victim: UNDEAD_ROT_HIT s more
-// of it each (at most UNDEAD_ROT_MAX s), UNDEAD_ROT + UNDEAD_ROT_PCT of its missing health a second. A Runner, Walker or Tank that dies
-// with decay on it, whoever or whatever killed it, turns undead where it stands (no rising, so no UNDEAD_GUARD), with the shares of
+// of it each (at most UNDEAD_ROT_MAX s), UNDEAD_ROT + UNDEAD_ROT_PCT of its missing health a second. While their raiser has
+// UNDEAD_TURN_POW Power or more, a Runner, Walker, Shooter or Tank that dies with decay on it, whoever or whatever killed it, turns undead where it stands (no rising, so no UNDEAD_GUARD), with the shares of
 // whoever left it, lasting UNDEAD_TURN_K as long as a raised one; at most UNDEAD_TURN_MAX of those a player at once, on top of the casts' own.
-// It can't run on for ever: what spreads from a raised one ends one turned one's time after that one would have rotted away. From UNDEAD_BOSS_POW Power
+// Their own decay turns others the same way, so with enough about it never has to end. Shooters keep UNDEAD_SHOT_KEEP off and fire bolts
+// (kept in p.udShots) that hit like any undead's blow. From UNDEAD_BOSS_POW Power
 // a cast ends with an undead boss on top of its worth (one at a time): UNDEAD_BOSS.hp, grown by the round like any boss's. At most two casts' worth at once (undeadMax): then the oldest crumble. Kept in G.minions, one list each; G.undead: everyone's
 const UNDEAD_LOW = { pow: 8, hp: 0.3, k: 1, dmg: 0.5 }, UNDEAD_FULL = { pow: 15, hp: 0.5, k: 1.5, dmg: 1 }, UNDEAD_SPD_MAX = 1.5, UNDEAD_HP_MAX = 1, UNDEAD_LIFE_POW = 15;
-const UNDEAD_TURNS = { runner: 1, walker: 1, tank: 1 }, UNDEAD_TURN_K = 0.25, UNDEAD_TURN_MAX = 40, UNDEAD_ROT = 1, UNDEAD_ROT_PCT = 0.01, UNDEAD_ROT_HIT = 1, UNDEAD_ROT_MAX = 10;
+const UNDEAD_TURNS = { runner: 1, walker: 1, shooter: 1, tank: 1 }, UNDEAD_SHOT_SP = 300, UNDEAD_SHOT_R = 300, UNDEAD_SHOT_KEEP = 210, UNDEAD_TURN_K = 0.25, UNDEAD_TURN_MAX = 40, UNDEAD_ROT = 1, UNDEAD_ROT_PCT = 0.01, UNDEAD_ROT_HIT = 1, UNDEAD_ROT_MAX = 10;
 const UNDEAD_VAL_FULL = 21, UNDEAD_GUARD = 0.9, UNDEAD_GUARD_T = 3, UNDEAD_PCT = 0.01;
 const TRAMPLER_P = 0.15, TRAMPLER_SPD = 1.5;
 const UNDEAD_BOSS = { name: 'Undead boss', r: 27, hp: 2000, dmg: 30, atk: 0.8, spd: 42, mass: 24, blast: 25, blastR: 62, push: 420 };
@@ -2455,15 +2491,15 @@ function undeadScale(P) {   // (at this much Power: health, damage, attack rate 
   const L = UNDEAD_LOW, F = UNDEAD_FULL, u = ((P || 0) - L.pow) / (F.pow - L.pow);
   return { hp: clamp(lerp(L.hp, F.hp, u), 0.05, UNDEAD_HP_MAX), k: Math.max(0.7, lerp(L.k, F.k, u)), spd: clamp(lerp(L.k, F.k, u), 0.7, UNDEAD_SPD_MAX), dmg: Math.max(0.2, lerp(L.dmg, F.dmg, u)), life: clamp(lerp(UNDEAD_LIFE[0], UNDEAD_LIFE[1], ((P || 0) - L.pow) / (UNDEAD_LIFE_POW - L.pow)), UNDEAD_LIFE[0], UNDEAD_LIFE_MAX) };
 }
-const UNDEAD_COST = { tank: 3, walker: 2, runner: 1 }, UNDEAD_LEASH = 380, UNDEAD_LOST = 700, _qU = [];
+const UNDEAD_COST = { tank: 3, walker: 2, shooter: 2, runner: 1 }, UNDEAD_LEASH = 380, UNDEAD_LOST = 700, _qU = [];
 function undeadRoll(val = UNDEAD_VAL) { const L = []; let left = val; while (left > 0) { const t = pick(Object.keys(UNDEAD_COST).filter(k => UNDEAD_COST[k] <= left)); L.push(t); left -= UNDEAD_COST[t]; } return L; }
 function undeadSpot(p, r, a, d) {   // (a spot by its raiser with nothing solid between)
   let x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; const t = G.blocks.length ? lineBlockT(p.x, p.y, x, y, Math.min(r, PR), true) : -1; if (t >= 0) { x = lerp(p.x, x, Math.max(0, t - 0.05)); y = lerp(p.y, y, Math.max(0, t - 0.05)); } return inMap(x, y, r + 2);
 }
-function raiseOne(p, type, k, from = null) {   // (from: one that died decaying, turned: where it stood, the shares (S, k) of the undead whose decay it was, how long it lasts. end: when the spread from a raised one is over)
+function raiseOne(p, type, k, from = null) {   // (from: one that died decaying, turned: where it stood, and the shares (S, k) of the undead whose decay it was)
   const boss = type === 'boss', d = boss ? UNDEAD_BOSS : ENEMY[type], n = p.udN = (p.udN || 0) + 1, q = from ? inMap(from.x, from.y, d.r + 2) : undeadSpot(p, d.r, n * 2.4, rand(42, 95)), S = from ? from.S : undeadScale(p.st.power), hp = d.hp * hpScale(G.round) * (boss ? 1 : S.hp), sk = boss ? 1 : S.k;   // (a boss: a boss's health, whole, and always as slow)
   if (boss) { for (const m of G.minions) if (m.type === 'boss') m.hp = 0; G.shake = Math.max(G.shake, 0.25); sfx('roar', 0.8); }   // (one at a time)
-  G.minions.push({ minion: true, type, x: q.x, y: q.y, r: d.r, hp, max: hp, S, k, own: p, turned: !!from, turnT: from ? 0.35 : 0, was: from && from.color, dmg: d.dmg * dmgScale(G.round) * S.dmg * k, atk: d.atk * sk, spd: d.spd * (boss ? 1 : S.spd), blast: boss ? d.blast * dmgScale(G.round) * S.dmg * k : 0, life: from ? from.life : S.life, end: from ? from.end : G.time + 0.6 + S.life * (1 + UNDEAD_TURN_K), age: from ? UNDEAD_GUARD_T : 0, trampler: !boss && Math.random() < TRAMPLER_P, run: false, runT: rand(0.1, 0.4), ran: null, steer: ENEMY_STEER * DEG * (d.foot || 1), mass: d.mass, look: from ? from.look : rand(0, TAU), heading: from ? from.look : rand(0, TAU), cd: 0.2, rise: from ? 0 : 0.6, flash: 0, bump: 0, tgt: null, n, seed: Math.random() * 9 });
+  G.minions.push({ minion: true, type, x: q.x, y: q.y, r: d.r, hp, max: hp, S, k, own: p, turned: !!from, turnT: from ? 0.35 : 0, was: from && from.color, dmg: d.dmg * dmgScale(G.round) * S.dmg * k, atk: d.atk * sk, spd: d.spd * (boss ? 1 : S.spd), blast: boss ? d.blast * dmgScale(G.round) * S.dmg * k : 0, life: S.life * (from ? UNDEAD_TURN_K : 1), age: from ? UNDEAD_GUARD_T : 0, trampler: !boss && type !== 'shooter' && Math.random() < TRAMPLER_P, run: false, runT: rand(0.1, 0.4), ran: null, steer: ENEMY_STEER * DEG * (d.foot || 1), mass: d.mass, look: from ? from.look : rand(0, TAU), heading: from ? from.look : rand(0, TAU), cd: 0.2, rise: from ? 0 : 0.6, flash: 0, bump: 0, tgt: null, n, seed: Math.random() * 9 });
   if (from) { burst(q.x, q.y, 4, '#9ccc65', 60, 0.4, 2); if (!G.coop || inView(q.x, q.y, 0)) sfx('shadesplit', 0.18); return; }
   let tot = 0; const cap = undeadMax(p.st.power); for (let i = G.minions.length - 1; i >= 0; i--) { const u = G.minions[i].turned ? 0 : UNDEAD_COST[G.minions[i].type] || 0; tot += u; if (u && tot > cap) G.minions[i].hp = 0; }
   burst(q.x, q.y, 8, '#6d4c41', 90, 0.5, 2.6); burst(q.x, q.y, 5, '#9ccc65', 60, 0.6, 2); addFx({ kind: 'ring', x: q.x, y: q.y, r: d.r + 14, color: '#9ccc65', dur: 0.4 }); if (n % 2) sfx('thud', 0.4); else sfx('shadesplit', 0.25);
@@ -2472,18 +2508,33 @@ function raiseOne(p, type, k, from = null) {   // (from: one that died decaying,
 function undeadHurt(m, dmg) { m.hp -= dmg * (1 - UNDEAD_GUARD * Math.max(0, 1 - (m.age || 0) / UNDEAD_GUARD_T)); m.flash = 0.1; }   // (fresh out of the ground: 90% less, fading)
 const undeadDmg = (m, e) => m.dmg + UNDEAD_PCT * (e.type === 'dummy' && e.infinite ? 0 : Math.max(0, e.hp));   // (what one hit of its does to e)
 function undeadHit(m, e, dmg = undeadDmg(m, e)) { if (!e.dead) undeadRot(m, e); hitEnemy(e, dmg, { raw: true, sentry: true, batch: true, fx: m.x, fy: m.y }); }   // (the decay first, so one that dies of the blow itself has it)
-function undeadRot(m, e) { if (e.type === 'dummy' && e.infinite) return; const q = e.udRot || (e.udRot = { t: 0 }); q.t = Math.min(UNDEAD_ROT_MAX, q.t + UNDEAD_ROT_HIT); q.p = G.player; q.S = m.S; q.k = m.k; q.end = Math.max(q.end || 0, m.end); }
+function undeadRot(m, e) { if (e.type === 'dummy' && e.infinite) return; const q = e.udRot || (e.udRot = { t: 0 }); q.t = Math.min(UNDEAD_ROT_MAX, q.t + UNDEAD_ROT_HIT); q.p = G.player; q.S = m.S; q.k = m.k; }
 function tickUndeadRot(e) {
   const q = e.udRot; q.t -= DT; if (q.t <= 0) e.udRot = null;
   hitEnemy(e, (UNDEAD_ROT + UNDEAD_ROT_PCT * Math.max(0, e.maxHp - e.hp)) * DT, { dot: true, raw: true, sentry: true });
   if (Math.random() < 6 * DT && (!G.coop || inView(e.x, e.y, 0))) G.parts.push({ x: e.x + rand(-e.r, e.r) * 0.7, y: e.y + rand(-e.r, e.r) * 0.7, vx: rand(-6, 6), vy: -16, life: 0.6, max: 0.6, r: 1.9, c: '#827717' });   // (flecks coming off it)
 }
 function undeadTurn(e) {   // (it died decaying: it's one of theirs now, where it stood, as that player's undead next move)
-  const q = e.udRot, life = Math.min(q.S.life * UNDEAD_TURN_K, q.end - G.time); if (!UNDEAD_TURNS[e.type] || e.isBoss || q.p.dead || q.p.hp <= 0 || life < 1) return; const T = G.turnQ || (G.turnQ = []);
+  const q = e.udRot; if (!UNDEAD_TURNS[e.type] || e.isBoss || q.p.dead || q.p.hp <= 0 || !(q.p.st.power >= UNDEAD_TURN_POW)) return; const T = G.turnQ || (G.turnQ = []);
   let n = 0; for (const o of T) if (o.p === q.p) n++; for (const o of G.coop && q.p !== G.player ? G.undead : G.minions) if (o.turned && o.hp > 0 && (!o.own || o.own === q.p)) n++;
-  if (n < UNDEAD_TURN_MAX) T.push({ p: q.p, x: e.x, y: e.y, look: e.look === undefined ? e.heading || 0 : e.look, color: e.color, type: e.type, S: q.S, k: q.k, life, end: q.end });
+  if (n < UNDEAD_TURN_MAX) T.push({ p: q.p, x: e.x, y: e.y, look: e.look === undefined ? e.heading || 0 : e.look, color: e.color, type: e.type, S: q.S, k: q.k });
 }
 function flushTurned(p) { const T = G.turnQ; if (!T || !T.length) return; G.turnQ = T.filter(q => q.p !== p); for (const q of T) if (q.p === p && p.hp > 0) raiseOne(p, q.type, q.k, q); }
+function undeadShoot(p, m, T) {   // (a Shooter of theirs: a bolt along its aim)
+  const a = m.look + rand(-3, 3) * DEG; (p.udShots || (p.udShots = [])).push({ x: m.x, y: m.y, vx: Math.cos(a) * UNDEAD_SHOT_SP, vy: Math.sin(a) * UNDEAD_SHOT_SP, t: UNDEAD_SHOT_R * 1.25 / UNDEAD_SHOT_SP, m });
+  m.recoil = 0.12; if (!G.coop || inView(m.x, m.y, 0)) sfx('ebolt', 0.16);
+}
+function updateUndeadShots(p) {
+  const L = p.udShots; if (!L || !L.length) return; let keep = 0; const blk = G.blocks.length > 0;
+  for (const b of L) {
+    const x = b.x + b.vx * DT, y = b.y + b.vy * DT; if ((b.t -= DT) <= 0 || x < 0 || y < 0 || x > MAP || y > MAP) continue;
+    let hit = null, bd = Infinity; for (const e of gridQuery((b.x + x) / 2, (b.y + y) / 2, 80, _qU)) { if (e.dead || e.air || e.untouchable || e.haunt || segDist2(b.x, b.y, x, y, e.x, e.y).d2 > (e.r + 4) ** 2) continue; const d = d2(b.x, b.y, e.x, e.y); if (d < bd) { bd = d; hit = e; } }
+    if (hit) { undeadHit(b.m, hit); burst(x, y, 3, '#c6ff00', 90, 0.25, 1.7); continue; }
+    if (blk && lineBlockT(b.x, b.y, x, y, 2, true) >= 0) { burst(x, y, 3, '#9e9d24', 70, 0.25, 1.6); continue; }
+    b.x = x; b.y = y; L[keep++] = b;
+  }
+  L.length = keep;
+}
 function undeadSlam(m, a) {   // (the undead boss's blow: a blast on the side it struck, hurting and throwing back all in it; walls stop it)
   const x = m.x + Math.cos(a) * (m.r + 16), y = m.y + Math.sin(a) * (m.r + 16), R = UNDEAD_BOSS.blastR;
   for (const e of gridQuery(x, y, R + 72, []).slice()) { if (e.dead || e.air || e.untouchable || e.haunt || d2(e.x, e.y, x, y) > (R + e.r) ** 2 || G.blocks.length && lineBlockT(m.x, m.y, e.x, e.y, 0, true) >= 0) continue;
@@ -2494,7 +2545,7 @@ function undeadBlast(x, y, R, dmg) { for (const m of G.undead || []) if (m.hp > 
 function undeadLine(x1, y1, x2, y2, w, dmg, set) { for (const m of G.undead || []) if (m.hp > 0 && !(set && set.has(m)) && segDist2(x1, y1, x2, y2, m.x, m.y).d2 < (w + m.r) ** 2) { if (set) set.add(m); undeadHurt(m, dmg); } }
 const bossUndeadDmg = b => titanRushing(b) ? bdmg(b, BOSS.titan.trample) : b.boss === 'ghost' ? bdmg(b, BOSS.ghost.dmg) : b.dmg || 0;
 function updateMinions(p) {
-  flushTurned(p); const M = G.minions; if (!M.length) return; let keep = 0; const blk = G.blocks.length > 0;
+  flushTurned(p); updateUndeadShots(p); const M = G.minions; if (!M.length) return; let keep = 0; const blk = G.blocks.length > 0;
   for (let i = 0; i < M.length; i++) {
     const m = M[i]; if (m.rise > 0) m.rise -= DT; else { m.hp -= m.max / m.life * DT; m.age += DT; }   // (rotting away)
     if (m.cd > 0) m.cd -= DT; if (m.flash > 0) m.flash -= DT; if (m.bump > 0) m.bump -= DT; if (m.turnT > 0) m.turnT -= DT;
@@ -2510,14 +2561,19 @@ function updateMinions(p) {
     const T = m.tgt; let gx, gy, stop = 4;
     if (T && T.isBoss) { const a = m.n * 2.4, R = T.r + m.r; gx = T.x + Math.cos(a) * R; gy = T.y + Math.sin(a) * R; stop = 1; }   // (a boss: each to its own place round it, so a shield can't face them all)
     else if (T) { gx = T.x; gy = T.y; stop = T.r + m.r + 0.5; } else { const a = m.n * 2.4 + G.time * 0.25, R = (m.type === 'boss' ? 70 : 48) + (m.n * 37 % 5) * 13; gx = p.x + Math.cos(a) * R; gy = p.y + Math.sin(a) * R; }   // (nobody about: a loose crowd round you)
+    const gun = m.type === 'shooter' && T; if (gun) { gx = T.x; gy = T.y; stop = T.r + UNDEAD_SHOT_KEEP; }   // (a Shooter keeps its distance)
     // the way there: straight if it's clear, else round the walls (looked up now and then, each in its turn)
     let wx = gx, wy = gy, st = stop;
     if (blk && lineBlockT(m.x, m.y, gx, gy, Math.min(m.r, PR) - 2, true) >= 0) {
       if (!T && lineBlockT(p.x, p.y, gx, gy, 2, true) >= 0) { gx = p.x; gy = p.y; st = stop = 30; }   // (its place round you is in a wall: to you)
+      if (gun) st = 4;   // (no clear shot: closer, till there is)
       if (!m.wp || (G.tick + m.n) % 15 === 0 || dist(m.x, m.y, m.wp.x, m.wp.y) < 7) m.wp = pathWaypoint(m, gx, gy);
       wx = m.wp.x; wy = m.wp.y; if (m.wp.far) st = 0; } else m.wp = null;
     const dx = wx - m.x, dy = wy - m.y, d = Math.hypot(dx, dy), tr = m.trampler && !!T && !m.wp, go = !tr && d > st + 0.5; if (go) m.heading = turnTo(m.heading, Math.atan2(dy, dx), 10 * DT);
     const ox = m.x, oy = m.y; if (go) { const sp = Math.min((d - st) / DT, m.spd * (T || dp > 170 ? 1 : 0.6)), a = Math.atan2(dy, dx); m.x += Math.cos(a) * sp * DT; m.y += Math.sin(a) * sp * DT; }
+    if (gun) { if (m.recoil > 0) m.recoil -= DT;
+      if (!m.wp && d < T.r + 120) { const a = Math.atan2(dy, dx); m.x -= Math.cos(a) * m.spd * 0.6 * DT; m.y -= Math.sin(a) * m.spd * 0.6 * DT; }   // (too close: it backs off)
+      if (!m.wp && m.cd <= 0 && d - T.r < UNDEAD_SHOT_R && Math.abs(angDiff(m.look, Math.atan2(T.y - m.y, T.x - m.x))) < 12 * DEG) { m.cd = Math.max(m.cd, -DT) + 1 / m.atk; undeadShoot(p, m, T); } }
     if (tr) {   // (a Trampler, with a clear way to its target: the Titan's runs, and turns between them)
       if ((m.runT -= DT) <= 0) { m.run = !m.run; m.runT = m.run ? rand(1.2, 1.8) : TRAMPLE_ADJ; }
       m.heading = turnTo(m.heading, Math.atan2(T.y - m.y, T.x - m.x), m.steer * (m.run ? TRAMPLE_TURN : TRAMPLE_ADJ_FOOT) * DT);
@@ -2537,7 +2593,7 @@ function updateMinions(p) {
     m.stuck = go && d - st > 6 && Math.hypot(m.x - ox, m.y - oy) < 0.25 ? (m.stuck || 0) + DT : 0;   // (caught on a corner: a step along the wall)
     if (m.stuck > 0.25) { const a = Math.atan2(dy, dx) + (m.side || (m.side = m.n % 2 ? 1 : -1)) * Math.PI / 2; m.x += Math.cos(a) * 2.5; m.y += Math.sin(a) * 2.5; if (blk) pushOutBlocks(m, Math.min(m.r, 18), true); if (m.stuck > 0.9) { m.side = -m.side; m.stuck = 0; m.wp = null; } }
     if (over && over.length) { const H = m.ran || (m.ran = new WeakMap()); for (const e of over) if (!e.dead && G.time >= (H.get(e) || 0)) { H.set(e, G.time + 1 / m.atk); m.cd = 1 / m.atk; undeadHit(m, e); } }   // (each one it runs into takes a usual hit, no oftener than it could strike)
-    else if (touch && m.cd <= 0) { m.cd = Math.max(m.cd, -DT) + 1 / m.atk; if (m.trampler) (m.ran || (m.ran = new WeakMap())).set(touch, G.time + 1 / m.atk); m.bump = 0.14; m.bumpA = Math.atan2(touch.y - m.y, touch.x - m.x); undeadHit(m, touch); if (m.type === 'boss') undeadSlam(m, m.bumpA); }
+    else if (touch && m.cd <= 0 && !gun) { m.cd = Math.max(m.cd, -DT) + 1 / m.atk; if (m.trampler) (m.ran || (m.ran = new WeakMap())).set(touch, G.time + 1 / m.atk); m.bump = 0.14; m.bumpA = Math.atan2(touch.y - m.y, touch.x - m.x); undeadHit(m, touch); if (m.type === 'boss') undeadSlam(m, m.bumpA); }
     M[keep++] = m;
   }
   M.length = keep; if (G.undead) for (const m of M) G.undead.push(m);
@@ -2552,13 +2608,14 @@ function undeadLure(e, p) {
   return e.udM = best;
 }
 function undeadBump(e) { for (const m of G.undead) if (m.hp > 0 && d2(e.x, e.y, m.x, m.y) < (e.r + m.r + 2) ** 2) { undeadHurt(m, e.dmg); e.atkCd = 1 / e.atk; e.bumpT = 0.18; e.bumpA = Math.atan2(m.y - e.y, m.x - e.x); return; } }
-const UNDEAD_COL = { runner: ['#a5a36a', '#6f6d3c'], walker: ['#7f9a78', '#4c6147'], tank: ['#5d6f66', '#9aa88f'], boss: ['#46564a', '#c5e1a5'] };
+const UNDEAD_COL = { runner: ['#a5a36a', '#6f6d3c'], walker: ['#7f9a78', '#4c6147'], tank: ['#5d6f66', '#9aa88f'], shooter: ['#6f9a86', '#3b5f50'], boss: ['#46564a', '#c5e1a5'] };
 function drawUndead(c, m, x, y) {
   const [col, rim] = UNDEAD_COL[m.type], r = m.r, up = m.rise > 0 ? 1 - m.rise / 0.6 : 1, bk = m.bump > 0 ? Math.sin(m.bump / 0.14 * Math.PI) * 4 : 0; x += Math.cos(m.bumpA || 0) * bk; y += Math.sin(m.bumpA || 0) * bk;
   if (m.trampler && up >= 1) for (const q of [-0.45, 0, 0.45]) { const a = m.look + Math.PI + q, l = q ? 5 : 8; line(c, x + Math.cos(a) * (r + 2), y + Math.sin(a) * (r + 2), x + Math.cos(a) * (r + 2 + l), y + Math.sin(a) * (r + 2 + l), `rgba(198,255,0,${m.run ? 0.85 : 0.35})`, 1.6); }   // (a Trampler: speed lines at its back, bright as it runs)
   circle(c, x, y, r + 4, `rgba(156,204,101,${0.16 + 0.06 * Math.sin(G.time * 4 + m.seed)})`);
   c.save(); if (up < 1) { c.fillStyle = '#4e342e'; c.beginPath(); c.ellipse(x, y + r * 0.8, r * 1.2, r * 0.4, 0, 0, TAU); c.fill(); c.beginPath(); c.rect(x - r * 2, y - r * 3, r * 4, r * 3.8); c.clip(); y += r * 2 * (1 - up); }   // (clawing up out of the earth)
   if (m.type === 'boss') { c.fillStyle = '#d7ccb0'; c.strokeStyle = '#8d8468'; c.lineWidth = 1; for (const q of [-2.5, -1.95, -1.4, 1.4, 1.95, 2.5]) { const a = m.look + q, l = Math.abs(q) > 2.2 || Math.abs(q) < 1.6 ? 9 : 13; c.beginPath(); c.moveTo(x + Math.cos(a - 0.15) * r * 0.95, y + Math.sin(a - 0.15) * r * 0.95); c.lineTo(x + Math.cos(a) * (r + l), y + Math.sin(a) * (r + l)); c.lineTo(x + Math.cos(a + 0.15) * r * 0.95, y + Math.sin(a + 0.15) * r * 0.95); c.closePath(); c.fill(); c.stroke(); } }   // (bones breaking out of its shoulders)
+  if (m.type === 'shooter') drawShooterGun(c, x, y, r, m);
   circle(c, x, y, r, col); ring(c, x, y, r, rim, m.type === 'boss' ? 2.8 : m.type === 'tank' ? 2.2 : 1.4);
   const s = m.seed; for (let i = 0; i < 3; i++) { const a = s + i * 2.1; circle(c, x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.17, 'rgba(38,50,30,0.4)'); }   // (rot)
   { const a = s * 1.7, ux = Math.cos(a), uy = Math.sin(a), px = x + Math.cos(m.look + Math.PI) * r * 0.35, py = y + Math.sin(m.look + Math.PI) * r * 0.35; line(c, px - ux * r * 0.4, py - uy * r * 0.4, px + ux * r * 0.4, py + uy * r * 0.4, 'rgba(33,33,33,0.7)', 1); for (const k of [-0.25, 0, 0.25]) line(c, px + ux * r * k - uy * r * 0.13, py + uy * r * k + ux * r * 0.13, px + ux * r * k + uy * r * 0.13, py + uy * r * k - ux * r * 0.13, 'rgba(33,33,33,0.7)', 0.8); }   // (a stitched scar)
@@ -2985,6 +3042,7 @@ function drawSpellIcon(c, id, x, y, s) {   // s: size in px
 }
 function drawMinions(c) {
   for (const m of G.minions) if (inView(m.x, m.y, m.r + 40)) drawUndead(c, m, m.x, m.y);
+  for (const b of G.player.udShots || []) if (inView(b.x, b.y, 12)) { line(c, b.x - b.vx * 0.035, b.y - b.vy * 0.035, b.x, b.y, 'rgba(158,157,36,0.55)', 3.4); circle(c, b.x, b.y, 3.6, '#7c9a1e'); circle(c, b.x, b.y, 1.9, '#e6ff8a'); }   // (undead Shooters' bolts)
   const D = G.decoy;
   if (D) { const a = Math.min(1, D.t / 0.5) * (0.55 + 0.15 * Math.sin(G.time * 18)); c.globalAlpha = a; circle(c, D.x, D.y, PR + 3, 'rgba(214,236,255,0.25)'); circle(c, D.x, D.y, PR, '#d6ecff'); drawEyes(c, D.x, D.y, PR, G.time * 2); c.globalAlpha = 1; ring(c, D.x, D.y, PR + 6 + Math.sin(G.time * 6) * 2, 'rgba(214,236,255,0.4)', 1); }
 }
@@ -3081,6 +3139,7 @@ function updateGearsActive(p) {
   if (fg) { p.frostCd = (p.frostCd === undefined ? 1 : p.frostCd) - DT; if (p.frostCd <= 0) { p.frostCd = fg.cd; frostNova(p, fg); }
     if (fg.winter) for (const e of gridQuery(p.x, p.y, fg.r + 70, _qWin)) if (!e.dead && !e.untouchable && d2(e.x, e.y, p.x, p.y) < (fg.r + e.r) ** 2) e.winterTk = G.tick; }   // (Winter Storm: its ring, always)
   { const cg = gear('cactus'); if (cg) cactusTick(cg); }
+  { const tw = gear('twister'); if (tw && p.hp > 0 && !SET.noAttack) updateTwister(p, tw); }
   // Soul Sucker: the aura's own little damage, and the healing it has gathered shown twice a second
   const so = gear('soul');
   if (so) {
@@ -5193,7 +5252,7 @@ function render(dtReal) {
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && (e.wet > 0 || e.freezeT > 0 || e.corrupt > 0 || e.udRot) && inView(e.x, e.y, e.r + 20)) drawStatus(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && e.type !== 'dummy' && inView(e.x, e.y, e.r + 20)) drawStatusPips(c, e.x, e.y - (e.z || 0) + e.r + 7, statusList(e));
   drawOverpowerTags(c);
-  own(() => { drawMinions(c); drawBombs(c); });
+  own(() => { drawMinions(c); drawTwisters(c, G.player); drawBombs(c); });
   if (G.coop) drawCoopPlayers(c); else drawPlayer(c, p);
   drawLeviathans(c);   // (Leviathan's Contract: over everything on the ground)
   if (G.ai && G.ai.vision) drawAiVision(c, p);
@@ -6307,10 +6366,186 @@ function drawJoystick(c) {
 }
 
 // ---------- icons (canvas, used in world, HUD and DOM cards) ----------
+// ---------- icon redesigns on trial: only shown in the wiki's Testing tab, nothing in the game uses them ----------
+// each: its kind, name, the icon it has now, and the takes on it (letter, icon, what it is)
+const TEST_ICONS = [
+  ['Gears', "Leviathan's Contract", 'g_leviathan', [['A', 'x_leviathan', 'a sea serpent over a gold seal'], ['B', 'x_lev2', 'the real leviathan, a starry eel, coiled round the seal'], ['C', 'x_lev3', 'the eel bursting out of the signed contract']]],
+  ['Gears', 'Critical Hit', 'g_crit', [['A', 'x_crit', 'a shot cracking the bullseye'], ['B', 'x_crit2', 'the orange crit star as a comic-book burst'], ['C', 'x_crit3', 'an enemy cut clean in two']]],
+  ['Gears', 'Adrenaline Rush', 'g_adrenaline', [['A', 'x_adrenaline', 'a syringe over a heartbeat'], ['B', 'x_adr2', 'a heart on fire, racing'], ['C', 'x_adr3', 'a cracked heart: damage, fire rate and speed burst out']]],
+  ['Gears', 'Car', 'g_car', [['A', 'x_car', 'from the side, at full speed'], ['B', 'x_car2', 'head on, about to hit you'], ['C', 'x_car3', 'from above, flames out the back and a ram up front']]],
+  ['Spells', 'Infinite Sprite', 's_sprite', [['A', 'x_spr1', 'red lightning in an endless loop'], ['B', 'x_spr2', 'as in play: crackling round one enemy, leaping to the next']]],
+  ['Spells', 'Wisdom', 's_wisdom', [['A', 'x_wis1', 'an open book, a star of Power rising'], ['B', 'x_wis2', 'an owl']]],
+  ['Spells', 'Courage', 's_courage', [['A', 'x_cou1', 'an open book, a heart rising'], ['B', 'x_cou2', 'a lion']]],
+  ['Spells', 'Alacrity', 's_alacrity', [['A', 'x_ala1', 'an open book, a bolt rising'], ['B', 'x_ala2', 'a hare']]],
+  ['Spells', 'Shattered Missiles', 's_shattered', [['A', 'x_sha1', 'as in play: missiles fanning out of the rift'], ['B', 'x_sha2', 'a missile breaking up into shards']]],
+  ['Spells', 'Soul Stealer', 's_soul', [['A', 'x_sou1', 'a lantern with a soul caught in it'], ['B', 'x_sou2', 'a soul in the grip of a dark claw']]],
+];
+const testPoly = (c, pts, f, st, w) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); if (f) { c.fillStyle = f; c.fill(); } if (st) { c.strokeStyle = st; c.lineWidth = w || 1; c.stroke(); } };
+const testPath = (c, d, f, st, w) => { const q = new Path2D(d); if (f) { c.fillStyle = f; c.fill(q); } if (st) { c.strokeStyle = st; c.lineWidth = w || 1; c.stroke(q); } };
+const testStar = (n, R, r, x = 0, y = 0, a0 = -Math.PI / 2) => Array.from({ length: n * 2 }, (_, i) => { const u = a0 + i * Math.PI / n, q = i % 2 ? r : R; return [x + Math.cos(u) * q, y + Math.sin(u) * q]; });
+const TEST_HEART = 'M0 8 C-13 0 -8.5 -10.5 0 -4.6 C8.5 -10.5 13 0 0 8 Z';
+function testEel(c, pts, w0, w1) {   // (the leviathan: a tapering see-through body of nebula and stars, violet at the tail to blue at the head; pts run tail to head)
+  const N = 44, at = t => { const q = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(q)), u = q - i, P = k => pts[clamp(k, 0, pts.length - 1)], cr = k => { const a = P(i - 1)[k], b = P(i)[k], d = P(i + 1)[k], e = P(i + 2)[k]; return 0.5 * (2 * b + (d - a) * u + (2 * a - 5 * b + 4 * d - e) * u * u + (3 * b - a - 3 * d + e) * u * u * u); }; return [cr(0), cr(1)]; };
+  c.lineCap = 'round';
+  for (const [add, col] of [[2.1, null], [0, 1]]) for (let i = 0; i < N; i++) { const t = i / N, [x0, y0] = at(t), [x1, y1] = at((i + 1) / N); line(c, x0, y0, x1, y1, col ? mix('#8e24aa', '#3d5afe', t) : '#e1a8ef', lerp(w0, w1, Math.min(1, t * 1.25)) + add); }
+  for (let i = 3; i < N - 3; i += 5) { const [x, y] = at(i / N); circle(c, x + Math.sin(i * 7) * w1 * 0.2, y + Math.cos(i * 5) * w1 * 0.2, i % 2 ? 0.55 : 0.8, '#ffffff'); }
+  const [hx, hy] = at(1), [bx, by] = at(0.96); return [hx, hy, Math.atan2(hy - by, hx - bx)];
+}
+function testEelHead(c, x, y, a, k) {   // (its head from above: long and round, two glowing eyes)
+  c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k); testPath(c, 'M6.4 0 C6 -2.6 2 -4.4 -1.6 -4 C-4.6 -3.4 -4.6 3.4 -1.6 4 C2 4.4 6 2.6 6.4 0 Z', '#3d5afe', '#e1a8ef', 1);
+  testPath(c, 'M3.4 -1.7 Q5.4 -0.7 6 0 Q5.4 0.7 3.4 1.7', null, '#1a1040', 0.8); for (const q of [-1, 1]) { circle(c, 1.4, q * 2, 1.35, '#18ffff'); circle(c, 1.8, q * 2, 0.55, '#ffffff'); } c.restore();
+}
+function testSeal(c, x, y, R) { testPoly(c, testStar(11, R, R * 0.84, x, y), '#ffb300', '#6d4c00', 0.7); testPoly(c, testStar(5, R * 0.62, R * 0.27, x, y), '#fff8e1'); }
+function testBook(c, cover, page, glow) {   // (an open book, lying below what rises out of it)
+  const g = c.createRadialGradient(0, -3, 0, 0, -3, 11); g.addColorStop(0, glow); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-12, -14, 24, 22);
+  testPath(c, 'M-12 2.6 L-12 10.4 Q-5.6 8.8 0 11.6 Q5.6 8.8 12 10.4 L12 2.6 Q5.6 1 0 3.8 Q-5.6 1 -12 2.6 Z', cover);
+  testPath(c, 'M-10.8 1 L-10.8 8.2 Q-5 6.8 0 9.6 L0 3 Q-5 0 -10.8 1 Z', '#fffdf5'); testPath(c, 'M10.8 1 L10.8 8.2 Q5 6.8 0 9.6 L0 3 Q5 0 10.8 1 Z', page);
+  for (const q of [0, 2.2]) { testPath(c, `M-9 ${3.2 + q} Q-5 ${2.4 + q} -1.6 ${4.4 + q}`, null, 'rgba(60,50,80,0.45)', 0.7); testPath(c, `M9 ${3.2 + q} Q5 ${2.4 + q} 1.6 ${4.4 + q}`, null, 'rgba(60,50,80,0.45)', 0.7); }
+}
+const testSoul = (c, x, y, k, a = 0) => { c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k);   // (a soul: a pale flame with a hollow face)
+  testPath(c, 'M0 6.6 C-6.6 6.4 -7 -0.6 -3.8 -3.4 C-2.6 -4.6 -3 -6.4 -3.6 -7.8 C-0.8 -7.4 0.4 -6 0.8 -4.8 C1.6 -6.4 1.6 -8.4 0.6 -10.6 C5.4 -8 8.2 -0.4 5 4 C3.8 5.8 2 6.6 0 6.6 Z', '#80deea'); testPath(c, 'M0 5.4 C-4.6 5.2 -4.8 0.2 -2.4 -1.8 C-0.6 -3.2 1.6 -3 2.6 -4.8 C5 -1.4 5 2 3.4 3.8 C2.6 4.8 1.4 5.4 0 5.4 Z', '#e0f7fa');
+  for (const q of [-1, 1]) { c.fillStyle = '#0e2a33'; c.beginPath(); c.ellipse(q * 1.7 + 0.2, 0.2, 0.95, 1.35, q * 0.2, 0, TAU); c.fill(); } c.beginPath(); c.ellipse(0.2, 3.2, 0.8, 1.15, 0, 0, TAU); c.fill(); c.restore(); };
+const TEST_DRAW = {
+  x_lev2(c) {
+    const [x, y, a] = testEel(c, [[9.6, 9.8], [2, 11.4], [-6.4, 9.4], [-10.4, 2], [-8.6, -6], [-1.6, -9.8], [5.4, -7.8], [8.4, -3]], 1, 4.8);
+    testSeal(c, -0.8, 1.2, 5); testEelHead(c, x - 0.4, y + 0.6, a, 1.02);
+  },
+  x_lev3(c) {
+    c.save(); c.rotate(-0.12); c.fillStyle = '#f3e5c3'; rrect(c, -8.6, -5, 17, 16, 1); c.fill(); c.strokeStyle = '#a1855a'; c.lineWidth = 0.8; c.stroke();   // (the parchment, its ends rolled)
+    c.fillStyle = '#d7bd8a'; rrect(c, -10, 9, 19.8, 3.4, 1.7); c.fill(); c.stroke(); for (const [q, l] of [[1.6, 9], [4, 11], [6.4, 7]]) line(c, -6.6, q, -6.6 + l, q, '#8d6e4a', 0.9); c.restore();
+    testPoly(c, [[-7, -4], [-3.4, -1.6], [0.6, -3], [4, -0.8], [7, -3.6], [3.6, -5.8], [-4, -6]], '#1a1040');   // (the tear it comes out of)
+    const [x, y, a] = testEel(c, [[0, -2.4], [-4.8, -5.4], [-3.6, -10], [2, -10.6], [5.4, -7]], 4.4, 4.8); testEelHead(c, x, y, a - 0.15, 0.98); testSeal(c, 6.4, 7.4, 3.6);
+  },
+  x_crit2(c) {
+    testPoly(c, testStar(9, 13, 7.2, 0, 0, -1.4), '#7f1d00'); testPoly(c, testStar(9, 11.6, 6.6, 0, 0, -1.4), '#ff7043'); testPoly(c, testStar(9, 8.2, 5, 0, 0, -1.15), '#ffd54f');
+    c.save(); c.rotate(0.14); testPoly(c, [[-2.7, -8.4], [2.7, -8.4], [1.5, 2.2], [-1.5, 2.2]], '#fff', '#5d1500', 1.3); circle(c, 0, 5.6, 2.5, '#5d1500'); circle(c, 0, 5.6, 1.85, '#fff'); c.restore();
+  },
+  x_crit3(c) {
+    const cs = Math.cos(-0.72), sn = Math.sin(-0.72);
+    for (const q of [-1, 1]) { c.save(); c.translate(-sn * q * 2.1, cs * q * 2.1); c.translate(cs * q * 1.2, sn * q * 1.2); c.beginPath(); c.arc(0, 0, 9, -0.72 + (q > 0 ? 0 : Math.PI), -0.72 + (q > 0 ? Math.PI : TAU)); c.closePath(); c.fillStyle = '#8e2bb5'; c.fill(); c.strokeStyle = '#e1a8ef'; c.lineWidth = 1; c.stroke(); circle(c, q * 2.4 + (q < 0 ? -0.6 : 1), q * 4.4, 1.9, '#fff'); c.restore(); }   // (the two halves of it, an eye each)
+    c.save(); c.rotate(-0.72); testPath(c, 'M-14 0 Q0 -2.3 14 0 Q0 2.3 -14 0 Z', '#ff7043'); testPath(c, 'M-14 0 Q0 -1.2 14 0 Q0 1.2 -14 0 Z', '#fff'); c.restore();
+    for (const [x, y, l] of [[9.6, 4.6, 2.2], [-9, -5.6, 2.4], [5.4, 9.8, 1.7], [-4.8, -10.2, 1.8]]) testPoly(c, testStar(4, l, l * 0.35, x, y), '#ffd54f');
+  },
+  x_adr2(c) {
+    testPath(c, 'M-9.4 3 C-13 -3.4 -9.6 -6.6 -9 -11 C-6.6 -9.6 -5.8 -8 -5.6 -6.4 C-3.8 -8.4 -3.4 -11 -4 -13.4 C0.4 -11.6 1.8 -9 1.8 -6.6 C3.4 -7.8 4 -9.6 3.8 -11.6 C8 -8.8 8.6 -6.6 8.6 -4.6 C9.6 -5.2 10 -6.2 10.2 -7.4 C13 -2.6 11.4 2 9 4.6 Z', '#ff6d00'); testPath(c, 'M-7.6 2 C-10 -3 -7.4 -4.6 -6.6 -7 C-4.6 -5.6 -4.4 -4.8 -4 -3.8 C-2 -5.6 -1.8 -7.4 -1.8 -9 C1.4 -7 1.8 -4.8 2 -3.6 C3.6 -4.4 4.4 -5.4 4.6 -6.8 C8.6 -3 7.8 0.6 6.6 2.6 Z', '#ffca28');
+    c.save(); c.translate(0, 3); c.scale(1, 0.98); testPath(c, TEST_HEART, '#d50000', '#5f0000', 1); testPath(c, 'M-6.6 -2.8 C-6.6 -5 -4.4 -5.8 -2.8 -5', null, '#ff8a80', 1.5); c.restore();
+    c.beginPath(); [[-12.4, 4], [-5, 4], [-3, 0.4], [-0.6, 8], [1.8, -0.6], [3.6, 4], [12.4, 4]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = '#5f0000'; c.lineWidth = 3; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
+  },
+  x_adr3(c) {
+    for (const [x, col, h] of [[-6.6, '#ff7043', 0], [0, '#ffd54f', -2.4], [6.6, '#69f0ae', 0]]) testPoly(c, [[x, -13 + h * 0.4], [x + 4, -7.6 + h], [x + 1.7, -7.6 + h], [x + 1.7, 1], [x - 1.7, 1], [x - 1.7, -7.6 + h], [x - 4, -7.6 + h]], col, '#1a1226', 0.8);   // (damage, fire rate, move speed)
+    c.save(); c.translate(0, 4.4); c.scale(1.02, 0.95); testPath(c, TEST_HEART, '#e53935', '#5f0000', 1); testPath(c, 'M-6.6 -2.8 C-6.6 -5 -4.4 -5.8 -2.8 -5', null, '#ff8a80', 1.4);
+    testPoly(c, [[0.4, -5], [-2.4, -1.4], [0.6, 0.4], [-1.6, 3.8], [0.2, 8], [2, 3.6], [3.4, -0.4], [0.6, -1.8], [2, -5.2]], '#fff59d', '#5f0000', 0.7); c.restore();
+  },
+  x_car2(c) {
+    c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(0, 10, 11.6, 1.6, 0, 0, TAU); c.fill(); c.fillStyle = '#1c1c1c'; for (const q of [-1, 1]) { rrect(c, q * 9 - 2.3, 4, 4.6, 6.4, 1.4); c.fill(); }
+    testPath(c, 'M-7.4 -1.6 L-5.4 -8 Q-5 -9.2 -3.6 -9.2 L3.6 -9.2 Q5 -9.2 5.4 -8 L7.4 -1.6 Z', '#b71c1c', '#5f0000', 0.8); testPath(c, 'M-5.7 -2 L-4.3 -7 Q-4.1 -7.7 -3.3 -7.7 L3.3 -7.7 Q4.1 -7.7 4.3 -7 L5.7 -2 Z', '#b3e5fc'); testPoly(c, [[-1.4, -7.7], [1.4, -7.7], [-1.4, -2], [-4.2, -2]], 'rgba(255,255,255,0.55)');
+    testPath(c, 'M-11.4 6.6 L-11.4 1.4 Q-11 -1.8 -7.6 -2.2 L7.6 -2.2 Q11 -1.8 11.4 1.4 L11.4 6.6 Q11.2 7.8 10 7.8 L-10 7.8 Q-11.2 7.8 -11.4 6.6 Z', '#e53935', '#5f0000', 0.9); testPoly(c, [[-2.6, -2], [2.6, -2], [1.7, 2], [-1.7, 2]], '#ff8a80');
+    for (const q of [-1, 1]) { testPoly(c, [[q * 10.4, 0.2], [q * 5, 1.6], [q * 5.6, 3.6], [q * 10.4, 3.2]], '#fff59d', '#7f6a00', 0.6); circle(c, q * 8, 2.1, 3.4, 'rgba(255,245,157,0.35)'); }
+    c.fillStyle = '#212121'; rrect(c, -5.6, 3.6, 11.2, 3.2, 1); c.fill(); for (let i = -2; i <= 2; i++) testPoly(c, [[i * 2.1 - 1, 3.6], [i * 2.1 + 1, 3.6], [i * 2.1, 6.2]], '#eceff1');   // (its grille: teeth)
+  },
+  x_car3(c) {
+    c.save(); c.rotate(-Math.PI / 4); c.translate(1.6, 0);
+    for (const q of [-1, 1]) { testPoly(c, [[-9.4, q * 3 - 1.7], [-14.4, q * 3 - 0.8], [-12.6, q * 3], [-15, q * 3 + 0.9], [-9.4, q * 3 + 1.7]], '#ff9100'); testPoly(c, [[-9.4, q * 3 - 0.9], [-12, q * 3], [-9.4, q * 3 + 0.9]], '#fff59d'); }   // (flames)
+    c.fillStyle = '#1c1c1c'; for (const x of [-6, 5]) for (const q of [-1, 1]) { rrect(c, x - 2.6, q * 6.1 - 1.4, 5.2, 2.8, 1); c.fill(); }
+    testPath(c, 'M-9.4 -4.4 Q-9.4 -5.8 -8 -5.8 L6 -5.4 Q10 -4.6 10 0 Q10 4.6 6 5.4 L-8 5.8 Q-9.4 5.8 -9.4 4.4 Z', '#e53935', '#5f0000', 0.9); for (const q of [-1.7, 0.5]) { c.fillStyle = '#fff3e0'; c.fillRect(-9, q, 18.4, 1.2); }   // (racing stripes)
+    testPath(c, 'M-5.6 -4 L2 -4 Q4.4 -3.2 4.4 0 Q4.4 3.2 2 4 L-5.6 4 Z', '#7f0000'); testPath(c, 'M0.6 -3.7 L2 -3.7 Q4.2 -2.8 4.2 0 Q4.2 2.8 2 3.7 L0.6 3.7 Q1.8 0 0.6 -3.7 Z', '#b3e5fc'); testPoly(c, [[-10.6, -6.2], [-8.6, -6.2], [-8.6, 6.2], [-10.6, 6.2]], '#b71c1c', '#5f0000', 0.6);
+    testPoly(c, [[10, -5], [14, 0], [10, 5], [11.2, 0]], '#eceff1', '#546e7a', 0.8); c.restore();   // (the ram)
+  },
+  x_spr1(c) {
+    const at = u => [11 * Math.cos(u), 6.6 * Math.sin(2 * u)], N = 44, pts = []; for (let i = 0; i < N; i++) { const u = (i + 0.5) / N * TAU, [x, y] = at(u), [x2, y2] = at(u + 0.01), l = Math.hypot(x2 - x, y2 - y), j = i % 2 ? 0.95 : -0.95; pts.push([x - (y2 - y) / l * j, y + (x2 - x) / l * j]); }
+    const go = (P, col, w) => { c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+    go(Array.from({ length: 60 }, (_, i) => at(i / 60 * TAU)), 'rgba(255,23,68,0.28)', 6.6); go(pts, '#ff1744', 3.2); go(pts, '#ffebee', 1.05);
+    for (const [x, y, a] of [[-7.8, -8.4, -2], [7.8, 8.4, 1.1], [8.4, -8, -1], [-8.4, 8, 2.2]]) { const m = [x + Math.cos(a) * 1.8 + 0.9, y + Math.sin(a) * 1.8]; line(c, x, y, m[0], m[1], '#ff5252', 1.2); line(c, m[0], m[1], x + Math.cos(a) * 4.2, y + Math.sin(a) * 4.2, '#ff5252', 1); }
+  },
+  x_spr2(c) {
+    const crackle = (x, y, r, n, s) => { const P = Array.from({ length: n * 2 }, (_, i) => { const u = i * Math.PI / n + s, q = i % 2 ? r + 0.6 : r + 3.2 + (i % 3) * 0.5; return [x + Math.cos(u) * q, y + Math.sin(u) * q]; }); testPoly(c, P, 'rgba(255,23,68,0.22)', 'rgba(255,23,68,0.4)', 2.8); testPoly(c, P, null, '#ff5252', 1.4); testPoly(c, P, null, 'rgba(255,255,255,0.75)', 0.5); };
+    crackle(-4.2, 3.6, 5.2, 9, 0.2); circle(c, -4.2, 3.6, 5.2, '#8e2bb5'); for (const q of [-1, 1]) circle(c, -4.4 + q * 1.9, 4 + q * 0.7, 1.3, '#fff');
+    circle(c, 8.8, -8.2, 4, '#ff9100'); for (const q of [-1, 1]) circle(c, 8.4 + q * 1.4, -8 - q * 0.9, 1, '#fff');
+    const z = [[0.2, -1.8], [4.2, -2.4], [2.6, -5.6], [5.4, -5.8]]; for (const [col, w] of [['rgba(255,23,68,0.45)', 4.4], ['#ff1744', 2.4], ['#ffebee', 0.9]]) { c.beginPath(); z.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
+    c.beginPath(); c.arc(-4.2, 3.6, 9.6, 0.5, 3.6); c.strokeStyle = 'rgba(255,138,128,0.6)'; c.lineWidth = 1; c.stroke();
+  },
+  x_wis1(c) { testBook(c, '#7b1fa2', '#f3e5f5', 'rgba(206,147,216,0.75)'); testPoly(c, testStar(4, 8, 2.3, 0, -5.4), '#e1bee7', '#7b1fa2', 0.9); testPoly(c, testStar(4, 4, 1.4, 0, -5.4), '#fff'); for (const [x, y] of [[-7.4, -7.6], [7.6, -3.4], [6.2, -10.6]]) testPoly(c, testStar(4, 1.8, 0.6, x, y), '#f3e5f5'); },
+  x_cou1(c) { testBook(c, '#2e7d32', '#e8f5e9', 'rgba(165,214,167,0.75)'); c.save(); c.translate(0, -4.8); c.scale(0.8, 0.8); testPath(c, TEST_HEART, '#43a047', '#1b5e20', 1.2); testPath(c, 'M-6.4 -2.6 C-6.4 -4.8 -4.4 -5.6 -2.8 -4.8', null, '#c8e6c9', 1.5); c.fillStyle = '#fff'; c.fillRect(-1.2, -4, 2.4, 8); c.fillRect(-4, -1.2, 8, 2.4); c.restore(); },
+  x_ala1(c) { testBook(c, '#f9a825', '#fffde7', 'rgba(255,245,157,0.75)'); testPoly(c, [[2.6, -13], [-5, -4.2], [-0.8, -4.2], [-2.8, 2.6], [5, -6.6], [0.8, -6.6]], '#ffeb3b', '#e65100', 0.9); for (const [x, y, l] of [[-11, -9, 4.4], [-11.6, -5.6, 5], [-10.6, -2.4, 3.6]]) line(c, x, y, x + l, y, '#fff59d', 1.2); },
+  x_wis2(c) {   // (an owl's face)
+    testPath(c, 'M-10 -11.6 Q-6 -10.4 -3.4 -9.2 Q0 -10.4 3.4 -9.2 Q6 -10.4 10 -11.6 Q9.4 -7.6 10.4 -3.4 C12 5.4 6.6 11.4 0 11.4 C-6.6 11.4 -12 5.4 -10.4 -3.4 Q-9.4 -7.6 -10 -11.6 Z', '#6a1b9a', '#ce93d8', 1); testPath(c, 'M-6.4 5.4 Q0 13 6.4 5.4 Q3 11.2 0 11 Q-3 11.2 -6.4 5.4 Z', '#9c4dcc');
+    for (const q of [-1, 1]) { circle(c, q * 4.5, -1.4, 5, '#ce93d8'); circle(c, q * 4.5, -1.4, 3.7, '#fff8e1'); circle(c, q * 4.2, -1.4, 2.2, '#1a0630'); circle(c, q * 4.2 + 0.7, -2.2, 0.75, '#fff'); testPoly(c, [[0, -4.4], [q * 9.4, -10], [q * 7.6, -5.8]], '#4a148c'); }
+    testPoly(c, [[-1.7, 1.2], [1.7, 1.2], [0, 5]], '#ffb300', '#8d5a00', 0.6); for (const [x, y] of [[-2.6, 7], [0, 8.2], [2.6, 7]]) testPath(c, `M${x - 1.1} ${y} Q${x} ${y + 1.6} ${x + 1.1} ${y}`, null, '#e1bee7', 0.8);
+  },
+  x_cou2(c) {   // (a lion's)
+    testPoly(c, testStar(13, 13, 9.6), '#1b5e20'); testPoly(c, testStar(13, 11.4, 8.6, 0, 0, -1.45), '#43a047'); for (const q of [-1, 1]) { circle(c, q * 5.6, -6, 2.5, '#c8e6c9'); circle(c, q * 5.6, -6, 1.3, '#2e7d32'); }
+    testPath(c, 'M-6.6 -4 Q0 -8.6 6.6 -4 Q7.8 1.6 4.4 5.4 Q0 9.4 -4.4 5.4 Q-7.8 1.6 -6.6 -4 Z', '#e8f5e9', '#1b5e20', 0.8); for (const q of [-1, 1]) { testPoly(c, [[q * 1.4, -1.6], [q * 5.2, -3.4], [q * 4.4, -0.7]], '#1b5e20'); testPath(c, `M0 3.4 Q${q * 1.6} 5.8 ${q * 3.4} 4.2`, null, '#1b5e20', 1); }
+    testPoly(c, [[-2.2, 0.8], [2.2, 0.8], [0, 3.4]], '#1b5e20'); testPath(c, 'M-1.5 5.2 Q0 7.4 1.5 5.2 Z', '#e53935');
+  },
+  x_ala2(c) {   // (a hare's, at a run: ears blown back)
+    for (const [x, y, l] of [[-12.4, 2.4, 5], [-12.8, 5.8, 6.4], [-11.4, 9.2, 5]]) line(c, x, y, x + l, y, '#fff59d', 1.3);
+    testPath(c, 'M2.6 -3 C-1 -8 -8 -10.6 -12.6 -9 C-10.6 -5.4 -4.6 -1.8 1 -0.4 Z', '#f9a825', '#7f4f00', 0.8); testPath(c, 'M1 -3 C-2.6 -6.6 -7.2 -8.4 -10.4 -8 C-8 -5.6 -4 -3.2 0.6 -1.8 Z', '#ffccbc'); testPath(c, 'M5 -3.6 C3.8 -9 -0.8 -13 -5.4 -13.2 C-4.8 -9 -1 -4.6 3.4 -2 Z', '#fbc02d', '#7f4f00', 0.8);
+    testPath(c, 'M-4.4 6.4 C-5.6 0 -0.4 -4.4 5 -3.4 C9.4 -2.6 12.6 1.4 12.6 4.6 C12.6 7.4 9.6 8.6 6.6 8.6 C3 11 -3 10.6 -4.4 6.4 Z', '#fdd835', '#7f4f00', 0.9); testPath(c, 'M4 8.2 C6 5.6 10 5 12.2 5.6 C11.6 7.8 9 8.4 6.6 8.4 Z', '#fffde7');
+    circle(c, 6.4, 1, 1.6, '#3e2723'); circle(c, 6.9, 0.5, 0.55, '#fff'); circle(c, 12.2, 3.6, 1.1, '#e91e63'); for (const q of [-0.5, 0.9]) line(c, 8.6, 5.8, 4.4, 5.6 + q * 1.8, '#7f4f00', 0.6);
+  },
+  x_sha1(c) {
+    const g = c.createRadialGradient(-5, 5, 0, -5, 5, 9); g.addColorStop(0, 'rgba(206,147,216,0.5)'); g.addColorStop(1, 'rgba(206,147,216,0)'); c.fillStyle = g; c.fillRect(-14, -8, 26, 24);
+    for (const [a, l0, l1] of [[-1.42, 6, 15.6], [-0.98, 7, 18], [-0.55, 7, 18], [-0.12, 6, 16]]) { const x0 = -5 + Math.cos(a) * l0, y0 = 5 + Math.sin(a) * l0, x1 = -5 + Math.cos(a) * l1, y1 = 5 + Math.sin(a) * l1; c.lineCap = 'butt'; const q = c.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(171,71,188,0)'); q.addColorStop(1, '#ea80fc'); line(c, x0, y0, x1, y1, q, 2.6); c.lineCap = 'round'; circle(c, x1, y1, 1.95, '#fff'); }
+    c.save(); c.translate(-5, 5); c.rotate(0.78); testPoly(c, [[0, -9.6], [2.6, -4.2], [1, -1.4], [4.4, 3], [0.8, 2], [1.4, 9], [-1.6, 3.6], [-4.4, 4.4], [-1.6, -1], [-3.6, -5.4]], '#14062a', '#ea80fc', 1.5); testPoly(c, [[0, -9.6], [2.6, -4.2], [1, -1.4], [4.4, 3], [0.8, 2], [1.4, 9], [-1.6, 3.6], [-4.4, 4.4], [-1.6, -1], [-3.6, -5.4]], null, 'rgba(255,255,255,0.75)', 0.5); c.restore();
+  },
+  x_sha2(c) {
+    c.save(); c.rotate(-Math.PI / 4); testPoly(c, [[13.4, 0], [6, -4.2], [3.8, -1.4], [5.2, 1], [3.4, 3.6], [6, 4.2]], '#f8e1ff', '#ab47bc', 0.8); testPoly(c, [[5, -4.6], [-0.6, -4.6], [-2, -1.6], [1.2, 0.2], [3, -1.6]], '#ea80fc', '#fff', 0.6); testPoly(c, [[2.6, 4.6], [-2.4, 5], [-3.6, 1.6], [0.4, 1], [4, 1.6]], '#ce93d8', '#fff', 0.6);   // (its nose, and its body in pieces)
+    testPoly(c, [[-3.6, -4.8], [-8, -6.6], [-7, -2.6], [-3.4, -1.6]], '#ab47bc', '#f3e5f5', 0.6); testPoly(c, [[-5, 2], [-9.4, 1.4], [-8.4, 5.4], [-4.6, 5.2]], '#8e24aa', '#f3e5f5', 0.6);
+    for (const [x, y, q] of [[-10.6, -3, 1.5], [-12, 4.6, 1.2], [-6.4, -9.2, 1.3], [-4.8, 8.6, 1.4], [0.6, -8.2, 1.1], [1.8, 8, 1], [-13, 0.4, 0.9]]) testPoly(c, [[x - q, y - q * 0.4], [x + q * 0.9, y - q], [x + q * 0.4, y + q]], '#f3e5f5'); c.restore();
+  },
+  x_sou1(c) {
+    c.beginPath(); c.arc(0, -9.4, 2.7, 0, TAU); c.strokeStyle = '#90a4ae'; c.lineWidth = 1.3; c.stroke(); const g = c.createRadialGradient(0, 2, 0, 0, 2, 13); g.addColorStop(0, 'rgba(128,222,234,0.6)'); g.addColorStop(1, 'rgba(128,222,234,0)'); c.fillStyle = g; c.fillRect(-14, -12, 28, 26);
+    testPath(c, 'M-5.6 -4.4 L5.6 -4.4 L7.2 8.4 L-7.2 8.4 Z', '#0e1b2b'); testSoul(c, -0.2, 3.2, 0.72);
+    for (const x of [-1, 1]) line(c, x * 5.6, -4.4, x * 7.2, 8.4, '#90a4ae', 1.5); line(c, 0, -4.4, 0, -2.6, '#90a4ae', 1.1); testPath(c, 'M-7 -4 L-3.2 -7.8 L3.2 -7.8 L7 -4 Z', '#455a64', '#b0bec5', 0.8); testPath(c, 'M-8.4 8 L8.4 8 L7.2 11.6 L-7.2 11.6 Z', '#455a64', '#b0bec5', 0.8);
+    for (const [x, y, d] of [[-11.4, -4.4, 1], [11.6, -1, -1]]) { testPath(c, `M${x} ${y} Q${x + d * 1.4} ${y + 4} ${x + d * 4.4} ${y + 5}`, null, 'rgba(128,222,234,0.75)', 1.6); circle(c, x, y, 1.7, '#e0f7fa'); }   // (more, drawn in)
+  },
+  x_sou2(c) {
+    testSoul(c, 0.4, -1.8, 1.16);   // (and the claw round it, from below)
+    for (const [d, w] of [['M-3.6 13 C-10.4 9.4 -12.4 3 -8.6 -3.4 C-9 2 -6.6 4.6 -3.4 6.6 Z', 1], ['M3.6 13 C10.8 9.4 12.8 3 9.4 -3 C9.4 2.2 6.8 4.6 3.6 6.6 Z', 1], ['M-3.4 13 C-5.4 9 -4.6 5.6 -1.8 2.4 C-2 6 -0.8 7.6 0.4 13 Z', 1], ['M3.6 13 C5.6 9 5 5.6 2.6 2.4 C2.6 6 1.2 7.6 0 13 Z', 1]]) testPath(c, d, '#4527a0', '#b39ddb', 0.9 * w);
+    testPath(c, 'M-6 13.4 Q0 8.4 6 13.4 Z', '#4527a0', '#b39ddb', 0.9);
+  },
+};
+function drawTestIcon(c, id) {
+  const P = (pts, f, st, w) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); if (f) { c.fillStyle = f; c.fill(); } if (st) { c.strokeStyle = st; c.lineWidth = w || 1; c.stroke(); } };
+  const B = (d, f, st, w) => { const q = new Path2D(d); if (f) { c.fillStyle = f; c.fill(q); } if (st) { c.strokeStyle = st; c.lineWidth = w || 1; c.stroke(q); } };
+  c.scale(0.86, 0.86); if (TEST_DRAW[id]) { TEST_DRAW[id](c); return; } if (id === 'x_car') c.translate(-1.2, 0);   // (all of it inside its box)
+  if (id === 'x_leviathan') {
+    B('M7.5 8 C12 3 9.5 -1.5 6.5 0.5 C4.5 2 5 5 5.5 8 Z', '#283593', '#5c6bc0', 0.8);   // (a loop of its body, behind)
+    B('M-4.5 9 C-6.5 3 -1.5 1 -1.2 -2 C-1 -4 -3.5 -3.6 -6 -3 L-11 -1.8 C-11.6 -4.8 -8.5 -8.6 -4 -9.8 C2 -11.2 5.6 -7 4.6 -2 C3.8 2 1.6 4 3.2 9 Z', '#3949ab', '#8c9eff', 0.9);   // (its neck and head, rearing)
+    B('M-2.6 9 C-4 4.5 0.6 2 1.2 -1.6 C1.4 -3 1 -4 0.2 -4.6 C1 -1 -4.6 2.6 -3.4 9 Z', '#80deea');   // (pale belly)
+    P([[-10.8, -1.8], [-6, -3], [-5.6, -1], [-9.4, 0.6]], '#1a237e'); P([[-10, -1.9], [-8.6, -2.3], [-9.2, -0.2]], '#fff'); P([[-7.6, -2.5], [-6.3, -2.9], [-6.9, -0.9]], '#fff');   // (jaws)
+    P([[-2, -10], [2.6, -13], [2, -9.4], [7.4, -10], [4.2, -6.6], [9, -4.8], [4.4, -3.4]], '#26c6da', '#b2ebf2', 0.6);   // (its crest)
+    P([[-6.6, -6.2], [-2.8, -7.2], [-4.2, -4.9]], '#ffea00'); circle(c, -4.7, -6, 0.6, '#1a237e');
+    B('M-12 8.6 Q-9.5 5.6 -7 8 T-2 8 T3 8 T8 8 T12 7.6 L12 11.6 L-12 11.6 Z', '#00acc1'); B('M-12 8.6 Q-9.5 5.6 -7 8 T-2 8 T3 8 T8 8 T12 7.6', null, '#e0f7fa', 0.9);   // (the waves)
+    c.beginPath(); for (let i = 0; i < 20; i++) { const u = i * TAU / 20, q = i % 2 ? 3.3 : 3.9; i ? c.lineTo(8 + Math.cos(u) * q, 7.4 + Math.sin(u) * q) : c.moveTo(8 + q, 7.4); } c.closePath(); c.fillStyle = '#ffb300'; c.fill(); c.strokeStyle = '#6d4c00'; c.lineWidth = 0.7; c.stroke(); drawStar(c, 8, 7.4, 2.2, '#fff8e1');   // (the contract's seal)
+  } else if (id === 'x_crit') {
+    circle(c, 0, 0, 10, '#7f1d1d'); ring(c, 0, 0, 9.4, '#ff5252', 1.9); ring(c, 0, 0, 5.6, '#ffcdd2', 1.5); circle(c, 0, 0, 3, '#ff5252');
+    for (const [a, l] of [[0.5, 9.5], [2.2, 9], [3.6, 9.6], [5.2, 9.2]]) { const q = a + 0.28; P([[Math.cos(a) * 2, Math.sin(a) * 2], [Math.cos(q) * l * 0.55, Math.sin(q) * l * 0.55], [Math.cos(a) * l, Math.sin(a) * l], [Math.cos(a - 0.12) * l * 0.5, Math.sin(a - 0.12) * l * 0.5]], '#2b0a0a'); }   // (cracks)
+    c.beginPath(); for (let i = 0; i < 16; i++) { const u = i * TAU / 16 - 0.35, q = i % 2 ? 2.4 : i % 4 ? 5 : 7.6; i ? c.lineTo(Math.cos(u) * q, Math.sin(u) * q) : c.moveTo(Math.cos(u) * q, Math.sin(u) * q); } c.closePath(); c.fillStyle = '#ffca28'; c.fill(); c.strokeStyle = '#fff8e1'; c.lineWidth = 0.7; c.stroke();
+    P([[12, -12], [3.2, -0.6], [0, 0], [0.6, -3.2]], '#fff', '#ff8f00', 0.6);   // (the shot, still coming in)
+  } else if (id === 'x_adrenaline') {
+    c.beginPath(); [[-12, 2], [-8, 2], [-6, -4], [-3.5, 8.5], [-1, -9], [1.5, 6], [3.5, 2], [12, 2]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = 'rgba(255,82,82,0.35)'; c.lineWidth = 3.6; c.stroke(); c.strokeStyle = '#ff1744'; c.lineWidth = 1.5; c.stroke();   // (a racing pulse)
+    c.save(); c.rotate(-Math.PI / 4);   // (the syringe, needle up and to the right)
+    line(c, 7, 0, 13.5, 0, '#eceff1', 1.1); P([[5, -1.4], [7.6, -0.8], [7.6, 0.8], [5, 1.4]], '#90a4ae');
+    c.fillStyle = '#eceff1'; rrect(c, -6.5, -3.3, 11.8, 6.6, 1.2); c.fill(); c.fillStyle = '#ff6d00'; rrect(c, -2.4, -2.4, 7, 4.8, 0.8); c.fill(); c.fillStyle = '#ffd180'; c.fillRect(-2, -1.9, 6, 1.2);
+    c.strokeStyle = '#37474f'; c.lineWidth = 0.9; rrect(c, -6.5, -3.3, 11.8, 6.6, 1.2); c.stroke(); for (const q of [0, 2, 4]) line(c, q - 0.6, 2.4, q - 0.6, 0.8, '#5d2200', 0.7);
+    line(c, -10.6, 0, -2.6, 0, '#b0bec5', 1.7); c.fillStyle = '#37474f'; c.fillRect(-3.4, -2.6, 1.3, 5.2); line(c, -6.9, -4.6, -6.9, 4.6, '#cfd8dc', 1.6); line(c, -11, -3, -11, 3, '#eceff1', 1.9); c.restore();
+    circle(c, 10.6, -10.6, 1.4, '#ff9100');   // (a drop at the tip)
+  } else if (id === 'x_car') {
+    for (const [x, y, l] of [[-12, -3.4, 5], [-12.4, 0.4, 3.6], [-12, 3.6, 4.6]]) line(c, x, y, x + l, y, 'rgba(255,224,130,0.85)', 1.2);   // (speed)
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(1.6, 8.1, 9.6, 1.3, 0, 0, TAU); c.fill();
+    P([[11.6, 1.2], [15, -0.6], [15, 5.2], [11.6, 4]], 'rgba(255,249,196,0.55)');   // (its headlight)
+    B('M-8 5.6 L-8.4 0.6 Q-8.2 -1.4 -6 -1.6 L-4.4 -5 Q-3.8 -6.2 -2.4 -6.2 L2.6 -6.2 Q3.8 -6.2 4.6 -5.2 L7 -1.6 L10 -0.9 Q11.4 -0.5 11.4 1.2 L11.4 5.6 Z', '#e53935', '#7f0000', 0.9);
+    B('M-3 -4.6 L-4.4 -1.6 L0 -1.6 L0 -4.9 L-2.4 -4.9 Z M1.2 -4.9 L1.2 -1.6 L5.2 -1.6 L3.5 -4.3 Q3.1 -4.9 2.4 -4.9 Z', '#b3e5fc'); line(c, -7.4, 1, 10.8, 1, '#ffcdd2', 0.9);
+    P([[-9.6, -3.6], [-5.8, -3.2], [-6, -2], [-9.4, -2.3]], '#b71c1c'); line(c, 11.8, 0.2, 13.2, 5.6, '#cfd8dc', 1.8); line(c, 10.8, 5.6, 13.2, 5.6, '#cfd8dc', 1.6);   // (a spoiler; the ram bar)
+    for (const x of [-4.4, 6.8]) { circle(c, x, 5.6, 3.1, '#1c1c1c'); circle(c, x, 5.6, 1.6, '#cfd8dc'); circle(c, x, 5.6, 0.6, '#455a64'); }
+  }
+}
 function drawIcon(c, id, x, y, s) {
   c.save(); c.translate(x, y); const k = s / 20; c.scale(k, k); c.lineCap = 'round'; c.lineJoin = 'round';
   if (id.startsWith('b_')) { drawBossMini(c, id.slice(2), 0, 0, 8.5); c.restore(); return; }
   if (id.startsWith('s_')) { drawSpellIcon(c, id.slice(2), 0, 0, 19); c.restore(); return; }
+  if (id.startsWith('x_')) { drawTestIcon(c, id); c.restore(); return; }
   const L = (x1, y1, x2, y2, col, w) => line(c, x1, y1, x2, y2, col, w);
   switch (id) {
     case 'heart': c.beginPath(); c.moveTo(0, 7); c.bezierCurveTo(-11, -1, -6, -10, 0, -4); c.bezierCurveTo(6, -10, 11, -1, 0, 7); c.fillStyle = '#ef5350'; c.fill(); break;
@@ -6349,6 +6584,7 @@ function drawIcon(c, id, x, y, s) {
     case 'g_bigshot': circle(c, 0, 0, 7, '#ff7043'); circle(c, 0, 0, 3, '#ffe0b2'); break;
     case 'g_stinky': circle(c, 0, 0, 8, 'rgba(118,255,3,0.35)'); circle(c, -3, 2, 2.5, '#76ff03'); circle(c, 3, -2, 2, '#76ff03'); circle(c, 2, 4, 1.5, '#76ff03'); break;
     case 'g_chain': c.beginPath(); c.moveTo(2, -9); c.lineTo(-4, 1); c.lineTo(1, 1); c.lineTo(-2, 9); c.lineTo(5, -2); c.lineTo(0, -2); c.closePath(); c.fillStyle = '#b3e5fc'; c.fill(); break;
+    case 'g_twister': drawTwister(c, 0, 2.6, 9.4, 0.35); break;
     case 'g_boomerang': c.scale(1.5, 1.5); drawBoomerang(c, 0, 0, -0.6, 1); break;
     case 'g_adrenaline': { c.fillStyle = '#ff3d00'; c.beginPath(); c.moveTo(0, 8); c.bezierCurveTo(-12, 0, -7, -10, 0, -4); c.bezierCurveTo(7, -10, 12, 0, 0, 8); c.fill();
       c.fillStyle = '#fff59d'; c.beginPath(); c.moveTo(1.5, -6); c.lineTo(-3, 1); c.lineTo(0, 1); c.lineTo(-1.5, 6.5); c.lineTo(3.5, -1); c.lineTo(0.5, -1); c.closePath(); c.fill(); break; }
@@ -7009,7 +7245,7 @@ function aiSpellModel(spells, P, maxHp, fr, arc) {
   let superDps = 0;
   if (sup && sup.id === 'soul') dmg *= 1 + 0.35 * arcK;   // (Soul Stealer: about +35% Power over a run, and it never holds the cast)
   else if (sup && sup.id === 'superheal') ehpAdd += 40 / arcCd * 2 * maxHp * 0.5;   // (200% of max health a use; about half of it where it counts)
-  else if (sup && sup.id === 'undead') { const U = undeadScale(P); superDps = (undeadVal(P) * 9 * U.k * Math.min(0.6, 0.15 + U.hp) + (P >= UNDEAD_BOSS_POW ? 90 : 0)) * dmgScale((G && G.round) || 1) * U.dmg * arcK * Math.min(20, U.life) / arcCd; ehpMul *= 1 + 0.25 * Math.min(1, U.hp * 2); }   // (their kind's damage, by your Power; and they stand in the way)
+  else if (sup && sup.id === 'undead') { const U = undeadScale(P); superDps = (undeadVal(P) * 9 * U.k * Math.min(0.6, 0.15 + U.hp) + (P >= UNDEAD_BOSS_POW ? 90 : 0)) * (P >= UNDEAD_TURN_POW ? 1.8 : 1) * dmgScale((G && G.round) || 1) * U.dmg * arcK * Math.min(20, U.life) / arcCd; ehpMul *= 1 + 0.25 * Math.min(1, U.hp * 2); }   // (their kind's damage, by your Power; and they stand in the way)
   else superDps = (sup ? AI_SUPER[sup.id] : arcane ? 32 : 0) * P * arcK / arcCd;   // (Arcane Mastery with no Super Spell yet: one to come)
   return { dmg, ehpAdd, ehpMul, superDps };
 }
@@ -7038,10 +7274,11 @@ function aiUtility(p, bonus, gears, spells) {
   const ca = g('cactus'); if (ca) dps += (ca.base + 3) * ca.dmg * (0.4 + 0.2 * ca.pierce) * 0.35;   // (about one hit a second when it matters; a few thorns of each burst land)
   const dg = g('drones'); if (dg) dps += dg.count * 0.25 * dmg * 0.25 * fr;
   const bg = g('boomerang'); if (bg) dps += bg.count * bg.dmg * (1 + bg.bounces * 0.7) / 1.4;
+  const twg = g('twister'); if (twg) dps += twg.count * twg.dmg * (0.5 + 0.35 * twg.r / TW_R) * (shortW(w) ? 1.5 : 1.1);   // (a hit or two a lap on each of the few it passes; more for those who fight up close)
   if (has('leviathan')) dps += LEV_AI_DPS * levSegs(st.levLost || 0);   // (its leviathan: about this much a second per segment)
   const sgn = g('shotgun'); if (sgn) dps *= 1 + sgn.max / 100 * (w === 'sword' ? 0.75 : shortW(w) ? 0.45 : 0.12) * Math.min(1.5, (st.reach + SHOTGUN_BASE + sgn.ext) / 120);   // (most of a close-range weapon's hits are up close)
   const sg = g('stinky'); if (sg) dps += (sg.lv ? 20 : 10) * (sg.lv ? 2.2 : 1.6) * (shortW(w) ? 1.6 : 1);
-  let ehp = st.health;
+  let ehp = st.health; if (twg) ehp *= 1 + 0.04 * twg.count;
   const mg = g('mirror'); if (mg) { ehp *= 1 + 0.1 * (6 / mg.cd); dps *= 1 + 0.015 * mg.mult; }   // a blocked shot every few seconds, plus a little return fire
   const rv = g('revive'); if (rv) ehp *= 1 + 0.6 * rv.pct / 100 * (60 / rv.cd);
   const rj = g('rejuv'); if (rj) ehp += (1 + 0.25 * rj.lv) * 60;
@@ -7089,7 +7326,7 @@ const AI_GEAR = {
   gun:          { want: ['split', 'bulletHell', 'aim', 'overload', 'crit', 'drones', 'cerbL', 'cerbM', 'cerbR'], never: ['boxing', 'soul'] },
   railgun:      { want: ['obliterate', 'ricochet', 'fromAfar', 'overkill', 'crit', 'ctt'], never: ['boxing', 'soul', 'shotgun'] },
   flamethrower: { want: ['hellfire', 'primordial', 'aim', 'bigshot', 'shotgun'], never: ['boxing', 'tickle', 'crit', 'overkill'] },
-  sword:        { want: ['excalibur', 'shield', 'overkill', 'shotgun', 'crit', 'soul'], never: ['ctt'] },
+  sword:        { want: ['excalibur', 'shield', 'overkill', 'shotgun', 'crit', 'soul', 'twister'], never: ['ctt'] },
   hose:         { want: ['salt', 'puddles', 'aim', 'tickle', 'chain'], never: ['boxing', 'overkill', 'drones'] },
   staff:        { want: ['arcane', 'leviathan', 'crit', 'ctt'], never: ['boxing', 'soul', 'shotgun'] },
 };
@@ -8887,7 +9124,7 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
   }
   // gears
   add(el('div', 'slab', `Gears ${p.gears.length}/3`)); if (!p.gears.length) add(el('div', 'sub', 'No gears yet.'));
-  for (const g of p.gears) { const hd = GEARS[g.id].head, w = wkCard(iconCanvas(gearIcon(g), 34), `${gearName(g)} <small style="display:inline">Lv ${(g.ulv || 0) + 1}</small>`, gearGroupName(g.id), null, [hd ? CERB_DESC + ` Yours: ${Math.round(venomOf(p).k * 100)}% a second for ${venomOf(p).dur}s.` : gearDesc(g)]); if (hd) w.appendChild(cerbSetRow(p, g.id)); add(w); }
+  for (const g of p.gears) { const hd = GEARS[g.id].head, w = wkCard(iconCanvas(gearIcon(g), 34), `${gearName(g)} <small style="display:inline">Lv ${(g.ulv || 0) + 1}</small>`, gearGroupName(g.id), null, [hd ? CERB_DESC + ` Yours lasts ${venomOf(p).dur}s.` : gearDesc(g)]); if (hd) w.appendChild(cerbSetRow(p, g.id)); add(w); }
   // bosses
   const met = bossesMet(), next = bossFight(G.seq, G.round);
   add(el('div', 'slab', 'Bosses'));
@@ -9644,7 +9881,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { undeadVal, undeadMax, undeadHurt, undeadHit, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botSentry, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -9736,7 +9973,7 @@ const WIKI_SPELL = {
   detonate: ['<b>When</b>: you have a target in range (weight 1). Can be your first spell. The target swells for ' + DET_T + 's, then blows: 350% Power, <b>' + DET_BOSS + '× to bosses</b>. It comes from inside, so the Titan\'s shield doesn\'t stop it.', `<b>If it dies</b> (of this, or of anything while it swells) it explodes, by its size: a Runner ${Math.round(detR(ENEMY.runner.r))} wide for ${Math.round(detDmgK(ENEMY.runner.r) * 100)}% of Detonate\'s damage, a Walker ${Math.round(detR(ENEMY.walker.r))} for ${Math.round(detDmgK(ENEMY.walker.r) * 100)}%, a Tank ${Math.round(detR(ENEMY.tank.r))} for ${Math.round(detDmgK(ENEMY.tank.r) * 100)}%, a boss up to 170 for ${Math.round(detDmgK(BOSS.titan.r) * 100)}%, throwing ordinary enemies back harder the bigger it was. That blast doesn\'t set off another.`, '<b>Upgrades</b>: +25% damage (twice at most).'],
   hex: [`<b>When</b>: you have a target in range (weight 1). Can be your first spell. The needles hang evenly round the target for ${HEX_CHARGE}s, moving with it, then all go at once, each at its own speed (about ${HEX_FLY}s to get there). Each hit: 45% Power + ${HEX_PCT * 100}% of the enemy\'s missing health.`, 'They fly straight at where it\'s heading, so one that turns, stops or is knocked away can slip them, and the first enemy in a needle\'s way takes it. If the target dies before they go, they move on to the nearest enemy. The Titan\'s shield blocks the ones that come at its front.', '<b>Horde</b>: walls and crates stop them (needles by a wall draw in close to the target); they pass doors, Blocks and Sentries.', `<b>Upgrades</b>: +25% damage (twice at most); +5 needles (up to ${HEX_MAX}).`],
   timezone: [`<b>When</b>: 3+ enemies within 250, 3+ enemy shots within 220 or a boss within 200 (weight 0.15 + 0.08 per enemy within 250 + 0.12 per enemy within 110 + 0.1 per shot + 0.4 for a boss + 0.5 below half health, up to 2.2). It has its own <b>${TZ_CD}s cooldown</b>, from cast to cast, and it\'s only ever held over your head when it can go.`, `It\'s thrown to guard you: on you, or at most ${TZ_NEAR} to one side, wherever it will stop the most of what\'s about to reach you (the nearer to you something will be when it lands, the more it counts; a boss up to 5, less the less it can be held, Tanks 2, shots 0.6). Lobbed overhead: it goes over walls and crates.`, `The enemies in it as it lands are held: no moving, no attacking, no touch damage. You can hurt what\'s held, and push it: one that ends up outside the area is let go. Any enemy shot in it, or that flies in while it lasts, hangs there harmless till it ends. Catching one of the Ghost\'s clones holds the Ghost and all of them.`, WIKI_TIMEBAR, '<b>Upgrades</b>: +1s (up to 8s); +20 area (up to 150).'],
-  get undead() { return [`<b>When</b>: off cooldown and an enemy in range or within 250 (weight 1.5). It holds the cast while they rise, one by one over ${UNDEAD_T}s, quicker the higher your cast rate. The mix and order are random, worth <b>${UNDEAD_VAL}</b> in all at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_VAL_FULL}</b> at ${UNDEAD_FULL.pow}, and on at that rate (30 Power: ${undeadVal(30)}), with no limit: a Tank ${UNDEAD_COST.tank}, a Walker ${UNDEAD_COST.walker}, a Runner ${UNDEAD_COST.runner}.`, `Each copies this round\'s living one, how well by <b>your Power</b> as it rises. At <b>${UNDEAD_LOW.pow} Power</b>: ${UNDEAD_LOW.hp * 100}% of its max health, ${UNDEAD_LOW.dmg * 100}% of its damage, ${UNDEAD_LOW.k * 100}% of its attack rate and speed. At <b>${UNDEAD_FULL.pow}</b>: ${UNDEAD_FULL.hp * 100}%, ${UNDEAD_FULL.dmg * 100}% and ${UNDEAD_FULL.k * 100}%. In between it grows evenly, and past ${UNDEAD_FULL.pow} it all goes on growing: health up to ${UNDEAD_HP_MAX * 100}%, speed up to ${UNDEAD_SPD_MAX * 100}%, damage and attack rate without limit.`, `This round at ${UNDEAD_FULL.pow} Power: ` + ['tank', 'walker', 'runner'].map(t => `${ENEMY[t].name} ${wn(ENEMY[t].hp * whp() * UNDEAD_FULL.hp, 1)} health, ${wn(ENEMY[t].dmg * wsc() * UNDEAD_FULL.dmg, 1)} a hit`).join('; ') + `. Your gears don\'t change their damage; Arcane Mastery\'s damage upgrade does.`, `<b>They rot</b>: from the moment one is up its health drains away, all of it over <b>${UNDEAD_LIFE[0]}s</b> at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_LIFE[1]}s</b> at ${UNDEAD_LIFE_POW}, and on at that rate up to <b>${UNDEAD_LIFE_MAX}s</b> (from 29 Power). Damage they take ends them sooner.`, `<b>Decay</b>: every hit of theirs, the undead boss\'s blast too, leaves <b>${UNDEAD_ROT_HIT}s</b> of decay on its victim. More hits add to its time, up to <b>${UNDEAD_ROT_MAX}s</b>. It does <b>${UNDEAD_ROT} + ${UNDEAD_ROT_PCT * 100}% of the enemy\'s missing health</b> a second, bosses included, and a shield doesn\'t stop it.`, `<b>Turning</b>: a Runner, Walker or Tank that dies with decay on it <b>turns undead</b> right where it stands, whoever killed it: the undead, the decay, you or a teammate. It gets the same shares of its own kind\'s stats as a raised one and a full bar, but lasts only <b>${UNDEAD_TURN_K * 100}%</b> as long (${UNDEAD_LIFE[0] * UNDEAD_TURN_K}s at ${UNDEAD_LOW.pow} Power, ${UNDEAD_LIFE[1] * UNDEAD_TURN_K}s at ${UNDEAD_LIFE_POW}, ${UNDEAD_LIFE_MAX * UNDEAD_TURN_K}s at most), without the ${UNDEAD_GUARD * 100}% protection of fresh ones. Its own hits leave decay too, but what spreads from a raised one ends when that one\'s time is up, plus one turned one\'s time, so one cast can\'t go on for ever. Up to ${UNDEAD_TURN_MAX} of these a player at once, on top of what you raise.`, `<b>Every hit</b> of theirs does +${UNDEAD_PCT * 100}% of its victim\'s current health.`, `<b>Undead boss</b>: from <b>${UNDEAD_BOSS_POW} Power</b> each cast ends with one, on top of its worth, one at a time. <b>${wn(UNDEAD_BOSS.hp * whp(), 0)} health</b> (${UNDEAD_BOSS.hp} × ${wn(whp())}, like a boss\'s), nearly as big as the Robot and slow (${UNDEAD_BOSS.spd} px/s, whatever your Power). It hits for ${UNDEAD_BOSS.dmg}, and each blow sets off a blast (radius ${UNDEAD_BOSS.blastR}) on that side: ${UNDEAD_BOSS.blast} more to everything in it, thrown back (bosses aren\'t). Both grow with the round and your Power like the others\' damage. Walls stop the blast.`, `<b>Fresh out of the ground</b> they\'re hard to put down: ${UNDEAD_GUARD * 100}% less damage taken, fading to none over their first ${UNDEAD_GUARD_T}s. <b>Tramplers</b>: ${TRAMPLER_P * 100}% of them, any kind, with speed lines at their back. They charge like the <b>Titan tramples</b>: runs of 1.2 to 1.8s at ${TRAMPLER_SPD}× their speed that bend at only ${TRAMPLE_TURN * 100}% of their Footwork, so they overshoot, then ${TRAMPLE_ADJ}s slower, coming round. They shove ordinary enemies aside, and each one they run into takes a usual hit. With a wall in the way they walk round it first.`, `They fight what comes within ${UNDEAD_LEASH} of you, circle you otherwise, find their way round walls and crates, and go through doors, Blocks and Sentries like you. They go when you fall, and there are at most two casts\' worth up at once (not counting those they turned): past that the oldest crumble. Heavy ones shoulder light ones aside, not the other way round.`, `<b>What enemies make of them</b>: about ${UNDEAD_LURE.runner * 100}% of Runners, ${UNDEAD_LURE.walker * 100}% of Walkers and ${UNDEAD_LURE.spiker * 100}% of Spikers turn on one they see within ${UNDEAD_SEE}, if it\'s nearer than you. Tanks, Shooters, Bombers and bosses ignore them and keep after you, but hit any that get in the way. Enemy shots, blasts, beams and thunder hurt them, so they shield you.`]; },   // (worked out when it's shown: its numbers follow the wiki's round)
+  get undead() { return [`<b>When</b>: off cooldown and an enemy in range or within 250 (weight 1.5). It holds the cast while they rise, one by one over ${UNDEAD_T}s, quicker the higher your cast rate. The mix and order are random, worth <b>${UNDEAD_VAL}</b> in all at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_VAL_FULL}</b> at ${UNDEAD_FULL.pow}, and on at that rate (30 Power: ${undeadVal(30)}), with no limit: a Tank ${UNDEAD_COST.tank}, a Walker ${UNDEAD_COST.walker}, a Shooter ${UNDEAD_COST.shooter}, a Runner ${UNDEAD_COST.runner}.`, `Each copies this round\'s living one, how well by <b>your Power</b> as it rises. At <b>${UNDEAD_LOW.pow} Power</b>: ${UNDEAD_LOW.hp * 100}% of its max health, ${UNDEAD_LOW.dmg * 100}% of its damage, ${UNDEAD_LOW.k * 100}% of its attack rate and speed. At <b>${UNDEAD_FULL.pow}</b>: ${UNDEAD_FULL.hp * 100}%, ${UNDEAD_FULL.dmg * 100}% and ${UNDEAD_FULL.k * 100}%. In between it grows evenly, and past ${UNDEAD_FULL.pow} it all goes on growing: health up to ${UNDEAD_HP_MAX * 100}%, speed up to ${UNDEAD_SPD_MAX * 100}%, damage and attack rate without limit.`, `This round at ${UNDEAD_FULL.pow} Power: ` + ['tank', 'walker', 'runner'].map(t => `${ENEMY[t].name} ${wn(ENEMY[t].hp * whp() * UNDEAD_FULL.hp, 1)} health, ${wn(ENEMY[t].dmg * wsc() * UNDEAD_FULL.dmg, 1)} a hit`).join('; ') + `. Your gears don\'t change their damage; Arcane Mastery\'s damage upgrade does.`, `<b>They rot</b>: from the moment one is up its health drains away, all of it over <b>${UNDEAD_LIFE[0]}s</b> at ${UNDEAD_LOW.pow} Power, <b>${UNDEAD_LIFE[1]}s</b> at ${UNDEAD_LIFE_POW}, and on at that rate up to <b>${UNDEAD_LIFE_MAX}s</b> (from 29 Power). Damage they take ends them sooner.`, `<b>Decay</b>: every hit of theirs, the undead boss\'s blast too, leaves <b>${UNDEAD_ROT_HIT}s</b> of decay on its victim. More hits add to its time, up to <b>${UNDEAD_ROT_MAX}s</b>. It does <b>${UNDEAD_ROT} + ${UNDEAD_ROT_PCT * 100}% of the enemy\'s missing health</b> a second, bosses included, and a shield doesn\'t stop it.`, `<b>Turning</b>: only while you have <b>${UNDEAD_TURN_POW} Power or more</b>. A Runner, Walker, Shooter or Tank that dies with decay on it <b>turns undead</b> right where it stands, whoever killed it: the undead, the decay, you or a teammate. It gets the same shares of its own kind\'s stats as a raised one and a full bar, but lasts only <b>${UNDEAD_TURN_K * 100}%</b> as long (${UNDEAD_LIFE_MAX * UNDEAD_TURN_K}s), without the ${UNDEAD_GUARD * 100}% protection of fresh ones. Its own hits leave decay too, so <b>the spread never ends</b> as long as there are enemies to turn. Up to ${UNDEAD_TURN_MAX} of these a player at once, on top of what you raise.`, `<b>Shooters</b> keep about ${UNDEAD_SHOT_KEEP} away and fire bolts (${UNDEAD_SHOT_SP} px/s) at enemies within ${UNDEAD_SHOT_R}. A bolt hits like any undead\'s blow: their damage, +${UNDEAD_PCT * 100}% of current health, and decay. Walls stop it. They\'re never Tramplers.`, `<b>Every hit</b> of theirs does +${UNDEAD_PCT * 100}% of its victim\'s current health.`, `<b>Undead boss</b>: from <b>${UNDEAD_BOSS_POW} Power</b> each cast ends with one, on top of its worth, one at a time. <b>${wn(UNDEAD_BOSS.hp * whp(), 0)} health</b> (${UNDEAD_BOSS.hp} × ${wn(whp())}, like a boss\'s), nearly as big as the Robot and slow (${UNDEAD_BOSS.spd} px/s, whatever your Power). It hits for ${UNDEAD_BOSS.dmg}, and each blow sets off a blast (radius ${UNDEAD_BOSS.blastR}) on that side: ${UNDEAD_BOSS.blast} more to everything in it, thrown back (bosses aren\'t). Both grow with the round and your Power like the others\' damage. Walls stop the blast.`, `<b>Fresh out of the ground</b> they\'re hard to put down: ${UNDEAD_GUARD * 100}% less damage taken, fading to none over their first ${UNDEAD_GUARD_T}s. <b>Tramplers</b>: ${TRAMPLER_P * 100}% of them, any kind but Shooters, with speed lines at their back. They charge like the <b>Titan tramples</b>: runs of 1.2 to 1.8s at ${TRAMPLER_SPD}× their speed that bend at only ${TRAMPLE_TURN * 100}% of their Footwork, so they overshoot, then ${TRAMPLE_ADJ}s slower, coming round. They shove ordinary enemies aside, and each one they run into takes a usual hit. With a wall in the way they walk round it first.`, `They fight what comes within ${UNDEAD_LEASH} of you, circle you otherwise, find their way round walls and crates, and go through doors, Blocks and Sentries like you. They go when you fall, and there are at most two casts\' worth up at once (not counting those they turned): past that the oldest crumble. Heavy ones shoulder light ones aside, not the other way round.`, `<b>What enemies make of them</b>: about ${UNDEAD_LURE.runner * 100}% of Runners, ${UNDEAD_LURE.walker * 100}% of Walkers and ${UNDEAD_LURE.spiker * 100}% of Spikers turn on one they see within ${UNDEAD_SEE}, if it\'s nearer than you. Tanks, Shooters, Bombers and bosses ignore them and keep after you, but hit any that get in the way. Enemy shots, blasts, beams and thunder hurt them, so they shield you.`]; },   // (worked out when it's shown: its numbers follow the wiki's round)
   fireball: ['<b>When</b>: you have a target in range (weight 1). Never pierces; the blast has radius 55.', '<b>Horde</b>: it also goes off on a wall or crate, and the blast reaches enemies behind it. It still flies through doors, Blocks and Sentries, like all your shots.', '<b>Upgrades</b>: +25% damage (twice at most); +1 fireball (up to 4, fanned by the Staff\'s Spread).'],
   strike: ['<b>When</b>: you have a target in range (weight 1). Each chain jumps up to 140 to an enemy not yet struck. Every ordinary enemy it strikes is <b>stunned ' + STRIKE_STUN + 's</b> (bosses aren\'t; not upgradable). It leaves from your staff, so the Titan\'s shield blocks it from the front like any other hit.', '<b>Upgrades</b>: +25% damage (twice at most); +1 chain (up to 6).'],
   icicle: ['<b>When</b>: you have a target in range (weight 1). A frozen enemy can\'t move or attack. Bosses are slowed 50% for 3s instead (stacking with other slows). Flies 520 px/s.', '<b>Upgrades</b>: +25% damage (twice at most); +1 icicle (up to 4); pierce +1 (up to 6). Its pierce works like any shot\'s: each enemy costs its own pierce value (Walker 2, Runner 1, Tank 3...).'],
@@ -9767,7 +10004,7 @@ const WIKI_STAT = {
   lifeSteal: 'Sword only: heals you this % of the damage the sword deals.',
   steering: 'How fast your aim turns, in degrees per second.',
 };
-const WIKI_HEAD = () => [`Your attacks (not damage over time) put <b>Venom</b> on what they hit: <b>${VENOM_K * 100}% of that hit\'s damage a second</b>, for <b>1s per Cerberus head you hold</b> (2 heads: 2s, all three: 3s). Each hit\'s Venom is its own stack, so they add up.`, `Upgrades: +${CERB_UP * 100}% Venom damage each, with no limit. They add up over all your heads.`, 'Part of the <b>Cerberus set</b>: see below its Right Head.', 'Never offered with the Flamethrower: its flames burn instead of hitting, so they\'d put on no Venom.'];
+const WIKI_HEAD = () => [`Your attacks (not damage over time) put <b>Venom</b> on what they hit: <b>${VENOM_K * 100}% of that hit\'s damage a second</b>, for <b>1s per Cerberus head you hold</b> (2 heads: 2s, all three: 3s). Each hit\'s Venom is its own stack, so they add up.`, 'No upgrades: more heads are the upgrade.', 'Part of the <b>Cerberus set</b>: see below its Right Head.', 'Never offered with the Flamethrower: its flames burn instead of hitting, so they\'d put on no Venom.'];
 const WIKI_CERBSET = () => ['A goal to build toward: hold <b>all three heads</b> at once. They take <b>every gear slot</b> you have.', `<b>Set bonus</b>: every stack of your Venom also deals <b>${VENOM_PCT * 100}% of the enemy\'s current health</b> a second, up to ${VENOM_PCT_CAP * 100}% a second for all its stacks together. Bosses too.`, `While you hold a head, the others come up <b>${CERB_PULL}×</b> as often in gear pulls; with two, the last comes up <b>${CERB_PULL * 2}×</b> as often.`, 'Give up a head (the Dice) and the bonus goes with it.', 'The heads show how much of the set you have on their cards, in Inspect, and by your gears, where they\'re linked and glow green once it\'s complete.'];
 const WIKI_EVO = {   // (the evolutions' own cards in the Gears tab, after the gear they come from)
   wine: () => [`Stops aging: it keeps the age the Wine had when it evolved, for <b>+${WINE_PER * 100}% per round of it</b>, with no limit, to Max health, Damage (the Staff: Power), Fire rate, Move speed, Reach and Steering.`],
@@ -9786,9 +10023,9 @@ const WIKI_GEAR = {
   shotgun: () => ['All weapons. Each hit deals up to <b>+100% damage</b>, the more the closer its enemy: all of it when it\'s touching you, fading evenly to nothing at your <b>Reach + ' + SHOTGUN_BASE + '</b> away (edge to edge). With the Gun\'s Reach of 50 that\'s 100 px; the Sword\'s 100, 150. Reach cards make it reach further.', 'Upgrades: +25% max bonus; +25 shotgun distance.'],
   arcane: () => ['A 7th spell slot for a <b>Super Spell</b>: pick 1 of 3 from the 7 (' + SUPERS.map(id => SPELLS[id].name).join(', ') + '). See Spells.', `Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls); −3s cooldown (down to ${SUPER_CD - 12}s). They come up in gear pulls and spell books.`, 'Lose the gear and its Super Spell goes with it.'],
   salt: () => ['Hose only. Ordinary enemies take <b>double damage</b> from your water (hits and splashes).', 'Each hit <b>knocks ordinary enemies back</b>, from your very first drop (no fire rate needed): 12 at the Hose\'s base 12/s, +4 for every 1/s faster, up to 40. Heavier enemies fly less far. Without Salt Water, the Hose doesn\'t push.', 'Bosses take its <b>full slow</b> instead of half, up to 50%.'],
-  tickle: () => [`All your Damage bonus % is moved into Fire rate at ${CONVERT * 100}%, and your total fire rate gets ×1.1. Can't be taken with Big Shot.`],
+  tickle: () => [`All your Damage bonus % is moved into Fire rate at ${CONVERT * 100}%, and your total fire rate gets ×${CONV_TOTAL}. Can't be taken with Big Shot.`],
   mash: () => [`All your Move speed and Steering bonus % is moved into Max health at ${CONVERT * 100}%, and your total max health gets ×${MASH_K}.`],
-  bigshot: () => [`All your Fire rate bonus % is moved into Damage at ${CONVERT * 100}%, and your total damage gets ×1.1. Can't be taken with Tickle Monster.`],
+  bigshot: () => [`All your Fire rate bonus % is moved into Damage at ${CONVERT * 100}%, and your total damage gets ×${CONV_TOTAL}. Can't be taken with Tickle Monster.`],
   stinky: () => [`You leave a trail of green smoke behind you: a puff (radius 36) every 0.1s as you move. Each puff lasts ${SMOKE_FULL}s, then shrinks away to nothing over ${SMOKE_SHRINK}s. The puffs run together into one seamless cloud.`,
     'Anything in the smoke takes 10 damage per second plus 1% of its missing health per second, once however many puffs it\'s in.', 'Upgrade (once): 20 per second plus 2%, and puffs half as big again (radius 54).'],
   frost: () => ['Every 6s a ring of frost bursts out around you (radius 130): <b>10 + 20% of your Damage</b> to every enemy in it, and they\'re slowed 40% for 2s. Bosses are only slowed 20%.', 'Upgrades: +10 base damage; +30 ring size (up to 220); 1s faster (down to 3s).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into <b>Winter Storm</b>.`],
@@ -9796,6 +10033,7 @@ const WIKI_GEAR = {
   wine: () => ['Does nothing on its own. It counts its <b>age</b>: the rounds since you took it, with no limit (give it up and it starts again). In creative, the lab can age it up or down.', `Evolution: every upgrade card for it is its EVOLVE card, so <b>Aged Wine</b> comes up far more often than other evolutions. The longer you wait, the better it gets, but evolving stops its aging for good.`],
   secondWind: () => ['Below 30% of your max health you get <b>+30% move speed and fire rate</b>, for as long as you stay that low (the stats panel shows it live, ' + svgI('up', 'gold') + ').', 'Upgrades: kicks in below 10% more health (up to 50%); +15% to the bonus (up to +75%).'],
   cactus: () => ['Every hit you take bursts a <b>ring of thorns</b> out from you, spread evenly all round: <b>6 thorns</b>, plus 1 for every 5 damage that hit did (up to 36). Each does <b>6 damage</b>, flies 420 px/s for 240, pierce 1.', 'Bursts come at most every 0.3s: hits in between are saved up into the next, bigger burst. Burning and other damage over time is saved up too, and bursts once 15 of it has built up.', 'Upgrades: +3 thorn damage; +3 thorns per burst (up to 15 before the damage bonus); thorns pierce +1 (up to 4).'],
+  twister: () => [`A tornado circles you at your <b>Reach</b>, ${TW_FAR} away at most, always the same way (clockwise on screen): a lap every ${(TAU / TW_SPIN).toFixed(1)}s. More Reach takes it further out.`, `It hits what it touches for <b>12 damage</b>, again every ${TW_GAP}s while it\'s on it, and sweeps ordinary enemies along and flings them on. Heavy ones move less; bosses don\'t move.`, `<b>How you move matters.</b> Circle an enemy <b>against</b> its spin and it passes more often. Circle <b>with</b> it and it passes less often, unless you keep pace with it: then it stays right on the enemy (${(1 / TW_GAP).toFixed(1)} hits a second), or never touches it.`, `Upgrades: +6 damage (no limit); +25% size (radius ${TW_R} to ${TW_R_MAX} at most); +1 tornado (${TW_MAX} at most), evenly spaced.`],
   soul: () => ['A small aura around you (radius 60). Enemies in it take only <b>3 damage per second</b>, but you <b>heal 5% of all the damage they take</b> while they\'re in it, from anything (your weapon, gears, burning). Red wisps fly to you as it feeds.', 'Upgrades: +20 aura size (up to 140); +3% healing (up to 20%).'],
   excalibur: () => ['Sword only. Taking it pulls the sword once: a <b>25%</b> chance it becomes <b>Excalibur</b>, its base Damage, Fire rate and Attack range up <b>50%</b> (×1.5); otherwise it\'s a <b>dull blade</b>, those down <b>10%</b> (×0.9). Level-ups and other gears work from the new base.', 'Excalibur is final: the gear can\'t be upgraded again. A dull blade\'s upgrade is another pull for Excalibur. No stacking: fail again and it simply stays a dull blade at ×0.9. The blade glows gold as Excalibur, dull grey while dull.'],
   chain: () => ['Fixed damage, fire rate and upgrades (your own stats don\'t change it): every 0.9s it strikes the nearest enemy within 280 for <b>12</b> damage, then jumps to the nearest new enemy within 130, 4 more times, each jump at 85% of the last.', 'Upgrades: +6 damage; +2 jumps (up to 12); 0.15s faster (down to 0.45s).'],
@@ -9921,6 +10159,7 @@ function wikiProjectiles() {
       ['Dynamite', 'Bomb gear', `20 ×${BOMBS.dynamite.mult}`, 'Lobbed, 0.5s', `${BOMBS.dynamite.blast} blast`, 'Within 240', `${BOMBS.dynamite.fuse}s fuse.`],
       ['Drone bullet', 'Drone Support gear', '25% of your Damage', '600 px/s', '2', '340', 'Pierce 1.'],
       ['Chain lightning', 'Chain Lightning gear', '12 (+6 per upgrade), ×0.85 per jump', 'Instant', '—', '280, then 130 per jump', '4 jumps (+2 per upgrade), every 0.9s.'],
+      ['Twister', 'Twister gear', '12 (+6 per upgrade)', `A lap every ${(TAU / TW_SPIN).toFixed(1)}s`, `${TW_R} (up to ${TW_R_MAX})`, `Your Reach, up to ${TW_FAR}`, `Hits again every ${TW_GAP}s on contact, sweeps enemies along.`],
       ['Boomerang', 'Boomerang gear', '15 (+15 per upgrade)', '420–500 px/s', '8', 'Throws within 260', 'Bounces, knocks back.'],
       ['Reflected shot', 'Mirror Plate gear', '3× the shot\'s damage (+1× per upgrade)', 'Its own speed, reversed', 'Its own', 'Its own', 'Hits the first enemy it touches.'],
       ['Overkill jump', 'Overkill gear', 'Leftover damage (half per extra chain)', 'Hurled in an arc, 0.16–0.34s', '—', '150 (+50 per upgrade)', 'Bosses too.'],
@@ -9985,6 +10224,7 @@ const SHOT_ICON = {
   'Grenade': c => drawBombShape(c, 'grenade', 0, 2, 1.8, 0), 'Sticky': c => drawBombShape(c, 'sticky', 0, 0, 1.8, 0), 'Dynamite': c => drawBombShape(c, 'dynamite', 0, 3, 1.5, 0.05),
   'Drone bullet': c => drawBullets(c, [{ x: 6, y: 0, vx: 600, vy: 0, r: 2, kind: 'drone', color: '#00e5ff', trav: 0 }]),
   'Chain lightning': c => drawFx(c, { kind: 'chain', pts: [{ x: -15, y: 8 }, { x: -2, y: -8 }, { x: 14, y: 6 }], t: 0.02, dur: 0.15 }),
+  'Twister': c => drawTwister(c, 0, 3, 11, 0.4),
   'Boomerang': c => drawBoomerang(c, 0, 0, -0.6, 1),
   'Reflected shot': c => drawEnemyBullets(c, [{ kind: 'lbolt', refl: true, x: 6, y: 0, vx: 190, vy: 0, r: 4 }]),
   'Overkill jump': c => {   // the slain body mid-leap: its dotted arc, and the next enemy waiting where it lands
@@ -10110,7 +10350,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
   const tabs = el('div', 'wktabs'); s.appendChild(tabs);
   const ctl = el('div', 'wkctl'); s.appendChild(ctl);
   const body = el('div', 'wkbody'); s.appendChild(body);
-  const TABS = [['weapons', 'Weapons'], ['stats', 'Stats'], ['gears', 'Gears'], ['spells', 'Spells'], ['enemies', 'Enemies'], ['bosses', 'Bosses'], ['shots', 'Projectiles'], ['rules', 'Rules']];
+  const TABS = [['weapons', 'Weapons'], ['stats', 'Stats'], ['gears', 'Gears'], ['spells', 'Spells'], ['enemies', 'Enemies'], ['bosses', 'Bosses'], ['shots', 'Projectiles'], ['rules', 'Rules'], ['test', 'Testing']];
   for (const [k, n] of TABS) { const b = tap(el('button', 'wktab', n), () => { WK.tab = k; draw(true); }); b.dataset.k = k; tabs.appendChild(b); }
   const card = (icon, name, sub, rows, notes) => {
     const c = el('div', 'wkcard'); const top = el('div', 'wktop'); if (icon) top.appendChild(icon);
@@ -10131,7 +10371,17 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
     for (const b of tabs.children) b.classList.toggle('on', b.dataset.k === WK.tab);
     const keep = body.scrollTop; controls(); body.innerHTML = '';
     const add = n => body.appendChild(n);
-    if (WK.tab === 'weapons') {
+    if (WK.tab === 'test') {
+      add(el('div', 'sub', 'Unfinished things on trial. Nothing here is in the game yet, and it may change or go. Each new take has a letter, to tell them apart.'));
+      add(el('div', 'wktesth', 'Icon redesigns'));
+      let lastK; for (const [kind, name, old, takes] of TEST_ICONS) {
+        if (kind !== lastK) { add(el('div', 'slab', kind)); lastK = kind; }
+        const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkname', name)); const row = el('div', 'wktest' + (takes.length > 2 ? ' four' : ''));
+        for (const [lab, id] of [['Now', old]].concat(takes)) { const nu = id !== old, q = el('div', 'tc' + (nu ? ' new' : '')); q.appendChild(iconCanvas(id, 72)); const sm = el('div', 'sm'); sm.appendChild(iconCanvas(id, 38)); const s2 = el('span', 'slot'); s2.appendChild(iconCanvas(id, 17)); sm.appendChild(s2); q.appendChild(sm); q.appendChild(el('b', '', lab)); row.appendChild(q); }
+        n.appendChild(row); const ul = el('ul', 'wknotes'); for (const [lab, , why] of takes) ul.appendChild(el('li', '', `<b>${lab}</b>: ${why}.`)); n.appendChild(ul); add(n);
+      }
+      add(el('div', 'sub', 'Under each: its size on a card, and by your gears in a run.'));
+    } else if (WK.tab === 'weapons') {
       add(el('div', 'sub', 'Base stats are where every run starts. Level-ups and gears raise them.'));
       for (const w of WEAPON_ORDER) { const d = WEAPONS[w]; add(card(iconCanvas('w_' + w, 40), d.name, d.desc, Object.keys(d.stats).map(k => [statLabel(w, k), d.stats[k] + (STATS[k].unit || '')]).concat([['Health', 100]]), WIKI_WEAPON[w]())); }
     } else if (WK.tab === 'stats') {
