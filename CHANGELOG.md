@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.47.0
+- Timezone slows time by 75% instead of 50%, still easing in and out over 1s.
+- Wiki, Testing tab: takes on the Horde house, as scenes. Doors drawn as one piece, walls drawn as one piece, and one health and mending bar for a whole door (three of each, next to how they look now).
+- Wiki, Testing tab: three app icons, shown at Home Screen size.
+
 ## 1.46.0
 - Timezone slows time instead of stopping it. Enemies, bosses, clones, shots, spellblades, thrown enemies and strikes in it ease down to half speed over 1s (movement, turning, attacks, charges and cooldowns alike), and back up over 1s once they're out or the field is gone. You, your team and all that's yours move freely in it.
 - Bosses are no longer immune to stopped time: the time bar and breaking free are gone. The Storm, which has no body, still only has its spikes held.
