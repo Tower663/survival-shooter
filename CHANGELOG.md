@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.46.0
+- Timezone slows time instead of stopping it. Enemies, bosses, clones, shots, spellblades, thrown enemies and strikes in it ease down to half speed over 1s (movement, turning, attacks, charges and cooldowns alike), and back up over 1s once they're out or the field is gone. You, your team and all that's yours move freely in it.
+- Bosses are no longer immune to stopped time: the time bar and breaking free are gone. The Storm, which has no body, still only has its spikes held.
+- Hourglass: 5s instead of 10s, now the whole time for bosses too.
+- In Half is Legendary.
+- Robot (Hard): its laser beam already follows you as it charges, from nothing up to its full steering as it fires.
+- Fixed: in Horde, XP orbs drawn by a teammate's Magnet had their tails pointing away from you instead of away from whoever they were flying to.
+
 ## 1.45.0
 - New Horde gear, Pylon (Rare): a Tesla coil you place like a Sentry. 5 shocks a second for 1 damage each, leaping through up to 6 enemies at once.
 - New Horde gear, Glue (Common): 4 patches for the floor. Enemies on one are slowed by 40% (bosses 20%), fading over 2s. It wears down as it's walked on, and all of it goes back to your hand at the end of the round.

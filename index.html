@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.45.0">
+<meta name="application-version" content="1.46.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -266,8 +266,11 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.45.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
-const TPS = 60, DT = 1 / 60;
+const VERSION = '1.46.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
+// DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
+// much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
+const setTime = ts => { _timeS = ts || 0; DT = TICK * (1 - _timeS); }, timeK = e => 1 - (e.ts || 0);
 const MAP = 4000;            // map is 0..MAP on both axes
 const PR = 12;               // player radius
 // distance from point (px,py) to segment (ax,ay)-(bx,by)
@@ -512,7 +515,7 @@ const ROBOT_BOLT_RATE = 0.9;              // its own laser bolts per second
 const DRONE_BOLT_RATE = 1 / 2.4 + 0.6;    // each drone's bolts per second
 const robotAnalysisMax = e => e.hard ? 25 : 45;   // seconds until its drones start predicting your dodges (each Robot hit on you takes 1s off)
 const robotDrones = (n, hard) => Math.min(hard ? 12 : 6, Math.max(1, n));   // n: its spawn number this game
-const ROBOT_BEAM_STEER = 40 * DEG;   // Hard: its beam turns toward you while it fires (40°/s)
+const ROBOT_BEAM_STEER = 40 * DEG, ROBOT_BEAM_CHARGE = 1.5;   // Hard: its beam turns toward you while it fires (40°/s), and already as it charges, from nothing up to that
 
 // ---------- Gifts ----------
 const GIFTS = {
@@ -522,7 +525,7 @@ const GIFTS = {
   nuke:      { name: 'Nuke', chance: 0.001 },
 };
 const GIFT_ORDER = ['magnet', 'medkit', 'hourglass', 'nuke'];
-const HOURGLASS_T = 10, NUKE_DMG = 100;
+const HOURGLASS_T = 5, NUKE_DMG = 100;
 
 // ---------- Gears ----------
 // weapons: null = all, else list. no: weapons it is never offered with. ups(g): available upgrade options
@@ -791,8 +794,8 @@ const GEAR_RARITY = {};
 for (const [k, ids] of Object.entries({
   common: 'crit rejuv secondWind mash tickle bigshot drones aim mirror painless puddles trap glue',
   rare: 'chain bomb boomerang frost cactus soul ctt fromAfar adrenaline skateboard wine split bulletHell primordial block sentry pylon',
-  epic: 'stinky shotgun overload twister overkill revive ricochet obliterate salt shield cerbL cerbM cerbR inHalf',
-  legendary: 'arcane leviathan excalibur hellfire boxing',
+  epic: 'stinky shotgun overload twister overkill revive ricochet obliterate salt shield cerbL cerbM cerbR',
+  legendary: 'arcane leviathan excalibur hellfire boxing inHalf',
   secret: 'bushfavor',
 })) for (const id of ids.split(' ')) GEAR_RARITY[id] = k;
 const rarOf = id => RARITY[GEAR_RARITY[id]] || RARITY.common;
@@ -1461,7 +1464,7 @@ function enemiesOnSegment(ax, ay, bx, by, w) {
 }
 function leadPoint(p, e, speed, fixedT) {
   let tx = e.x, ty = e.y;
-  for (let k = 0; k < 2; k++) { const t = fixedT !== undefined ? fixedT : Math.hypot(tx - p.x, ty - p.y) / speed; tx = e.x + e.vx * t; ty = e.y + e.vy * t; }
+  for (let k = 0; k < 2; k++) { const t = fixedT !== undefined ? fixedT : Math.hypot(tx - p.x, ty - p.y) / speed; tx = e.x + e.vx * timeK(e) * t; ty = e.y + e.vy * timeK(e) * t; }
   return { x: tx, y: ty };
 }
 const edgeDist = (p, e) => Math.hypot(e.x - p.x, e.y - p.y) - e.r;
@@ -1739,7 +1742,7 @@ function throwGearBombs(p, g) {
   bombQueue(g);
   for (let i = 0; i < g.count; i++) {
     const type = g.q.shift(), e = (near[i] || near[0]).e;
-    let tx = e.x + e.vx * 0.4, ty = e.y + e.vy * 0.4; if (i >= near.length) { tx += rand(-30, 30); ty += rand(-30, 30); }
+    let tx = e.x + e.vx * timeK(e) * 0.4, ty = e.y + e.vy * timeK(e) * 0.4; if (i >= near.length) { tx += rand(-30, 30); ty += rand(-30, 30); }
     const dd = Math.hypot(tx - p.x, ty - p.y); if (dd > 260) { tx = p.x + (tx - p.x) / dd * 260; ty = p.y + (ty - p.y) / dd * 260; }
     const B = BOMBS[type], d0 = Math.hypot(tx - p.x, ty - p.y);
     G.bombs.push({ type, x0: p.x, y0: p.y - 22, x1: tx, y1: ty, x: p.x, y: p.y, z: type === 'sticky' ? 0 : 26, t: 0, flight: type === 'sticky' ? clamp(d0 / 420, 0.12, 0.6) : 0.5, fuse: B.fuse, max: B.fuse, landed: false, stuck: null, ox: 0, oy: 0, dmg: g.dmg * B.mult, spin: 0 });
@@ -1996,7 +1999,7 @@ const SPELLS = {
     ups: s => { const o = dmgUp(s, '+25% needle damage', 1.25); if (s.count < HEX_MAX) o.push({ t: '+5 needles', f: s => s.count = Math.min(HEX_MAX, s.count + 5) }); return o; },
     weight: x => x.tgt ? 1 : 0, cast: castHex },
   timezone: { name: 'Timezone', type: 'def', color: '#ffd54f',
-    desc: 'Lobs a time capsule that lands in 1s and stops time in a small field by you for 5s: every enemy and enemy shot that touches it is frozen and harmless until the field is gone. Bosses break free after 3s. Only in a tight spot: 3+ enemies or shots near, or a boss close; likelier the more, and below half health. 10s cooldown.',
+    desc: 'Lobs a time capsule that lands in 1s and slows time in a small field by you for 5s: enemies, bosses and their shots in it ease down to half speed over 1s, and back up once they\'re out. You and your team move freely. Only in a tight spot: 3+ enemies or shots near, or a boss close; likelier the more, and below half health. 10s cooldown.',
     init: s => { s.area = 90; s.dur = 5; },
     ups: s => { const o = []; if (s.dur < 8) o.push({ t: 'Timezone lasts +1s', f: s => s.dur++ }); if (s.area < 150) o.push({ t: '+20 Timezone area', f: s => s.area += 20 }); return o; },
     weight: (x, s) => s && s.cdT > 0 || G.zones.length || !(x.mid >= 3 || x.shots >= 3 || x.bossNear) ? 0 : Math.min(2.2, 0.15 + 0.08 * x.mid + 0.12 * x.close + 0.1 * x.shots + (x.bossNear ? 0.4 : 0) + (x.hpK < 0.5 ? 0.5 : 0)), cast: castTimezone },
@@ -2084,7 +2087,7 @@ const staffTip = p => ({ x: p.x + Math.cos(p.aim) * (PR + 16), y: p.y + Math.sin
 // at the target; with Foresight up, a bolt of speed spd leads it (aims where it'll be when the bolt gets there)
 function spellAim(p, x, spd) {
   const t = x.tgt; if (!t) return p.aim;
-  if (spd && p.foresight > 0 && (t.vx || t.vy)) { let tt = dist(p.x, p.y, t.x, t.y) / spd; for (let i = 0; i < 2; i++) tt = Math.min(1.5, dist(p.x, p.y, t.x + t.vx * tt, t.y + t.vy * tt) / spd); return Math.atan2(t.y + t.vy * tt - p.y, t.x + t.vx * tt - p.x); }
+  if (spd && p.foresight > 0 && (t.vx || t.vy)) { let tt = dist(p.x, p.y, t.x, t.y) / spd; for (let i = 0; i < 2; i++) tt = Math.min(1.5, dist(p.x, p.y, t.x + t.vx * timeK(t) * tt, t.y + t.vy * timeK(t) * tt) / spd); return Math.atan2(t.y + t.vy * timeK(t) * tt - p.y, t.x + t.vx * timeK(t) * tt - p.x); }
   return Math.atan2(t.y - p.y, t.x - p.x);
 }
 const fan = (p, i, n) => (i - (n - 1) / 2) * (p.st.spread || 12) * DEG;   // extra bolts fan out by the Staff's Spread
@@ -2250,7 +2253,7 @@ function bladeStartPass(B, T) {
 function updateBlades() {
   const p = G.player;
   for (let i = G.blades.length - 1; i >= 0; i--) {
-    const B = G.blades[i]; if (B.tzT > 0) { B.tzT -= DT; continue; } if (B.foe && G.freeze > 0 && !B.timeless) continue;
+    const B = G.blades[i]; setTime(0); if (B.foe && G.freeze > 0) continue; if (B.foe) setTime(B.ts);   // (You's, in a Timezone: slowed)
     B.life += DT; B.appear = Math.min(1, B.appear + DT * 7);
     for (let j = B.trail.length - 1; j >= 0; j--) if (G.time - B.trail[j].t > 0.14) B.trail.splice(j, 1);
     if (B.foe && (!B.src || B.src.dead)) B.gone = true;
@@ -2388,7 +2391,7 @@ function drawDets(c) {   // (the target swelling, light breaking out through the
 // course they can miss, and the first enemy in a needle's way takes it instead. Walls and crates stop them (Horde), so a
 // needle that would hang inside or behind one is drawn in close
 const HEX_CHARGE = 0.7, HEX_FLY = 0.25, HEX_GAP = 62, HEX_MAX = 25, HEX_PCT = 0.001, HEX_R = 2.5, _qH = [];
-const heldStill = e => e.stun > 0 || e.tzT > 0 && !(e.isBoss && bossFree(e)) || e.freezeT > 0 && !e.isBoss || e.held;   // (its speed is only what it was before it was stopped)
+const heldStill = e => e.stun > 0 || e.freezeT > 0 && !e.isBoss || e.held;   // (its speed is only what it was before it was stopped)
 function castHex(p, s, x) {
   const e = x.tgt; if (!e) return; const spin = rand(0, TAU);
   G.hexes.push({ e, x: e.x, y: e.y, r: e.r, t: 0, spin, dmg: p.st.damage * s.mult, many: s.count > 10, N: Array.from({ length: s.count }, (_, i) => ({ a: i * TAU / s.count, T: HEX_FLY * rand(0.7, 1.3), st: 0, x: e.x, y: e.y, vx: 0, vy: 0, left: 0 })) });
@@ -2407,7 +2410,7 @@ function updateHexes() {
       if (H.e) { const dx = H.e.x - H.x, dy = H.e.y - H.y, d = Math.hypot(dx, dy), st = Math.min(d, 900 * DT); if (d > 0) { H.x += dx / d * st; H.y += dy / d * st; } H.r += clamp(H.e.r - H.r, -60 * DT, 60 * DT); }
       for (const n of H.N) hexSpot(H, n);
       if (H.t < HEX_CHARGE) continue;
-      H.shot = true; const e = H.e && !heldStill(H.e) ? H.e : null, vx = e ? e.vx || 0 : 0, vy = e ? e.vy || 0 : 0;
+      H.shot = true; const e = H.e && !heldStill(H.e) ? H.e : null, vx = e ? (e.vx || 0) * timeK(e) : 0, vy = e ? (e.vy || 0) * timeK(e) : 0;
       for (const n of H.N) { const tx = H.x + clamp(vx * n.T, -60, 60), ty = H.y + clamp(vy * n.T, -60, 60), d = Math.max(4, Math.hypot(tx - n.x, ty - n.y)), sp = d / n.T; n.ang = Math.atan2(ty - n.y, tx - n.x); n.vx = Math.cos(n.ang) * sp; n.vy = Math.sin(n.ang) * sp; n.left = d + H.r + 34; n.st = 1; }
       if (!G.coop || inView(H.x, H.y, 0)) sfx('swing', 0.7); continue;
     }
@@ -2434,71 +2437,50 @@ function drawHexes(c) {
     for (const n of H.N) if (n.st < 2) drawNeedle(c, n.x, n.y, n.ang, H.shot ? 1 : k * 0.6, sc);
     c.globalAlpha = 1; }
 }
-// ---- time stopped (an Hourglass, a Timezone). Ordinary enemies and shots: held for all of it. A boss only for TB_HOLD s: it has a
-// time bar (e.tzBar, seconds, up to TB_MAX) that fills a second a second while a time stop has hold of it and drains at the same
-// rate otherwise. Past TB_HOLD it breaks free and nothing can stop it (the bar goes on filling if the time stop's still on) till
-// it's back down to TB_HOLD; what's left under that is how long the next one can hold it. What a boss fires after breaking free
-// is free too (timeless); what it fired before stays held. The Storm can't ever be held, but its spikes can, new ones too
-const TB_MAX = 10, TB_HOLD = 3;
-const bossFree = b => (b.tzBar || 0) > TB_HOLD;
-function timeHeld(e) { const b = e.type === 'phantom' ? e.master : e; if (!b) return false; if (b.isBoss) return b.boss !== 'storm' && !bossFree(b) && (b.tzT > 0 || G.freeze > 0); return b.tzT > 0 || G.freeze > 0 && b.type !== 'dummy'; }
+// ---- time stopped (an Hourglass): every enemy, boss and enemy shot, for all of it. The Storm has no body to stop: its clock runs on, but its
+// spikes are held, new ones too
+function timeHeld(e) { const b = e.type === 'phantom' ? e.master : e; return !!b && G.freeze > 0 && b.boss !== 'storm' && b.type !== 'dummy'; }
 function heldTick(e) { e.vx = e.vy = 0; if (!e.isBoss && !e.air && !e.held) applyKnock(e); }   // (it does nothing, but it can be pushed about, a boss aside)
-const ebHeld = b => b.tzT > 0 || G.freeze > 0 && !b.timeless;   // (an enemy shot)
-const timeLeft = e => !timeHeld(e) ? 0 : e.type === 'phantom' ? timeLeft(e.master) : Math.min(Math.max(G.freeze, e.tzT || 0), e.isBoss ? TB_HOLD - (e.tzBar || 0) : Infinity);   // (how much longer it's held, for the AI)
-function tickBossTime(b, frozen) {
-  const on = frozen || b.tzT > 0, was = b.tzBar || 0; b.tzBar = on ? Math.min(TB_MAX, was + DT) : Math.max(0, was - DT);
-  if (on && was <= TB_HOLD && b.tzBar > TB_HOLD) { addText(b.x, b.y - b.r - 16, 'BREAKS FREE', '#ffab40', 13, 1.2); addFx({ kind: 'ring', x: b.x, y: b.y, r: b.r + 46, color: '#ffd54f', dur: 0.45 }); addFx({ kind: 'flash', x: b.x, y: b.y, r: b.r + 14, dur: 0.14 }); burst(b.x, b.y, 18, '#ffe082', 210, 0.5, 2.8); G.shake = Math.max(G.shake, 0.18); sfx('shatter', 0.8); }
-}
-// Timezone: a time capsule lobbed overhead, landing TZ_FLY s later. The enemies, bosses and enemy shots within its area
-// then, or that come in while it lasts, are held till it ends, harmless (you can still hurt and push them, and one pushed out of it is let go), but for
-// the timeless shots. TZ_CD s from one cast to the next at least
-const TZ_FLY = 1, TZ_CD = 10, TZ_NEAR = 80;
+const ebHeld = b => b.tzT > 0 || G.freeze > 0;   // (an enemy shot. tzT: a Storm's spike made during an Hourglass, waiting its turn)
+const timeLeft = e => timeHeld(e) ? G.freeze : 0;   // (how much longer it's held, for the AI)
+// Timezone: a time capsule lobbed overhead, landing TZ_FLY s later. For its time, everything of the enemies' in its area runs at TZ_SLOW less speed:
+// enemies, bosses, clones, shots, spellblades, thrown enemies and strikes about to land. It takes TZ_RAMP s to slow down to that from when a thing
+// touches the field, and as long to come back up once it's out of it, or the field's gone. You, your team and all that's yours aren't touched.
+// TZ_CD s from one cast to the next at least
+const TZ_FLY = 1, TZ_CD = 10, TZ_NEAR = 15, TZ_SLOW = 0.5, TZ_RAMP = 1;
 function castTimezone(p, s) {
-  // it's a shield: thrown on or just beside you (never past TZ_NEAR), where it stops the most of what's about to reach you. The
+  // it's a shield: thrown on you (never past TZ_NEAR to a side: what's beside you when it lands is what most needs slowing), where it slows the most of what's about to reach you. The
   // nearer something will be to you when it lands, the more it counts; a shot that will have gone by doesn't
   const pts = [], add = (x, y, w) => { const d = dist(x, y, p.x, p.y); if (d < TZ_NEAR + s.area) pts.push({ x, y, d, w: w * Math.max(0.1, 1.4 - d / 160) }); };
   for (const e of gridQuery(p.x, p.y, 440, []).slice()) { if (e.dead || e.air || e.untouchable || e.type === 'dummy' && G.enemies.some(o => !o.dead && o.type !== 'dummy')) continue;
-    const v = heldStill(e) ? 0 : Math.hypot(e.vx || 0, e.vy || 0), k = v > 1 ? clamp((dist(e.x, e.y, p.x, p.y) - PR - e.r) / v, 0, TZ_FLY) : 0;   // (an enemy comes no nearer than touching you)
-    add(e.x + (e.vx || 0) * k, e.y + (e.vy || 0) * k, e.isBoss ? (bossFree(e) ? 0.3 : 1 + 4 * (1 - (e.tzBar || 0) / TB_HOLD)) : e.type === 'phantom' ? 3 : e.type === 'tank' ? 2 : 1); }
-  for (const b of G.eb) { if (b.refl || b.timeless || ebHeld(b)) continue; const v2 = b.vx * b.vx + b.vy * b.vy; if (v2 > 1 && ((p.x - b.x) * b.vx + (p.y - b.y) * b.vy) / v2 > TZ_FLY - 0.15) add(b.x + b.vx * TZ_FLY, b.y + b.vy * TZ_FLY, 0.6); }
+    const v = heldStill(e) ? 0 : Math.hypot(e.vx || 0, e.vy || 0) * timeK(e), k = v > 1 ? clamp((dist(e.x, e.y, p.x, p.y) - PR - e.r) / v, 0, TZ_FLY) : 0;   // (an enemy comes no nearer than touching you)
+    add(e.x + (e.vx || 0) * k, e.y + (e.vy || 0) * k, e.isBoss ? 4 : e.type === 'phantom' ? 3 : e.type === 'tank' ? 2 : 1); }
+  for (const b of G.eb) { if (b.refl || ebHeld(b)) continue; const v2 = b.vx * b.vx + b.vy * b.vy; if (v2 > 1 && ((p.x - b.x) * b.vx + (p.y - b.y) * b.vy) / v2 > TZ_FLY - 0.15) add(b.x + b.vx * TZ_FLY, b.y + b.vy * TZ_FLY, 0.6); }
   let g = { x: p.x, y: p.y }, bw = 0;
   for (const o of [{ x: p.x, y: p.y, d: 0 }].concat(pts.slice(0, 60))) { const k = o.d > TZ_NEAR ? TZ_NEAR / o.d : 1, x = p.x + (o.x - p.x) * k, y = p.y + (o.y - p.y) * k; let w = 0; for (const q of pts) if (d2(q.x, q.y, x, y) < s.area * s.area) w += q.w; if (w > bw + 1e-6) { bw = w; g = { x, y }; } }
   const q = inMap(g.x, g.y, 20);
   s.cdT = TZ_CD; G.zones.push({ st: 'fly', x0: p.x, y0: p.y - 10, x: q.x, y: q.y, t: 0, R: s.area, dur: s.dur }); sfx('swing', 0.6);
 }
-function timeStop(e, dur, Z) {   // (Z: the Timezone it's in; out of that, it's let go)
-  if (e.dead || e.air || e.untouchable || leapingTitan(e)) return; if (e.type === 'phantom') { if (e.master && !e.master.dead) timeStop(e.master, dur); return; }   // (a clone caught: the Ghost and all its clones, so it doesn't give away which is real)
-  if (e.isBoss && bossFree(e)) return;   // (its time bar's still too full: it can't be caught)
-  if (dur > (e.tzT || 0)) { e.tzT = e.tzMax = dur; e.tzZ = Z || null; }
+const zonesOn = () => { const L = []; for (const q of G.coop ? G.players : [G.player]) for (const Z of (q === G.player ? G.zones : q.own && q.own.zones) || []) if (Z.st === 'on') L.push(Z); return L; };   // (yours and your teammates')
+function updateTime() {   // (once a tick, before the enemies: everything of theirs eases toward the pace of where it is)
+  const L = zonesOn(); if (!L.length && !G.timeLive) return; const step = TICK * TZ_SLOW / TZ_RAMP; let live = false;
+  const ease = (o, r, pop) => { let to = 0; for (const Z of L) if (d2(o.x, o.y, Z.x, Z.y) < (Z.R + r) ** 2) { to = TZ_SLOW; break; }
+    const was = o.ts === undefined ? pop ? to : 0 : o.ts; o.ts = to > was ? Math.min(to, was + step) : Math.max(to, was - step); if (o.ts > 0) live = true; };   // (pop: it appears where it is, there's nothing to come in from)
+  for (const e of G.enemies) if (!e.dead && e.boss !== 'storm' && e.type !== 'dummy') ease(e, e.r); else if (e.boss === 'storm' && e.bs.bolts) for (const b of e.bs.bolts) ease(b, 0, true);
+  for (const b of G.eb) if (b.refl) b.ts = 0; else ease(b, b.r || 0);
+  for (const w of G.warns) ease(w, 0, true);
+  for (const q of G.coop ? G.players : [G.player]) for (const B of (q === G.player ? G.blades : q.own && q.own.blades) || []) if (B.foe) ease(B, 12, true);
+  G.timeLive = live;
 }
-const TZ_BOSS_MIN = 0.5;
-function timeEnter(e, Z) {   // (an enemy that's walked into a Timezone: held till it ends. A boss only once by each, and not for a mere moment, or it'd be caught over and over at its edge)
-  const left = Z.dur - Z.t; if (e.air && e.thrown) { if (!e.thrown.timeless && !(e.tzT > 0)) { e.tzT = e.tzMax = left; e.tzZ = Z; } return; }   // (one thrown by the Titan: it hangs in the air)
-  const b = e.type === 'phantom' ? e.master : e; if (!b || b.dead || e.held || b.tzT > 0 && (b.isBoss || b.tzT >= left - 0.05)) return;
-  if (b.isBoss && (Z.had.includes(b) || (b.tzBar || 0) > TB_HOLD - TZ_BOSS_MIN)) return;
-  const was = b.tzT > 0; timeStop(e, left, Z); if (was || !(b.tzT > 0)) return;
-  if (b.isBoss) Z.had.push(b); if (inView(e.x, e.y, 20)) burst(e.x, e.y, 4, '#ffe082', 90, 0.35, 1.8);
-}
-// (for the AI) where a Timezone stands, yours or a teammate's: an ordinary enemy stops as it comes in, so well inside one, none can reach you
-function aiWards() { const L = []; for (const q of G.coop ? G.players : [G.player]) for (const Z of (q === G.player ? G.zones : q.own && q.own.zones) || []) if (Z.st === 'on') L.push({ x: Z.x, y: Z.y, R: Z.R, left: Z.dur - Z.t }); return L; }
-const warded = (L, x, y, t, reach) => { for (const Z of L) if (Z.left > t && Z.R - Math.hypot(x - Z.x, y - Z.y) > reach) return true; return false; };
 function updateZones() {
   for (let i = G.zones.length - 1; i >= 0; i--) {
     const Z = G.zones[i]; Z.t += DT;
-    if (Z.st === 'on') { if (Z.t >= Z.dur) { G.zones.splice(i, 1); continue; }
-      for (const b of G.eb) if (!(b.tzT > 0) && !b.refl && !b.timeless && !(b.hexT > 0) && d2(b.x, b.y, Z.x, Z.y) < (Z.R + (b.r || 0)) ** 2) b.tzT = Z.dur - Z.t;   // (a shot flying in: held till the field's gone)
-      for (const B of G.blades) if (B.foe && !B.timeless && !(B.tzT > 0) && d2(B.x, B.y, Z.x, Z.y) < (Z.R + 12) ** 2) B.tzT = Z.dur - Z.t;
-      for (const e of G.enemies) if (!e.dead && d2(e.x, e.y, Z.x, Z.y) < (Z.R + e.r) ** 2) timeEnter(e, Z);   // (and an enemy, the moment it touches the field)
-      continue; }
+    if (Z.st === 'on') { if (Z.t >= Z.dur) G.zones.splice(i, 1); continue; }
     if (Z.t < TZ_FLY) continue; Z.st = 'on'; Z.t = 0;
-    for (const e of G.enemies) if (!e.dead && d2(e.x, e.y, Z.x, Z.y) < (Z.R + e.r) ** 2) timeStop(e, Z.dur, Z);
-    Z.had = G.enemies.filter(e => e.isBoss && e.tzT > 0);
-    for (const b of G.eb) if (!b.refl && !b.timeless && !(b.hexT > 0) && d2(b.x, b.y, Z.x, Z.y) < (Z.R + (b.r || 0)) ** 2) b.tzT = Z.dur;
-    for (const B of G.blades) if (B.foe && !B.timeless && d2(B.x, B.y, Z.x, Z.y) < (Z.R + 12) ** 2) B.tzT = Z.dur;
     addFx({ kind: 'blast', x: Z.x, y: Z.y, r: Z.R, color: '#ffd54f', dur: 0.4 }); addFx({ kind: 'flash', x: Z.x, y: Z.y, r: Z.R * 0.5, dur: 0.15 }); burst(Z.x, Z.y, 16, '#ffe082', 170, 0.5, 2.4); if (!G.coop || inView(Z.x, Z.y, 40)) { sfx('shatter', 0.6); sfx('zap', 0.4); }
   }
 }
-function drawClock(c, x, y, r, a, t) {   // (a pale clock face: twelve marks, its hands stopped but for a tremble)
+function drawClock(c, x, y, r, a, t) {   // (a pale clock face: twelve marks, its hand goes round once in its time)
   circle(c, x, y, r, `rgba(255,213,79,${0.10 * a})`); ring(c, x, y, r, `rgba(255,224,130,${0.7 * a})`, 1.8);
   for (let i = 0; i < 12; i++) { const u = i * TAU / 12, l = i % 3 ? 0.93 : 0.86; line(c, x + Math.cos(u) * r * l, y + Math.sin(u) * r * l, x + Math.cos(u) * r * 0.98, y + Math.sin(u) * r * 0.98, `rgba(255,236,179,${0.6 * a})`, i % 3 ? 1 : 2); }
   const h = -Math.PI / 2 + t; line(c, x, y, x + Math.cos(h) * r * 0.62, y + Math.sin(h) * r * 0.62, `rgba(255,236,179,${0.4 * a})`, 2); line(c, x, y, x + Math.cos(h * 0.3 + 0.9) * r * 0.4, y + Math.sin(h * 0.3 + 0.9) * r * 0.4, `rgba(255,236,179,${0.4 * a})`, 3);
@@ -2934,7 +2916,7 @@ function shadeCast(e, S) {
 function updateWarns(frozen) {
   const p = G.player;
   for (let i = G.warns.length - 1; i >= 0; i--) {
-    const w = G.warns[i]; if (frozen && !w.timeless) continue; w.t -= DT; if (w.t > 0) continue; G.warns.splice(i, 1); undeadBlast(w.x, w.y, w.r, w.dmg);
+    const w = G.warns[i]; if (frozen) continue; w.t -= TICK * timeK(w); if (w.t > 0) continue; G.warns.splice(i, 1); undeadBlast(w.x, w.y, w.r, w.dmg);
     if (G.coop) { for (const q of G.players) { if (q.dead) continue; useP(q); if (playerTargetable() && dist(w.x, w.y, q.x, q.y) < w.r + PR) hurtPlayer(w.dmg, { kind: 'shade' }); } useP(G.me); }
     else if (playerTargetable() && dist(w.x, w.y, p.x, p.y) < w.r + PR) hurtPlayer(w.dmg, { kind: 'shade' });
     if (w.kind === 'strike') { const S = w.src && !w.src.dead ? w.src : null, a = S ? Math.atan2(w.y - S.y, w.x - S.x) : 0;   // (from You's staff, when it's still there)
@@ -3282,7 +3264,7 @@ function wetSlow(e) {
   return e.isBoss ? (hasGear('salt') ? Math.min(0.5, s) : s * 0.5) : s;   // bosses half (35% at most), or the full amount up to 50% with Salt Water
 }
 const _qWin = [];
-function slowK(e) { if (e.freezeT > 0 || e.tzT > 0 && !(e.isBoss && bossFree(e))) return 0; let k = 1; if (e.winterTk !== undefined && G.tick - e.winterTk <= 1) k *= 1 - WINTER_SLOW * (e.isBoss ? 0.5 : 1); if (e.slowT > 0) k *= 1 - e.slowAmt; if (e.glueT > 0) k *= 1 - e.glueA * e.glueT / GLUE_T; if (e.wet > 0) k *= 1 - wetSlow(e); if (e.chillT > 0) k *= 1 - e.chillAmt; if (e.vortexT > 0) k *= 0.7; return k; }   // (Frost Nova, soaked, chilled by Icicle or a Super Spell, in a Vortex)
+function slowK(e) { if (e.freezeT > 0) return 0; let k = 1; if (e.winterTk !== undefined && G.tick - e.winterTk <= 1) k *= 1 - WINTER_SLOW * (e.isBoss ? 0.5 : 1); if (e.slowT > 0) k *= 1 - e.slowAmt; if (e.glueT > 0) k *= 1 - e.glueA * e.glueT / GLUE_T; if (e.wet > 0) k *= 1 - wetSlow(e); if (e.chillT > 0) k *= 1 - e.chillAmt; if (e.vortexT > 0) k *= 0.7; return k; }   // (Frost Nova, soaked, chilled by Icicle or a Super Spell, in a Vortex)
 function tickStatus(e) {
   if (e.slowT > 0) e.slowT -= DT;
   if (e.glueT > 0) e.glueT -= DT;
@@ -3309,9 +3291,9 @@ function updateEnemies(frozen) {
   { let lead = null, ld = Infinity; for (const o of G.enemies) { if (o.dead || o.isBoss || o.air || enemyPlan(o) !== 'chase' || o.type === 'shooter' || o.type === 'phantom' || o.type === 'dummy') continue; const d = d2(o.x, o.y, p.x, p.y); if (d < ld) { ld = d; lead = o; } } G.leadChaser = lead; }
   }
   for (let i = 0; i < G.enemies.length; i++) {
-    const e = G.enemies[i]; if (e.dead) continue;
+    const e = G.enemies[i]; setTime(0); if (e.dead) continue;
     if (G.coop) { p = enemyTarget(e); enemyCtx(p); targ = playerTargetable(); }   // (Horde: the one of you it's after)
-    e.t += DT;
+    e.t += TICK * timeK(e);
     if (e.flash > 0) e.flash -= DT; if (e.alert > 0) e.alert -= DT; if (e.bumpT > 0) e.bumpT -= DT; if (e.speedLines > 0) e.speedLines -= DT;
     // burning & DoT numbers continue even while time is frozen (player effects)
     // Flamethrower superheat: rises while flame projectiles keep hitting, cools when they stop
@@ -3325,25 +3307,20 @@ function updateEnemies(frozen) {
     if (e.udRot) { tickUndeadRot(e); if (e.dead) continue; }   // (Raise Undead: the undead's decay)
     tickStatus(e); if (e.dead) continue;
     if (e.dotAcc > 0) { e.dotT += DT; if (e.dotT >= 0.25) { addText(e.x + rand(-4, 4), e.y - e.r - 4, fmtDmg(e.dotAcc), '#ffa040', 8, 0.6); e.dotAcc = 0; e.dotT = 0; } }
-    if (e.isBoss && e.boss !== 'storm') tickBossTime(e, frozen);
-    if (e.tzT > 0) e.tzT -= DT, e.tzOn = true; else e.tzOn = false;
-    if (e.tzOn && e.tzZ && d2(e.x, e.y, e.tzZ.x, e.tzZ.y) > (e.tzZ.R + e.r + 3) ** 2) { e.tzT = 0; e.tzOn = false; e.tzZ = null; }   // (pushed out of the Timezone that held it: time runs for it again)
-    if (e.tzOn && !(e.isBoss && bossFree(e))) { heldTick(e); continue; }   // (stopped by a Timezone)
+    setTime(e.ts);   // (from here on, its own pace. What you've put on it, burns and the like, ran at yours)
     if (e.type === 'dummy') { updateDummy(e); continue; }
     if (e.boss === 'storm') { updateStormBoss(e, targ, frozen); continue; }   // (nothing stops it, an Hourglass included; its spikes, yes)
     if (e.type === 'phantom') { if (!e.master || e.master.dead) { e.dead = true; e.left = true; ghostPoof(e); } continue; }   // the Ghost moves its clones
-    if (frozen && !(e.isBoss && bossFree(e)) && !(e.air && e.thrown && e.thrown.timeless)) { heldTick(e); continue; }   // (but for a boss that's broken free, and what it throws)
+    if (frozen) { heldTick(e); continue; }
     if (e.decay) { e.hp -= e.maxHp * 0.06 * DT; if (e.hp <= 0) { killEnemy(e, false); continue; } }
     if (e.type === 'spiker') e.spinA += e.spinDir * SPIKER_SPIN * DT;
     if (SET.noAI && !e.air) { e.vx = e.vy = 0; e.look = Math.atan2(p.y - e.y, p.x - e.x); applyKnock(e); continue; } // AI off: no movement, no attacks
     if (e.air && e.thrown) { updateThrown(e); continue; }   // thrown by the Titan
-    if (e.isBoss) { const fr = bossFree(e), n = G.eb.length, w = G.warns.length, bl = G.blades.length; updateBoss(e, targ);
-      if (fr) { for (let j = n; j < G.eb.length; j++) G.eb[j].timeless = true; for (let j = w; j < G.warns.length; j++) G.warns[j].timeless = true; for (let j = bl; j < G.blades.length; j++) G.blades[j].timeless = true; }   // (what it fires while it's free, no time stop can hold)
-      continue; }
+    if (e.isBoss) { updateBoss(e, targ); continue; }
     if (e.type === 'bomber') { updateBomber(e, p); continue; }
     if (p.invuln > 0 && !e.air) { e.vx = e.vy = 0; if (e.atkCd > 0) e.atkCd -= DT; continue; } // Back From The Dead: enemies freeze
     if (e.held) { e.vx = e.vy = 0; continue; }
-    if (e.stun > 0) { e.stun -= DT; applyKnock(e); continue; }
+    if (e.stun > 0) { e.stun -= TICK; applyKnock(e); continue; }
     if (e.atkCd > 0) e.atkCd -= DT;
     const ox = e.x, oy = e.y;
     let dx = 0, dy = 0, spMul = 1, moving = true, look = null, goal = true;
@@ -3473,7 +3450,7 @@ function updateEnemies(frozen) {
 const knockRoot = e => Math.sqrt(e.type === 'tank' ? ENEMY.walker.mass : e.mass);
 function applyKnock(e) {
   if (Math.abs(e.kx) + Math.abs(e.ky) < 0.5) { e.kx = e.ky = 0; return; }
-  e.x += e.kx * DT; e.y += e.ky * DT; e.kx *= 0.86; e.ky *= 0.86;
+  e.x += e.kx * DT; e.y += e.ky * DT; const k = DT === TICK ? 0.86 : Math.pow(0.86, DT / TICK); e.kx *= k; e.ky *= k;
   e.x = clamp(e.x, e.r, MAP - e.r); e.y = clamp(e.y, e.r, MAP - e.r);
 }
 function spreadFire(e) {
@@ -3854,7 +3831,7 @@ function drawBlocks(c) {
 function blockSpark(x, y) { if (Math.random() < 0.6) burst(x, y, 2, '#eceff1', 110, 0.18, 1.5); }
 
 // ---------- enemy projectiles ----------
-function spawnEB(o) { o.t = 0; G.eb.push(o); return o; }
+function spawnEB(o) { o.t = 0; if (_timeS > 0) o.ts = _timeS; G.eb.push(o); return o; }   // (fired by something slowed: it leaves at its pace)
 const _mirNb = [];
 function mirrorReflect(b, mg) {
   // the shot turns around and becomes yours: it flies back the way it came at mult x its damage
@@ -3883,7 +3860,7 @@ function updateEnemyBullets(frozen) {
   if (G.coop) { for (const q of G.players) { if (q.dead) continue; useP(q); const m = gear('mirror'); if (m && m.t > 0) m.t = Math.max(0, m.t - DT); } useP(G.me); }
   let mg = gear('mirror'); if (!G.coop && mg && mg.t > 0) mg.t = Math.max(0, mg.t - DT);
   for (let i = G.eb.length - 1; i >= 0; i--) {
-    const b = G.eb[i]; if (b.tzT > 0) { b.tzT -= DT; continue; } if (frozen && !b.timeless) continue;   // (held in time: it hangs there, harmless)
+    const b = G.eb[i]; setTime(0); if (b.tzT > 0) { b.tzT -= DT; continue; } if (frozen) continue; if (!b.refl) setTime(b.ts);   // (held in time: it hangs there, harmless)
     b.t += DT;
     if (b.hexT > 0) { shadeNeedle(b); continue; }   // (You's Hex: hanging round you, not flying yet)
     if (G.coop) { let q = null, qd = Infinity; for (const o of G.players) { if (o.dead) continue; const d = d2(o.x, o.y, b.x, b.y); if (d < qd) { qd = d; q = o; } }   // (the nearest of you)
@@ -4038,7 +4015,7 @@ function updateBoss(e, targ) {
     const rush = e.boss === 'titan' && ((bs.state === 'trample' && bs.dashing) || bs.rush);   // (trample damage only mid-dash)
     if (!G.coop) { if (targ && e.atkCd <= 0 && d2(e.x, e.y, p.x, p.y) < (e.r + PR + 2) ** 2) { hurtPlayer(rush ? bdmg(e, BOSS.titan.trample) * (e.hard ? TRAMPLE_HARD_DMG : 1) : e.dmg, e); e.atkCd = rush ? 0.6 : 1; } }
     else { const cd = e.cdP || (e.cdP = new Map());   // (Horde: anyone it runs into, each on their own cooldown)
-      eachHurt(q => (cd.get(q) || 0) <= G.time && d2(e.x, e.y, q.x, q.y) < (e.r + PR + 2) ** 2, q => { hurtPlayer(rush ? bdmg(e, BOSS.titan.trample) * (e.hard ? TRAMPLE_HARD_DMG : 1) : e.dmg, e); cd.set(q, G.time + (rush ? 0.6 : 1)); }); }
+      eachHurt(q => (cd.get(q) || 0) <= e.t && d2(e.x, e.y, q.x, q.y) < (e.r + PR + 2) ** 2, q => { hurtPlayer(rush ? bdmg(e, BOSS.titan.trample) * (e.hard ? TRAMPLE_HARD_DMG : 1) : e.dmg, e); cd.set(q, e.t + (rush ? 0.6 : 1));   /* (on its own clock) */ }); }
   }
 }
 // ---------- Titan ----------
@@ -4068,7 +4045,7 @@ const TITAN_THROW_HARD_EVERY = 0.65, TITAN_THROW_HARD_T = 0.35, TITAN_THROW_FLY 
 // a landing, and no trample or leap due in the next second (so a throw never runs into one)
 const titanIdle = (e, ward) => { const bs = e.bs; return bs.state === 'walk' && !bs.rush && !(bs.landT > 0) && (ward || !(bs.trampleCd < 1)); };
 // what it can pick up: an ordinary enemy on the ground, not held, and never one it (or any Titan) has thrown before
-const titanThrowable = o => !o.dead && !o.isBoss && !o.air && !o.held && !o.ghost && !o.wasThrown && !(o.tzT > 0) && o.type !== 'dummy' && o.type !== 'phantom';
+const titanThrowable = o => !o.dead && !o.isBoss && !o.air && !o.held && !o.ghost && !o.wasThrown && o.type !== 'dummy' && o.type !== 'phantom';
 const TITAN_GRAB_R = 320, TITAN_GRAB_SMALL = ['runner', 'bomber'], TITAN_GRAB_N = { big: 2, small: 4 };   // (a throw: up to 2 walkers/shooters/spikers (and the like), up to 4 runners/bombers, at random)
 function titanTryThrow(e) {
   const near = { big: [], small: [] };
@@ -4153,7 +4130,7 @@ function updateTitan(e, targ) {
           let tx = p.x + p.vx * 0.35, ty = p.y + p.vy * 0.35;
           if (e.hard || i) { const a = Math.atan2(p.y - e.y, p.x - e.x) + (Math.random() < 0.7 ? rand(-0.6, 0.6) : pick([-1, 1]) * rand(1.2, 1.8)), d = rand(70, 150) + (e.hard ? 0 : -40); tx += Math.cos(a) * d; ty += Math.sin(a) * d; }   // (around you, mostly beyond)
           if (G.coop && inHouse(o.x, o.y)) breakRoof(o.x, o.y, o.r + 14);   // (Horde: thrown up through the roof, and down through it)
-          o.air = true; o.held = false; o.wasThrown = true; o.thrown = { sx: o.x, sy: o.y, tx: clamp(tx, 20, MAP - 20), ty: clamp(ty, 20, MAP - 20), t: 0, timeless: bossFree(e), dur: (e.hard ? rand(TITAN_THROW_HARD_FLY[0], TITAN_THROW_HARD_FLY[1]) : TITAN_THROW_FLY) + i * 0.06 }; });
+          o.air = true; o.held = false; o.wasThrown = true; o.thrown = { sx: o.x, sy: o.y, tx: clamp(tx, 20, MAP - 20), ty: clamp(ty, 20, MAP - 20), t: 0, dur: (e.hard ? rand(TITAN_THROW_HARD_FLY[0], TITAN_THROW_HARD_FLY[1]) : TITAN_THROW_FLY) + i * 0.06 }; });
         bs.state = 'walk'; bs.actT = e.hard ? TITAN_THROW_HARD_EVERY : rand(2, 3); bs.grab = null; sfx('toss');
       }
       break;
@@ -4295,11 +4272,11 @@ function updateRobot(e, targ) {
         spawnEB({ kind: 'rlaser', robot: true, x: mx, y: my, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, r: 5, dmg: bdmg(e, BOSS.robot.bolt), life: 3, ang: a }); sfx('servo'); sfx('zap', 0.35);
       }
       bs.rollT -= DT;
-      if (bs.rollT <= 0) { bs.rollT = 5; if (Math.random() < 0.25) { bs.state = 'beamCharge'; bs.t = 1.5; bs.beamA = e.look; sfx('beamcharge'); } }
+      if (bs.rollT <= 0) { bs.rollT = 5; if (Math.random() < 0.25) { bs.state = 'beamCharge'; bs.t = ROBOT_BEAM_CHARGE; bs.beamA = e.look; sfx('beamcharge'); } }
       break;
     }
     case 'beamCharge': {
-      bs.t -= DT; e.lookWant = bs.beamA;
+      bs.t -= DT; if (e.hard && targ) { bs.beamA = turnTo(bs.beamA, Math.atan2(p.y - e.y, p.x - e.x), ROBOT_BEAM_STEER * clamp(1 - bs.t / ROBOT_BEAM_CHARGE, 0, 1) * DT); e.look = bs.beamA; } e.lookWant = bs.beamA;   // (Hard: it follows you more and more as it charges)
       if (bs.t <= 0) { bs.state = 'beam'; bs.t = 0.9; bs.beamHit = false; bs.beamHitS = new Set(); sfx('beam'); }
       break;
     }
@@ -4371,7 +4348,7 @@ function updateStormBoss(e, targ, frozen) {
   bs.boltT -= DT;
   if (bs.boltT <= 0) { bs.boltT = rand(STORM_BOLT_EVERY[0], STORM_BOLT_EVERY[1]); const bq = G.coop ? pick(G.players.filter(o => !o.dead)) || p : p, a = rand(0, TAU), r = rand(0, 110), q = inMap(bq.x + bq.vx * 0.5 + Math.cos(a) * r, bq.y + bq.vy * 0.5 + Math.sin(a) * r, 20);   /* (Horde: over one of you, at random) */ bs.bolts.push({ x: q.x, y: q.y, t: STORM_BOLT_CHARGE, max: STORM_BOLT_CHARGE, seed: Math.random() * 10 }); sfx('charge', 0.5); }
   for (let i = bs.bolts.length - 1; i >= 0; i--) {
-    const b = bs.bolts[i]; b.t -= DT; if (b.t > 0) continue;
+    const b = bs.bolts[i]; b.t -= DT * timeK(b); if (b.t > 0) continue;
     const roofed = false; if (G.coop && roofCovers(b.x, b.y)) breakRoof(b.x, b.y, STORM_BOLT_R + 6);   // (Horde: it breaks through the roof, and still strikes)
     if (altarUp() && dist(b.x, b.y, ALTAR.x, ALTAR.y) < STORM_BOLT_R + ALTAR.r) hitAltar(e, bdmg(e, BOSS.storm.thunder) * BOSS_SHOT_BLOCK);   // (Horde: it can strike the altar)
     undeadBlast(b.x, b.y, STORM_BOLT_R, bdmg(e, BOSS.storm.thunder));
@@ -4468,8 +4445,9 @@ function updateGhost(e, targ) {
   bs.members = bs.members.filter(m => !m.dead);
   if (bs.state === 'summon') { bs.t -= DT; if (bs.t <= 0) ghostSummon(e); return; }
   // the ring turns slowly around you; every gap one member (never the last one, unless it's alone) winds up and dashes
-  const turn = 0.22 * DT * (bs.dir || (bs.dir = Math.random() < 0.5 ? 1 : -1));
-  for (const m of bs.members) { if (m.gs.mode === 'orbit') m.gs.ang += turn; updateGhostMember(e, m, targ); }
+  const dir = bs.dir || (bs.dir = Math.random() < 0.5 ? 1 : -1);
+  for (const m of bs.members) { setTime(m.ts); if (m.gs.mode === 'orbit') m.gs.ang += 0.22 * DT * dir; updateGhostMember(e, m, targ); }   // (each at the pace of where it is)
+  setTime(e.ts);
   const busy = bs.members.some(m => m.gs.mode === 'wind' || m.gs.mode === 'dash');
   if (!busy && targ) bs.gapT -= DT;
   if (bs.gapT <= 0 && targ) {
@@ -5292,7 +5270,7 @@ function updateFX() {
 function tick() {
   if (!G || G.over || G.modal) return;
   G.tick++; G.time += DT; G.undead = [];   // (everyone's undead, gathered afresh as each player's are moved)
-  if (G.coop) { tickCoop(); return; }
+  setTime(0); if (G.coop) { tickCoop(); return; }
   const p = G.player;
   refreshBosses();
   if (G.ai && G.tick % AI_EVERY[aiSkill()] === 0) aiThink();
@@ -5300,13 +5278,13 @@ function tick() {
   gridBuild(G.enemies);
   updateWeapons(p);
   updatePlayerStatus(p);
-  updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(p); updateDecoy(); updateVortex(); updateDets(); updateHexes(); updateZones(); updateChaos(); updateSoulFx(); updateBlades();
+  updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(p); updateDecoy(); updateVortex(); updateDets(); updateHexes(); updateZones(); updateChaos(); updateSoulFx(); updateBlades(); setTime(0);
   updateGearsActive(p); updateSmoke(); updatePuddles(); updateLeviathans();
   const frozen = G.freeze > 0; if (frozen) G.freeze = Math.max(0, G.freeze - DT);
   G.rainSlow = false;   // (the Storm's rain sets it again while you stand in it)
-  updateEnemies(frozen);
+  updateTime(); updateEnemies(frozen); setTime(0);
   resolveCollisions(frozen);
-  updateEnemyBullets(frozen); updateWarns(frozen);
+  updateEnemyBullets(frozen); setTime(0); updateWarns(frozen);
   updatePlayerBurn();
   updateOrbs(); updateGifts(); updateBlocks();
   updateRound(frozen); updateLeaps(); updateFX();
@@ -5324,15 +5302,15 @@ function tickCoop() {
     if (q.dead) continue; useP(q);
     if (q.bot && q !== G.ctl && (G.tick + q.idx * 3) % AI_EVERY[aiSkill()] === 0) botThink(q);
     updatePlayer(q); updateWeapons(q); updatePlayerStatus(q);
-    updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(q); updateDecoy(); updateVortex(); updateDets(); updateHexes(); updateZones(); updateChaos(); updateSoulFx(); updateBlades();
+    updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(q); updateDecoy(); updateVortex(); updateDets(); updateHexes(); updateZones(); updateChaos(); updateSoulFx(); updateBlades(); setTime(0);
     updateGearsActive(q); updateSmoke(); updatePlayerBurn(); updateLeaps();
     if (G.over) { useP(me); return; }
   }
   useP(me); updateFields(); updatePuddles(); updateLeviathans(); updateWell();
   const frozen = G.freeze > 0; if (frozen) G.freeze = Math.max(0, G.freeze - DT);
   G.rainSlow = false;
-  updateEnemies(frozen); resolveCollisions(frozen);
-  updateEnemyBullets(frozen); updateWarns(frozen);
+  updateTime(); updateEnemies(frozen); setTime(0); resolveCollisions(frozen);
+  updateEnemyBullets(frozen); setTime(0); updateWarns(frozen);
   updateOrbs(); updateGifts(); updateBlocks(); for (const B of G.blocks) if (B.hitT > 0) B.hitT -= DT;
   updateRound(frozen); updateFX();
   coopTick(); useP(me); if (G.over) return;
@@ -5529,7 +5507,7 @@ function drawOrbs(c) {
     const by = Math.sin(o.bob) * 1.5;
     if (o.lvl) { const pr = 1 + 0.15 * Math.sin(G.time * 5); circle(c, o.x, o.y + by, 16 * pr, 'rgba(255,213,79,0.18)'); circle(c, o.x, o.y + by, 8, '#ffd54f'); circle(c, o.x, o.y + by, 4, '#fff8e1'); continue; }
     const T = XP_TIER[o.tier];
-    if (o.trail && o.mag) line(c, o.x, o.y, o.x - (G.player.x - o.x) * 0.06, o.y - (G.player.y - o.y) * 0.06, rgba(T.c, 0.4), T.r);
+    if (o.trail && o.mag) { const q = o.magP || G.player; line(c, o.x, o.y, o.x - (q.x - o.x) * 0.06, o.y - (q.y - o.y) * 0.06, rgba(T.c, 0.4), T.r); }   // (Horde: away from whoever it's flying to)
     const R = o.v > T.v ? T.r * Math.sqrt(o.v / T.v) : T.r;   // (a bigger one than its kind, like the Hut's: drawn bigger)
     circle(c, o.x, o.y + by, R * 1.9, rgba(T.c, 0.18)); circle(c, o.x, o.y + by, R, T.c);
   }
@@ -5623,7 +5601,6 @@ function statusList(o) {
   if (o.ovl >= 1) L.push(['#b388ff', Math.min(1, o.ovl / 200)]);   // (Overpower stacks on an enemy)
   if (o.burn) L.push(o.shadowBurn ? ['#b388ff', o.burn.t / (o.burn.max || o.burn.t), 'shadowFire'] : ['#ff7043', o.burn.t === Infinity ? 1 : o.burn.t / (o.burn.max || o.burn.t)]);   // (you only ever burn in You's shadow fire)
   if (o.wet > 0) L.push([o.shadowWet ? '#7c4dff' : '#4fc3f7', o.wet / WET_MAX]);   // (soaked by You: shadow water)
-  if (o.isBoss) { if (o.tzBar > 0) L.push(bossFree(o) ? ['#ff7043', (o.tzBar - TB_HOLD) / (TB_MAX - TB_HOLD)] : ['#ffd54f', 1 - o.tzBar / TB_HOLD]); }   // (a boss: gold, how much hold is left; orange, how long till it can be held again)
   if (o.freezeT > 0) L.push(['#e1f5fe', o.freezeT / (o.freezeMax || o.freezeT)]);
   if (o.slowT > 0 && o.slowMax) L.push(['#4db6ac', o.slowT / o.slowMax]);
   if (o.glueT > 0) L.push(['#ffe082', o.glueT / GLUE_T]);   // (Glue)
@@ -5647,7 +5624,7 @@ function drawEnemy(c, e) {
   const r = e.r; const x = e.x + Math.cos(e.bumpA || 0) * bk, y = e.y - (e.z || 0) + Math.sin(e.bumpA || 0) * bk;
   let col = e.color;
   if (e.type === 'dummy') { drawDummy(c, e); return; }
-  if (e.type === 'phantom') { drawGhostEnt(c, e); if (timeHeld(e)) drawHeld(c, e); return; }   // a clone: drawn exactly like the Ghost (no health bar either)
+  if (e.type === 'phantom') { drawGhostEnt(c, e); drawHeld(c, e); return; }   // a clone: drawn exactly like the Ghost (no health bar either)
   if (e.xpless) col = mix(e.color, '#8f8a99', 0.55);
   if (e.mode === 'roam') col = mix(col, '#000000', 0.3);
   if (e.burn) { const prim = e.burn.t === Infinity; circle(c, x, y, r + 4 + Math.sin(G.time * 10 + e.id) * 1.5, rgba(prim ? '#b71c1c' : '#ff1744', prim ? 0.55 : 0.4)); }
@@ -5665,7 +5642,7 @@ function drawEnemy(c, e) {
   if (e.heat > 0.02) { circle(c, x, y, r, `rgba(255,171,64,${0.45 * e.heat})`); circle(c, x, y, r * 0.55, `rgba(255,243,224,${0.35 * e.heat})`); }
   if (e.glueT > 0) circle(c, x, y, r, `rgba(255,236,179,${0.45 * Math.min(1, e.glueT / GLUE_T)})`);   // (sticky with Glue)
   if (e.slowT > 0) { circle(c, x, y, r, 'rgba(179,229,252,0.35)'); if (e.frostT > 0) { e.frostT -= RDT; ring(c, x, y, r + 1.5, 'rgba(225,245,254,0.8)', 1.2); } }   // slowed (frosted by Frost Nova)
-  if (timeHeld(e)) { circle(c, x, y, r, 'rgba(255,224,130,0.3)'); }
+  drawHeld(c, e);
   if (e.flash > 0) circle(c, x, y, r, `rgba(255,255,255,${Math.min(1, e.flash * 10) * 0.85})`);
   if (e.stun > 0) drawStun(c, x, y, r);
   if (G.player.invuln > 0) circle(c, x, y, r, 'rgba(10,6,16,0.45)');
@@ -5696,11 +5673,11 @@ function drawDummy(c, e) {
   else textOut(c, '∞', x, y - r - 7, 9, '#fff');
 }
 
-function drawHeld(c, e) { circle(c, e.x, e.y, e.r, 'rgba(255,224,130,0.25)'); }   // (held in time)
+function drawHeld(c, e) { const a = timeHeld(e) ? 0.3 : 0.24 * (e.ts || 0) / TZ_SLOW; if (a > 0.01) circle(c, e.x, e.y, e.r, `rgba(255,224,130,${a})`); }   // (held in time, or slowed by a Timezone: gold, the more the slower)
 function drawBoss(c, e) {
   if (e.boss === 'storm') return;                           // the Storm is the weather itself (drawStormGround / drawStormScreen)
-  if (e.boss === 'ghost') { drawGhostEnt(c, e); if (timeHeld(e)) drawHeld(c, e); return; }
-  if (e.boss === 'shade') { drawShade(c, e); if (timeHeld(e)) drawHeld(c, e); return; }
+  if (e.boss === 'ghost') { drawGhostEnt(c, e); drawHeld(c, e); return; }
+  if (e.boss === 'shade') { drawShade(c, e); drawHeld(c, e); return; }
   const x = e.x, y = e.y - (e.z || 0), r = e.r, bs = e.bs, t = G.time;
   if (!inView(x, y, r + 200)) return;
   if (e.burn) circle(c, x, y, r + 6, 'rgba(255,23,68,0.35)');
@@ -5749,7 +5726,7 @@ function drawBoss(c, e) {
   }
   if (e.hard) ring(c, x, y, r + 3, 'rgba(255,82,82,0.55)', 1.2);   // Hard mode: a thin red edge
   if (e.slowT > 0) { circle(c, x, y, r, 'rgba(179,229,252,0.2)'); ring(c, x, y, r + 1, 'rgba(225,245,254,0.6)', 1.2); }
-  if (timeHeld(e)) { circle(c, x, y, r, 'rgba(255,224,130,0.25)'); }
+  drawHeld(c, e);
   if (e.flash > 0) circle(c, x, y, r, `rgba(255,255,255,${Math.min(1, e.flash * 10) * 0.6})`);
   if (e.stun > 0) drawStun(c, x, y, r);
 }
@@ -6437,11 +6414,6 @@ function drawAltarPointer(c) {
   c.save(); c.translate(ex, ey); c.rotate(Math.PI / 4); c.fillStyle = '#b388ff'; c.fillRect(-4, -4, 8, 8); c.restore();
   c.save(); c.translate(ex + Math.cos(a) * 17, ey + Math.sin(a) * 17); c.rotate(a); c.fillStyle = '#ff8a80'; c.beginPath(); c.moveTo(5, 0); c.lineTo(-3, -4.5); c.lineTo(-3, 4.5); c.closePath(); c.fill(); c.restore();
 }
-function bossTimeBar(c, b, x, y, w, h, label) {   // (its time bar, once a time stop's had hold of it: gold up to the mark, where it breaks free, orange past it)
-  const t = b.tzBar || 0; if (!(t > 0)) return; const m = w * TB_HOLD / TB_MAX; c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(x, y, w, h); c.fillStyle = '#ffd54f'; c.fillRect(x, y, Math.min(m, w * t / TB_MAX), h);
-  if (t > TB_HOLD) { c.fillStyle = '#ff7043'; c.fillRect(x + m, y, w * (t - TB_HOLD) / TB_MAX, h); } c.fillStyle = '#fff'; c.fillRect(x + m - 0.5, y - 1, 1, h + 2);
-  if (label) txt(c, bossFree(b) ? 'Time immune ' + (t - TB_HOLD).toFixed(1) + 's' : timeHeld(b) ? 'Breaks free in ' + (TB_HOLD - t).toFixed(1) + 's' : 'Can be held ' + (TB_HOLD - t).toFixed(1) + 's', x + w / 2, y + h / 2 + 0.5, 6.5, '#fff', 'center', '700');
-}
 function drawBossBars(c, bl) {
   HUD.bossBox = null; const n = bl.length; if (!n) return;
   const base = VH - 30 - PADB - (G.ai ? 84 : 0) - (UI.viewer ? (UI.viewer.botH || 120) : 0);
@@ -6452,7 +6424,7 @@ function drawBossBars(c, bl) {
       const cx = x0 + cw * (i + 0.5), bw = cw - 10;
       drawBossMini(c, b.boss, cx, y - 12, 8);
       c.fillStyle = 'rgba(0,0,0,0.7)'; rrect(c, cx - bw / 2, y, bw, 4, 2); c.fill();
-      c.fillStyle = hpCol(b); rrect(c, cx - bw / 2, y, Math.max(0.01, bw * hpK(b)), 4, 2); c.fill(); bossTimeBar(c, b, cx - bw / 2, y + 5, bw, 1.6);
+      c.fillStyle = hpCol(b); rrect(c, cx - bw / 2, y, Math.max(0.01, bw * hpK(b)), 4, 2); c.fill();
     });
     HUD.bossBox = { x: x0 - 4, y: y - 24, w: cw * n + 8, h: 32 };
     return;
@@ -6465,7 +6437,6 @@ function drawBossBars(c, bl) {
     c.fillStyle = hpCol(b); rrect(c, x0, y0, Math.max(0.01, w * hpK(b)), 10, 5); c.fill();
     txt(c, hpTxt(b), VW / 2, y0 + 5.5, 7.5, '#fff', 'center', '700');
     if (b.boss === 'robot') { bossSubBar(c, b, x0, y0 + 15, w, 7); txt(c, b.bs.done ? 'Analysis complete' : 'Analyzing ' + Math.floor(b.bs.analysis) + '/' + robotAnalysisMax(b), VW / 2, y0 + 19, 6.5, '#fff', 'center', '700'); }
-    bossTimeBar(c, b, x0, y0 + (b.boss === 'robot' ? 25 : 15), w, 7, true);
     HUD.bossBox = { x: x0 - 4, y: y0 - 18, w: w + 8, h: 42 };
     return;
   }
@@ -6482,7 +6453,7 @@ function drawBossBars(c, bl) {
     c.strokeStyle = BOSS[b.boss].ring || '#c0334d'; c.lineWidth = 1.2; rrect(c, bx - 1, cy - 5.5, bw + 2, 11, 5); c.stroke();
     c.fillStyle = hpCol(b); rrect(c, bx, cy - 4.5, Math.max(0.01, bw * hpK(b)), 9, 4.5); c.fill();
     txt(c, hpTxt(b, true), bx + bw / 2, cy + 0.5, 6.5, '#fff', 'center', '700');
-    bossSubBar(c, b, bx + 2, cy + 6.5, bw - 4, 2.5); bossTimeBar(c, b, bx + 2, cy - 8, bw - 4, 2);
+    bossSubBar(c, b, bx + 2, cy + 6.5, bw - 4, 2.5);
   });
   HUD.bossBox = { x: gx - 4, y: gy - 4, w: gw + 8, h: rows * rh + 6 };
 }
@@ -6958,7 +6929,8 @@ function aiPrefDist(p) {
 }
 const titanRushing = b => b.boss === 'titan' && ((b.bs.state === 'trample' && b.bs.dashing) || b.bs.rush);   // (mid-dash or rushing to guard; not while it pauses to re-aim)
 // enemy chase speed used by the worst-case pursuit model
-function aiChaseSpeed(e) {
+const aiChaseSpeed = e => aiChaseSpeed0(e) * timeK(e);   // (slowed by a Timezone: at the pace it's really going)
+function aiChaseSpeed0(e) {
   if (e.isBoss) {
     const bs = e.bs;
     if (e.boss === 'titan') return bs.state === 'trample' ? Math.max(titanTrampleSpeed(e), e.spd * trampleMul(e) * 0.8) : bs.rush ? e.spd * TITAN_GUARD_RUSH : bs.state === 'throwCharge' ? e.spd * 0.5 : bs.state === 'leapCharge' || bs.state === 'leap' ? 0 : e.spd;
@@ -6995,35 +6967,35 @@ function aiGather(p) {
   ens.sort((a, b) => a._aid - b._aid); { const cap = G.coop ? AI_ENS_COOP : 110; if (ens.length > cap) { const bs = ens.slice(cap).filter(e => e.isBoss); ens.length = cap; ens.push(...bs); } }   // (the nearest are what matter; a Horde team of up to 7 AIs thinking at once keeps to fewer, bosses always kept)
   const buls = [];
   // a ghost mid-dash is a big fast bullet
-  for (const e of ens.concat(haunts)) if ((e.boss === 'ghost' || e.type === 'phantom') && e.gdash && e.gs && e.gs.mode === 'dash') { const ms = e.isBoss ? e : e.master; if (ms) buls.push({ x: e.x, y: e.y, vx: e.gs.dx * GHOST_DASH_SP, vy: e.gs.dy * GHOST_DASH_SP, r: e.r * 0.65, dmg: bdmg(ms, BOSS.ghost.dmg) * (e.clone ? GHOST_CLONE_DMG : 1) * (e.haunt ? GHOST_HAUNT_DMG : 1), delay: timeLeft(e), fr: true, life: e.gs.left / GHOST_DASH_SP + 0.05 }); }
+  for (const e of ens.concat(haunts)) if ((e.boss === 'ghost' || e.type === 'phantom') && e.gdash && e.gs && e.gs.mode === 'dash') { const ms = e.isBoss ? e : e.master; if (ms) buls.push({ x: e.x, y: e.y, vx: e.gs.dx * GHOST_DASH_SP * timeK(e), vy: e.gs.dy * GHOST_DASH_SP * timeK(e), r: e.r * 0.65, dmg: bdmg(ms, BOSS.ghost.dmg) * (e.clone ? GHOST_CLONE_DMG : 1) * (e.haunt ? GHOST_HAUNT_DMG : 1), delay: timeLeft(e), fr: true, life: e.gs.left / GHOST_DASH_SP / timeK(e) + 0.05 }); }
   const shield = p.barrier ? p.barrier.hp : 0;   // the Staff's Barrier: shots it will soak up aren't a threat
-  for (const b of G.eb) { if (!b.refl && d2(b.x, b.y, p.x, p.y) < 650 * 650 && !(shield > (b.dmg || 1) * 1.5)) buls.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, delay: b.tzT > 0 ? b.tzT : 0, fr: !!b.timeless, life: b.shade ? b.life : 5 }); }
+  for (const b of G.eb) { if (!b.refl && d2(b.x, b.y, p.x, p.y) < 650 * 650 && !(shield > (b.dmg || 1) * 1.5)) buls.push({ x: b.x, y: b.y, vx: b.vx * timeK(b), vy: b.vy * timeK(b), r: b.r, dmg: b.dmg, delay: b.tzT > 0 ? b.tzT : 0, life: b.shade ? b.life / timeK(b) : 5 }); }
   const lands = [];
-  for (const e of G.enemies) if (!e.dead && e.air && e.thrown) lands.push({ x: e.thrown.tx, y: e.thrown.ty, fr: !!e.thrown.timeless, t: e.thrown.dur - e.thrown.t + Math.max(0, e.tzT || 0), r: e.r, dmg: e.dmg });
+  for (const e of G.enemies) if (!e.dead && e.air && e.thrown) lands.push({ x: e.thrown.tx, y: e.thrown.ty, t: (e.thrown.dur - e.thrown.t) / timeK(e), r: e.r, dmg: e.dmg });
   // shots that are about to be fired: the AI knows each shooter's timer, so it is already moving when they fire.
   // Aimed shots are re-aimed per candidate move: they fly at wherever that move would put the player when they fire.
   const shotAt = (sx, sy, tx, ty, sp, r, dmg, delay, aimed, life) => { const a = Math.atan2(ty - sy, tx - sx); buls.push({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r, dmg, delay, fr: true, life: life || 5, aimed: aimed ? { sp } : null }); };   // (delay counts any time stop in already: see timeLeft)
   for (const b of bosses) {
     const bs = b.bs; if (!bs) continue;
     if (b.boss === 'robot') {
-      if (bs.state === 'walk' && bs.boltT < 0.6) shotAt(b.x + Math.cos(b.look) * b.r, b.y + Math.sin(b.look) * b.r, p.x, p.y, 320, 5, bdmg(b, BOSS.robot.bolt), bs.boltT + timeLeft(b), true);
-      for (const d of bs.drones) if (d.cd < 0.6) shotAt(d.x, d.y, bs.done ? d.aimX : p.x, bs.done ? d.aimY : p.y, 190, 4, bdmg(b, BOSS.robot.drone), d.cd + timeLeft(b), !bs.done);
+      if (bs.state === 'walk' && bs.boltT < 0.6) shotAt(b.x + Math.cos(b.look) * b.r, b.y + Math.sin(b.look) * b.r, p.x, p.y, 320 * timeK(b), 5, bdmg(b, BOSS.robot.bolt), bs.boltT / timeK(b) + timeLeft(b), true);
+      for (const d of bs.drones) if (d.cd < 0.6) shotAt(d.x, d.y, bs.done ? d.aimX : p.x, bs.done ? d.aimY : p.y, 190 * timeK(b), 4, bdmg(b, BOSS.robot.drone), d.cd / timeK(b) + timeLeft(b), !bs.done);
     }
   }
-  for (const e of ens) if (e.type === 'shooter' && !(e.tzT > 0) && e.firing && e.fireCd < 0.5 && e._aid < 420) shotAt(e.x, e.y, p.x, p.y, 190, 4, e.dmg, Math.max(0, e.fireCd) + timeLeft(e), true);
+  for (const e of ens) if (e.type === 'shooter' && e.firing && e.fireCd < 0.5 && e._aid < 420) shotAt(e.x, e.y, p.x, p.y, 190 * timeK(e), 4, e.dmg, Math.max(0, e.fireCd) / timeK(e) + timeLeft(e), true);
   // the Storm (Hard): a thunder strike charging is a landing; rain is somewhere slow to stand
   let rain = [];
   const storm = bossAlive('storm');
-  if (storm) { for (const b of storm.bs.bolts) lands.push({ x: b.x, y: b.y, fr: true, t: Math.max(0.05, b.t), r: STORM_BOLT_R, dmg: bdmg(storm, BOSS.storm.thunder) + 25 }); rain = storm.bs.rain; }
+  if (storm) { for (const b of storm.bs.bolts) lands.push({ x: b.x, y: b.y, fr: true, t: Math.max(0.05, b.t / timeK(b)), r: STORM_BOLT_R, dmg: bdmg(storm, BOSS.storm.thunder) + 25 }); rain = storm.bs.rain; }
   // You's shadow fire on the floor: patches that set you alight, so step around them
   for (const pt of G.patches) if (pt.shade && pt.t > 0.2 && d2(pt.x, pt.y, p.x, p.y) < 260 * 260) lands.push({ x: pt.x, y: pt.y, t: 0.1, r: pt.r, dmg: pt.dps * 3 });
-  for (const w of G.warns) lands.push({ x: w.x, y: w.y, fr: !!w.timeless, t: w.t, r: w.r, dmg: w.dmg });
+  for (const w of G.warns) lands.push({ x: w.x, y: w.y, t: w.t / timeK(w), r: w.r, dmg: w.dmg });
   for (const B of G.blades) if (B.foe && !B.gone) { const s = B.swing;   // (You's shadow spellblades: off the line of their pass, else out of their reach)
     if (s) { for (let j = 1; j <= 4; j++) { const kk = Math.min(1, s.t / s.dur + j * 0.18), uu = 1 - (1 - kk) * (1 - kk), q = bladePt(s, uu); lands.push({ x: q.x, y: q.y, t: Math.max(0.05, (kk - s.t / s.dur) * s.dur), r: B.len * 0.35 + 6, dmg: B.dmg * 1.5 }); } }
     else lands.push({ x: B.x, y: B.y, t: Math.max(0.1, B.gap), r: bladeStand(B, G.player) * 0.8, dmg: B.dmg * 1.5 }); }
-  for (const b of bosses) if (b.boss === 'titan' && b.bs.state === 'leap') lands.push({ x: b.bs.lx, y: b.bs.ly, fr: bossFree(b), t: Math.max(0.05, b.bs.t), r: TITAN_LEAP_R + PR + 12, dmg: bdmg(b, BOSS.titan.leap) + 45 });   // the Titan's landing   // You's shadow strikes and stars
+  for (const b of bosses) if (b.boss === 'titan' && b.bs.state === 'leap') lands.push({ x: b.bs.lx, y: b.bs.ly, t: Math.max(0.05, b.bs.t / timeK(b)), r: TITAN_LEAP_R + PR + 12, dmg: bdmg(b, BOSS.titan.leap) + 45 });   // the Titan's landing   // You's shadow strikes and stars
   // You's sword: its reach is a circle that's about to be swung through
-  for (const b of G.bosses || []) if (!b.dead && b.boss === 'shade' && b.bs.state === 'fight' && b.bs.weapon === 'sword') { const S = shadeStats(b), t = Math.max(0.05, b.bs.cd), d = dist(b.x, b.y, p.x, p.y);
+  for (const b of G.bosses || []) if (!b.dead && b.boss === 'shade' && b.bs.state === 'fight' && b.bs.weapon === 'sword') { const S = shadeStats(b), t = Math.max(0.05, b.bs.cd / timeK(b)), d = dist(b.x, b.y, p.x, p.y);
     // (it lunges in to swing: the circle's where it'll be by then, toward you, at its thrust's reach)
     const go = G.coop ? Math.min(Math.max(0, d - PR * 2), S.spd * SHADE_LUNGE * (t + 0.2)) : 0, k = d > 0 ? go / d : 0;
     lands.push({ x: b.x + (p.x - b.x) * k, y: b.y + (p.y - b.y) * k, t, r: (G.coop ? S.range * THRUST_REACH : S.range) + PR, dmg: S.dmg }); }
@@ -7072,7 +7044,7 @@ function aiThink() {
   const p = G.player, st = p.st;
   const spd = st.moveSpeed * playerSpeedK(p);   // (the whole speed chain: Agility, Coffee, Second Wind, slows)
   aiBlocks(p);
-  const wards = aiWards(), W = aiGather(p); const ens = W.ens, buls = W.buls, boss = W.boss, bosses = W.bosses; const mgr = gear('mirror'), mirReady = !!(mgr && mgr.t <= 0.3);
+  const W = aiGather(p); const ens = W.ens, buls = W.buls, boss = W.boss, bosses = W.bosses; const mgr = gear('mirror'), mirReady = !!(mgr && mgr.t <= 0.3);
   const hpF = clamp(p.hp / p.maxHp, 0, 1), wDanger = 1 + 2.2 * (1 - hpF);
   const frz = G.freeze;
   // engagement target and preferred distance
@@ -7148,9 +7120,9 @@ function aiThink() {
   for (const b of bosses) {
     const bs = b.bs; if (!bs) continue;
     if (b.boss === 'robot' && (bs.state === 'beamCharge' || (bs.state === 'beam' && !bs.beamHit)))   // (the beam only ever hits once)
-      beams.push({ x: b.x, y: b.y, hold: timeLeft(b), a: bs.beamA, t0: bs.state === 'beam' ? 0 : bs.t, t1: bs.state === 'beam' ? bs.t : bs.t + 0.9, w: 13 + PR + 10 + (b.hard ? 30 : 0), dmg: bdmg(b, BOSS.robot.beam) });   // (Hard: wider berth, it steers)
+      beams.push({ x: b.x, y: b.y, hold: timeLeft(b), a: bs.beamA, t0: bs.state === 'beam' ? 0 : bs.t / timeK(b), t1: (bs.state === 'beam' ? bs.t : bs.t + 0.9) / timeK(b), w: 13 + PR + 10 + (b.hard ? 30 : 0), dmg: bdmg(b, BOSS.robot.beam) });   // (Hard: wider berth, it steers)
     if (b.boss === 'shade' && bs.state === 'fight' && bs.weapon === 'railgun' && bs.charge > 0) {   // its railgun's locked line
-      const S = shadeStats(b), t0 = Math.max(0, shadeRailCharge(b) - bs.charge); beams.push({ x: b.x, y: b.y, hold: timeLeft(b), a: bs.aim, t0, t1: t0 + 0.12, w: PR + 5 + 8, dmg: S.dmg }); }
+      const S = shadeStats(b), t0 = Math.max(0, shadeRailCharge(b) - bs.charge) / timeK(b); beams.push({ x: b.x, y: b.y, hold: timeLeft(b), a: bs.aim, t0, t1: t0 + 0.12, w: PR + 5 + 8, dmg: S.dmg }); }
   }
   // orbs, gifts and pickups worth walking to
   const loot = [];
@@ -7225,7 +7197,7 @@ function aiThink() {
       }
       // --- enemies: worst-case pursuit, frozen enemies can't hurt
       let crowd = 0, future = 0;
-      for (const e of ens) { const wd = wards.length > 0 && !e.isBoss && e.type !== 'phantom';
+      for (const e of ens) {
         const cs = aiChaseSpeed(e) * (G.coop && e.goAltar && !e.isBoss && altarTarget() && d2(e.x, e.y, ALTAR.x, ALTAR.y) < d2(e.x, e.y, p.x, p.y) && e._aid > HORDE_NEAR + 20 ? 0.35 : 1), contact = e.r + PR + 4, ez = timeLeft(e), after = ez < AI_T;   // (mid-Hourglass: harmless till time runs again, then a threat)
         const hit = e.isBoss ? (titanRushing(e) ? bdmg(e, BOSS.titan.trample) * (e.hard ? TRAMPLE_HARD_DMG : 1) : e.dmg) : e.dmg;
         if (e.isBoss && e.boss === 'titan' && (e.bs.state === 'trample' || e.bs.rush) && ez <= 0) {   // (the whole trample: the next dash too)
@@ -7237,9 +7209,9 @@ function aiThink() {
           const dashT = e.hard ? TRAMPLE_HARD_DASH : TRAMPLE_DASH, pauseT = e.hard ? TRAMPLE_HARD_PAUSE : TRAMPLE_PAUSE;
           for (const t of AI_TRS) {
             const dt = t - tp; tp = t; px = clamp(px + vx * dt, PR, MAP - PR); py = clamp(py + vy * dt, PR, MAP - PR);
-            ph -= dt; left -= dt; if (tr && ph <= 0) { if (dashing) { dashing = false; ph = pauseT; } else if (left > 0) { dashing = true; ph = dashT; } }
+            ph -= dt * timeK(e); left -= dt * timeK(e); if (tr && ph <= 0) { if (dashing) { dashing = false; ph = pauseT; } else if (left > 0) { dashing = true; ph = dashT; } }
             const turn = dashing ? e.steer * e.foot * (tr ? trampleTurn(e) : 1) : e.steer * e.foot * TRAMPLE_ADJ_FOOT * (e.hard ? 2 : 1), sp = dashing ? cs : cs * TRAMPLE_ADJ_SPEED;
-            h = turnTo(h, Math.atan2(py - hy, px - hx), turn * dt); hx += Math.cos(h) * sp * dt; hy += Math.sin(h) * sp * dt;
+            h = turnTo(h, Math.atan2(py - hy, px - hx), turn * timeK(e) * dt); hx += Math.cos(h) * sp * dt; hy += Math.sin(h) * sp * dt;
             let d = Math.hypot(px - hx, py - hy) || 0.01;
             if (d < solid) { px = hx + (px - hx) / d * solid; py = hy + (py - hy) / d * solid; d = solid; }   // the Titan is solid: you get shoved, not through
             if (d < contact + 10) inC += dt;
@@ -7248,16 +7220,16 @@ function aiThink() {
         }
         else if (e._aid > 260 && cs < 200) { /* too far to matter this second */ }
         else if (cs > 0 && after) for (let i = 0; i < AI_ETS.length; i++) {
-          const t = AI_ETS[i]; if (t < ez) continue; const px = clamp(p.x + vx * t, PR, MAP - PR), py = clamp(p.y + vy * t, PR, MAP - PR); if (wd && warded(wards, px, py, t, PR + 9)) continue;
+          const t = AI_ETS[i]; if (t < ez) continue; const px = clamp(p.x + vx * t, PR, MAP - PR), py = clamp(p.y + vy * t, PR, MAP - PR);
           const de = Math.hypot(px - e.x, py - e.y) - cs * (t - ez) * 0.92;
           // expected damage: an enemy whose attack is still cooling down can't hit yet, and each one hits once
-          if (de < contact + 5) { const inv = p.invuln > t ? 0.1 : 1, ready = (e.atkCd || 0) <= t + 0.05 ? 1 : 0.35; if (de < contact) hits += hit * inv * (ready === 1 ? 1 : 0.5); danger += hit * inv * ready * (1.5 - 0.9 * t / AI_ET) * (1 + 0.4 * clamp((contact + 5 - de) / contact, 0, 1)); break; }
+          if (de < contact + 5) { const inv = p.invuln > t ? 0.1 : 1, ready = (e.atkCd || 0) / timeK(e) <= t + 0.05 ? 1 : 0.35; if (de < contact) hits += hit * inv * (ready === 1 ? 1 : 0.5); danger += hit * inv * ready * (1.5 - 0.9 * t / AI_ET) * (1 + 0.4 * clamp((contact + 5 - de) / contact, 0, 1)); break; }
         }
         const pm = 0.55, mx = clamp(p.x + vx * pm, PR, MAP - PR), my = clamp(p.y + vy * pm, PR, MAP - PR);
         const dm = Math.hypot(mx - e.x, my - e.y) - e.r; if (dm < 160 && cs > 0 && ez < pm) crowd += Math.exp(-dm / 55) * (e.isBoss ? 2 : 1);
         // what it costs to *end up* here: enemies still on top of you keep hitting after this second
         const dEnd = Math.hypot(clamp(p.x + vx * AI_T, PR, MAP - PR) - e.x, clamp(p.y + vy * AI_T, PR, MAP - PR) - e.y) - e.r - PR;
-        if (dEnd < 70 && cs > 0 && after && !(wd && warded(wards, clamp(p.x + vx * AI_T, PR, MAP - PR), clamp(p.y + vy * AI_T, PR, MAP - PR), AI_T + 0.3, PR + 9))) future += hit * Math.exp(-Math.max(0, dEnd - 4) / 30) * 0.7;
+        if (dEnd < 70 && cs > 0 && after) future += hit * Math.exp(-Math.max(0, dEnd - 4) / 30) * 0.7;
       }
       // --- telegraphed landings (thrown enemies, thunder, You's blade and shadow fire)
       for (const t of AI_TS) {
@@ -7417,7 +7389,7 @@ function aiSpellModel(spells, P, maxHp, fr, arc) {
       case 'agility': ehpMul *= 1 + 0.7 * sh * s.k * (s.dur / 5); break;
       case 'detonate': dmg += sh * s.mult * P * 1.5; break;   // (double to bosses, and what goes up with the ones it kills)
       case 'hex': dmg += sh * s.mult * P * s.count * 0.8; break;   // (a few miss)
-      case 'timezone': ehpMul *= 1 + 0.7 * sh * (s.dur / 5) * (s.area / 90); break;
+      case 'timezone': ehpMul *= 1 + 0.35 * sh * (s.dur / 5) * (s.area / 90); break;
       case 'spellblade': dmg += sh * s.mult * P * s.count * 3.2; break;   // (2 slashes and a thrust, often more than one enemy, less its flight)
     }
   }
@@ -10074,7 +10046,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, aiWards, warded, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, bossFree, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, timeStop, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -10155,7 +10127,6 @@ const WIKI_WEAPON = {
     'Every enemy the blade touches is hit once per swing. <b>Life steal</b> heals you that % of the damage the sword deals.',
     'Sword-only gear: <b>Excalibur</b>.'],
 };
-const WIKI_TIMEBAR = `<b>Bosses and time stops</b> (Timezone, the Hourglass): a boss can only be held for <b>${TB_HOLD}s</b>. Its time bar (under its health bar, up to ${TB_MAX}s) fills while a time stop has hold of it and drains as fast once it hasn\'t. Past ${TB_HOLD}s it <b>breaks free</b> and nothing can stop it till the bar is back down to ${TB_HOLD}s; if the time stop is still on, the bar goes on filling. Under ${TB_HOLD}s, the next one can hold it for whatever\'s left. What a boss fires after breaking free is free too; its earlier shots stay held. <b>The Storm</b> can never be held, but its spikes can be, for the whole time, new ones as well.`;
 const WIKI_SPELL = {
   infinity: ['<b>When</b>: off cooldown and a target in range (weight 1.5). The beam is 640 long and 44 wide, from your staff\'s tip, and turns with your aim (at half your steering). Ordinary enemies are shoved along it at 170 px/s (less for heavy ones). The Titan\'s shield blocks it from the front like any hit.'],
   shattered: ['<b>When</b>: off cooldown and a target in range (weight 1.5). 84 missiles over 4s: 28 volleys of 3, each volley fanning out up to 70° from your aim (its 3 missiles 16° apart), each missile homing on one of the 4 nearest enemies (turning 420°/s, up to 520 px/s).', '<b>Break</b>: every missile that hits an enemy leaves a Break stack on it, and each stack makes the rest of this use\'s missiles hit it <b>+' + SHAT_BREAK * 100 + '% harder</b> (they add up: the 10th hit on the same enemy deals ×' + (1 + SHAT_BREAK * 9).toFixed(1) + '). Kept up on one boss, the 84 missiles deal about 5 times what they would without it. The stacks are for that use only: the next one starts from none. Every 5th stack shows BREAK ×N over it.'],
@@ -10165,7 +10136,7 @@ const WIKI_SPELL = {
   obliteration: ['<b>When</b>: off cooldown and a target in range (weight 1.5). It picks the spot covering the most enemies (bosses count 3×). From the sky, so no shield stops it. You keep moving while it charges, but cast nothing else.'],
   detonate: ['<b>When</b>: you have a target in range (weight 1). Can be your first spell. The target swells for ' + DET_T + 's, then blows: 350% Power, <b>' + DET_BOSS + '× to bosses</b>. It comes from inside, so the Titan\'s shield doesn\'t stop it.', `<b>If it dies</b> (of this, or of anything while it swells) it explodes, by its size: a Runner ${Math.round(detR(ENEMY.runner.r))} wide for ${Math.round(detDmgK(ENEMY.runner.r) * 100)}% of Detonate\'s damage, a Walker ${Math.round(detR(ENEMY.walker.r))} for ${Math.round(detDmgK(ENEMY.walker.r) * 100)}%, a Tank ${Math.round(detR(ENEMY.tank.r))} for ${Math.round(detDmgK(ENEMY.tank.r) * 100)}%, a boss up to 170 for ${Math.round(detDmgK(BOSS.titan.r) * 100)}%, throwing ordinary enemies back harder the bigger it was. That blast doesn\'t set off another.`, '<b>Upgrades</b>: +25% damage (twice at most).'],
   hex: [`<b>When</b>: you have a target in range (weight 1). Can be your first spell. The needles hang evenly round the target for ${HEX_CHARGE}s, moving with it, then all go at once, each at its own speed (about ${HEX_FLY}s to get there). Each hit: 45% Power + ${HEX_PCT * 100}% of the enemy\'s missing health.`, 'They fly straight at where it\'s heading, so one that turns, stops or is knocked away can slip them, and the first enemy in a needle\'s way takes it. If the target dies before they go, they move on to the nearest enemy. The Titan\'s shield blocks the ones that come at its front.', '<b>Horde</b>: walls and crates stop them (needles by a wall draw in close to the target); they pass doors, Blocks and Sentries.', `<b>Upgrades</b>: +25% damage (twice at most); +5 needles (up to ${HEX_MAX}).`],
-  timezone: [`<b>When</b>: 3+ enemies within 250, 3+ enemy shots within 220 or a boss within 200 (weight 0.15 + 0.08 per enemy within 250 + 0.12 per enemy within 110 + 0.1 per shot + 0.4 for a boss + 0.5 below half health, up to 2.2). It has its own <b>${TZ_CD}s cooldown</b>, from cast to cast, and it\'s only ever held over your head when it can go.`, `It\'s thrown to guard you: on you, or at most ${TZ_NEAR} to one side, wherever it will stop the most of what\'s about to reach you (the nearer to you something will be when it lands, the more it counts; a boss up to 5, less the less it can be held, Tanks 2, shots 0.6). Lobbed overhead: it goes over walls and crates.`, `<b>The field itself is what holds them.</b> Anything that touches it freezes at once and stays frozen until the field is gone, however late it came in: no moving, no attacking, no touch damage. That goes for enemies, shots, You\'s spellblades, and enemies the Titan has thrown. You can hurt what\'s held, and push it: one that ends up outside is let go, and held again if it comes back. A boss is caught only once by each Timezone, and not at all if it could hold it for under ${TZ_BOSS_MIN}s. Catching one of the Ghost\'s clones holds the Ghost and all of them.`, WIKI_TIMEBAR, '<b>Upgrades</b>: +1s (up to 8s); +20 area (up to 150).'],
+  timezone: [`<b>When</b>: 3+ enemies within 250, 3+ enemy shots within 220 or a boss within 200 (weight 0.15 + 0.08 per enemy within 250 + 0.12 per enemy within 110 + 0.1 per shot + 0.4 for a boss + 0.5 below half health, up to 2.2). It has its own <b>${TZ_CD}s cooldown</b>, from cast to cast, and it\'s only ever held over your head when it can go.`, `It\'s thrown to guard you: on you, or at most ${TZ_NEAR} to one side, wherever it will stop the most of what\'s about to reach you (the nearer to you something will be when it lands, the more it counts: a boss 4, a clone 3, a Tank 2, a shot 0.6). Lobbed overhead: it goes over walls and crates.`, `<b>Everything of the enemies\' in it runs at half speed</b>: how they move and turn, their attacks, charges and cooldowns. That goes for enemies, every boss but the Storm, the Ghost\'s clones, shots, You\'s spellblades, enemies the Titan has thrown, and strikes and thunder about to land. The Storm has no body to slow, but its spikes are.`, `<b>It isn\'t sudden.</b> From when a thing touches the field its time slows from 0% to ${TZ_SLOW * 100}% over ${TZ_RAMP}s, and it comes back up over ${TZ_RAMP}s once it\'s out or the field is gone. So a fast shot passing through is hardly slowed, and what stays in is slowed the most. A shot fired by something slowed leaves just as slow. Two fields don\'t add up.`, `You, your team and everything of yours (shots, undead, decoys) move freely in it, and burns and other damage over time run at full speed.`, '<b>Upgrades</b>: +1s (up to 8s); +20 area (up to 150).'],
   get undead() { return [`Each has a share of the same living enemy\'s stats this round, by your Power (above), and turns and bends its path like it (its Steering and Footwork). Health stops at ${UNDEAD_HP_MAX * 100}%, speed at ${UNDEAD_SPD_MAX * 100}%, time at ${UNDEAD_LIFE_MAX}s; the rest has no limit.`,
     `<b>Cost</b> of a cast\'s worth: Tank ${UNDEAD_COST.tank}, Walker ${UNDEAD_COST.walker}, Shooter ${UNDEAD_COST.shooter} (rare, about 1 in 20), Runner ${UNDEAD_COST.runner}. At most two casts\' worth are up at once.`,
     `<b>Health</b>: it drains away over their time. Just raised, they take ${UNDEAD_GUARD * 100}% less damage, fading over ${UNDEAD_GUARD_T}s.`,
@@ -10304,7 +10275,7 @@ function wikiBoss(k) {
       `<b>Drones</b>: one for each time it has spawned this game, counting this one (1 the first time, 2 the second…), at most 6${spawnLine('robot', n => robotDrones(n, H))}. They take turns round the ring, one evenly spaced stream: ${wn(DRONE_BOLT_RATE, 2)} bolts a second for each drone (190 px/s, <b>${dm(d.drone)}</b>), never all at once.`,
       `<b>Analysis</b>: after ${robotAnalysisMax({ hard: false })}s its drones start predicting your dodges and aim where you're going. Every hit it lands on you takes 1s off.`,
       `Every 5s, a 25% chance of a <b>beam</b>: a 1.5s charge, then a 0.9s beam 1000 long and 26 wide, hitting once for <b>${dm(d.beam)}</b>.`,
-      hard(`analysis takes ${robotAnalysisMax({ hard: true })}s, it can have up to 12 drones, and its laser beam steers toward you while it fires (${Math.round(ROBOT_BEAM_STEER / DEG)}°/s).`)];
+      hard(`analysis takes ${robotAnalysisMax({ hard: true })}s, it can have up to 12 drones, and its laser beam steers toward you: from nothing as it starts charging up to ${Math.round(ROBOT_BEAM_STEER / DEG)}°/s as it fires.`)];
     case 'storm': return [
       'No body to shoot: a red <b>storm</b> covers the screen and you have to <b>survive</b> it. Its boss bar is its clock.',
       `It lasts <b>${STORM_T}s</b>, and loses ${STORM_CUT}s once every XP-less enemy of its boss fight has spawned and been killed (alone or in a team-up; other bosses dying doesn't cut it).`,
@@ -10379,7 +10350,7 @@ function wikiProjectiles() {
       ['Gust', 'Staff: Gust', '40% Power', 'Instant', '100° cone', '130', 'Throws ordinary enemies back.'],
       ['Detonation', 'Staff: Detonate', '350% Power (×2 to bosses); if it dies, a blast for 32 to 182% of that by its size', `From inside, after ${DET_T}s`, '62–170 blast', 'Your target', 'The bigger what died, the wider, harder and more forceful.'],
       ['Hex needle', 'Staff: Hex', `45% Power + ${HEX_PCT * 100}% missing health each`, `About ${HEX_FLY}s to its target`, String(HEX_R), 'From round your target', `5 (up to ${HEX_MAX}); one enemy each, the first in its way.`],
-      ['Time capsule', 'Staff: Timezone', 'None', `Lands after ${TZ_FLY}s`, '90 (up to 150)', `Within ${TZ_NEAR} of you`, `Holds enemies and shots in it, or coming in, for the 5s it lasts (up to 8s), bosses ${TB_HOLD}s at most. ${TZ_CD}s cooldown.`],
+      ['Time capsule', 'Staff: Timezone', 'None', `Lands after ${TZ_FLY}s`, '90 (up to 150)', `Within ${TZ_NEAR} of you`, `Slows enemies, bosses and their shots in it to half speed (over ${TZ_RAMP}s) for the 5s it lasts (up to 8s). ${TZ_CD}s cooldown.`],
       ['Undead', 'Super Spell: Raise Undead', '50% of its living kind\'s damage at 8 Power, 100% at 15, and on; +1% of current health; then decay: 1 + 1% of missing health a second', '1 to 1.5× its living kind; a Trampler 1.5× that', 'Its body', `Within ${UNDEAD_LEASH} of you`, `${UNDEAD_VAL} worth a cast at 8 Power, ${UNDEAD_VAL_FULL} at 15; rot away in ${UNDEAD_LIFE[0]}–${UNDEAD_LIFE_MAX}s.`],
       ['Undead boss\'s blast', 'Super Spell: Raise Undead (30+ Power)', `${UNDEAD_BOSS.blast} × round × its Power share, on top of its ${UNDEAD_BOSS.dmg} hit`, 'Instant', String(UNDEAD_BOSS.blastR), 'Where it strikes', 'Throws back all but bosses; walls stop it.'],
       ['Vortex', 'Staff: Vortex', '25% Power a second inside', 'Pulls 90 px/s at its edge', '100 (up to 175)', 'On the thickest crowd in range', '2.5s; drags ordinary enemies in, slows bosses 30%.'],
@@ -10539,13 +10510,13 @@ const WIKI_RULES = () => [
     'When there\'s nothing left to give (3 gears, none upgradable), the cards are stat cards at their best value.', '<b>Evolutions</b>: some gears can evolve (the Skateboard into the Car, the Shield into the Golden Shield, Frost Nova into Winter Storm, Wine into Aged Wine): now and then an upgrade card for one is its EVOLVE card. It stays the same gear, upgrades and all. Once you have an evolution, the gear it came from never comes up again.',
     'With the Staff, every boss fight also drops a <b>spell book</b>: 3 cards, each a new spell (up to 6) or an upgrade of one you know.']],
   ['Gifts', [`Any kill can drop a gift (Tanks 3× as often): Magnet ${GIFTS.magnet.chance * 100}%, Medkit ${GIFTS.medkit.chance * 100}%, Hourglass ${GIFTS.hourglass.chance * 100}%, Nuke ${GIFTS.nuke.chance * 100}%. Gifts vanish after 20s.`,
-    `<b>Magnet</b>: every XP orb on the map flies to you. <b>Medkit</b>: full health. <b>Hourglass</b>: stops time for every enemy and enemy shot for ${HOURGLASS_T}s (burning goes on, and you can push enemies about). Bosses break free after ${TB_HOLD}s and the Storm never stops: the spikes it makes meanwhile are held, then let go at the pace they came. <b>Nuke</b>: ${NUKE_DMG} damage to every enemy and boss; survivors are stunned for 1s.`, WIKI_TIMEBAR]],
+    `<b>Magnet</b>: every XP orb on the map flies to you. <b>Medkit</b>: full health. <b>Hourglass</b>: stops time for every enemy, boss and enemy shot for ${HOURGLASS_T}s (burning goes on, and you can push enemies about). The Storm has no body to stop: its clock runs on, and the spikes it makes meanwhile are held, then let go at the pace they came. <b>Nuke</b>: ${NUKE_DMG} damage to every enemy and boss; survivors are stunned for 1s.`]],
   ['Enemy behaviour', ['Walkers, Tanks, Spikers and Runner packs each follow one of three plans, after Pac-Man\'s ghosts. <b>Chasers</b> (no edge; Blinky) walk straight at you, so they end up trailing behind you. <b>Cutters</b> (a pink edge; Pinky) head for a spot ahead of you along your path (further ahead the further off they are), so they cut across your turns and meet you head-on. <b>Corners</b> (a cyan edge; Inky) take the Chaser nearest you, draw a line from it through the spot just ahead of you, and go to the far end: the other side of you from the Chasers, boxing you in. Up close, or once in place, all of them come straight at you. Shooters keep to their own plan: walk in to range, strafe and shoot.',
     'With nothing to chase (you\'ve gone untargetable), enemies wander.',
     'Enemies hurt you by touching you, then wait their attack time before they can again. Stragglers more than 1400 away are moved back near you.']],
   ['Slows and damage over time', ['<b>Slows stack by multiplying</b>, for enemies and for you alike: a 20% slow leaves 80% speed, and a 50% slow on top leaves 40%. Stacked slows never quite stop anything; only a freeze does.', `<b>Venom</b> (the Cerberus gears): each hit puts on its own stack, ticking ${VENOM_K * 100}% of that hit\'s damage a second (with all three heads: plus ${VENOM_PCT * 100}% of current health) till it runs out; any number of stacks add up. It\'s damage over time: the Titan\'s shield doesn\'t stop it.`,
     'Speed boosts are in the same chain: your speed is your Move speed stat × every boost × every slow (100 with Second Wind ×1.3 and a 20% slow: 100 → 130 → 104). Move speed cards raise the stat the chain starts from.',
-    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), a boss held in time (gold, how much hold is left on its time bar; then orange while it can\'t be held), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal), Glue (cream), Corruption (purple, full: it never ends), the undead\'s decay (olive, out of 10s) and Overpower stacks (violet, full at 200).',
+    'Timed effects show as small pips under an enemy (and you), each ring draining like the Staff\'s spell ring: burning (orange; on you, You\'s shadow fire: an inky pip with a violet flame), soaked (blue, out of 10s; violet on you, from You\'s shadow water), frozen (white), chilled (light blue: Icicle and Super Spells slowing a boss), Frost Nova\'s slow (teal), Glue (cream), Corruption (purple, full: it never ends), the undead\'s decay (olive, out of 10s) and Overpower stacks (violet, full at 200).',
     'Damage over time (burning, smoke, auras, Corruption) and healing over time are spread smoothly over every frame: 60 damage over 1 second is exactly 1 per frame at 60 frames a second. Health is kept in decimals and only rounded for display, so small effects never get lost or lumped.']],
 ];
 // ---------- UI ----------
@@ -10631,7 +10602,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
         ["<i>The Bushes Are Mad.</i> It lives in the forest: spend " + BUSH_WAKE + "s out there (" + BUSH_WAKE / BUSH_HARD_K + "s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out longest. It's a dark, round bush with thorns for teeth, chomping as it comes, and it's hard to see in the dark. It chases at exactly your own speed, so heading straight for the light gets you away; after " + BUSH_EASY + "s of chasing it gains, up to twice your speed. It never comes into the light round the house and never touches the enemies, until the altar is broken: then there's no light, and it comes anywhere, into the house too, biting through walls, crates, doors and boards to get at you; but out of the forest, its element, it only manages " + BUSH_OUT_K * 100 + "% of your speed and never speeds up, so it's only a danger if it corners you."]));
       add(el('div', 'sub', 'XP tiers: small / medium / large orb chances. Bigger orbs also add score (+0 / +5 / +20).'));
     } else if (WK.tab === 'bosses') {
-      add(el('div', 'sub', `True stats in round ${WK.round}, in ${modeName(WK.hard)} mode. Bosses can't be knocked back, and most stop your shots. A time stop holds one for ${TB_HOLD}s at most (the Storm never): see Gifts in Rules. Each run they come in a shuffled order (see Rules).`));
+      add(el('div', 'sub', `True stats in round ${WK.round}, in ${modeName(WK.hard)} mode. Bosses can't be knocked back, and most stop your shots. An Hourglass stops them (not the Storm): see Gifts in Rules. Each run they come in a shuffled order (see Rules).`));
       add(el('div', 'sub', 'Tap an ability under a boss to watch it happen: the real boss, set up to do it straight away.'));
       for (const k of BOSS_ALL) { const c = card(iconCanvas('b_' + k, 44), BOSS[k].name, BOSS[k].about, wikiBossStats(k), wikiBoss(k));
         const ab = VW_SPEC[k] || [], box = el('div', 'wkab'); box.appendChild(el('div', 'wkabh', ab.length ? svgI('play') + ' Watch its abilities' : 'No abilities to watch yet'));
