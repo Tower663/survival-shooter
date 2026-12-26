@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.55.0">
+<meta name="application-version" content="1.55.1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -282,6 +282,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.55.1
+- Arcane Mastery no longer offers +25% Super Spell damage with All Control, which does no damage. Only its cooldown can be upgraded, as with Super Heal.
 
 ## 1.55.0
 
@@ -1402,7 +1405,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.55.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.55.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -1715,10 +1718,10 @@ const GEARS = {
 };
 GEARS.arcane = { name: 'Arcane Mastery', desc: 'Adds a 7th spell slot for a Super Spell: pick 1 of 3. Super Spells are huge, most with a 30s cooldown.', weapons: ['staff'],
   init: g => { g.cdCut = 0; g.dmgK = 1; }, add: () => { G.pendingSuper = true; },
-  // (its upgrades suit the Super Spell: Soul Stealer has no cooldown, so +25% Power from souls; Super Heal deals no
+  // (its upgrades suit the Super Spell: Soul Stealer has no cooldown, so +25% Power from souls; Super Heal and All Control deal no
   // damage, so the cooldown only)
   ups: g => { const sup = G.player && superOf(G.player), id = sup && sup.id, o = [];
-    if (id !== 'superheal') o.push({ t: id === 'soul' ? '+25% Power from souls' : '+25% Super Spell damage', f: g => { g.dmgK += 0.25; if (G.player) refreshStats(G.player); } });
+    if (id !== 'superheal' && id !== 'control') o.push({ t: id === 'soul' ? '+25% Power from souls' : '+25% Super Spell damage', f: g => { g.dmgK += 0.25; if (G.player) refreshStats(G.player); } });
     if (id !== 'soul' && g.cdCut < 12) o.push({ t: '−3s Super Spell cooldown', f: g => g.cdCut += 3 }); return o; } };
 // Adrenaline Rush: every bit of damage you take gives a burst of Damage, Fire rate and Move speed, ADREN per 1% of
 // your max health lost, fading to nothing over its time; bursts stack (see the Adrenaline section)
@@ -12024,7 +12027,7 @@ const WIKI_GEAR = {
   leviathan: () => ['You lose <b>90% of your Power</b> (after everything else), and it feeds a huge cosmic eel that guards you. It passes through everything and goes for the enemy nearest you.', `<b>${LEV_SEG0} segments</b>, +1 for every Power lost (up to ${LEV_SEG_MAX}). The longer it is, the harder it hits.`, `<b>Dash</b>: every ${LEV_REST}s it surges through its target, dealing <b>${LEV_DASH} a segment plus ${LEV_DASH_PCT * 100}% of current health</b> to everything it passes and knocking them aside.`, `Its body hurts what it touches (${LEV_TOUCH_K * 100}% of a dash hit), soaks up enemy shots, and its wake nudges enemies away.`],
   shield: () => ['A steel shield in front of you (an arc ±' + Math.round(SHIELD_ARC / DEG) + '° round where it points). It follows your aim round at <b>' + SHIELD_TURN * 100 + '% of your Steering</b> (a Gun\'s 360°/s: ' + Math.round(360 * SHIELD_TURN) + '°/s), so it trails a quick turn; but it\'s dragged along once ' + Math.round(SHIELD_LAG / DEG) + '° behind your aim, like the Titan\'s, so it can never end up at your back.', 'Any hit that comes from within its arc (an enemy\'s blow, a shot, a blast) deals <b>' + SHIELD_DR * 100 + '% less damage</b>. Hits with nowhere they come from (the Storm\'s thunder from above, You\'s waves) and burning get round it.', 'Upgrades: +15° shield width (up to ±' + Math.round(SHIELD_ARC_MAX / DEG) + '°).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into the <b>Golden Shield</b>.`],
   shotgun: () => ['All weapons. Each hit or spell deals up to <b>+100% of your Damage or Power</b>, the more the closer its enemy: all of it when it\'s touching you, fading evenly to nothing at your <b>Reach + ' + SHOTGUN_BASE + '</b> away (edge to edge). With the Gun\'s Reach of 50 that\'s 100 px; the Sword\'s 100, 150. Reach cards make it reach further.', 'Upgrades: +25% max bonus; +25 shotgun distance.'],
-  arcane: () => ['A 7th spell slot for a <b>Super Spell</b>: pick 1 of 3, from these: ' + SUPERS.map(id => SPELLS[id].name).join(', ') + '; in Horde also ' + SUPERS_HORDE.map(id => SPELLS[id].name).join(' and ') + '. See Spells.', `Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls); −3s cooldown (four times at most). They come up in gear pulls and spell books.`, 'Lose the gear and its Super Spell goes with it.'],
+  arcane: () => ['A 7th spell slot for a <b>Super Spell</b>: pick 1 of 3, from these: ' + SUPERS.map(id => SPELLS[id].name).join(', ') + '; in Horde also ' + SUPERS_HORDE.map(id => SPELLS[id].name).join(' and ') + '. See Spells.', `Upgrades: +25% Super Spell damage (Soul Stealer: +25% Power from souls; never offered with Super Heal or All Control, which do none); −3s cooldown (four times at most). They come up in gear pulls and spell books.`, 'Lose the gear and its Super Spell goes with it.'],
   salt: () => ['Hose only. Ordinary enemies take <b>double damage</b> from your water (hits and splashes).', 'Each hit <b>knocks ordinary enemies back</b>, from your very first drop (no fire rate needed): 12 at the Hose\'s base 12/s, +4 for every 1/s faster, up to 40. Heavier enemies fly less far. Without Salt Water, the Hose doesn\'t push.', 'Bosses take its <b>full slow</b> instead of half, up to 50%.'],
   tickle: () => [`All your Damage bonus % is moved into Fire rate at ${CONVERT * 100}%, and your total fire rate gets ×${CONV_TOTAL}. Can't be taken with Big Shot.`],
   mash: () => [`All your Move speed and Steering bonus % is moved into Max health at ${CONVERT * 100}%, and your total max health gets ×${MASH_K}.`],

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.55.1
+- Arcane Mastery no longer offers +25% Super Spell damage with All Control, which does no damage. Only its cooldown can be upgraded, as with Super Heal.
+
 ## 1.55.0
 
 ### All Control
