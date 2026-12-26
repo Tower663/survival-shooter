@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.52.0
+
+### You (boss)
+- It copies you only when it's summoned with every weapon now, not just the Staff.
+- It copies 80% of your attack range (was 100%).
+- Each weapon has its own tracking, from very low to very high: how far behind you it aims. Hard is one step sharper.
+- Hard: every second there's a 3% chance its tracking switches for 3 to 5s, with no sign of it: ahead of you, or right at you. The Railgun only ever switches to ahead of you.
+- Railgun: charges for 0.5s before firing (0.25s in Hard), and its line stops at walls and crates.
+- Icicle slows you 50% for 1.5s instead of freezing you.
+- The bar under it that showed it tiring is gone.
+- Wiki and ability viewer rewritten, with a tab for every weapon in Normal and in Hard.
+
+### AI players
+- Against You they keep just outside its shorter reach when their weapon allows it, know how far its Railgun line really goes, mind its burn, chill and Corruption, and stand clear of a teammate about to blow up.
+
+### Staff
+- Arcane Ray lasts 2.5s (was 4s), but while it's hitting anything it gains 0.5s for every second, up to 5s in all. Its timer over your head shows what's left.
+
+## 1.51.0
+
+### Staff
+- Vortex is a defensive spell now: it does no damage and has no damage upgrades. It still drags enemies in and slows bosses.
+- Spellblade: its curved 2nd attack is part of the spell now, not a test. It happens 50% of the time (was 75%) and is a real slash: the whole edge sweeps through, for plain damage with no first-hit bonus.
+- Detonate: nothing flies to the target any more. It just happens on them.
+
+### You (boss) with the Staff
+- It copies your stats and your offensive basic spells, upgrades included, the moment it's summoned. Nothing you gain after that reaches it. It no longer copies Agility and Foresight.
+- Several Yous no longer mix up: each keeps its own copy, its own blades and its own Corruption.
+- Fireball bursts, hurting anyone near who it hits.
+- Strike chains on to teammates close by, 15% less each jump.
+- Icicle matches yours (one bolt, pierce 3) and freezes you for 1.5s instead of slowing you.
+- Corruption no longer bends after you, and lasts until the You it came from is destroyed.
+- Spellblade can slash as yours does.
+- Detonate shows no ring: you glow brighter and brighter while you're caught in it, then blow. Die of it and you explode, hurting teammates near you.
+- Wiki and ability viewer updated to match.
+
 ## 1.50.0
 - New in Settings: a Changelog, with every version's changes. Tap a version to open it.
 - You with the Staff: its Hex looks like Hex now: needles spring out round you, draw back and strike, in its shadow colours.
