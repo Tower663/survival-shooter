@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.54.0
+
+### Horde: the roof
+- The roof now stops just short of the outside walls, so from outside you always see them: cracks, gaps and doors. Walls further in are still hidden.
+- The outside walls and doorways have no roof over them, so the Storm's rain reaches you there.
+
+### Sounds
+- Every sound is back inside the game itself, exactly as it was before 1.53.0. The `sounds` folder is gone.
+- "Mute all" is back in Settings.
+
+### Staff
+- Endure, in Horde: it goes to whichever of you nearby is in the most danger, going by the enemies, shots and bosses close to them, and their health.
+- Enhance can go to you now, when no teammate needs it, at two thirds the strength: +20% Power, +17% cast rate, +13% speed. It comes up in Horde's spell books even when you play alone.
+- All Control: the boss follows a little behind you as you move, instead of keeping step.
+- Life Guardian is removed. Back From The Dead is still there for getting back up.
+
+### Creative
+- Enhance and All Control are always listed. All Control is locked until there's another player.
+
+### AI players
+- They choose who gets their Endure and Enhance the same way.
+
+### Wiki
+- Updated to match. In Testing, roof idea H is marked as the one in the game.
+
 ## 1.53.0
 
 ### Sounds
