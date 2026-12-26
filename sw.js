@@ -1,7 +1,7 @@
 // Survival Shooter: offline service worker.
 // It keeps every file of the game on the device so the game opens and plays with no connection.
 // It never sends anything anywhere: it only serves this game's own files, and any request to another site is refused.
-const VERSION = '1.52.0';                       // keep in step with VERSION in index.html and manifest.webmanifest
+const VERSION = '1.53.0';                       // keep in step with VERSION in index.html and manifest.webmanifest
 const CACHE = 'survival-shooter-v' + VERSION;
 const FILES = [
   './',
@@ -13,11 +13,19 @@ const FILES = [
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png'
 ];
+// The sound effects, each a file in sounds/ (the same names as SOUNDS in index.html). One that's missing doesn't stop the rest: the game installs without it.
+const SOUNDS = [
+  'banner', 'beam', 'beamcharge', 'blorp', 'boom', 'boss', 'bossdie', 'charge', 'clank', 'crackle', 'ebolt', 'flame', 'gift',
+  'grab', 'gwhoosh', 'hit', 'hose', 'hurt', 'kill', 'level', 'needle', 'poof', 'rail', 'roar', 'scharge', 'servo', 'sflame',
+  'shadesplit', 'shadowhose', 'shatter', 'shoot', 'srail', 'sshoot', 'sswing', 'swing', 'thud', 'thunder', 'toss', 'ui', 'wail',
+  'whoosh', 'wsplash', 'xp', 'zap'
+].map(name => './sounds/' + name + '.wav');
+const fresh = url => new Request(url, { cache: 'reload' });
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll(FILES.map(url => new Request(url, { cache: 'reload' }))))
+      .then(cache => cache.addAll(FILES.map(fresh)).then(() => Promise.all(SOUNDS.map(url => cache.add(fresh(url)).catch(() => {})))))
       .then(() => self.skipWaiting())
   );
 });
@@ -51,7 +59,7 @@ self.addEventListener('fetch', event => {
       if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
       return res;
     } catch (_) {
-      return (await cache.match('./index.html')) || Response.error();
+      return (req.mode === 'navigate' && await cache.match('./index.html')) || Response.error();
     }
   })());
 });

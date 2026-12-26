@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.53.0
+
+### Sounds
+- Every sound effect is its own file now, in a new `sounds` folder, instead of being built in the code. Swap a file for another of the same name and the game plays yours.
+- The music is still played live by the game, so its layers can stay in time with each other.
+- "Mute all" is gone. Turn Sound and Music both off for silence.
+
+### Basic spells
+- Every upgrade stops at 50% over what the spell starts with, whatever it raises: damage, time, size, how many.
+- Where one more is all that fits, the extra fireball, icicle or spellblade works at half strength. Missiles, Stars and Strike's chain stop at 4, Hex at 7 needles.
+- Vortex does damage again: 30% Power a second to everything in it.
+- Barrier is now called Endure, with a new icon: everything hurts you 40% less for 5s (up to 60%, 7.5s).
+- Wisdom, Courage, Alacrity and Corruption are Utility spells. Corruption is as rare as before.
+
+### Super Spells
+- Raise Undead is an Offensive spell.
+
+### Horde: new spells
+- Enhance: a teammate does 30% more damage, fires 25% faster and moves 20% faster for 6s.
+- Mend: a block gets all of its health back over 1s, and the blocks round it half. Broken walls and doors go back up.
+- Barrier: a dome that rises over a whole cast, pushing every enemy out, bosses too. Nothing gets in from outside until its time or its health is gone.
+- All Control (Super Spell, 30s cooldown): strings on the boss. It stops fighting and follows beside you like a puppet, until something is in the way for over 1s or you've lost 30% of your health. It needs a teammate, and doesn't work on the Storm.
+- Life Guardian (Super Spell, 60s cooldown): brings a fallen player back at full health, invincible for 3s. If nobody is left standing, it brings you back.
+
+### Horde: changes
+- Heal can go to a teammate, for 15% of their max health.
+- Super Heal heals each of you by your own max health.
+- Back From The Dead works in Horde: you come back at the altar. If it was still on cooldown when you fell, it brings you back when it's ready.
+- The run goes on while anyone who has fallen is about to come back.
+
+### Bosses and gifts
+- You: copies all of your attack range again (was 80%).
+- Hourglass lasts 6s (was 5s).
+
+### AI players
+- They know all the new spells and when to use them. They get under a teammate's Barrier, keep clear of enemies while they hold All Control's strings, and close in on a boss a teammate is holding.
+
+### Wiki
+- Every page is up to date with these changes, and says where damage happens a little every tick instead of once a second.
+- Testing: a second look at the Horde map (walls, roof, wells, trees, the Hut, crates), in three styles, and five ways to see broken walls under the roof. None of it is in the game.
+
+### Fixed
+- Horde: the warnings of You's Strike and Stars were drawn once for every player.
+- Horde: a far-off teammate's spells no longer shake your screen.
+- Inspect shows the right cooldown for every Super Spell.
+
 ## 1.52.0
 
 ### You (boss)
