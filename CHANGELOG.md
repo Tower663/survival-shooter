@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.56.0
+
+### Staff
+- Spellblade: each of its 3 attacks is now a slash half the time, not only the 2nd. Everything a slash cuts takes 15% more. The other half are thrusts, as before. You's Spellblade does the same.
+- Heal, Endure, Agility and Enhance only reach a teammate you can see (doors and Blocks don't count) within your Attack range less your Reach: 270 with a Staff as it starts.
+- Agility, in Horde, can go to a teammate: whoever's the most crowded, more so if they're below half health or have a short weapon.
+
+### New looks
+- Heal, Agility and Enhance are a straight line of light to the teammate, there at once, instead of lightning.
+- Endure flies to a teammate as a magic shield, through anything, and takes hold when it gets there.
+- Mend sends out a cube of green energy. The mending starts as it lands.
+
+### AI players
+- They follow the same rules for who their spells can reach, and use Agility on each other.
+
+### Wiki
+- Updated to match.
+
 ## 1.55.1
 - Arcane Mastery no longer offers +25% Super Spell damage with All Control, which does no damage. Only its cooldown can be upgraded, as with Super Heal.
 

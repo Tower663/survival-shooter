@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.55.1">
+<meta name="application-version" content="1.56.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -282,6 +282,24 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.56.0
+
+### Staff
+- Spellblade: each of its 3 attacks is now a slash half the time, not only the 2nd. Everything a slash cuts takes 15% more. The other half are thrusts, as before. You's Spellblade does the same.
+- Heal, Endure, Agility and Enhance only reach a teammate you can see (doors and Blocks don't count) within your Attack range less your Reach: 270 with a Staff as it starts.
+- Agility, in Horde, can go to a teammate: whoever's the most crowded, more so if they're below half health or have a short weapon.
+
+### New looks
+- Heal, Agility and Enhance are a straight line of light to the teammate, there at once, instead of lightning.
+- Endure flies to a teammate as a magic shield, through anything, and takes hold when it gets there.
+- Mend sends out a cube of green energy. The mending starts as it lands.
+
+### AI players
+- They follow the same rules for who their spells can reach, and use Agility on each other.
+
+### Wiki
+- Updated to match.
 
 ## 1.55.1
 - Arcane Mastery no longer offers +25% Super Spell damage with All Control, which does no damage. Only its cooldown can be upgraded, as with Super Heal.
@@ -1405,7 +1423,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.55.1';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.56.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -3126,12 +3144,12 @@ const SPELLS = {
   courage: { name: 'Courage', type: 'util', color: '#43a047', passive: true, desc: 'Passive: never cast. +20% total max health. Takes up a spell slot, and another for each copy.', weight: () => 0 },
   alacrity: { name: 'Alacrity', type: 'util', color: '#fdd835', passive: true, desc: 'Passive: never cast. +10% total cast rate. Takes up a spell slot, and another for each copy.', weight: () => 0 },
   agility: { name: 'Agility', type: 'def', color: '#ffca28',
-    desc: '+50% move speed for 5s (in the one speed chain with Coffee, Second Wind and slows). Only with 2 or more enemies near; likelier the more there are, and the closer.',
+    desc: '+50% move speed for 5s (in the one speed chain with Coffee, Second Wind and slows). Only with 2 or more enemies near; likelier the more there are, and the closer. <b>Horde</b>: it goes to whichever of you in sight and nearby is the most crowded.',
     init: s => { s.k = 0.5; s.dur = 5; },
     ups: s => [...grow(s, 'k', 0.5, 0.125, '+12.5% Agility speed'), ...grow(s, 'dur', 5, 1.25, 'Agility lasts +1.25s')],
-    weight: x => G.player.agility > 1 || x.mid < 2 ? 0 : Math.min(2, 0.2 + 0.1 * x.mid + 0.15 * x.close), cast: castAgility },
+    weight: x => { const T = agilityTarget(G.player, x); return T ? T.need : 0; }, cast: castAgility },
   spellblade: { name: 'Spellblade', type: 'off', color: '#40c4ff',
-    desc: 'Conjures a magic sword where you stand. It attacks 3 times, each at a random nearby enemy, then it\'s gone: thrusts that fly right through and out the far side, though half the time its 2nd is a wide slash instead. 100% Power a hit to everything it cuts; the first enemy each thrust strikes takes +50% (a slash has no such bonus).',
+    desc: 'Conjures a magic sword where you stand. It attacks 3 times, each at a random nearby enemy, then it\'s gone. Each is a <b>thrust</b> that flies right through and out the far side, or, half the time, a wide <b>slash</b>. 100% Power a hit to everything it cuts; the first enemy a thrust strikes takes +50%, and everything a slash cuts takes +15%.',
     init: s => { s.mult = 1; s.count = 1; s.len = 50; },
     ups: s => [...dmgUp(s, 1, '+25% blade damage'), ...halfUp(s, '+1 spellblade, half as strong'), ...grow(s, 'len', 50, 12.5, '+12.5 blade length')],
     weight: x => x.tgt ? 1 : 0, cast: castSpellblade },
@@ -3337,7 +3355,16 @@ function castCorruption(p, s, x) {
   sfx('scharge', 0.5);
 }
 function castForesight(p, s) { p.foresight = p.foresightMax = s.dur; addText(p.x, p.y - 26, 'FORESIGHT', '#ff8a80', 10, 0.8); addFx({ kind: 'ring', x: p.x, y: p.y, r: 44, color: '#ff5252', dur: 0.4 }); sfx('charge', 0.4); }
-function castAgility(p, s) { p.agility = p.agilityMax = s.dur; p.agilityK = s.k; addText(p.x, p.y - 26, 'AGILITY', '#ffca28', 10, 0.8); addFx({ kind: 'ring', x: p.x, y: p.y, r: 40, color: '#ffca28', dur: 0.35 }); sfx('whoosh', 0.6); }
+// Agility: on you, or in Horde on whichever of you it can reach is the most crowded (agilityNeed). A teammate counts for more when they're hurt, or have
+// a short weapon and so have to get in close and out again
+const agilityNeed = (q, x) => q.agility > 1 || x.mid < 2 ? 0 : 0.2 + 0.1 * x.mid + 0.15 * x.close;
+function agilityTarget(p, x) {   // (you, unless a teammate clearly needs it more)
+  let best = p, need = agilityNeed(p, x); for (const q of allies(p)) { if (q.agility > 1) continue; let n = agilityNeed(q, braceCtx(q)); if (n) n += (q.hp < q.maxHp * 0.5 ? 0.3 : 0) + (shortW(q.weapon) ? 0.15 : 0); if (n > need + (need ? 0.1 : 0)) { need = n; best = q; } } return need > 0 ? { q: best, need: Math.min(2, need) } : null;
+}
+function castAgility(p, s, x) {
+  const T = agilityTarget(p, x || braceCtx(p)), q = T ? T.q : p; q.agility = q.agilityMax = s.dur; q.agilityK = s.k; if (q !== p) spellLine(p, q, '#ffca28');
+  addText(q.x, q.y - 26, 'AGILITY', '#ffca28', 10, 0.8); addFx({ kind: 'ring', x: q.x, y: q.y, r: 40, color: '#ffca28', dur: 0.35 }); sfx('whoosh', 0.6);
+}
 const agilityK = p => 1 + (p.agility > 0 ? p.agilityK * Math.min(1, p.agility / 0.4) : 0);   // (eases off over its last 0.4s)
 // Foresight: a shot on course to hit you (where you stand now) gets a line to the spot it would hit, coloured by how
 // soon (yellow, then orange under 1.2s, red under 0.5s) and thicker the sooner, with a ring there that tightens as it
@@ -3378,14 +3405,14 @@ function drawForesight(c) {
   });
   c.lineCap = 'butt'; c.lineJoin = 'miter';
 }
-// ---------- Spellblade: a floating magic sword. Three attacks (thrusts, the 2nd now and then a slash), each at a random nearby enemy, then it's gone ----------
+// ---------- Spellblade: a floating magic sword. Three attacks (each a thrust or a slash), each at a random nearby enemy, then it's gone ----------
 // Like Terraria's Terraprisma: every thrust is a run straight through its enemy and out the far side, the blade
 // pointing the way it flies with a fading streak behind it. Between thrusts it slows, turns to its next enemy (a random
 // one near it) and draws back. The first enemy each thrust meets takes +50%. You's shadow ones (foe: true) thrust at
 // you, slower, with a beat before each, along the line they picked (they can be side-stepped)
 const BLADE_FIRST_R = 700;   // (how far from you its first thrust looks for the nearest enemy)
 const BLADE_SPD = 420, BLADE_FOE_SPD = 120, BLADE_LIFE = 4, BLADE_FOE_LIFE = 4.5, _qB = [];
-const BLADE_CURVE = 40 * DEG, BLADE_THRUST = 0.22, BLADE_FOE_THRUST = 0.34, BLADE_PICK = 260, BLADE_FIRST = 1.5;   // (approach curve; thrust times; how far round it looks for its next enemy; first-hit bonus)
+const BLADE_CURVE = 40 * DEG, BLADE_THRUST = 0.22, BLADE_FOE_THRUST = 0.34, BLADE_PICK = 260, BLADE_FIRST = 1.5, BLADE_SLASH = 1.15;   // (approach curve; thrust times; how far round it looks for its next enemy; a thrust's first-hit bonus; a slash's, to everything it cuts)
 function newBlade(x, y, a, dmg, len, foe, src) { return { x, y, a, idx: 0, gap: foe ? 0.3 : 0.1, life: 0, appear: 0, fade: 0, gone: false, dmg, len, foe, src, tgt: null, swing: null, vx: 0, vy: 0, trail: [], side: Math.random() < 0.5 ? 1 : -1 }; }
 function castSpellblade(p, s) {
   for (let i = 0, n = castN(s); i < n; i++) { const a = p.aim + (i - (n - 1) / 2) * 60 * DEG, k = castK(s, i); const B = newBlade(p.x + Math.cos(a) * 16, p.y + Math.sin(a) * 16, a, p.st.damage * s.mult * k, s.len * (k < 1 ? 0.8 : 1), false); B.ox = p.x; B.oy = p.y; G.blades.push(B); }
@@ -3411,12 +3438,12 @@ const bladeStand = (B, T) => (T === G.player ? PR : T.r) + B.len * 0.75 + 12;   
 // a thrust is a straight line relative to its enemy (S -> E, through the enemy's centre halfway); C is its midpoint
 function bladePt(s, u) { const v = 1 - u; return { x: s.tx + v * v * s.sx + 2 * v * u * s.cx + u * u * s.ex, y: s.ty + v * v * s.sy + 2 * v * u * s.cy + u * u * s.ey }; }
 function bladeTan(s, u) { return Math.atan2(2 * (1 - u) * (s.cy - s.sy) + 2 * u * (s.ey - s.cy), 2 * (1 - u) * (s.cx - s.sx) + 2 * u * (s.ex - s.cx)); }
-// Its 2nd attack is a slash BLADE_ARC_P of the time (You's too): it swings round through its enemy on an arc, bowing out to the left or right (at random), the blade
-// held out across its path so its whole edge sweeps through. Everything it sweeps takes the same: the first-hit bonus is a thrust's alone
+// Each of its attacks is a slash BLADE_ARC_P of the time (You's too): it swings round through its enemy on an arc, bowing out to the left or right (at random), the blade
+// held out across its path so its whole edge sweeps through. Everything it sweeps takes the same, BLADE_SLASH: the first-hit bonus is a thrust's alone
 const BLADE_ARC_P = 0.5, BLADE_ARC_A = 75 * DEG;
 function bladeStartPass(B, T) {
   const sx = B.x - T.x, sy = B.y - T.y, th = Math.atan2(sy, sx), R = bladeStand(B, T);
-  const arc = B.idx === 1 && Math.random() < BLADE_ARC_P, ea = th + Math.PI + (arc ? (Math.random() < 0.5 ? -1 : 1) * BLADE_ARC_A : 0), ex = Math.cos(ea) * R, ey = Math.sin(ea) * R;
+  const arc = Math.random() < BLADE_ARC_P, ea = th + Math.PI + (arc ? (Math.random() < 0.5 ? -1 : 1) * BLADE_ARC_A : 0), ex = Math.cos(ea) * R, ey = Math.sin(ea) * R;
   const cx = arc ? -(sx + ex) / 2 : (sx + ex) / 2, cy = arc ? -(sy + ey) / 2 : (sy + ey) / 2;   // (an arc: its middle runs through the enemy, so the curve bows out to that side)
   B.swing = { t: 0, dur: (B.foe ? BLADE_FOE_THRUST : BLADE_THRUST) * (arc ? 1.4 : 1), T, tx: T.x, ty: T.y, sx, sy, ex, ey, cx, cy, u: 0, hit: new Set(), hitP: false, arc, out: arc ? Math.sign(-(ex - sx) * (sy + ey) + (ey - sy) * (sx + ex)) || 1 : 0 };   // (out: which side of its path the arc bows to, where the blade's point is)
   sfx(B.foe ? 'sswing' : 'swing', 0.45);
@@ -3467,10 +3494,10 @@ function bladeSwing(B) {
   // what it passed through this tick: the stretch it flew, as thick as the blade's reach either side of its line
   const L2 = B.len * 0.5, ca = Math.cos(B.a) * L2, sa = Math.sin(B.a) * L2;
   const cuts = (x, y, r) => segDist2(ox, oy, B.x, B.y, x, y).d2 < (r + L2 * 0.6) ** 2 || s.arc && segDist2(B.x - ca, B.y - sa, B.x + ca, B.y + sa, x, y).d2 < (r + 5) ** 2;   // (a slash: its whole edge too)
-  if (B.foe) { if (!s.hitP && playerTargetable() && cuts(p.x, p.y, PR)) { s.hitP = true; hurtPlayer(B.dmg * (s.arc ? 1 : BLADE_FIRST), { kind: 'shade' }); } }
+  if (B.foe) { if (!s.hitP && playerTargetable() && cuts(p.x, p.y, PR)) { s.hitP = true; hurtPlayer(B.dmg * (s.arc ? BLADE_SLASH : BLADE_FIRST), { kind: 'shade' }); } }
   else for (const e of gridQuery((ox + B.x) / 2, (oy + B.y) / 2, Math.hypot(B.x - ox, B.y - oy) / 2 + L2 + 70, _qB)) {
     if (e.dead || e.air || e.untouchable || s.hit.has(e)) continue;
-    if (cuts(e.x, e.y, e.r)) { const first = !s.arc && s.hit.size === 0; s.hit.add(e); (B.touch || (B.touch = new Map())).set(e, G.time); hitEnemy(e, B.dmg * (first ? BLADE_FIRST : 1), { fx: ox, fy: oy }); if (first) sparkleStars(e.x, e.y, e.r, 2); }
+    if (cuts(e.x, e.y, e.r)) { const first = !s.arc && s.hit.size === 0; s.hit.add(e); (B.touch || (B.touch = new Map())).set(e, G.time); hitEnemy(e, B.dmg * (s.arc ? BLADE_SLASH : first ? BLADE_FIRST : 1), { fx: ox, fy: oy }); if (first) sparkleStars(e.x, e.y, e.r, 2); }
   }
   if (s.t >= s.dur) { B.swing = null; B.idx++; B.gap = B.foe ? 0.3 : 0.12; if (!B.foe) { B.last = s.T; B.tgt = null; } if (B.idx >= 3) B.gone = true; }   // (yours pick a new random enemy for each thrust)
 }
@@ -3492,48 +3519,76 @@ function drawBlades(c) {
     c.shadowBlur = 0; c.fillStyle = B.foe ? '#b388ff' : '#ffffff'; c.fillRect(off + 2, -1, L - 12, 2); c.restore(); c.globalAlpha = 1;
   }
 }
-// Heal goes to you, or in Horde to whichever of you within HEAL_REACH is hurt worst (as a share of their health): s.pct of whoever's max health it is
-const HEAL_REACH = 420, castTime = p => 1 / Math.max(0.05, p.staffFr || p.st.fireRate);   // (castTime: s one cast takes at your cast rate this moment, for the spells that take a whole one)
+// The basic spells that can go to a teammate (Heal, Endure, Agility, Enhance) need them in sight (blockSight: doors and Blocks don't count) and within
+// allyReach: your Attack range less your Reach. (allies: who that is right now)
+// Heal goes to you, or in Horde to whichever of those is hurt worst (as a share of their health): s.pct of whoever's max health it is
+const allyReach = p => Math.max(60, Math.abs(p.st.range - p.st.reach)), castTime = p => 1 / Math.max(0.05, p.staffFr || p.st.fireRate);   // (castTime: s one cast takes at your cast rate this moment, for the spells that take a whole one)
 const matesNear = (p, R) => G.coop ? G.players.filter(q => q !== p && !q.dead && q.hp > 0 && d2(q.x, q.y, p.x, p.y) < R * R) : [];
-function healTarget(p) { let best = p, bk = p.hp / p.maxHp; for (const q of matesNear(p, HEAL_REACH)) { const k = q.hp / q.maxHp; if (k < bk - 0.02) { bk = k; best = q; } } return best; }
-function spellLink(p, q, color) { addFx({ kind: 'chain', pts: [staffTip(p), { x: q.x, y: q.y }], dur: 0.35, color, staff: true, src: p }); }   // (from the staff of whoever cast it to whoever it's for)
+const allies = p => matesNear(p, allyReach(p)).filter(q => blockSight(p.x, p.y, q.x, q.y));
+function healTarget(p) { let best = p, bk = p.hp / p.maxHp; for (const q of allies(p)) { const k = q.hp / q.maxHp; if (k < bk - 0.02) { bk = k; best = q; } } return best; }
+function spellLine(p, q, color) { addFx({ kind: 'ally', p, q, dur: 0.4, color }); }   // (a straight line of light from the staff of whoever cast it to whoever it's for, there at once)
 function castHeal(p, s) {
   const q = healTarget(p), v = Math.min(q.maxHp - q.hp, q.maxHp * s.pct / 100); useP(q); heal(v); useP(p);
-  if (q !== p) spellLink(p, q, '#69f0ae');
+  if (q !== p) spellLine(p, q, '#69f0ae');
   addText(q.x, q.y - 26, '+' + fmtDmg(v), '#69f0ae', 11, 0.9); addFx({ kind: 'ring', x: q.x, y: q.y, r: 46, color: '#69f0ae', dur: 0.45 }); sfx('level', 0.5);
 }
-// Endure: s.cut less damage from everything, for s.dur s. On you, or in Horde on whichever of you within HEAL_REACH has the most to brace for (enemies,
-// shots and bosses close to them, and their health: endureNeed) and isn't braced already
-const endureNeed = (q, x) => q.endure || !(x.shots || x.close || x.bossNear) ? 0 : Math.min(2, 0.2 + 0.12 * x.shots + 0.1 * x.close + (x.bossNear ? 0.35 : 0) + (q.hp < q.maxHp * 0.5 ? 0.35 : 0));
+// Endure: s.cut less damage from everything, for s.dur s. On you, or in Horde on whichever of you it can reach has the most to brace for (enemies,
+// shots and bosses close to them, and their health: endureNeed) and isn't braced already. To a teammate
+// it's a shield that flies there (G.wards), through anything, and takes hold as it arrives
+const WARD_SPD = 950, wardFor = q => !!G.wards && G.wards.some(w => w.q === q);
+const endureNeed = (q, x) => q.endure || wardFor(q) || !(x.shots || x.close || x.bossNear) ? 0 : Math.min(2, 0.2 + 0.12 * x.shots + 0.1 * x.close + (x.bossNear ? 0.35 : 0) + (q.hp < q.maxHp * 0.5 ? 0.35 : 0));
 function braceCtx(q) {   // (what's close to someone else: as spellCtx sees it for you)
-  let close = 0, shots = 0, bossNear = false; for (const e of gridQuery(q.x, q.y, 190, _qS)) if (!e.dead && !e.air && !e.untouchable && Math.hypot(e.x - q.x, e.y - q.y) - e.r < 110) close++;
+  let close = 0, mid = 0, shots = 0, bossNear = false; for (const e of gridQuery(q.x, q.y, 330, _qS)) { if (e.dead || e.air || e.untouchable) continue; const d = Math.hypot(e.x - q.x, e.y - q.y) - e.r; if (d < 110) close++; if (d < 250) mid++; }
   for (const b of G.eb) if (!b.refl && !ebHeld(b) && d2(b.x, b.y, q.x, q.y) < 220 * 220) shots++;
-  for (const b of G.bosses || []) if (!b.dead && !b.air && !b.untouchable && dist(b.x, b.y, q.x, q.y) - b.r < 200) bossNear = true; return { close, shots, bossNear };
+  for (const b of G.bosses || []) if (!b.dead && !b.air && !b.untouchable && dist(b.x, b.y, q.x, q.y) - b.r < 200) bossNear = true; return { close, mid, shots, bossNear };
 }
 function endureTarget(p, x) {   // (you, unless a teammate clearly needs it more)
-  let best = p, need = endureNeed(p, x); for (const q of matesNear(p, HEAL_REACH)) { const n = q.endure ? 0 : endureNeed(q, braceCtx(q)); if (n > need + (need ? 0.1 : 0)) { need = n; best = q; } } return need > 0 ? { q: best, need } : null;
+  let best = p, need = endureNeed(p, x); for (const q of allies(p)) { const n = q.endure || wardFor(q) ? 0 : endureNeed(q, braceCtx(q)); if (n > need + (need ? 0.1 : 0)) { need = n; best = q; } } return need > 0 ? { q: best, need } : null;
 }
 function castEndure(p, s, x) {
-  const T = endureTarget(p, x || braceCtx(p)), q = T ? T.q : p; q.endure = { t: s.dur, max: s.dur, cut: s.cut, flash: 0 }; if (q !== p) spellLink(p, q, '#ffb74d');
-  addText(q.x, q.y - 26, 'ENDURE', '#ffb74d', 10, 0.8); addFx({ kind: 'ring', x: q.x, y: q.y, r: 40, color: '#ffb74d', dur: 0.4 }); burst(q.x, q.y, 8, '#ffcc80', 90, 0.35, 2.2); sfx('clank', 0.5);
+  const T = endureTarget(p, x || braceCtx(p)), q = T ? T.q : p; if (q === p) { endureOn(q, s.dur, s.cut); return; }
+  const o = staffTip(p); (G.wards || (G.wards = [])).push({ q, x: o.x, y: o.y, a: Math.atan2(q.y - o.y, q.x - o.x), dur: s.dur, cut: s.cut, t: 0, trail: [] }); sfx('whoosh', 0.45);
+}
+function endureOn(q, dur, cut) {
+  q.endure = { t: dur, max: dur, cut, flash: 0 }; addText(q.x, q.y - 26, 'ENDURE', '#ffb74d', 10, 0.8); addFx({ kind: 'ring', x: q.x, y: q.y, r: 40, color: '#ffb74d', dur: 0.4 }); burst(q.x, q.y, 8, '#ffcc80', 90, 0.35, 2.2); sfx('clank', 0.5);
+}
+// what flies out to a teammate or a block and does its work there: Endure's shields (G.wards) and Mend's cubes (G.cubes). Nothing stops them
+function flyTo(o, x, y, sp) {   // (true: it's there)
+  o.t += DT; o.trail.push({ x: o.x, y: o.y }); if (o.trail.length > 9) o.trail.shift(); const dx = x - o.x, dy = y - o.y, l = Math.hypot(dx, dy), st = sp * DT; if (l <= st) { o.x = x; o.y = y; return true; }
+  o.a = Math.atan2(dy, dx); o.x += dx / l * st; o.y += dy / l * st; return false;
+}
+function updateFliers() {
+  for (let L = G.wards || [], i = L.length - 1; i >= 0; i--) { const w = L[i], q = w.q; if (q.dead) { burst(w.x, w.y, 6, '#ffcc80', 90, 0.35, 2.2); L.splice(i, 1); } else if (flyTo(w, q.x, q.y, WARD_SPD)) { L.splice(i, 1); endureOn(q, w.dur, w.cut); } }
+  for (let L = G.cubes || [], i = L.length - 1; i >= 0; i--) { const w = L[i]; if (flyTo(w, w.x1, w.y1, CUBE_SPD)) { L.splice(i, 1); mendLand(w); } }
+}
+function drawFliers(c) {
+  for (const w of G.wards || []) { if (!inView(w.x, w.y, 40)) continue; w.trail.forEach((q, j) => circle(c, q.x, q.y, 2 + j * 0.9, `rgba(255,183,77,${0.05 + 0.05 * j})`)); circle(c, w.x, w.y, 15, 'rgba(255,183,77,0.28)');
+    c.save(); c.translate(w.x, w.y); c.rotate(Math.sin(w.t * 30) * 0.12); drawSpellIcon(c, 'endure', 0, 0, 27); c.restore(); }
+  for (const w of G.cubes || []) { if (!inView(w.x, w.y, 40)) continue; w.trail.forEach((q, j) => { const r = 1.5 + j * 0.7; c.fillStyle = `rgba(118,255,122,${0.05 + 0.045 * j})`; c.fillRect(q.x - r, q.y - r, r * 2, r * 2); }); drawCube(c, w.x, w.y, 8.5, w.t * 7); }
+}
+function drawCube(c, x, y, r, a) {   // (a cube of green light, turning: its top and the two sides you can see)
+  circle(c, x, y, r * 2, 'rgba(105,240,110,0.2)'); const P = [0, 1, 2, 3].map(k => [x + Math.cos(a + k * Math.PI / 2) * r, y + Math.sin(a + k * Math.PI / 2) * r * 0.55]), h = r * 1.05;
+  const F = (L, f) => { c.beginPath(); L.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v)); c.closePath(); c.fillStyle = f; c.fill(); c.strokeStyle = '#ccff90'; c.lineWidth = 1; c.stroke(); };
+  for (let k = 0; k < 4; k++) { const A = P[k], B = P[(k + 1) % 4]; if (B[0] >= A[0]) continue; F([[A[0], A[1] - h / 2], [B[0], B[1] - h / 2], [B[0], B[1] + h / 2], [A[0], A[1] + h / 2]], (A[1] + B[1]) / 2 > y && A[0] + B[0] < 2 * x ? '#43a047' : '#2e7d32'); }
+  F(P.map(([u, v]) => [u, v - h / 2]), '#8cff90');
 }
 function endureCut(p, amt, hit) { const E = p.endure; if (!E) return amt; if (hit) E.flash = 0.15; return amt * (1 - E.cut); }
 // ===================== HORDE SPELLS: Enhance, Mend, Barrier (and a Super Spell: All Control) =====================
 // Enhance: ENH's boosts to a teammate for s.dur s, wearing off over the last 0.4s. It goes to one who's fighting, a boss first, the nearer the better;
 // with nobody to give it to, to you, if you're fighting (at ENH_SELF of its strength)
-const ENH = { dmg: 0.3, fr: 0.25, spd: 0.2 }, ENH_REACH = 420, ENH_SELF = 2 / 3;
+const ENH = { dmg: 0.3, fr: 0.25, spd: 0.2 }, ENH_SELF = 2 / 3;
 const enhK = (p, k) => p.enh ? 1 + ENH[k] * p.enh.boost * Math.min(1, p.enh.t / 0.4) : 1;
 function enhanceTarget(p) {
-  let best = null, bs = -Infinity; for (const q of matesNear(p, ENH_REACH)) { if (q.enh && q.enh.t > 0.6) continue; const T = q.target && !q.target.dead ? q.target : null; if (!T) continue; const sc = (T.isBoss ? 1 : 0) - dist(q.x, q.y, p.x, p.y) / ENH_REACH; if (sc > bs) { bs = sc; best = q; } }
+  let best = null, bs = -Infinity; for (const q of allies(p)) { if (q.enh && q.enh.t > 0.6) continue; const T = q.target && !q.target.dead ? q.target : null; if (!T) continue; const sc = (T.isBoss ? 1 : 0) - dist(q.x, q.y, p.x, p.y) / allyReach(p); if (sc > bs) { bs = sc; best = q; } }
   return best || (p.target && !p.target.dead && !(p.enh && p.enh.t > 0.6) ? p : null);
 }
 function castEnhance(p, s) {
-  const q = enhanceTarget(p); if (!q) return; q.enh = { t: s.dur, max: s.dur, boost: s.boost * (q === p ? ENH_SELF : 1) }; if (q !== p) spellLink(p, q, '#ff8a65');
+  const q = enhanceTarget(p); if (!q) return; q.enh = { t: s.dur, max: s.dur, boost: s.boost * (q === p ? ENH_SELF : 1) }; if (q !== p) spellLine(p, q, '#ff8a65');
   addText(q.x, q.y - 26, 'ENHANCED', '#ffab91', 10, 0.9); addFx({ kind: 'ring', x: q.x, y: q.y, r: 44, color: '#ff8a65', dur: 0.4 }); burst(q.x, q.y, 10, '#ffab91', 120, 0.4, 2.4); sfx('gift', 0.45);
 }
 // Mend: the block within reach that needs it most goes back to full over MEND_T s, and the ones touching it by s.side of theirs, a bit every tick. A
 // broken wall or doorway counts as needing it most of all, and goes back up from nothing (not with an enemy in the gap). A doorway is one block
-const MEND_T = 1, MEND_MIN = 0.2;
+const MEND_T = 1, MEND_MIN = 0.2, CUBE_SPD = 800, cubeFor = T => !!G.cubes && G.cubes.some(w => w.T === T);   // (cubeFor: is one on its way to it already?)
 function brokenSpecs() {   // (the house's walls and door tiles that aren't there now)
   const H = G.house; if (!H) return []; const k = (H.seenK = (H.seenK || 0) + 1); for (const B of G.blocks) if (B.spec) B.spec.seen = k; return H.specs.filter(s => s.seen !== k && !(H.pend && H.pend.some(o => o.s === s)));
 }
@@ -3541,8 +3596,8 @@ const gapBusy = s => G.enemies.some(e => !e.dead && !e.air && e.type !== 'dummy'
 function mendTarget(p, reach) {   // -> { B or s (one that's gone), x, y, need } (looked up a few times a second)
   if (!G.coop || G.regenOn) return null; reach = reach || 260; const C = p.mendC; if (C && G.tick - C.tick < 10 && C.reach === reach && !(C.T && (C.T.B ? C.T.B.dead : C.T.s.seen === G.house.seenK))) return C.T;
   let best = null, bs = -Infinity; const see = (o, need, x, y, hit) => { const dd = dist(x, y, p.x, p.y); if (need < MEND_MIN || dd > reach) return; const sc = need * 2 + (hit ? 0.5 : 0) - dd / reach * 0.7; if (sc > bs) { bs = sc; best = Object.assign(o, { x, y, need }); } };
-  for (const B of G.blocks) { const T = B.grp || B; if (!B.dead && T.hp !== undefined) see({ B }, 1 - T.hp / T.max, B.x, B.y, B.hitT > 0); }
-  for (const s of brokenSpecs()) if (dist(s.x, s.y, p.x, p.y) < reach && !gapBusy(s)) see({ s }, 1, s.x, s.y);
+  for (const B of G.blocks) { const T = B.grp || B; if (!B.dead && T.hp !== undefined && !cubeFor(T)) see({ B }, 1 - T.hp / T.max, B.x, B.y, B.hitT > 0); }
+  for (const s of brokenSpecs()) if (dist(s.x, s.y, p.x, p.y) < reach && !cubeFor(s.grp || s) && !gapBusy(s)) see({ s }, 1, s.x, s.y);
   p.mendC = { tick: G.tick, reach, T: best }; return best;
 }
 function mendRaise(s) {   // (a gap filled again, at next to nothing. A doorway whole)
@@ -3550,12 +3605,17 @@ function mendRaise(s) {   // (a gap filled again, at next to nothing. A doorway 
   const B = G.blocks.find(b => b.spec === s); if (B && !g) B.hp = B.max * 0.01; return B || null;
 }
 function castMend(p, s) {
-  p.mendC = null; const M = mendTarget(p, s.reach); if (!M) return; const B = M.B || mendRaise(M.s); if (!B) return;
+  p.mendC = null; const M = mendTarget(p, s.reach); if (!M) return; const o = staffTip(p), X = M.B || M.s;
+  (G.cubes || (G.cubes = [])).push({ B: M.B, s: M.s, T: X.grp || X, side: s.side, x: o.x, y: o.y, x1: X.x, y1: X.y, a: 0, t: 0, trail: [] }); sfx('charge', 0.35);
+}
+function mendLand(w) {   // (its cube has got there. If the block's gone meanwhile, it goes back up; with an enemy in the gap, it's wasted)
+  const s = { side: w.side }; let B = w.B && !w.B.dead && G.blocks.includes(w.B) ? w.B : null; if (!B) { const q = w.s || w.B.spec, up = q && G.blocks.find(b => b.spec === q && !b.dead); B = up || (q && brokenSpecs().includes(q) && !gapBusy(q) ? mendRaise(q) : null); }
+  if (!B) { burst(w.x, w.y, 8, '#9ccc65', 110, 0.35, 2.2); return; } burst(w.x, w.y, 10, '#b9f6ca', 130, 0.4, 2.4);
   const L = [{ T: B.grp || B, B, k: 1 }], done = new Set([L[0].T]), tiles = B.grp ? G.blocks.filter(b => b.grp === B.grp) : [B], by = o => tiles.some(t => t !== o && Math.abs(t.x - o.x) <= TILE + 1 && Math.abs(t.y - o.y) <= TILE + 1);
   const add = b => { const T = b.grp || b; if (done.has(T) || T.hp === undefined) return; done.add(T); if (T.hp < T.max) L.push({ T, B: b, k: s.side }); };
   for (const o of brokenSpecs()) if (by(o) && !done.has(o.grp) && !gapBusy(o)) { const b = mendRaise(o); if (b) add(b); }
   for (const b of G.blocks) if (!b.dead && by(b)) add(b);
-  (G.mends || (G.mends = [])).push({ x: B.x, y: B.y, t: 0, L }); spellLink(p, B, '#a1c97a');
+  (G.mends || (G.mends = [])).push({ x: B.x, y: B.y, t: 0, L });
   addFx({ kind: 'ring', x: B.x, y: B.y, r: 40, color: '#c5e1a5', dur: 0.45 }); if (inView(B.x, B.y, 0)) addText(B.x, B.y - 18, 'Mending', '#c5e1a5', 9, 0.9); sfx('gift', 0.4);
 }
 function updateMends() {
@@ -6891,7 +6951,7 @@ function render(dtReal) {
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && e.type !== 'dummy' && inView(e.x, e.y, e.r + 20)) drawStatusPips(c, e.x, e.y - (e.z || 0) + e.r + 7, statusList(e));
   drawOverpowerTags(c);
   own(() => { drawMinions(c); drawTwisters(c, G.player); drawBombs(c); });
-  if (G.coop) { drawMends(c); drawCoopPlayers(c); drawDomes(c); } else drawPlayer(c, p);
+  if (G.coop) { drawMends(c); drawCoopPlayers(c); drawFliers(c); drawDomes(c); } else drawPlayer(c, p);
   drawLeviathans(c);   // (Leviathan's Contract: over everything on the ground)
   if (G.ai && G.ai.vision) drawAiVision(c, p);
   own(() => { drawVortex(c); drawZones(c); drawDets(c); drawHexes(c); drawBullets(c); drawFlames(c); drawWater(c); drawSuperWorld(c); drawChaos(c); drawSoulFx(c); drawBlades(c); });
@@ -7663,6 +7723,7 @@ function drawFx(c, f) {
     case 'ring': ring(c, f.x, f.y, f.r * (0.3 + 0.7 * k), rgba(f.color, 1 - k), 3); break;
     case 'flash': circle(c, f.x, f.y, f.r, `rgba(255,255,255,${0.7 * (1 - k)})`); break;
     case 'half': { const L = f.r + 16, u = Math.min(1, k * 2.6), a = k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6; c.save(); c.globalAlpha = a; c.translate(f.x, f.y); c.rotate(-0.72); c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo(0, -4.5, -L + 2 * L * u, 0); c.quadraticCurveTo(0, 4.5, -L, 0); c.fillStyle = '#ff7043'; c.fill(); line(c, -L, 0, -L + 2 * L * u, 0, '#ffffff', 2.2); c.restore(); break; }   // (In Half: a cut right through it)
+    case 'ally': { const A = staffTip(f.p), B = f.q, a = 1 - k * k; if (f.p.dead || B.dead) break; c.lineCap = 'round'; line(c, A.x, A.y, B.x, B.y, rgba(f.color, 0.28 * a), 11 * a + 1); line(c, A.x, A.y, B.x, B.y, rgba(f.color, a), 4 * a + 0.6); line(c, A.x, A.y, B.x, B.y, `rgba(255,255,255,${0.9 * a})`, 1.5); c.lineCap = 'butt'; circle(c, A.x, A.y, 4.5 * a, `rgba(255,255,255,${0.8 * a})`); break; }   // (a spell cast on a teammate)
     case 'star': drawStar(c, f.x, f.y, 10 * (1 - k * 0.5), `rgba(255,112,67,${1 - k})`); break;
     case 'puff': circle(c, f.x, f.y, (f.dark ? 4 + 8 * k : 6 + 12 * k), f.dark ? `rgba(49,27,146,${0.55 * (1 - k)})` : `rgba(255,255,255,${0.6 * (1 - k)})`); break;
     case 'spark': { const x = lerp(f.x, f.x2, k), y = lerp(f.y, f.y2, k) - Math.sin(Math.PI * k) * 10; circle(c, x, y, 3, '#ffab40'); circle(c, x, y, 1.5, '#fff'); break; }
@@ -9167,11 +9228,11 @@ function aiSpellModel(spells, P, maxHp, fr, arc) {
       case 'teleport': ehpMul *= 1 + 0.8 * sh * (s.dist / 300); break;
       case 'decoy': ehpMul *= 1 + 0.6 * sh * (s.dur / 3); break;
       case 'foresight': ehpMul *= 1 + 0.05 * sh * (s.dur / 5); dmg += sh * P * 0.4; break;   // (it sees every shot already: its worth to the AI is the leading bolts)
-      case 'agility': ehpMul *= 1 + 0.7 * sh * s.k * (s.dur / 5); break;
+      case 'agility': ehpMul *= 1 + (G && G.coop && G.players.length > 1 ? 0.8 : 0.7) * sh * s.k * (s.dur / 5); break;
       case 'detonate': dmg += sh * s.mult * P * 1.5; break;   // (double to bosses, and what goes up with the ones it kills)
       case 'hex': dmg += sh * s.mult * P * s.count * 0.8; break;   // (a few miss)
       case 'timezone': ehpMul *= 1 + 0.5 * sh * (s.dur / 5) * (s.area / 90); break;
-      case 'spellblade': dmg += sh * s.mult * P * castSum(s) * 3.1; break;   // (3 thrusts, or 2 and a slash, often more than one enemy, less its flight)
+      case 'spellblade': dmg += sh * s.mult * P * castSum(s) * 3.2; break;   // (3 thrusts or slashes, often more than one enemy, less its flight)
     }
   }
   const nOff = spells.filter(q => SPELLS[q.id].type === 'off').length;
@@ -10142,7 +10203,7 @@ function coopTick() {
   if (G.tick % 20 === 0) for (const q of G.players) if (q.bot && !q.dead) { const keep = G.player; useP(q); botBoard(q); useP(keep); }
   if (G.altar && G.altar.wardT > 0) G.altar.wardT = Math.max(0, G.altar.wardT - DT);
   if (G.tick % 10 === 0) houseCatchUp();
-  updateMends(); updateSentries(); updatePylons(); updateTraps(); updateBushPets(); updateTraits(); updateNature(); updateSpirits(); if (G.tick % 15 === 0) unstickDrops();
+  updateFliers(); updateMends(); updateSentries(); updatePylons(); updateTraps(); updateBushPets(); updateTraits(); updateNature(); updateSpirits(); if (G.tick % 15 === 0) unstickDrops();
   if (G.me.dead && G.spec && G.spec.follow >= 0 && G.players[G.spec.follow].dead) specNext(1);
 }
 // ---- the Block gear in Horde: boards. Each one fills a tile of the house's grid and has a wall's health; you and your
@@ -11877,7 +11938,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, castMend, updateMends, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, castMend, updateMends, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -11958,6 +12019,7 @@ const WIKI_WEAPON = {
     'Every enemy the blade touches is hit once per swing. <b>Life steal</b> heals you that % of the damage the sword deals.',
     'Sword-only gear: <b>Excalibur</b>.'],
 };
+const ALLY_NOTE = '<b>Who it can reach</b>: a teammate you can see (nothing solid between; doors, Blocks, Sentries and Pylons don\'t count) within your <b>Attack range less your Reach</b>: 270 with a Staff as it starts. More Attack range takes it further; more Reach brings it in.';
 const WIKI_SPELL = {
   infinity: [`<b>How long</b>: ${INF_FIRE}s, and while it's hitting anything its time runs down at half speed: <b>+${INF_EXT}s for every second of hitting</b>. Several enemies at once count the same as one. Hitting all the way it lasts ${INF_FIRE / (1 - INF_EXT)}s. The gold-ringed icon over your head and the gear's timer show what's left.`, '<b>When</b>: off cooldown and a target in range (weight 1.5). The beam is 640 long and 44 wide, from your staff\'s tip, and turns with your aim (at half your steering). Ordinary enemies are shoved along it at 170 px/s (less for heavy ones). The Titan\'s shield blocks it from the front like any hit.'],
   shattered: ['<b>When</b>: off cooldown and a target in range (weight 1.5). 84 missiles over 4s: 28 volleys of 3, each volley fanning out up to 70° from your aim (its 3 missiles 16° apart), each missile homing on one of the 4 nearest enemies (turning 420°/s, up to 520 px/s).', '<b>Break</b>: every missile that hits an enemy leaves a Break stack on it, and each stack makes the rest of this use\'s missiles hit it <b>+' + SHAT_BREAK * 100 + '% harder</b> (they add up: the 10th hit on the same enemy deals ×' + (1 + SHAT_BREAK * 9).toFixed(1) + '). Kept up on one boss, the 84 missiles deal about 5 times what they would without it. The stacks are for that use only: the next one starts from none. Every 5th stack shows BREAK ×N over it.'],
@@ -11982,10 +12044,10 @@ const WIKI_SPELL = {
   missiles: ['<b>When</b>: you have a target in range (weight 1). They go out one after another, ' + MISSILE_RATE + ' a second (3 take 0.2s), fanning out wide, speed up from 200 to 480 px/s and turn 330°/s; if their enemy dies they find the nearest other.', 'A burst always ends before your next cast could start: if your cast rate is so high that it would come sooner, they go out faster to fit.', '<b>Upgrades</b>: +25% damage (twice); +1 missile (once: 4).'],
   stars: ['<b>When</b>: you have a target in range (weight 0.8). Each lands 0.6s after the cast (a ring shows where), with a blast of radius 40 to 85.', '<b>Upgrades</b>: +25% damage (twice); +1 star at most (once: 4).'],
   corruption: ['<b>When</b>: you have a target in range (weight 0.12; 0.5 in boss fights). Books offer it less often too. Flies 150 px/s; the hit itself is 20% Power.', 'Every hit adds a stack; it never wears off.'],
-  heal: ['<b>When</b>: below full health (weight 0.8; 1 below half health).', '<b>When, in Horde</b>: you or any teammate within ' + HEAL_REACH + ' of you is below full health. It goes to whoever\'s hurt worst, as a share of their health (weight 0.8; 1 if they\'re below half), and heals 15% of <b>their</b> max health. A link from your staff shows who.', '<b>Upgrades</b>: +2.5% healing (three times: 22.5%).'],
-  endure: ['<b>When</b>: enemies within 110, enemy shots within 220 or a boss within 200, and Endure not already up (weight 0.2 + 0.1 per enemy + 0.12 per shot + 0.35 for a boss + 0.35 below half health, up to 2).', '<b>When, in Horde</b>: the same, for you and for every teammate within ' + HEAL_REACH + ' of you, each by what\'s close to <b>them</b> and by their own health. It goes to whoever has the most to brace for and isn\'t braced already; you come first if it\'s close. A link from your staff shows who.', 'It works on <b>everything</b>: touches, shots, beams, blasts, thunder, burning, Corruption. It multiplies with whatever else protects you (the Shield, the Car). Amber plates turn round you while it lasts.', '<b>Upgrades</b>: 10% more off (twice: 60%); +1.25s (twice: 7.5s).'],
-  enhance: [`<b>When</b>: a teammate within ${ENH_REACH} of you is fighting and isn\'t Enhanced already (weight 0.55, + 0.45 in a boss fight, + 0.15 if they\'re below half health). One fighting a boss comes first, then the nearest.`, `<b>On yourself</b>: with no teammate to give it to (or playing alone), if you have a target and aren\'t Enhanced (weight 0.4, + 0.35 in a boss fight). It\'s two thirds as strong on you: +${wn(ENH.dmg * ENH_SELF * 100, 1)}% Power, +${wn(ENH.fr * ENH_SELF * 100, 1)}% cast rate, +${wn(ENH.spd * ENH_SELF * 100, 1)}% move speed.`, `<b>Boosts</b>, all for its 6s, easing off over the last 0.4s: +${ENH.dmg * 100}% damage (Power for a Staff, all of its spells), +${ENH.fr * 100}% fire rate (a Staff\'s cast rate too, which nothing else but Alacrity raises) and +${ENH.spd * 100}% move speed. Coral chevrons climb beside whoever has it.`, '<b>Upgrades</b>: 25% stronger (twice: +45% damage, +37.5% fire rate, +30% speed); +1.5s (twice: 9s).'],
-  mend: [`<b>When</b>: a block within 260 of you has lost ${MEND_MIN * 100}% of its health or more, or is gone (weight 0.35 + 0.9 × how much it\'s missing). It takes the worst off, the nearer the better, sooner if it\'s being hit right now. Not in the breather between rounds, when the house mends by itself.`, `The block goes up by <b>100%</b> of its max health over ${MEND_T}s, and every block touching it (corners too) by <b>50%</b>, a little every tick, even while they\'re being hit. A doorway counts as one block.`, '<b>Broken</b> walls and doors go back up, the one it\'s for and the ones beside it, unless an enemy is standing in the gap. Smashed crates, Blocks, Sentries and Pylons don\'t: they come back between rounds.', '<b>Upgrades</b>: +12.5% to the blocks round it (twice: 75%); +65 reach (twice: 390).'],
+  heal: ['<b>When</b>: below full health (weight 0.8; 1 below half health).', '<b>When, in Horde</b>: you or a teammate it can reach is below full health. It goes to whoever\'s hurt worst, as a share of their health (weight 0.8; 1 if they\'re below half), and heals 15% of <b>their</b> max health. A straight green line from your staff shows who.', ALLY_NOTE, '<b>Upgrades</b>: +2.5% healing (three times: 22.5%).'],
+  endure: ['<b>When</b>: enemies within 110, enemy shots within 220 or a boss within 200, and Endure not already up (weight 0.2 + 0.1 per enemy + 0.12 per shot + 0.35 for a boss + 0.35 below half health, up to 2).', '<b>When, in Horde</b>: the same, for you and for every teammate it can reach, each by what\'s close to <b>them</b> and by their own health. It goes to whoever has the most to brace for and isn\'t braced already; you come first if it\'s close. To a teammate it flies as a magic shield (' + WARD_SPD + ' px/s, through anything) and takes hold when it gets there.', ALLY_NOTE, 'It works on <b>everything</b>: touches, shots, beams, blasts, thunder, burning, Corruption. It multiplies with whatever else protects you (the Shield, the Car). Amber plates turn round you while it lasts.', '<b>Upgrades</b>: 10% more off (twice: 60%); +1.25s (twice: 7.5s).'],
+  enhance: [`<b>When</b>: a teammate it can reach is fighting and isn\'t Enhanced already (weight 0.55, + 0.45 in a boss fight, + 0.15 if they\'re below half health). One fighting a boss comes first, then the nearest. A straight line from your staff shows who.`, ALLY_NOTE, `<b>On yourself</b>: with no teammate to give it to (or playing alone), if you have a target and aren\'t Enhanced (weight 0.4, + 0.35 in a boss fight). It\'s two thirds as strong on you: +${wn(ENH.dmg * ENH_SELF * 100, 1)}% Power, +${wn(ENH.fr * ENH_SELF * 100, 1)}% cast rate, +${wn(ENH.spd * ENH_SELF * 100, 1)}% move speed.`, `<b>Boosts</b>, all for its 6s, easing off over the last 0.4s: +${ENH.dmg * 100}% damage (Power for a Staff, all of its spells), +${ENH.fr * 100}% fire rate (a Staff\'s cast rate too, which nothing else but Alacrity raises) and +${ENH.spd * 100}% move speed. Coral chevrons climb beside whoever has it.`, '<b>Upgrades</b>: 25% stronger (twice: +45% damage, +37.5% fire rate, +30% speed); +1.5s (twice: 9s).'],
+  mend: [`<b>When</b>: a block within 260 of you has lost ${MEND_MIN * 100}% of its health or more, or is gone (weight 0.35 + 0.9 × how much it\'s missing). It takes the worst off, the nearer the better, sooner if it\'s being hit right now. Not in the breather between rounds, when the house mends by itself.`, `A <b>cube of green energy</b> flies from your staff to it (${CUBE_SPD} px/s, through anything), and the mending starts as it lands. The block goes up by <b>100%</b> of its max health over ${MEND_T}s, and every block touching it (corners too) by <b>50%</b>, a little every tick, even while they\'re being hit. A doorway counts as one block.`, '<b>Broken</b> walls and doors go back up, the one it\'s for and the ones beside it, unless an enemy is standing in the gap. Smashed crates, Blocks, Sentries and Pylons don\'t: they come back between rounds.', '<b>Upgrades</b>: +12.5% to the blocks round it (twice: 75%); +65 reach (twice: 390).'],
   barrier: [`<b>When</b>: 2+ enemies within 110, 4+ within 250, 2+ enemy shots within 220 or a boss within 200, and no Barrier of yours up (weight 0.15 + 0.05 per enemy within 250 + 0.1 per enemy within 110 + 0.1 per shot + 0.5 for a boss + 0.3 below half health + 0.12 per teammate within ${DOME_NEAR}, up to 2.2). It has its own <b>${DOME_CD}s cooldown</b>.`, `<b>Where</b>: in the middle of you and every teammate within ${DOME_NEAR}, with you counting twice, and never so far that you\'re not under it. It doesn\'t move once it\'s cast.`, `<b>It rises</b> from nothing over one whole cast (${(1 / WEAPONS.staff.stats.fireRate).toFixed(2)}s at the usual cast rate, less with Alacrity, Second Wind or Enhance), shoving out every enemy it reaches: bosses, and the Ghost and its clones, whose dashes end on it.`, 'Then nothing gets in from outside: no enemy, touch, shot, beam or blast. Each costs it that much <b>health</b>: 300 + 1000% Power + half your max health, growing with the rounds as enemy damage does. Its rim shows what\'s left. You, your team, your shots and your undead go through it freely.', 'What comes from <b>above</b> still lands: thunder, the Titan\'s leap and the enemies it throws, You\'s strikes and stars.', '<b>Upgrades</b>: +25% health (twice); +15 radius (three times: 135); +1.5s (twice: 9s).'],
   control: [`<b>When</b>: off cooldown, another of you is standing, and a boss is within your range + ${CTL_REACH} in plain sight (weight 1.6; 0.6 if the only one is held fast already). A free boss comes before a held one. Only offered if you have a teammate.`, `<b>The strings</b>: ${CTL_N} of them go out over one whole cast (${(1 / WEAPONS.staff.stats.fireRate).toFixed(2)}s at the usual cast rate), to its head, hands and feet. You face the boss all the while, whatever else is near, and cast nothing. There\'s no time limit.`, `<b>What they do</b>, by how many are left: <b>${CTL_N}</b>, it can\'t move or hurt anyone, and follows about a quarter of a second behind you. <b>4, 3, 2</b>: it moves by itself at 20, 40, 60% of its speed, and is dragged along that much less, but can\'t attack. <b>1</b>: 80% of its speed, and all its attacks are back.`, `<b>How one snaps</b>: each is a line of its own. A wall, a crate or another enemy in its way for more than ${CTL_BREAK}s and it goes (they recover when it\'s clear), one every ${CTL_SNAP}s at the most. Doors, Blocks, Sentries and Pylons don\'t count: you go through them, and so do the strings. You also lose one for every ${wn(CTL_HURT / CTL_N * 100, 1)}% of your max health you\'re hurt for. The ring over your head and the one round the boss show how many are left. The ${SUPER_CD}s cooldown starts when the last is gone.`, `<b>Together</b>: several of you can hold the same boss, and the strings add up: with two of you it takes 6 snapping before it can so much as move. It goes where you go on average.`, '<b>Boss by boss</b>: the <b>Monster</b> goes on letting its enemies out, held or not, and when it\'s hurt. The <b>Robot</b>\'s drones always fire; its laser bolts aren\'t an attack the strings stop, only slow: none on 5 strings, then a fifth of the usual rate for each one gone. Its beam is stopped. The <b>Ghost</b> doesn\'t dash: once it can move, it tries to put something between you and it. It can\'t be told from its clones, and the ones you haven\'t caught go on dashing. <b>You</b> can\'t dodge or attack. The <b>Titan</b> drops what it\'s holding; its shield stays up, so get round it. The <b>Storm</b> has no body to tie strings to.'],
   teleport: ['<b>When</b>: at half health or less, with a real threat on you: 2+ enemies within 110, 3+ enemy shots within 220, or a boss within 200 (weight 0.2 + 0.25 per enemy within 110 + 0.12 per shot + 0.6 for a boss, up to 2.5).', 'It weighs 24 spots for enemies (bosses count 4×) and enemy shots around them, picks the quietest, and looks again as the charge ends. You fly there at 1300 px/s and stay untouchable 0.25s after landing.', '<b>Upgrades</b>: −0.125s charge (twice: 0.25s); +50 distance (three times: 450).'],
@@ -11993,8 +12055,8 @@ const WIKI_SPELL = {
   gust: ['<b>When</b>: an enemy within 110 (weight 0.4 + 0.2 per enemy within 110, up to 2).', '<b>Upgrades</b>: +25% knockback (twice); +25% damage (twice); +30 range (twice: 190).'],
   decoy: ['<b>When</b>: 3 or more enemies within 250 and no decoy out (weight 0.3 + 0.1 per enemy within 250, up to 1.5). Bosses and Shooters aren\'t fooled.', '<b>Upgrades</b>: +0.75s (twice: 4.5s); +80 lure range (twice: 480).'],
   foresight: ['<b>When</b>: enemy shots within 450 and Foresight not already up (weight 0.3 + 0.08 per shot within 450, up to 1.5). It looks 2s ahead from where you stand, afresh every frame (step aside and the warning goes; step in front of another and it lights up). A shot that a wall, crate, door, Block, Sentry or the altar will stop first gives no warning, and doesn\'t count toward casting it; the 10 soonest are drawn, the soonest boldest. A homing shot\'s line curves toward you. Faint tails: shots within 500 that won\'t hit you, 0.6s of their path. Leading: Fireball, Icicle and Corruption aim where the target will be when they get there (Strike, Missiles, Stars and Spellblade find it anyway).', '<b>Upgrades</b>: +1.25s (twice: 7.5s).'],
-  agility: ['<b>When</b>: 2 or more enemies within 250 and Agility not already up (weight 0.2 + 0.1 per enemy within 250 + 0.15 per enemy within 110, up to 2). Yellow afterimages trail you while it lasts; it eases off over its last 0.4s.', '<b>Upgrades</b>: +12.5% speed (twice: +75%); +1.25s (twice: 7.5s).'],
-  spellblade: ['<b>When</b>: a target in range (weight 1). Can be your first spell. The blade flies at 420 px/s on a curve to an enemy and <b>attacks 3 times</b>, like Terraria\'s Terraprisma. A <b>thrust</b> (' + BLADE_THRUST + 's) runs straight through its enemy and out the far side, pointing the way it flies, with a fading streak behind it, and hits everything along its path once (the first enemy it strikes takes +' + Math.round((BLADE_FIRST - 1) * 100) + '%).', 'Its <b>2nd attack</b> is a <b>slash</b> ' + BLADE_ARC_P * 100 + '% of the time: it swings round through its enemy on an arc, to the left or right, its whole edge sweeping everything it passes once. Every enemy takes its plain damage: no first-hit bonus.', 'Outside its attacks too (flying in, turning, coasting), anything it touches is cut for its damage, each enemy at most once every ' + BLADE_TOUCH_CD + 's. Its <b>first attack</b> always goes for the enemy nearest you when you cast it (within ' + BLADE_FIRST_R + '). After that, each is at a <b>random</b> enemy within ' + BLADE_PICK + ' of the blade (not the one it just ran through, if there\'s another; blades steer clear of each other\'s), or the nearest within 420; between attacks it slows, turns to it and draws back. It follows its enemy if it moves. Gone after its 3rd attack, or ' + BLADE_LIFE + 's, or 1s with nothing to fight. The Titan\'s shield blocks it from the front like any hit.', '<b>Upgrades</b>: +25% damage (twice); +1 blade at half strength (once), a little shorter, off to its own enemy; +12.5 blade length (twice: 75).'],
+  agility: ['<b>When</b>: 2 or more enemies within 250 and Agility not already up (weight 0.2 + 0.1 per enemy within 250 + 0.15 per enemy within 110, up to 2). Yellow afterimages trail you while it lasts; it eases off over its last 0.4s.', '<b>When, in Horde</b>: the same, for you and for every teammate it can reach, each by the enemies round <b>them</b>, + 0.3 for a teammate below half health and + 0.15 for one with a Sword, Flamethrower or Hose. It goes to whoever\'s the most crowded without it; you come first if it\'s close. A straight yellow line from your staff shows who.', ALLY_NOTE, '<b>Upgrades</b>: +12.5% speed (twice: +75%); +1.25s (twice: 7.5s).'],
+  spellblade: ['<b>When</b>: a target in range (weight 1). Can be your first spell. The blade flies at 420 px/s on a curve to an enemy and <b>attacks 3 times</b>, like Terraria\'s Terraprisma. A <b>thrust</b> (' + BLADE_THRUST + 's) runs straight through its enemy and out the far side, pointing the way it flies, with a fading streak behind it, and hits everything along its path once (the first enemy it strikes takes +' + Math.round((BLADE_FIRST - 1) * 100) + '%).', 'Each attack is a <b>slash</b> instead ' + BLADE_ARC_P * 100 + '% of the time: it swings round through its enemy on an arc, to the left or right, its whole edge sweeping everything it passes once. Every enemy it cuts takes +' + Math.round((BLADE_SLASH - 1) * 100) + '%, the first no more than the rest.', 'Outside its attacks too (flying in, turning, coasting), anything it touches is cut for its damage, each enemy at most once every ' + BLADE_TOUCH_CD + 's. Its <b>first attack</b> always goes for the enemy nearest you when you cast it (within ' + BLADE_FIRST_R + '). After that, each is at a <b>random</b> enemy within ' + BLADE_PICK + ' of the blade (not the one it just ran through, if there\'s another; blades steer clear of each other\'s), or the nearest within 420; between attacks it slows, turns to it and draws back. It follows its enemy if it moves. Gone after its 3rd attack, or ' + BLADE_LIFE + 's, or 1s with nothing to fight. The Titan\'s shield blocks it from the front like any hit.', '<b>Upgrades</b>: +25% damage (twice); +1 blade at half strength (once), a little shorter, off to its own enemy; +12.5 blade length (twice: 75).'],
 };
 const WIKI_STAT = {
   health: 'Your maximum health. You start every run at 100. Health cards also heal you by what they add.',
@@ -12167,7 +12229,7 @@ function wikiProjectiles() {
       ['Flame', 'Flamethrower', 'Ignites: your Damage per second for 3s', '221–286 px/s', '10 → 4', 'Attack range of travel', 'Within your Spread; leaves a fire patch where it dies.'],
       ['Fire patch', 'A flame dying out', 'Ignites what stands in it', 'Still', '14', '2s', 'Merges with nearby patches.'],
       ['Sword blade', 'Sword', 'Your Damage (+50% moving with it; thrust\'s first +50%)', 'Swing', '—', 'Attack range (thrust ×1.4)', 'Life steal.'],
-      ['Spellblade', 'Staff: Spellblade', '100% Power a hit (a thrust\'s first +50%)', 'Flies 420 px/s', '—', 'Blade length 50 (up to 75)', `3 attacks, then gone: thrusts, the 2nd a slash ${BLADE_ARC_P * 100}% of the time.`],
+      ['Spellblade', 'Staff: Spellblade', '100% Power a hit (a thrust\'s first +50%; a slash +15%)', 'Flies 420 px/s', '—', 'Blade length 50 (up to 75)', `3 attacks, then gone: each a slash ${BLADE_ARC_P * 100}% of the time, else a thrust.`],
       ['Grenade', 'Bomb gear', `20 ×${BOMBS.grenade.mult} (+10 per upgrade)`, 'Lobbed, 0.5s', `${BOMBS.grenade.blast} blast`, 'Within 240', `${BOMBS.grenade.fuse}s fuse.`],
       ['Sticky', 'Bomb gear', `20 ×${BOMBS.sticky.mult}`, '420 px/s, flat', `${BOMBS.sticky.blast} blast`, 'Within 240', `${BOMBS.sticky.fuse}s fuse; sticks to enemies.`],
       ['Dynamite', 'Bomb gear', `20 ×${BOMBS.dynamite.mult}`, 'Lobbed, 0.5s', `${BOMBS.dynamite.blast} blast`, 'Within 240', `${BOMBS.dynamite.fuse}s fuse.`],
@@ -12221,7 +12283,7 @@ function wikiProjectiles() {
       ['Shadow flame', 'You (Flamethrower)', `${SHADE_COPY * 100}% Damage on touch, and sets you alight`, '221–286 px/s', '6', SHR, 'Leaves shadow fire on the floor.'],
       ['Shadow fire', 'A shadow flame dying out', 'Sets you alight', 'Still', '14', '2s', 'Your burn: its damage per second for 3s, Superheat up to ×3.'],
       ['Shadow blade', 'You (Sword)', `${SHADE_COPY * 100}% of your Damage`, 'Swing', '—', SHR + ' (thrust ×1.4)', 'Slash, slash, thrust.'],
-      ['Shadow spellblade', 'You (Staff: Spellblade)', `${Math.round(SHADE_K.blade * BLADE_FIRST * 100)}% of its Power a thrust, ${SHADE_K.blade * 100}% a slash`, 'Flies 120 px/s (slower than you)', '—', 'Your blade length', `Hunts you: 3 attacks, a beat before each, along the line it picked (side-step it); the 2nd is a slash ${BLADE_ARC_P * 100}% of the time. At most ${SHADE_BLADES} casts\' worth out at once. Gone with You.`],
+      ['Shadow spellblade', 'You (Staff: Spellblade)', `${Math.round(SHADE_K.blade * BLADE_FIRST * 100)}% of its Power a thrust, ${wn(SHADE_K.blade * BLADE_SLASH * 100, 1)}% a slash`, 'Flies 120 px/s (slower than you)', '—', 'Your blade length', `Hunts you: 3 attacks, a beat before each, along the line it picked (side-step it), each a slash ${BLADE_ARC_P * 100}% of the time. At most ${SHADE_BLADES} casts\' worth out at once. Gone with You.`],
       ['Shadow icicle', 'You (Staff: Icicle)', `${SHADE_K.icicle * 100}% of its Power`, '520 px/s', '4', SHR + ', + 80', `Slows you ${SHADE_CHILL * 100}% for ${SHADE_CHILL_T}s. Pierces like yours.`],
       ['Shadow needle', 'You (Staff: Hex)', `${SHADE_K.hex * 100}% of its Power each`, `About ${SHADE_HEX_FLY}s to reach you`, '3', 'Round you, then through you', `5 hang round you for ${HEX_CHARGE}s, then strike at where you are.`],
       ['Shadow water', 'You (Hose)', `${SHADE_COPY * 100}% of your Damage`, `${HOSE_SPEED} px/s`, '4', SHR, 'Soaks you: half the slow a boss takes.'],
@@ -12581,7 +12643,7 @@ const VW_STAFF = [
   ['missiles', () => `3 homing missiles, ${pct0(SHADE_K.missiles)} of its Power each. They bend after you for 3s, so turn sharply as they come in.`],
   ['stars', () => `2 stars fall near you or where you're heading, about 1s after their rings show: ${pct0(SHADE_K.stars)} of its Power each.`],
   ['corruption', () => `A slow orb, straight at you: ${pct0(SHADE_K.corruption)} of its Power and a stack of Corruption, ${wn(CORRUPT_PCT * 100, 2)}% of your max health a second. It lasts until that You is destroyed.`],
-  ['spellblade', () => `A shadow blade that hunts you, slower than you: up to 3 attacks along lines you can side-step. Thrusts do ${pct0(SHADE_K.blade * BLADE_FIRST)} of its Power; half the time the 2nd is a wide slash for ${pct0(SHADE_K.blade)}. ${SHADE_BLADES} out at most.`],
+  ['spellblade', () => `A shadow blade that hunts you, slower than you: up to 3 attacks along lines you can side-step. Thrusts do ${pct0(SHADE_K.blade * BLADE_FIRST)} of its Power; half of them are wide slashes instead, for ${pct0(SHADE_K.blade * BLADE_SLASH)}. ${SHADE_BLADES} out at most.`],
   ['detonate', () => `No ring to see: caught in it, you start to glow. Get away before you're at your brightest (0.75s) and it dies down; stay and you blow up for ${pct0(SHADE_K.detonate)} of its Power. Die of it and you explode, hurting teammates near you.`],
   ['hex', () => `5 needles hang round you for ${HEX_CHARGE}s, moving with you, then strike at where you are: ${pct0(SHADE_K.hex)} of its Power each. Keep moving as they go.`],
 ];
