@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.55.0
+
+### All Control
+- You always face the boss you're holding, whatever else is near.
+- It's five strings now, each a line of its own to a different part of the boss. A string snaps after 1s with a wall, a crate or an enemy in its way, one every 0.3s at the most.
+- What you go through (doors, Blocks, Sentries, Pylons) isn't in the way any more.
+- The more strings on a boss, the less it can do. All 5: it can't move at all. Each one gone gives it back a fifth of its speed, and drags it along less. Down to the last string, it can attack again.
+- Being hurt snaps them one at a time too: one for every 6% of your max health (30% for all five, as before).
+- Several of you can hold the same boss, and the strings add up.
+- The Monster goes on letting its enemies out while it's held.
+- The Robot's laser bolts are only slowed, not stopped, once a string has snapped. Its beam is stopped till it's down to one.
+- The Ghost doesn't dash while it's held. Once it can move, it tries to put something between you and it.
+- Snapped strings hang from the staff, and the ring round the boss shows how many are holding it.
+
+### AI players
+- They keep the way clear for all five strings, hold a free boss before one that's held already, and only walk right up to a boss that's held by most of its strings.
+
+### Wiki
+- All Control rewritten to match.
+
 ## 1.54.0
 
 ### Horde: the roof

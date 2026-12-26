@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.54.0">
+<meta name="application-version" content="1.55.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -282,6 +282,26 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.55.0
+
+### All Control
+- You always face the boss you're holding, whatever else is near.
+- It's five strings now, each a line of its own to a different part of the boss. A string snaps after 1s with a wall, a crate or an enemy in its way, one every 0.3s at the most.
+- What you go through (doors, Blocks, Sentries, Pylons) isn't in the way any more.
+- The more strings on a boss, the less it can do. All 5: it can't move at all. Each one gone gives it back a fifth of its speed, and drags it along less. Down to the last string, it can attack again.
+- Being hurt snaps them one at a time too: one for every 6% of your max health (30% for all five, as before).
+- Several of you can hold the same boss, and the strings add up.
+- The Monster goes on letting its enemies out while it's held.
+- The Robot's laser bolts are only slowed, not stopped, once a string has snapped. Its beam is stopped till it's down to one.
+- The Ghost doesn't dash while it's held. Once it can move, it tries to put something between you and it.
+- Snapped strings hang from the staff, and the ring round the boss shows how many are holding it.
+
+### AI players
+- They keep the way clear for all five strings, hold a free boss before one that's held already, and only walk right up to a boss that's held by most of its strings.
+
+### Wiki
+- All Control rewritten to match.
 
 ## 1.54.0
 
@@ -1382,7 +1402,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.54.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.55.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -2667,6 +2687,7 @@ function updateWeapons(p) {
     }
   } else if (!t || --p.retarget <= 0) { t = aimTarget(p, range); p.retarget = 4; }
   // (the AI player aims exactly like you: always the nearest enemy, unless Aim Assist picks. It only chooses where to move)
+  { const h = ctlHeld(p); if (h) t = h; }   // (All Control: always at the boss its strings are on)
   p.target = t;
   let desired = p.aim;
   if (t) {
@@ -3033,7 +3054,7 @@ const SPELL_START = ['fireball', 'strike', 'icicle', 'missiles', 'stars', 'spell
 const SPRITE_DMG = 2, SPRITE_PCT = 0.01, SPRITE_T = 1, SPRITE_HOP = 260;   // (no limit on how many: each cast is its own, for ever)
 const UNDEAD_VAL = 18, UNDEAD_T = 3, UNDEAD_LIFE = [15, 20], UNDEAD_LIFE_MAX = 30, UNDEAD_BOSS_POW = 30, UNDEAD_TURN_POW = 50;   // (Raise Undead: what a cast is worth at 8 Power, how long it takes, how long they last)
 const SHEAL_T = 10, SOUL_POWER = 0.006, SOUL_BOSS = 0.6;
-const CTL_BREAK = 1, CTL_HURT = 0.3, CTL_REACH = 120, CTL_LAG = 4, VORTEX_DPS = 0.3;   // (All Control: s with its strings blocked, and the share of your max health you can lose, before they snap; how far past your range they reach; how quickly the boss catches up with where it should be, the lower the further it lags. Vortex: Power a second)
+const CTL_N = 5, CTL_BREAK = 1, CTL_SNAP = 0.3, CTL_HURT = 0.3, CTL_REACH = 120, CTL_LAG = 4, VORTEX_DPS = 0.3;   // (All Control: its strings; s one can be blocked before it snaps, and s between one snapping and the next; the share of your max health you can lose before they've all gone; how far past your range they reach; how quickly the boss catches up with where it should be, the lower the further it lags. Vortex: Power a second)
 const SPELLS = {
   fireball: { name: 'Fireball', type: 'off', color: '#ff7043',
     desc: 'Bursts on the first enemy it hits: 220% Power to it and it burns for 5s; the blast does half that to those around and burns them 2.5s. In Horde it bursts on walls and crates too.',
@@ -3164,8 +3185,8 @@ const SPELLS = {
     desc: `Super Spell, passive: it's never cast. You steal the soul of every XP-full enemy killed (<b>+${SOUL_POWER} Power</b> each; XP-less ones have none) and every boss (<b>+${SOUL_BOSS} Power</b>), for the rest of the run. Soul Power is its own: it's added after your Power cards and multipliers (they don't grow it), and You doesn't copy it.`,
     weight: () => 0, cast: () => {} },
   control: { name: 'All Control', type: 'util', super: true, horde: true, mates: true, color: '#f8bbd0',
-    desc: `Super Spell. Over a whole cast\'s time (quicker with cast rate) you send strings out to a boss, then it\'s your puppet: frozen, and it follows as you move, a little behind. It lasts till the strings snap: something in the way of them for over ${CTL_BREAK}s (a block or an enemy), or you losing ${CTL_HURT * 100}% of your max health meanwhile. You cast nothing else, so the damage is up to your teammates. Not the Storm, and it can\'t tell the Ghost from its clones.`,
-    weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') || !G.coop || !ctlPick(G.player) ? 0 : 1.6, cast: castSuper },
+    desc: `Super Spell. Over a whole cast\'s time (quicker with cast rate) you send ${CTL_N} strings out to a boss. On all ${CTL_N} it\'s your puppet: frozen, following a little behind as you move. Each string snaps by itself, after ${CTL_BREAK}s with a wall, a crate or an enemy in its way, or as you\'re hurt. Every one gone, the boss moves better; down to one, it attacks again. You face it and cast nothing else, so the damage is up to your teammates. Strings from several of you add up. Not the Storm, and it can\'t tell the Ghost from its clones.`,
+    weight: (x, s) => s && s.cdT > 0 || !hasGear('arcane') || !G.coop ? 0 : (q => !q ? 0 : puppetN(q) >= CTL_N - 1 ? 0.6 : 1.6)(ctlPick(G.player)), cast: castSuper },
 };
 const SPELL_ORDER = Object.keys(SPELLS), BASIC_ORDER = SPELL_ORDER.filter(id => !SPELLS[id].super);
 const SPELL_TYPE = { off: 'Offensive', def: 'Defensive', util: 'Utility' };
@@ -3557,9 +3578,9 @@ function updateDomes() {   // (after everything's moved)
     if (!D.on) { const k = Math.min(1, D.t / D.form); D.r = D.R * (1 - (1 - k) * (1 - k)); if (k >= 1) { D.on = true; D.t = 0; addFx({ kind: 'ring', x: D.x, y: D.y, r: D.R + 12, color: '#80deea', dur: 0.4 }); if (inView(D.x, D.y, D.R)) sfx('level', 0.35); } }
     if (D.hp <= 0 || D.on && D.t >= D.dur) { L.splice(i, 1); if (D.hp <= 0) { addFx({ kind: 'shatter', x: D.x, y: D.y, dur: 0.5 }); burst(D.x, D.y, 26, '#80deea', 260, 0.5, 3); if (inView(D.x, D.y, D.R)) sfx('shatter', 0.7); } else addFx({ kind: 'ring', x: D.x, y: D.y, r: D.R, color: '#80deea', dur: 0.4 }); continue; }
     for (const e of G.enemies) {
-      if (e.dead || e.air || e.haunt || e.puppet || e.boss === 'storm' || e.type === 'dummy' || leapingTitan(e)) continue;
+      if (e.dead || e.air || e.haunt || e.puppet && !(ctlFree(e) > 0) || e.boss === 'storm' || e.type === 'dummy' || leapingTitan(e)) continue;
       const dx = e.x - D.x, dy = e.y - D.y, d = Math.hypot(dx, dy) || 0.01, m = D.r + e.r; if (d > m + 3) continue;
-      if (d < m) { const st = Math.min(m - d, DOME_SHOVE * DT); e.x += dx / d * st; e.y += dy / d * st; if (e.kx * dx + e.ky * dy < 0) e.kx = e.ky = 0;
+      if (d < m) { const st = Math.min(m - d, DOME_SHOVE * DT); e.x += dx / d * st; e.y += dy / d * st; if (e.puppet) { e.puppet.x += dx / d * st; e.puppet.y += dy / d * st; } if (e.kx * dx + e.ky * dy < 0) e.kx = e.ky = 0;
         if (e.gs && e.gs.mode === 'dash') { e.gs.mode = 'orbit'; e.gdash = false; e.gs.ang = Math.atan2(dy, dx); domeHit(D, bdmg(e.type === 'phantom' && e.master || e, BOSS.ghost.dmg), e.x, e.y); }   // (a Ghost's dash ends on it)
         if (G.blocks.length && !e.ghost) pushOutBlocks(e, e.r); e.x = clamp(e.x, e.r, MAP - e.r); e.y = clamp(e.y, e.r, MAP - e.r); }
       if (e.type === 'phantom' || e.boss === 'ghost' || e.boss === 'shade' || timeHeld(e) || e.stun > 0 || e.freezeT > 0 && !e.isBoss || SET.noAI) continue;   // (and it hits it, as it would you)
@@ -3580,19 +3601,29 @@ function drawDomes(c) {
     ring(c, D.x, D.y, r, `rgba(178,235,242,${0.35 * a})`, 3.5); c.beginPath(); c.arc(D.x, D.y, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = `rgba(${k > 0.35 ? '178,235,242' : '255,171,145'},${0.95 * a})`; c.lineWidth = 2; c.stroke();   // (its rim is its health)
     c.beginPath(); c.arc(D.x, D.y, r - 6, -2.5, -1.75); c.strokeStyle = `rgba(255,255,255,${0.5 * a})`; c.lineWidth = 2.4; c.stroke(); }
 }
-// All Control: strings creep out to a boss over a whole cast's time; then it's a puppet (e.puppet: who holds it, and where it stood from them). It does
-// nothing of its own and trails after its place beside whoever holds it as they move, a little behind (CTL_LAG). What isn't its body goes on: the Robot's drones, the Ghost's other
-// clones. They snap when the straight line between the two has had a block or another enemy in it for CTL_BREAK s (it recovers twice as fast), or
-// once the holder has lost CTL_HURT of their max health. The cooldown runs from then
-const ctlOk = e => !e.dead && !e.air && !e.haunt && !e.untouchable && !e.puppet && e.boss !== 'storm' && !(e.boss === 'ghost' && e.bs.state === 'summon') && (e.isBoss || e.type === 'phantom' && e.master && !e.master.dead);
-function ctlPick(p) {   // (the nearest boss it can reach. The Ghost and its clones all look alike: any of them)
-  if (!G.coop || !G.players.some(q => q !== p && !q.dead)) return null; let best = null, bd = p.st.range + CTL_REACH; const ghosts = [];
-  for (const e of G.enemies) { if (!(e.isBoss || e.type === 'phantom') || !ctlOk(e)) continue; const dd = dist(e.x, e.y, p.x, p.y) - e.r; if (dd > p.st.range + CTL_REACH || G.blocks.length && lineBlockT(p.x, p.y, e.x, e.y, 0) >= 0) continue; if (e.ghost) ghosts.push(e); if (dd < bd) { bd = dd; best = e; } }
-  return best && best.ghost ? pick(ghosts) : best;
+// All Control: CTL_N strings creep out to a boss over a whole cast's time, then hold it. Each is a line of its own, from the staff to its head, a hand or a
+// foot (ctlPoint), and snaps on its own once something solid or another enemy has been in its way for CTL_BREAK s (it recovers twice as fast), one every
+// CTL_SNAP s at most; and one goes for every CTL_HURT / CTL_N of your max health you lose. What you and your shots go through (doors, Blocks, Sentries,
+// Pylons) isn't in the way. Several of you can hold the same boss: their strings add up.
+// The boss (e.puppet: who holds it, and x, y, where it should be): with CTL_N strings or more it can't move at all and trails after whoever holds it, a
+// little behind (CTL_LAG). With fewer it moves by itself again, a fifth of its speed for each one short, and is dragged that much less. Down to one string
+// (ctlBound no longer) it has its attacks back too. Never held back: the Robot's drones, the Monster letting its enemies out, the Ghost's other clones
+const ctlOk = e => !e.dead && !e.air && !e.haunt && !e.untouchable && e.boss !== 'storm' && !(e.boss === 'ghost' && e.bs.state === 'summon') && (e.isBoss || e.type === 'phantom' && e.master && !e.master.dead);
+function puppetN(e) {   // (how many strings are on it, everyone's together; nobody's: it's let go)
+  const P = e.puppet; if (!P) return 0; let n = 0; P.H = P.H.filter(h => !h.p.dead && h.p.super === h.S && h.S.n > 0 && G.players.includes(h.p)); for (const h of P.H) n += h.S.n; if (!n) e.puppet = null; return n;
 }
-function ctlBlocked(p, e) {
-  if (G.blocks.length && lineBlockT(p.x, p.y, e.x, e.y, 0) >= 0) return true;
-  for (const o of G.enemies) { if (o === e || o.dead || o.air || o.haunt || o.held || o.boss === 'storm') continue; const q = segDist2(p.x, p.y, e.x, e.y, o.x, o.y); if (q.d2 < o.r * o.r && d2(o.x, o.y, e.x, e.y) > e.r * e.r) return true; } return false;
+const ctlFree = e => e.puppet ? clamp(1 - puppetN(e) / CTL_N, 0, 1) : 1, ctlBound = e => !!e.puppet && puppetN(e) > 1;   // (the share of its speed it has; whether its attacks are held)
+const ctlHeld = p => p.super && p.super.id === 'control' && !p.super.e.dead ? p.super.e : null;   // (the boss this player's strings are on, or going out to)
+function ctlPick(p) {   // (the nearest boss it can reach, one that's free before one that's held already. The Ghost and its clones all look alike: any of them)
+  if (!G.coop || !G.players.some(q => q !== p && !q.dead)) return null; let best = null, bd = Infinity; const ghosts = [];
+  for (const e of G.enemies) { if (!(e.isBoss || e.type === 'phantom') || !ctlOk(e)) continue; const dd = dist(e.x, e.y, p.x, p.y) - e.r; if (dd > p.st.range + CTL_REACH || !blockSight(p.x, p.y, e.x, e.y)) continue; if (e.ghost && !e.puppet) ghosts.push(e); const sc = dd + puppetN(e) * 1000; if (sc < bd) { bd = sc; best = e; } }
+  return best && best.ghost && ghosts.length ? pick(ghosts) : best;
+}
+const ctlPoint = (e, i) => { const a = -Math.PI / 2 + i * TAU / CTL_N; return { x: e.x + Math.cos(a) * e.r * 0.8, y: e.y + Math.sin(a) * e.r * 0.8 }; };
+const _ctq = [];
+function ctlBlocked(tip, e, i) {   // (is anything in this string's way?)
+  const h = ctlPoint(e, i); if (!blockSight(tip.x, tip.y, h.x, h.y)) return true;
+  for (const o of _ctq) if (segDist2(tip.x, tip.y, h.x, h.y, o.x, o.y).d2 < o.r * o.r) return true; return false;
 }
 function puppetStill(e) {   // (whatever it was in the middle of, dropped)
   const bs = e.bs; if (e.gs) { e.gs.mode = 'orbit'; e.gdash = false; }
@@ -3600,30 +3631,64 @@ function puppetStill(e) {   // (whatever it was in the middle of, dropped)
   else if (e.boss === 'robot') Object.assign(bs, { state: 'walk', boltT: 1 / ROBOT_BOLT_RATE });
   else if (e.boss === 'shade') Object.assign(bs, { charge: 0, swing: null, dodgeT: 0, invT: 0, cd: Math.max(0.5, bs.cd) });
 }
-function puppetMove(e) {   // (false: nobody's holding it any more)
-  const P = e.puppet, p = P.by; if (!p || p.dead || !p.super || p.super.e !== e || !G.players.includes(p)) { e.puppet = null; return false; }
-  const ox = e.x, oy = e.y, tx = p.x + P.dx, ty = p.y + P.dy, dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy), st = Math.min(d * (1 - Math.exp(-CTL_LAG * DT)), 460 * DT); if (d > 0.01) { e.x += dx / d * st; e.y += dy / d * st; }
-  e.x = clamp(e.x, e.r, MAP - e.r); e.y = clamp(e.y, e.r, MAP - e.r); e.vx = (e.x - ox) / DT; e.vy = (e.y - oy) / DT; return true;
+// after a held boss has moved by itself this tick (from ox, oy): only its free share of that counts, and the strings drag it along with whoever holds it
+function puppetPull(e, ox, oy) {
+  const P = e.puppet, n = puppetN(e); if (!n) return; const f = clamp(1 - n / CTL_N, 0, 1); let mx = 0, my = 0;
+  for (const h of P.H) { const w = h.S.n / Math.max(CTL_N, n); mx += (h.p.x - h.lx) * w; my += (h.p.y - h.ly) * w; h.lx = h.p.x; h.ly = h.p.y; }
+  if (leapingTitan(e)) { P.x = e.x; P.y = e.y; return; }   // (in the air: it lands where it was going)
+  const vx = (e.x - ox) * f, vy = (e.y - oy) * f; e.x = ox + vx; e.y = oy + vy; P.x += vx + mx; P.y += vy + my;
+  let dx = P.x - e.x, dy = P.y - e.y, D = Math.hypot(dx, dy); if (f > 0 && D > 90) { P.x = e.x + dx / D * 90; P.y = e.y + dy / D * 90; dx = P.x - e.x; dy = P.y - e.y; D = 90; }   // (against a wall: it isn't pressed into it for good)
+  P.x = clamp(P.x, e.r, MAP - e.r); P.y = clamp(P.y, e.r, MAP - e.r); if (D > 0.01) { const st = Math.min(D * (1 - Math.exp(-CTL_LAG * DT)), 460 * DT); e.x += dx / D * st; e.y += dy / D * st; }
+  e.x = clamp(e.x, e.r, MAP - e.r); e.y = clamp(e.y, e.r, MAP - e.r);
 }
-function ctlEnd(p, S, cd) { if (S.e.puppet && S.e.puppet.by === p) S.e.puppet = null; p.ctlDmg = undefined; const s = spellOf(p, 'control'); if (s) s.cdT = cd; endSuper(p); }
+// what a boss does on two strings or more: moves as well as it can, no attacks. (The Robot's laser bolts aren't held, only slowed: none on all its strings)
+function puppetAct(e, targ) {
+  const f = ctlFree(e), bs = e.bs, p = G.player; if (e.boss === 'robot') robotDroneFire(e, targ); if (!(f > 0)) return; if (!targ) { bossWander(e, 0.5); e.lookWant = e.heading; return; }
+  if (e.boss === 'titan') { const w = bs.ward = titanWard(e); if (w) { const g = titanGuardPt(e, w); bossGoTo(e, g.x, g.y, e.spd * 1.3); } else bossChase(e, e.spd); }
+  else if (e.boss === 'monster') updateMonster(e, targ);
+  else if (e.boss === 'robot') { bs.eyeA = turnTo(bs.eyeA, e.look, 6 * DT); robotStrafe(e); robotBolt(e, f); }
+  else if (e.boss === 'shade') updateShade(e, targ);
+}
+// the Ghost on strings: no dashing. It makes for the nearest thing it could put between itself and whoever holds it (an enemy, a clone, a wall or a crate)
+function ghostSlip(m) {
+  const H = m.puppet && m.puppet.H, gs = m.gs; if (!H || !H.length) return; const p = H.reduce((a, b) => b.S.n > a.S.n ? b : a).p;
+  if (!gs.slip || (gs.slipT -= DT) <= 0) { gs.slipT = 0.25; let bd = Infinity; gs.slip = null;
+    const behind = (x, y, r) => { const d = dist(x, y, p.x, p.y); if (d < 40) return; const k = (d + r + m.r + 14) / d, q = inMap(p.x + (x - p.x) * k, p.y + (y - p.y) * k, m.r), D = dist(q.x, q.y, m.x, m.y); if (D < bd) { bd = D; gs.slip = q; } };
+    for (const o of G.enemies) if (o !== m && !o.dead && !o.air && !o.haunt && o.boss !== 'storm' && d2(o.x, o.y, m.x, m.y) < 420 * 420) behind(o.x, o.y, o.r);
+    for (const B of G.blocks) if (!PASS_K[B.kind] && d2(B.x, B.y, m.x, m.y) < 420 * 420) behind(B.x, B.y, BLOCK_H);
+    if (!gs.slip) { const a = Math.atan2(m.y - p.y, m.x - p.x) + 0.5, D = dist(m.x, m.y, p.x, p.y) + 30; gs.slip = inMap(p.x + Math.cos(a) * D, p.y + Math.sin(a) * D, m.r); } }   // (nothing about: round them)
+  const dx = gs.slip.x - m.x, dy = gs.slip.y - m.y, d = Math.hypot(dx, dy); if (d > 1) { const k = Math.min(d, 230 * DT) / d; m.x += dx * k; m.y += dy * k; m.heading = turnTo(m.heading, Math.atan2(dy, dx), 300 * DEG * DT); }
+}
+function ctlEnd(p, S, cd) { const P = S.e.puppet; if (P) { P.H = P.H.filter(h => h.p !== p); if (!P.H.length) S.e.puppet = null; } p.ctlDmg = undefined; const s = spellOf(p, 'control'); if (s) s.cdT = cd; endSuper(p); }
+function ctlSnap(p, S, i) {   // (one string gone)
+  const e = S.e, h = ctlPoint(e, i), tip = staffTip(p); S.str[i] = -1; S.n--; S.snapT = CTL_SNAP; const all = puppetN(e);
+  for (const k of [0.35, 0.65]) burst(lerp(tip.x, h.x, k), lerp(tip.y, h.y, k), 5, '#f8bbd0', 150, 0.45, 2); sfx('clank', S.n ? 0.35 : 0.6);
+  addText(h.x, h.y - 10, S.n ? 'SNAP' : 'THE STRINGS SNAP', '#ff8a80', S.n ? 9 : 11, S.n ? 0.6 : 1.1); if (all === 1) addText(e.x, e.y - e.r - 14, 'BREAKING FREE', '#ff8a80', 11, 1.1);
+}
 function updateControl(p, S) {
   const e = S.e;
   if (S.phase === 'charge') {
-    if (e.dead || e.haunt || e.puppet) { ctlEnd(p, S, 3); return; } if (S.t > 0) return; if (e.air || leapingTitan(e)) { S.t = DT; return; }   // (in the air: the moment it's down)
-    puppetStill(e); e.puppet = { by: p, dx: e.x - p.x, dy: e.y - p.y }; S.phase = 'hold'; S.brk = 0; S.max = 1; S.t = 0; p.ctlDmg = 0;
+    if (e.dead || e.haunt) { ctlEnd(p, S, 3); return; } if (S.t > 0) return; if (e.air || leapingTitan(e)) { S.t = DT; return; }   // (in the air: the moment it's down)
+    if (!ctlBound(e)) puppetStill(e); S.phase = 'hold'; S.str = Array(CTL_N).fill(0); S.n = CTL_N; S.snapT = 0; S.hurtN = 0; S.max = 1; S.t = 0; p.ctlDmg = 0;   // (str: how long each has been blocked, or -1: snapped)
+    if (!e.puppet) e.puppet = { H: [], x: e.x, y: e.y }; e.puppet.H.push({ p, S, lx: p.x, ly: p.y });
     addText(e.x, e.y - e.r - 14, 'CONTROLLED', '#f8bbd0', 12, 1.2); addFx({ kind: 'ring', x: e.x, y: e.y, r: e.r + 26, color: '#f8bbd0', dur: 0.5 }); shakeAt(e.x, e.y, 0.12); sfx('grab', 0.9); return; }
-  if (e.dead || !e.puppet || e.puppet.by !== p) { ctlEnd(p, S, superCd('control')); return; }
-  S.brk = ctlBlocked(p, e) ? S.brk + DT : Math.max(0, S.brk - 2 * DT); S.t = S.brk / CTL_BREAK;   // (the ring over your head: how much the strings can still take)
-  if (S.brk <= CTL_BREAK && p.ctlDmg < p.maxHp * CTL_HURT) return;
-  addText((p.x + e.x) / 2, (p.y + e.y) / 2, 'THE STRINGS SNAP', '#ff8a80', 11, 1.1); burst((p.x + e.x) / 2, (p.y + e.y) / 2, 14, '#f8bbd0', 170, 0.5, 2.2); sfx('clank', 0.6); ctlEnd(p, S, superCd('control'));
+  if (e.dead || !e.puppet || !e.puppet.H.some(h => h.S === S)) { ctlEnd(p, S, superCd('control')); return; }
+  const tip = staffTip(p), er2 = e.r * e.r; _ctq.length = 0; for (const o of G.enemies) if (o !== e && !o.dead && !o.air && !o.haunt && !o.held && o.boss !== 'storm' && d2(o.x, o.y, e.x, e.y) > er2) _ctq.push(o);
+  let worst = -1; for (let i = 0; i < CTL_N; i++) { if (S.str[i] < 0) continue; S.str[i] = ctlBlocked(tip, e, i) ? S.str[i] + DT : Math.max(0, S.str[i] - 2 * DT); if (worst < 0 || S.str[i] > S.str[worst]) worst = i; }
+  if (S.snapT > 0) S.snapT -= DT; else if (worst >= 0 && S.str[worst] > CTL_BREAK) ctlSnap(p, S, worst);
+  while (S.n > 0 && p.ctlDmg >= p.maxHp * CTL_HURT / CTL_N * (S.hurtN + 1) - 1e-6) { S.hurtN++; let k = -1; for (let i = 0; i < CTL_N; i++) if (S.str[i] >= 0 && (k < 0 || S.str[i] > S.str[k])) k = i; ctlSnap(p, S, k); }
+  S.t = 1 - S.n / CTL_N; if (!S.n) ctlEnd(p, S, superCd('control'));   // (the ring over your head: the strings you have left)
 }
-function drawStrings(c, p, S) {   // (from the staff to its head, hands and feet: slack as they go out, taut once they hold, red as they're about to snap)
-  const e = S.e, tip = staffTip(p), hold = S.phase === 'hold', k = hold ? 1 : clamp(1 - S.t / S.max, 0, 1), bad = hold ? clamp(S.brk / CTL_BREAK, 0, 1) : 0, t = G.time, col = bad > 0 ? mix('#f8bbd0', '#ff1744', bad) : '#f8bbd0', y0 = e.y - (e.z || 0);
+function drawStrings(c, p, S) {   // (from the staff to its head, hands and feet: slack as they go out, taut once they hold, each red as it's about to snap; what's left of one that has hangs from the cross)
+  const e = S.e, tip = staffTip(p), hold = S.phase === 'hold', k = hold ? 1 : clamp(1 - S.t / S.max, 0, 1), t = G.time, z = e.z || 0;
   c.save(); c.lineCap = 'round';
   c.save(); c.translate(tip.x, tip.y); c.rotate(p.aim + Math.PI / 2); for (const q of [0.5, -0.5]) { c.save(); c.rotate(q); c.fillStyle = '#6d4c41'; c.fillRect(-11, -1.6, 22, 3.2); c.fillStyle = '#a1887f'; c.fillRect(-11, -1.6, 22, 1); c.restore(); } c.restore();   // (the puppeteer's cross)
-  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * TAU / 5, hx = e.x + Math.cos(a) * e.r * 0.8, hy = y0 + Math.sin(a) * e.r * 0.8, ex = lerp(tip.x, hx, k), ey = lerp(tip.y, hy, k), w = hold ? 1.5 + 5 * bad : 12 * (1 - k * 0.6), nx = -(hy - tip.y), ny = hx - tip.x, l = Math.hypot(nx, ny) || 1, s = Math.sin(t * (hold ? 26 : 7) + i * 1.9) * w;
+  for (let i = 0; i < CTL_N; i++) { const h = ctlPoint(e, i), hx = h.x, hy = h.y - z, b = hold ? S.str[i] : 0;
+    if (b < 0) { const x = tip.x + (i - (CTL_N - 1) / 2) * 4; c.beginPath(); c.moveTo(tip.x, tip.y); c.quadraticCurveTo(x, tip.y + 6, x + Math.sin(t * 3 + i) * 3, tip.y + 13); c.strokeStyle = 'rgba(248,187,208,0.55)'; c.lineWidth = 1.1; c.stroke(); continue; }
+    const bad = clamp(b / CTL_BREAK, 0, 1), col = bad > 0 ? mix('#f8bbd0', '#ff1744', bad) : '#f8bbd0', ex = lerp(tip.x, hx, k), ey = lerp(tip.y, hy, k), w = hold ? 1.5 + 5 * bad : 12 * (1 - k * 0.6), nx = -(hy - tip.y), ny = hx - tip.x, l = Math.hypot(nx, ny) || 1, s = Math.sin(t * (hold ? 26 : 7) + i * 1.9) * w;
     c.beginPath(); c.moveTo(tip.x, tip.y); c.quadraticCurveTo((tip.x + ex) / 2 + nx / l * s, (tip.y + ey) / 2 + ny / l * s, ex, ey); c.strokeStyle = 'rgba(20,8,30,0.45)'; c.lineWidth = 2.8; c.stroke(); c.strokeStyle = col; c.lineWidth = 1.3; c.stroke(); circle(c, ex, ey, hold ? 2.6 : 1.8, col); }
-  if (hold) ring(c, e.x, y0, e.r + 5, rgba(col, 0.5 + 0.25 * Math.sin(t * 5)), 1.6); c.restore();
+  if (hold && e.puppet && e.puppet.H[0] && e.puppet.H[0].S === S) { const n = Math.min(CTL_N, puppetN(e)), R = e.r + 5; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * TAU / CTL_N; c.beginPath(); c.arc(e.x, e.y - z, R, a - TAU / CTL_N / 2 + 0.09, a + TAU / CTL_N / 2 - 0.09); c.strokeStyle = `rgba(248,187,208,${0.55 + 0.25 * Math.sin(t * 5)})`; c.lineWidth = 1.8; c.stroke(); } }   // (round it: how held it is, a fifth of a ring for each string, everyone's together)
+  c.restore();
 }
 // how someone who's fallen gets up on their own (Horde): Back From The Dead, off its cooldown (it goes on ticking while they're down)
 const ownRise = q => !!q.dead && !!gear0(q, 'revive') && !(q.reviveCd > 0);
@@ -4028,7 +4093,7 @@ function castSuper(p, s, x) {
     if (G.coop) for (const q of G.players) { if (q === p || q.dead) continue; const v2 = Math.min(q.maxHp - q.hp, q.maxHp); useP(q); heal(v2); useP(p); q.superRegen = { hps: q.maxHp / SHEAL_T, t: SHEAL_T, max: SHEAL_T };   // (Horde: it heals every one of you)
       if (v2 > 0) addText(q.x, q.y - 26, '+' + fmtDmg(v2), '#00e676', 11, 1); addFx({ kind: 'ring', x: q.x, y: q.y, r: 50, color: '#00e676', dur: 0.5 }); G.parts.push({ x: q.x, y: q.y, vx: 0, vy: -40, life: 0.6, max: 0.6, r: 3, c: '#69f0ae' }); }
     return; }
-  if (s.id === 'control') { const e = ctlPick(p), T = castTime(p); if (!e) { s.cdT = 1; return; } p.super = { id: s.id, phase: 'charge', t: T, max: T, e, brk: 0 }; }
+  if (s.id === 'control') { const e = ctlPick(p), T = castTime(p); if (!e) { s.cdT = 1; return; } p.super = { id: s.id, phase: 'charge', t: T, max: T, e }; }
   else if (s.id === 'infinity') p.super = { id: s.id, phase: 'charge', t: INF_CHARGE, max: INF_CHARGE, dps: P * INF_DPS, steer: 0.5 };
   else if (s.id === 'shattered') p.super = { id: s.id, phase: 'fire', t: SHAT_T, max: SHAT_T, acc: 0, dmg: P * 0.45, steer: 0.5, brk: new Map() };   // (brk: this use's Break stacks, fresh each use)
   else if (s.id === 'undead') { const q = undeadRoll(undeadVal(p.st.power)); if (p.st.power >= UNDEAD_BOSS_POW) q.push('boss'); const T = Math.max(0.8, UNDEAD_T * WEAPONS.staff.stats.fireRate / Math.max(0.05, p.staffFr || p.st.fireRate)); p.super = { id: s.id, phase: 'fire', t: T, max: T, q, i: 0, k: superK() }; }   // (quicker the higher your cast rate, like Missiles)
@@ -5374,12 +5439,13 @@ function eachHurt(test, act) {
 const hitOnce = (o, k) => o[k] || (o[k] = new Set());   // (per blow: who it's already hit)
 function updateBoss(e, targ) {
   const p = G.player; e.t += DT; const bs = e.bs; const ox = e.x, oy = e.y;
-  if (e.puppet && e.boss !== 'ghost' && puppetMove(e)) { if (e.boss === 'robot') robotDroneFire(e, targ); return; }   // (on All Control's strings: nothing of its own, but the Robot's drones aren't on them. The Ghost: see updateGhost)
-  if (e.stun > 0) { e.stun -= DT; e.vx = e.vy = 0; return; }
+  const held = e.puppet && e.boss !== 'ghost' ? puppetN(e) : 0, free = held ? clamp(1 - held / CTL_N, 0, 1) : 1;   // (on All Control's strings: see puppetAct and puppetPull. The Ghost: see updateGhost)
+  if (e.stun > 0) { e.stun -= DT; e.vx = e.vy = 0; if (held) puppetPull(e, ox, oy); return; }
   if (e.atkCd > 0) e.atkCd -= DT;
   e.lookWant = Math.atan2(p.y - e.y, p.x - e.x);   // (each boss can point its body elsewhere)
   if (e.boss === 'monster') monsterRelease(e);
-  if (G.coop && altarTarget() && altarSeeker(e) && e.goAltar) { bossSeekAltar(e); e.seeking = true; }   // (Horde: can't find you: the altar)
+  if (held > 1) { e.seeking = false; puppetAct(e, targ); }
+  else if (G.coop && altarTarget() && altarSeeker(e) && e.goAltar) { bossSeekAltar(e); e.seeking = true; }   // (Horde: can't find you: the altar)
   else { e.seeking = false;
   switch (e.boss) {
     case 'titan': updateTitan(e, targ); break;
@@ -5389,15 +5455,17 @@ function updateBoss(e, targ) {
     case 'shade': updateShade(e, targ); break;
   } }
   if (G.coop && e.navT === G.tick && !(e.boss === 'robot' && e.bs.state !== 'walk')) e.lookWant = e.heading;
-  if (G.coop && G.blocks.length && !e.ghost && !e.air && !leapingTitan(e) && e.boss !== 'storm') bossContactBlocks(e);   // (Horde, finding its way round the walls: it faces the way it's going)
-  if (e.boss !== 'ghost' && e.boss !== 'shade') e.look = turnTo(e.look, e.lookWant, e.steer * DT * (e.boss === 'titan' && bs.state === 'trample' ? trampleTurn(e) : 1));   // Steering turns its body (faster mid-trample)
+  if (G.coop && G.blocks.length && !e.ghost && !e.air && !leapingTitan(e) && e.boss !== 'storm' && free > 0) bossContactBlocks(e);   // (Horde, finding its way round the walls: it faces the way it's going)
+  if (e.boss !== 'ghost' && e.boss !== 'shade') e.look = turnTo(e.look, e.lookWant, e.steer * DT * free * (e.boss === 'titan' && bs.state === 'trample' ? trampleTurn(e) : 1));   // Steering turns its body (faster mid-trample)
   if (e.boss === 'titan') {   // its shield follows the body round, slower, but is dragged along once 35° behind
     if (e.shieldA === undefined) e.shieldA = e.look;
     e.shieldA = turnTo(e.shieldA, e.look, TITAN_SHIELD_TURN * DT);
     const lag = angDiff(e.look, e.shieldA); if (Math.abs(lag) > TITAN_SHIELD_LAG) e.shieldA = e.look + Math.sign(lag) * TITAN_SHIELD_LAG;
   }
+  if (held) puppetPull(e, ox, oy);
   e.x = clamp(e.x, e.r, MAP - e.r); e.y = clamp(e.y, e.r, MAP - e.r);
   e.vx = (e.x - ox) / DT; e.vy = (e.y - oy) / DT;
+  if (!(free > 0)) return;   // (held fast: it hurts nobody)
   // contact damage (the Ghost only hurts by dashing through you; You never touches)
   if (e.boss !== 'ghost' && e.boss !== 'shade' && !e.air && !(e.z > 0) && !(bs.landT > 0)) {
     const rush = e.boss === 'titan' && ((bs.state === 'trample' && bs.dashing) || bs.rush);   // (trample damage only mid-dash)
@@ -5652,6 +5720,11 @@ function robotDroneFire(e, targ) {
     for (let k = 0; k < n; k++) bs.drones[(bs.droneTurn + k) % n].cd = bs.droneCd + k * gap;
   }
 }
+function robotBolt(e, k) {   // its laser bolt: straight at where you are now (k: how quickly they come: slower on All Control's strings)
+  const bs = e.bs, p = G.player; bs.boltT -= DT * k; if (bs.boltT > 0 || Math.abs(angDiff(e.look, e.lookWant)) >= 20 * DEG) return;
+  bs.boltT = 1 / ROBOT_BOLT_RATE; const mx = e.x + Math.cos(e.look) * e.r, my = e.y + Math.sin(e.look) * e.r, a = Math.atan2(p.y - my, p.x - mx);
+  spawnEB({ kind: 'rlaser', robot: true, x: mx, y: my, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, r: 5, dmg: bdmg(e, BOSS.robot.bolt), life: 3, ang: a }); sfx('servo'); sfx('zap', 0.35);
+}
 function updateRobot(e, targ) {
   const bs = e.bs; const p = G.player;
   bs.eyeA = turnTo(bs.eyeA, e.look, 6 * DT);
@@ -5661,11 +5734,7 @@ function updateRobot(e, targ) {
   switch (bs.state) {
     case 'walk': {
       robotStrafe(e);
-      bs.boltT -= DT;
-      if (bs.boltT <= 0 && Math.abs(angDiff(e.look, e.lookWant)) < 20 * DEG) {   // its laser bolt: straight at where you are now
-        bs.boltT = 1 / ROBOT_BOLT_RATE; const mx = e.x + Math.cos(e.look) * e.r, my = e.y + Math.sin(e.look) * e.r, a = Math.atan2(p.y - my, p.x - mx);
-        spawnEB({ kind: 'rlaser', robot: true, x: mx, y: my, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, r: 5, dmg: bdmg(e, BOSS.robot.bolt), life: 3, ang: a }); sfx('servo'); sfx('zap', 0.35);
-      }
+      robotBolt(e, 1);
       bs.rollT -= DT;
       if (bs.rollT <= 0) { bs.rollT = 5; if (Math.random() < 0.25) { bs.state = 'beamCharge'; bs.t = ROBOT_BEAM_CHARGE; bs.beamA = e.look; sfx('beamcharge'); } }
       break;
@@ -5842,12 +5911,14 @@ function updateGhost(e, targ) {
   if (bs.state === 'summon') { bs.t -= DT; if (bs.t <= 0) ghostSummon(e); return; }
   // the ring turns slowly around you; every gap one member (never the last one, unless it's alone) winds up and dashes
   const dir = bs.dir || (bs.dir = Math.random() < 0.5 ? 1 : -1);
-  for (const m of bs.members) { if (m.puppet && puppetMove(m)) { m.gdash = false; continue; } setTime(m.ts); if (m.gs.mode === 'orbit') m.gs.ang += 0.22 * DT * dir; updateGhostMember(e, m, targ); }   // (each at the pace of where it is)
+  for (const m of bs.members) { const x0 = m.x, y0 = m.y; setTime(m.ts);
+    if (ctlBound(m)) { m.gdash = false; m.gs.mode = 'orbit'; if (ctlFree(m) > 0) ghostSlip(m); puppetPull(m, x0, y0); m.gs.ang = Math.atan2(m.y - G.player.y, m.x - G.player.x); m.vx = (m.x - x0) / DT; m.vy = (m.y - y0) / DT; if (m.flash > 0 && m !== e) m.flash -= DT; continue; }   // (on strings: no dashing, it only tries to get out of sight)
+    if (m.gs.mode === 'orbit') m.gs.ang += 0.22 * DT * dir; updateGhostMember(e, m, targ); if (m.puppet) puppetPull(m, x0, y0); }   // (each at the pace of where it is)
   setTime(e.ts);
   const busy = bs.members.some(m => m.gs.mode === 'wind' || m.gs.mode === 'dash');
   if (!busy && targ) bs.gapT -= DT;
   if (bs.gapT <= 0 && targ) {
-    const can = bs.members.filter(m => m.gs.mode === 'orbit' && !m.puppet); let pool = can.filter(m => m !== bs.last); if (!pool.length) pool = can;
+    const can = bs.members.filter(m => m.gs.mode === 'orbit' && !ctlBound(m)); let pool = can.filter(m => m !== bs.last); if (!pool.length) pool = can;
     if (pool.length) { const m = pick(pool); ghostWind(e, m); bs.last = m; }
     bs.gapT = GHOST_GAP;
   }
@@ -5922,7 +5993,7 @@ function shadeMuzzle(e, a, d = 16) { return { x: e.x + Math.cos(a) * d, y: e.y +
 // over time can't be side-stepped: it only escapes that while untouchable, or in its first 5s
 function shadeWakeUp(e) { const bs = e.bs; if (bs.wake !== undefined && bs.wake < 0.98) addFx({ kind: 'ring', x: e.x, y: e.y, r: 30, color: '#b388ff', dur: 0.35 }); bs.wake = 1; }   // (fully awake: a dodge, or any damage)
 function shadeEvade(e, fx, fy, dot) {
-  const bs = e.bs; if (bs.state !== 'fight' || e.puppet) return false;   // (nor on All Control's strings)
+  const bs = e.bs; if (bs.state !== 'fight' || ctlBound(e)) return false;   // (nor on All Control's strings)
   if (bs.invT > 0) return true; if (timeHeld(e)) return false;   // (held in time: it can't dodge)
   const early = G.time - (bs.fightAt || 0) < SHADE_DODGE_T;
   if (dot) return early;
@@ -5968,10 +6039,10 @@ function updateShade(e, targ) {
   if (e.hard) shadeSwitch(bs);
   if (!targ) { bs.charge = 0; return; }
   bs.thinkT -= DT; if (bs.thinkT <= 0) { bs.thinkT = [0.32, 0.15, 0.06][bs.skill]; shadeThink(e, S); }
-  const slow = 1 - slowK(e);
+  const slow = 1 - slowK(e), held = ctlBound(e);   // (held: on All Control's strings it moves, as far as it can, and aims, but attacks with nothing)
   // sword: stepping in to swing is a lunge (it would never catch you at 80% of your speed otherwise), capped at the
   // weapon's base Move speed; untouchable after a dodge, it moves at half speed
-  const lungeOn = bs.weapon === 'sword' && bs.cd < 0.2 && !bs.swing && dist(e.x, e.y, p.x, p.y) < PR * 2 + S.range * THRUST_REACH + 110;
+  const lungeOn = bs.weapon === 'sword' && !held && bs.cd < 0.2 && !bs.swing && dist(e.x, e.y, p.x, p.y) < PR * 2 + S.range * THRUST_REACH + 110;
   const lunge = lungeOn ? Math.max(1, Math.min(S.spd * SHADE_LUNGE, WEAPONS[bs.weapon].stats.moveSpeed) / S.spd) : 1, mvK = bs.invT > 0 ? SHADE_INV_MOVE : 1;
   if (G.coop) { const nv = shadeNav(e, p); if (nv !== null) { bs.mvA = nv; bs.mvM = 1; } }   // (Horde: round the walls, like the other bosses)
   if (lunge > 1) {
@@ -5985,6 +6056,7 @@ function updateShade(e, targ) {
   if (!(w === 'railgun' && bs.charge > 0)) bs.aim = turnTo(bs.aim, want, SHADE_STEER * (bs.track ? 2 : 1) * DEG * DT);   // (once the railgun starts charging its line is locked)
   e.heading = bs.aim; e.look = bs.aim;
   const dP = dist(e.x, e.y, p.x, p.y), aligned = tol => Math.abs(angDiff(bs.aim, want)) <= tol * DEG, fr = Math.max(0.05, S.fr);
+  if (held) { bs.charge = 0; bs.swing = null; return; }
   bs.cd -= DT * shadeSlug(e);   // (tiring: its attacks and casts come slower, down to SHADE_SLUG of the pace)
   switch (w) {
     case 'gun':
@@ -8619,9 +8691,8 @@ function aiPrefDist(p) {
 }
 const titanRushing = b => b.boss === 'titan' && ((b.bs.state === 'trample' && b.bs.dashing) || b.bs.rush);   // (mid-dash or rushing to guard; not while it pauses to re-aim)
 // enemy chase speed used by the worst-case pursuit model
-const aiChaseSpeed = e => aiChaseSpeed0(e) * timeK(e);   // (slowed by a Timezone: at the pace it's really going)
+const aiChaseSpeed = e => aiChaseSpeed0(e) * timeK(e) * ctlFree(e);   // (slowed by a Timezone: at the pace it's really going)
 function aiChaseSpeed0(e) {
-  if (e.puppet) return 0;   // (on All Control's strings)
   if (e.isBoss) {
     const bs = e.bs;
     if (e.boss === 'titan') return bs.state === 'trample' ? Math.max(titanTrampleSpeed(e), e.spd * trampleMul(e) * 0.8) : bs.rush ? e.spd * TITAN_GUARD_RUSH : bs.state === 'throwCharge' ? e.spd * 0.5 : bs.state === 'leapCharge' || bs.state === 'leap' ? 0 : e.spd;
@@ -8668,7 +8739,7 @@ function aiGather(p) {
   for (const b of bosses) {
     const bs = b.bs; if (!bs) continue;
     if (b.boss === 'robot') {
-      if (!b.puppet && bs.state === 'walk' && bs.boltT < 0.6) shotAt(b.x + Math.cos(b.look) * b.r, b.y + Math.sin(b.look) * b.r, p.x, p.y, 320 * timeK(b), 5, bdmg(b, BOSS.robot.bolt), bs.boltT / timeK(b) + timeLeft(b), true);
+      const bk = ctlBound(b) ? ctlFree(b) : 1; if (bk > 0 && bs.state === 'walk' && bs.boltT / bk < 0.6) shotAt(b.x + Math.cos(b.look) * b.r, b.y + Math.sin(b.look) * b.r, p.x, p.y, 320 * timeK(b), 5, bdmg(b, BOSS.robot.bolt), bs.boltT / bk / timeK(b) + timeLeft(b), true);
       for (const d of bs.drones) if (d.cd < 0.6) shotAt(d.x, d.y, bs.done ? d.aimX : p.x, bs.done ? d.aimY : p.y, 190 * timeK(b), 4, bdmg(b, BOSS.robot.drone), d.cd / timeK(b) + timeLeft(b), !bs.done);
     }
   }
@@ -8789,12 +8860,12 @@ function aiThink() {
   if (G.coop && tgt && tgt.isBoss && hpF < BOT_LOW_HP && timeLeft(tgt) <= 0) { wEng *= 0.35; pref = Math.max(pref, tgt.r + 200); }
   // You: it has all the range you had when it rose. If yours has grown since (or, in Horde, it copied someone shorter-ranged), there's a ring just outside
   // its reach that's still in yours: best of all, there. If not, there's nowhere it can't answer from: far enough off to see its shots coming and step aside
-  if (tgt && tgt.boss === 'shade' && tgt.bs.state === 'fight' && !tgt.puppet && !shortW(p.weapon) && !shortW(tgt.bs.weapon)) { const out = shadeStats(tgt).range + PR + 34, my = p.st.range * 0.94; pref = out <= my ? Math.max(pref, out) : Math.max(pref, Math.min(my, p.st.range * 0.72)); }
-  // holding a boss's strings: the fight's the others'. Keep away from anything ordinary, so nothing gets in the way of them; on strings, a boss can be
-  // walked right up to (it does nothing), so everyone else closes in
+  if (tgt && tgt.boss === 'shade' && tgt.bs.state === 'fight' && !ctlBound(tgt) && !shortW(p.weapon) && !shortW(tgt.bs.weapon)) { const out = shadeStats(tgt).range + PR + 34, my = p.st.range * 0.94; pref = out <= my ? Math.max(pref, out) : Math.max(pref, Math.min(my, p.st.range * 0.72)); }
+  // holding a boss's strings: the fight's the others'. Keep away from anything ordinary, so nothing gets in the way of them; on most of its strings, a
+  // boss can be walked right up to, so everyone else closes in
   const ctl = p.super && p.super.id === 'control' && p.super.phase === 'hold' && p.super.e.puppet ? p.super.e : null;
   if (ctl) { tgt = ens.find(e => !e.isBoss && e !== ctl) || null; pref = 230; wEng = 1.6; }
-  else if (tgt && tgt.puppet) { pref = Math.min(pref, shortW(p.weapon) ? pref : 120); wEng *= 1.3; }
+  else if (tgt && ctlBound(tgt)) { if (ctlFree(tgt) < 0.5) pref = Math.min(pref, shortW(p.weapon) ? pref : 120); wEng *= 1.3; }
   AI.tgt = tgt; AI.pref = pref;
   // circling the Titan: along the ring at AI_TITAN_ORBIT, steered in or out to hold it, the way it's already getting
   // round (kept once it's behind the shield, so it doesn't turn back into it)
@@ -9031,7 +9102,7 @@ function aiThink() {
       if (hits > p.hp - 4 && !(p.invuln > 0.5)) { refund = 1; score -= 40; }
       // under a Barrier: worth staying under while there's anything about (what's outside can't get in)
       if (dome) { const dd = Math.hypot(ex - dome.x, ey - dome.y); if (dd < dome.R - PR - 4) { score += Math.min(9, 2 + nearCount * 0.5 + buls.length * 0.4 + (boss ? 3 : 0)); danger *= 0.4; hits *= 0.4; } }
-      if (ctl) { const cx = ex + ctl.puppet.dx, cy = ey + ctl.puppet.dy; if (G.blocks.length && lineBlockT(ex, ey, cx, cy, 2) >= 0) score -= 9; for (const e of ens) { if (e === ctl || e.isBoss) continue; if (segDist2(ex, ey, cx, cy, e.x, e.y).d2 < (e.r + 16) ** 2) { score -= 3; break; } } }   // (its strings kept clear)
+      if (ctl) { const u = 1 - ctlFree(ctl), cx = ctl.x + (ex - p.x) * u, cy = ctl.y + (ey - p.y) * u; if (G.blocks.length && lineBlockT(ex, ey, cx, cy, ctl.r * 0.5, true) >= 0) score -= 9; for (const e of ens) { if (e === ctl || e.isBoss) continue; if (segDist2(ex, ey, cx, cy, e.x, e.y).d2 < (e.r + 8 + ctl.r * 0.5) ** 2) { score -= 3; break; } } }   // (its strings kept clear: they fan out to the boss's edges)
       const total = score - danger * wDanger * refund * (dropGo > 0 && toDrop > 0.5 ? 0.6 : 1) * (1 - 0.45 * (AI.stall ? AI.stall.bold : 0)) + (SK === 0 ? rand(-10, 10) : SK === 1 ? rand(-4, 4) : 0);   // weaker brains misjudge
       return { a, m: ms, s: total, d: danger, hits, crowd, blocked, buf, loot: lootV, wall };
   };
@@ -11803,7 +11874,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, castMend, updateMends, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, castMend, updateMends, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -11913,7 +11984,7 @@ const WIKI_SPELL = {
   enhance: [`<b>When</b>: a teammate within ${ENH_REACH} of you is fighting and isn\'t Enhanced already (weight 0.55, + 0.45 in a boss fight, + 0.15 if they\'re below half health). One fighting a boss comes first, then the nearest.`, `<b>On yourself</b>: with no teammate to give it to (or playing alone), if you have a target and aren\'t Enhanced (weight 0.4, + 0.35 in a boss fight). It\'s two thirds as strong on you: +${wn(ENH.dmg * ENH_SELF * 100, 1)}% Power, +${wn(ENH.fr * ENH_SELF * 100, 1)}% cast rate, +${wn(ENH.spd * ENH_SELF * 100, 1)}% move speed.`, `<b>Boosts</b>, all for its 6s, easing off over the last 0.4s: +${ENH.dmg * 100}% damage (Power for a Staff, all of its spells), +${ENH.fr * 100}% fire rate (a Staff\'s cast rate too, which nothing else but Alacrity raises) and +${ENH.spd * 100}% move speed. Coral chevrons climb beside whoever has it.`, '<b>Upgrades</b>: 25% stronger (twice: +45% damage, +37.5% fire rate, +30% speed); +1.5s (twice: 9s).'],
   mend: [`<b>When</b>: a block within 260 of you has lost ${MEND_MIN * 100}% of its health or more, or is gone (weight 0.35 + 0.9 × how much it\'s missing). It takes the worst off, the nearer the better, sooner if it\'s being hit right now. Not in the breather between rounds, when the house mends by itself.`, `The block goes up by <b>100%</b> of its max health over ${MEND_T}s, and every block touching it (corners too) by <b>50%</b>, a little every tick, even while they\'re being hit. A doorway counts as one block.`, '<b>Broken</b> walls and doors go back up, the one it\'s for and the ones beside it, unless an enemy is standing in the gap. Smashed crates, Blocks, Sentries and Pylons don\'t: they come back between rounds.', '<b>Upgrades</b>: +12.5% to the blocks round it (twice: 75%); +65 reach (twice: 390).'],
   barrier: [`<b>When</b>: 2+ enemies within 110, 4+ within 250, 2+ enemy shots within 220 or a boss within 200, and no Barrier of yours up (weight 0.15 + 0.05 per enemy within 250 + 0.1 per enemy within 110 + 0.1 per shot + 0.5 for a boss + 0.3 below half health + 0.12 per teammate within ${DOME_NEAR}, up to 2.2). It has its own <b>${DOME_CD}s cooldown</b>.`, `<b>Where</b>: in the middle of you and every teammate within ${DOME_NEAR}, with you counting twice, and never so far that you\'re not under it. It doesn\'t move once it\'s cast.`, `<b>It rises</b> from nothing over one whole cast (${(1 / WEAPONS.staff.stats.fireRate).toFixed(2)}s at the usual cast rate, less with Alacrity, Second Wind or Enhance), shoving out every enemy it reaches: bosses, and the Ghost and its clones, whose dashes end on it.`, 'Then nothing gets in from outside: no enemy, touch, shot, beam or blast. Each costs it that much <b>health</b>: 300 + 1000% Power + half your max health, growing with the rounds as enemy damage does. Its rim shows what\'s left. You, your team, your shots and your undead go through it freely.', 'What comes from <b>above</b> still lands: thunder, the Titan\'s leap and the enemies it throws, You\'s strikes and stars.', '<b>Upgrades</b>: +25% health (twice); +15 radius (three times: 135); +1.5s (twice: 9s).'],
-  control: [`<b>When</b>: off cooldown, another of you is standing, and a boss is within your range + ${CTL_REACH} with no block in between (weight 1.6). Only offered if you have a teammate.`, `<b>The strings</b> go out over one whole cast (${(1 / WEAPONS.staff.stats.fireRate).toFixed(2)}s at the usual cast rate); then the boss does nothing at all and keeps its place beside you, following a little behind as you move (about a quarter of a second). You cast nothing while you hold it. There\'s no time limit.`, `<b>They snap</b> once something has been in the way of them for more than ${CTL_BREAK}s (a wall, crate, door or Block, or another enemy; the ring over your head shows how much they can still take, and they recover when it\'s clear), or once you\'ve lost ${CTL_HURT * 100}% of your max health since you caught it. The ${SUPER_CD}s cooldown starts then.`, '<b>Boss by boss</b>: <b>You</b> can\'t dodge. The <b>Robot</b>\'s drones still fire. The <b>Monster</b> lets nothing out by itself, but still does when it\'s hurt. The <b>Titan</b> drops what it\'s holding; its shield stays where it was, so get round it. It can\'t tell the <b>Ghost</b> from its clones, and the ones it hasn\'t caught go on dashing. The <b>Storm</b> has no body to tie strings to.'],
+  control: [`<b>When</b>: off cooldown, another of you is standing, and a boss is within your range + ${CTL_REACH} in plain sight (weight 1.6; 0.6 if the only one is held fast already). A free boss comes before a held one. Only offered if you have a teammate.`, `<b>The strings</b>: ${CTL_N} of them go out over one whole cast (${(1 / WEAPONS.staff.stats.fireRate).toFixed(2)}s at the usual cast rate), to its head, hands and feet. You face the boss all the while, whatever else is near, and cast nothing. There\'s no time limit.`, `<b>What they do</b>, by how many are left: <b>${CTL_N}</b>, it can\'t move or hurt anyone, and follows about a quarter of a second behind you. <b>4, 3, 2</b>: it moves by itself at 20, 40, 60% of its speed, and is dragged along that much less, but can\'t attack. <b>1</b>: 80% of its speed, and all its attacks are back.`, `<b>How one snaps</b>: each is a line of its own. A wall, a crate or another enemy in its way for more than ${CTL_BREAK}s and it goes (they recover when it\'s clear), one every ${CTL_SNAP}s at the most. Doors, Blocks, Sentries and Pylons don\'t count: you go through them, and so do the strings. You also lose one for every ${wn(CTL_HURT / CTL_N * 100, 1)}% of your max health you\'re hurt for. The ring over your head and the one round the boss show how many are left. The ${SUPER_CD}s cooldown starts when the last is gone.`, `<b>Together</b>: several of you can hold the same boss, and the strings add up: with two of you it takes 6 snapping before it can so much as move. It goes where you go on average.`, '<b>Boss by boss</b>: the <b>Monster</b> goes on letting its enemies out, held or not, and when it\'s hurt. The <b>Robot</b>\'s drones always fire; its laser bolts aren\'t an attack the strings stop, only slow: none on 5 strings, then a fifth of the usual rate for each one gone. Its beam is stopped. The <b>Ghost</b> doesn\'t dash: once it can move, it tries to put something between you and it. It can\'t be told from its clones, and the ones you haven\'t caught go on dashing. <b>You</b> can\'t dodge or attack. The <b>Titan</b> drops what it\'s holding; its shield stays up, so get round it. The <b>Storm</b> has no body to tie strings to.'],
   teleport: ['<b>When</b>: at half health or less, with a real threat on you: 2+ enemies within 110, 3+ enemy shots within 220, or a boss within 200 (weight 0.2 + 0.25 per enemy within 110 + 0.12 per shot + 0.6 for a boss, up to 2.5).', 'It weighs 24 spots for enemies (bosses count 4×) and enemy shots around them, picks the quietest, and looks again as the charge ends. You fly there at 1300 px/s and stay untouchable 0.25s after landing.', '<b>Upgrades</b>: −0.125s charge (twice: 0.25s); +50 distance (three times: 450).'],
   vortex: ['<b>When</b>: 3 or more enemies within 250 and a target in range (weight 0.5 + 0.1 per enemy within 250, up to 1.6). It opens on the thickest crowd in range (bosses count 3×). Pull: 90 px/s at its edge, down to a third of that near its middle (less for heavy enemies), with a swirl: Walkers (70 px/s) stay caught, Runners (130 px/s) can run out of it.', '<b>Damage</b>: 30% Power a second to everything in it, bosses too, a little every tick. That\'s 75% over its 2.5s: it\'s there to hold a crowd, and any offensive spell does more to what it hits. No shield stops it.', '<b>Upgrades</b>: +25% damage (twice); +1.25s (once: 3.75s); +25 radius (twice: 150).'],
   gust: ['<b>When</b>: an enemy within 110 (weight 0.4 + 0.2 per enemy within 110, up to 2).', '<b>Upgrades</b>: +25% knockback (twice); +25% damage (twice); +30 range (twice: 190).'],
@@ -12121,7 +12192,7 @@ function wikiProjectiles() {
       ['Undead boss\'s blast', 'Super Spell: Raise Undead (30+ Power)', `${UNDEAD_BOSS.blast} × round × its Power share, on top of its ${UNDEAD_BOSS.dmg} hit`, 'Instant', String(UNDEAD_BOSS.blastR), 'Where it strikes', 'Throws back all but bosses; walls stop it.'],
       ['Vortex', 'Staff: Vortex', `${VORTEX_DPS * 100}% Power a second`, 'Pulls 90 px/s at its edge', '100 (up to 150)', 'On the thickest crowd in range', '2.5s (up to 3.75s); drags ordinary enemies in, slows bosses 30%.'],
       ['Barrier', 'Staff: Barrier (Horde)', 'None', `Rises over a whole cast, shoving at up to ${DOME_SHOVE} px/s`, '90 (up to 135)', 'Round your team', '6s (up to 9s), or till its health is gone. Nothing gets in from outside it.'],
-      ['Strings', 'Super Spell: All Control (Horde)', 'None', 'Out over a whole cast', '—', `Your range + ${CTL_REACH}`, `A boss on them does nothing and follows you, a little behind. They snap when blocked for ${CTL_BREAK}s, or when you\'re hurt too much.`],
+      ['Strings', 'Super Spell: All Control (Horde)', 'None', 'Out over a whole cast', '—', `Your range + ${CTL_REACH}`, `${CTL_N} of them, each a line of its own. The more on a boss, the less it can do. One snaps when a wall, crate or enemy blocks it for ${CTL_BREAK}s, or as you\'re hurt.`],
       ['Arcane Ray', 'Super Spell', '500% Power a second', 'Beam', '44 wide', '640 long', `Charges ${INF_CHARGE}s, fires ${INF_FIRE}s (up to ${INF_FIRE / (1 - INF_EXT)}s while it keeps hitting); pushes ordinary enemies, slows bosses 75%.`],
       ['Shattered missile', 'Super Spell', '45% Power each', '180 → 520 px/s', '3', '900', '84 over 4s, 3 at a time; homing; keeps going after a kill.'],
       ['Red sprite', 'Super Spell: Infinite Sprite', `${SPRITE_DMG * 100}% Power + ${SPRITE_PCT * 100}% current health a strike`, 'Lightning: instant', '—', `Leaps up to ${SPRITE_HOP}`, `Strikes, then leaps on every ${SPRITE_T}s (or on a kill) for ever while an enemy is in reach; no limit on how many.`],
