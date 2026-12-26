@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.49.0
+- Cactus: each thorn also does 3% of your max health.
+- Stinky: its smoke also does 5% of your max health a second (10% upgraded).
+- The AI weighs both by its max health, and max health cards a little higher when it has them.
+- Monster: however it dies, every enemy still stored inside it comes out, and it no longer announces it's refreshed as it dies.
+- Wiki: the Monster's stored enemies (as many as the boss fight sends, growing each round) and its slow forever enemies are named and explained.
+
+## 1.48.0
+- Robot: the warning line of its beam stops at walls, crates and boards, just as the beam does.
+- Monster: it lets its enemies out all by itself throughout the fight. In Horde it used to stop while making for the altar, so it only did when hurt.
+- You with the Staff: its spells rebalanced. Strike, Detonate and Stars aim anywhere from where you are to where you're heading (they always landed behind you). Three icicles in a fan instead of one. Its corruption orb bends after you. Its spellblades do half as much, two out at most. Its Hex needles do a third more.
+- Fixed: in Horde, You looked at the wrong player's spells for its Agility, Foresight, spellblade length and the spell it holds up.
+- Staff: offensive spells go straight away, even while the staff is still turning. You always keep at least one offensive spell: Relinquish can't take your last one.
+- Wisdom, Courage and Alacrity: their text now says they fill spell slots, as they always did.
+- Sentry: it keeps firing as it swings round.
+- Wiki, Bosses: descriptions checked against the game and corrected, You's Staff spells listed, and new abilities to watch: the Robot's steering beam and four scenes for You's Staff.
+
 ## 1.47.0
 - Timezone slows time by 75% instead of 50%, still easing in and out over 1s.
 - Wiki, Testing tab: takes on the Horde house, as scenes. Doors drawn as one piece, walls drawn as one piece, and one health and mending bar for a whole door (three of each, next to how they look now).

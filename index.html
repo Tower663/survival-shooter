@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.47.0">
+<meta name="application-version" content="1.49.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -267,7 +267,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.47.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.49.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -534,15 +534,15 @@ const GEARS = {
   tickle:   { name: 'Tickle Monster', desc: 'Converts damage into fire rate (at 80%) and adds 20% to total fire rate.', conflicts: ['bigshot'] },
   bigshot:  { name: 'Big Shot', desc: 'Converts fire rate into damage (at 80%) and adds 20% to total damage.', conflicts: ['tickle'] },
   mash:     { name: 'Monster Mash', desc: 'Converts move speed and steering into max health (at 80%) and adds 20% to total max health.' },
-  stinky:   { name: 'Stinky', desc: 'You leave a trail of green smoke that lingers, then shrinks away: 10 damage/s plus 1% of missing health/s to enemies in it.',
-              ups: g => g.lv < 1 ? [{ t: 'Doubles it (20/s, 2% missing health) and +50% bigger clouds', f: g => g.lv++ }] : [] },
+  stinky:   { name: 'Stinky', desc: 'You leave a trail of green smoke that lingers, then shrinks away: 10 damage/s, plus 5% of your max health, plus 1% of their missing health, to enemies in it.',
+              ups: g => g.lv < 1 ? [{ t: 'Doubles it all (20/s, 10% of your max health, 2% missing health) and +50% bigger clouds', f: g => g.lv++ }] : [] },
   chain:    { name: 'Chain Lightning', desc: 'Every 0.9s strikes the nearest enemy for 12 damage, jumping on to 4 more at 85% each.', init: g => { g.dmg = 12; g.jumps = 4; g.cd = 0.9; },
               ups: g => { const o = [{ t: '+6 damage', f: g => g.dmg += 6 }]; if (g.jumps < 12) o.push({ t: '+2 jumps', f: g => g.jumps += 2 }); if (g.cd > 0.45) o.push({ t: '0.15s faster', f: g => g.cd = Math.max(0.45, +(g.cd - 0.15).toFixed(2)) }); return o; } },
   frost:    { name: 'Frost Nova', desc: 'Every 6s a frost ring bursts around you: 10 + 20% of your Damage or Power to enemies in it, and slows them 40% for 2s (bosses 20%). Can evolve into Winter Storm.', init: g => { g.cd = 6; g.dmg = 10; g.r = 130; },
               ups: g => { const o = [{ t: '+10 base damage', f: g => g.dmg += 10 }]; if (g.r < 220) o.push({ t: '+30 ring size', f: g => g.r += 30 }); if (g.cd > 3) o.push({ t: '1s faster', f: g => g.cd-- }); return o; } },
   secondWind:{ name: 'Second Wind', desc: 'Below 30% health you get +30% move speed and fire rate.', init: g => { g.thr = 30; g.bonus = 30; },
               ups: g => { const o = []; if (g.thr < 50) o.push({ t: 'Kicks in below 10% more health', f: g => g.thr += 10 }); if (g.bonus < 75) o.push({ t: '+15% move speed and fire rate', f: g => g.bonus += 15 }); return o; } },
-  cactus:   { name: 'Cactus', desc: 'Every hit you take bursts a ring of thorns out from you: 6 thorns, +1 per 5 damage taken, 6 damage each.', init: g => { g.base = 6; g.dmg = 6; g.pierce = 1; g.bank = 0; g.dot = 0; g.cd = 0; g.ready = false; },
+  cactus:   { name: 'Cactus', desc: 'Every hit you take bursts a ring of thorns out from you: 6 thorns, +1 per 5 damage taken, each doing 6 damage + 3% of your max health.', init: g => { g.base = 6; g.dmg = 6; g.pierce = 1; g.bank = 0; g.dot = 0; g.cd = 0; g.ready = false; },
               ups: g => { const o = [{ t: '+3 thorn damage', f: g => g.dmg += 3 }]; if (g.base < 15) o.push({ t: '+3 thorns per burst', f: g => g.base += 3 }); if (g.pierce < 4) o.push({ t: 'Thorns pierce +1', f: g => g.pierce++ }); return o; } },
   soul:     { name: 'Soul Sucker', desc: 'A small aura around you: enemies in it take 3 damage/s, and you heal 5% of all the damage they take.', init: g => { g.r = 60; g.pct = 5; g.acc = 0; g.t = 0; },
               ups: g => { const o = []; if (g.r < 140) o.push({ t: '+20 aura size', f: g => g.r += 20 }); if (g.pct < 20) o.push({ t: '+3% healing', f: g => g.pct += 3 }); return o; } },
@@ -1368,7 +1368,8 @@ function excaliburPull(g) {
   }
 }
 // Stinky's smoke: each puff lasts a while at full size, then shrinks to nothing
-const SMOKE_FULL = 2.2, SMOKE_SHRINK = 1.0;
+const SMOKE_FULL = 2.2, SMOKE_SHRINK = 1.0, STINKY_HP = 0.05;   // (STINKY_HP: the share of your max health it adds to its damage a second, doubled by its upgrade)
+const stinkyDps = (g, hp) => (10 + STINKY_HP * hp) * (g.lv ? 2 : 1);
 const smokeK = q => q.t < 0.25 ? q.t / 0.25 : q.t < SMOKE_FULL ? 1 : Math.max(0, 1 - (q.t - SMOKE_FULL) / SMOKE_SHRINK);
 function updateSmoke() {
   const sm = G.smoke; if (!sm) return;
@@ -1378,7 +1379,7 @@ function updateSmoke() {
   p.smokeT = (p.smokeT || 0) - DT;
   if (p.smokeT <= 0 && (!last || dist(last.x, last.y, p.x, p.y) > R * 0.45 || last.t > 0.6)) { p.smokeT = 0.1; sm.push({ x: p.x + rand(-4, 4), y: p.y + rand(-4, 4), r: R * rand(0.9, 1.1), t: 0, seed: Math.random() * 10 }); if (sm.length > 60) sm.shift(); }
   // an enemy anywhere in the smoke takes the damage once, however many puffs it's touching
-  const flat = sg.lv ? 20 : 10, pct = sg.lv ? 2 : 1;
+  const flat = stinkyDps(sg, p.maxHp), pct = sg.lv ? 2 : 1;
   for (const q of sm) { const r = q.r * smokeK(q); if (r < 2) continue;
     for (const e of gridQuery(q.x, q.y, r + 70, _q2)) { if (e.dead || e.air || e._smk === G.tick || d2(e.x, e.y, q.x, q.y) > (r + e.r) ** 2) continue; e._smk = G.tick;
       hitEnemy(e, (flat + Math.max(0, e.maxHp - e.hp) * pct / 100) * DT, { dot: true, stinky: true }); } }
@@ -1396,7 +1397,8 @@ function frostNova(p, g) {
 // Cactus: every hit you take bursts a whole ring of thorns out from you: 6 (+3 per upgrade), plus 1 for every 5 damage
 // that hit did (up to 36 in all). Bursts come at most every 0.3s: hits in between are saved up into the next one.
 // Burning and other damage over time is saved up too, and bursts once 15 of it has built up.
-const CACTUS_GAP = 0.3, CACTUS_DOT = 15, CACTUS_MAX = 36;
+const CACTUS_GAP = 0.3, CACTUS_DOT = 15, CACTUS_MAX = 36, CACTUS_HP = 0.03;   // (CACTUS_HP: the share of your max health each thorn adds to its damage)
+const thornDmg = (g, hp) => g.dmg + CACTUS_HP * hp;
 function cactusHurt(amt, dot) {
   const g = gear('cactus'); if (!g) return; g.bank += amt;
   if (dot) { g.dot += amt; if (g.dot >= CACTUS_DOT) { g.dot = 0; g.ready = true; } } else g.ready = true;
@@ -1406,7 +1408,7 @@ function cactusTick(g) { if (g.cd > 0) g.cd -= DT; if (g.cd <= 0 && g.ready) cac
 function cactusBurst(g) {
   const p = G.player, n = Math.min(CACTUS_MAX, g.base + Math.floor(g.bank / 5)), a0 = rand(0, TAU);
   g.bank = 0; g.ready = false; g.cd = CACTUS_GAP;
-  for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n + rand(-0.05, 0.05), sp = rand(400, 440); G.bullets.push({ x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5, dmg: g.dmg, pierce: g.pierce, range: 240, trav: 0, kind: 'thorn', hit: [], color: '#9ccc65' }); }
+  for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n + rand(-0.05, 0.05), sp = rand(400, 440); G.bullets.push({ x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5, dmg: thornDmg(g, p.maxHp), pierce: g.pierce, range: 240, trav: 0, kind: 'thorn', hit: [], color: '#9ccc65' }); }
   addFx({ kind: 'ring', x: p.x, y: p.y, r: 34, dur: 0.25, color: '#9ccc65' }); sfx('shoot', 0.5);
 }
 // Soul Sucker: you heal a share of all the damage taken by enemies inside its aura
@@ -1976,9 +1978,9 @@ const SPELLS = {
     init: s => { s.dur = 5; },
     ups: s => s.dur < 9 ? [{ t: 'Foresight lasts +1s', f: s => s.dur++ }] : [],
     weight: x => G.player.foresight > 0.5 || !x.shotsFar ? 0 : Math.min(1.5, 0.3 + 0.08 * x.shotsFar), cast: castForesight },
-  wisdom: { name: 'Wisdom', type: 'pass', color: '#8e24aa', passive: true, desc: 'Passive: never cast. +15% total Power. Take as many as you like, as long as you know a spell you can cast.', weight: () => 0 },
-  courage: { name: 'Courage', type: 'pass', color: '#43a047', passive: true, desc: 'Passive: never cast. +20% total max health. Take as many as you like, as long as you know a spell you can cast.', weight: () => 0 },
-  alacrity: { name: 'Alacrity', type: 'pass', color: '#fdd835', passive: true, desc: 'Passive: never cast. +10% total cast rate. Take as many as you like, as long as you know a spell you can cast.', weight: () => 0 },
+  wisdom: { name: 'Wisdom', type: 'pass', color: '#8e24aa', passive: true, desc: 'Passive: never cast. +15% total Power. Takes up a spell slot, and another for each copy.', weight: () => 0 },
+  courage: { name: 'Courage', type: 'pass', color: '#43a047', passive: true, desc: 'Passive: never cast. +20% total max health. Takes up a spell slot, and another for each copy.', weight: () => 0 },
+  alacrity: { name: 'Alacrity', type: 'pass', color: '#fdd835', passive: true, desc: 'Passive: never cast. +10% total cast rate. Takes up a spell slot, and another for each copy.', weight: () => 0 },
   agility: { name: 'Agility', type: 'def', color: '#ffca28',
     desc: '+50% move speed for 5s (in the one speed chain with Coffee, Second Wind and slows). Only with 2 or more enemies near; likelier the more there are, and the closer.',
     init: s => { s.k = 0.5; s.dur = 5; },
@@ -2029,6 +2031,7 @@ const SPELLS = {
 const SPELL_ORDER = Object.keys(SPELLS), BASIC_ORDER = SPELL_ORDER.filter(id => !SPELLS[id].super);
 const SPELL_TYPE = { off: 'Offensive', def: 'Defensive', both: 'Offensive & Defensive', util: 'Utility', pass: 'Passive' };
 const PASSIVE_K = { wisdom: ['power', 0.15], courage: ['health', 0.2], alacrity: ['fireRate', 0.1] };   // (each copy: its stat ×(1 + this), added up)
+const offSpells = p => p.spells.filter(s => SPELLS[s.id].type === 'off' && !SPELLS[s.id].super), onlyOff = (p, s) => { const L = offSpells(p); return L.length === 1 && L[0] === s; };   // (you always keep at least one offensive spell: your only one can't be given up)
 const castables = p => p.spells.filter(s => !SPELLS[s.id].super && !SPELLS[s.id].passive);
 const spellOf = (p, id) => p.spells.find(s => s.id === id);
 // a basic spell's damage upgrade: only SPELL_DMG_UPS of them each (Gust's bigger one: once), so they never outgrow the Super Spells
@@ -2075,7 +2078,6 @@ function updateStaff(p, st, fr, t, range) {
   p.cd = 0;
   const x = spellCtx(p, range, t), s = spellOf(p, p.spellNext);
   if (SPELLS[s.id].weight(x, s) > 0) {
-    if (SPELLS[s.id].type === 'off' && x.tgt && Math.abs(angDiff(p.aim, Math.atan2(x.tgt.y - p.y, x.tgt.x - p.x))) > 45 * DEG) return;   // (offensive spells wait until the staff faces within 45° of the target)
     SPELLS[s.id].cast(p, s, x); p.spellLast = s.id; p.spellFlash = { id: s.id, t: 0.4 }; p.cd = 1 / fr; p.spellWait = 0;
     p.spellNext = rollNext(p, x); return;
   }
@@ -2881,36 +2883,40 @@ function updatePlayerStatus(p) {
 }
 // ---------- You with the Staff: shadow versions of your offensive spells ----------
 const SHADE_SPELLS = ['fireball', 'strike', 'icicle', 'missiles', 'stars', 'corruption', 'spellblade', 'detonate', 'hex'];
+// what each does, × its damage (80% of your Power), and how far ahead of you the ones that land on a ring may aim: anywhere from where you are to where
+// you'd be this many seconds on. (Balanced against each other: none does much more than the rest to someone on the move, and a ring can always be stepped out of)
+const SHADE_K = { fireball: 2.2, burn: 0.3, icicle: 0.8, missiles: 0.6, strike: 3, detonate: 3, stars: 1.2, corruption: 0.2, blade: 0.5, hex: 0.6 }, SHADE_AHEAD = { strike: 0.6, detonate: 0.75, stars: 0.9 };
+const SHADE_ICE_N = 3, SHADE_ICE_FAN = 10 * DEG, SHADE_CORR_HOME = 45 * DEG, SHADE_BLADES = 2;   // (icicles a cast, and the angle between them; how fast its corruption orb bends after you; the most of its blades out at once)
 const SHADE_HEX_R = 95, SHADE_HEX_FLY = 0.5;   // (slower than yours: time to step aside)
 function shadeNeedle(b) {   // (its Hex: a needle hanging SHADE_HEX_R from who it's after, moving with them, then straight at where they are)
   const q = b.hexQ; b.hexT -= DT; b.hexA += DT * 0.7; b.x = q.x + Math.cos(b.hexA) * SHADE_HEX_R; b.y = q.y + Math.sin(b.hexA) * SHADE_HEX_R; b.vx = -Math.cos(b.hexA) * 0.01; b.vy = -Math.sin(b.hexA) * 0.01;
   if (b.hexT <= 0) { const sp = SHADE_HEX_R / (SHADE_HEX_FLY * rand(0.7, 1.3)); b.vx = -Math.cos(b.hexA) * sp; b.vy = -Math.sin(b.hexA) * sp; b.life = SHADE_HEX_R * 1.7 / sp; }
 }
 function shadeCast(e, S) {
-  const p = G.player, bs = e.bs, here = dist(e.x, e.y, p.x, p.y);
+  const p = G.player, bs = e.bs, own = bs.src || p, here = dist(e.x, e.y, p.x, p.y);   // (own: who it copied. Horde: not always who it's after)
   // your Agility and Foresight, when they'd help it (only if you know them), slipped in between its attacks: Agility
   // when it's well off where it wants to be or your shots are thick round it; Foresight when your shots are about
   const cast1 = (what, col) => { bs.castCd = 1 / Math.max(0.05, S.fr); bs.muzzle = 0.1; addText(e.x, e.y - e.r - 14, what, col, 10, 0.8); addFx({ kind: 'ring', x: e.x, y: e.y, r: 34, color: col, dur: 0.35 }); };
   const myShots = G.bullets.reduce((n, b) => n + (d2(b.x, b.y, e.x, e.y) < 320 * 320 ? 1 : 0), 0);
-  if (spellOf(p, 'agility') && !(bs.agilT > 0) && (Math.abs(here - shadePref(e, S)) > 120 || myShots >= 2 || Math.random() < 0.15)) { bs.agilT = SHADE_AGIL_T; cast1('AGILITY', '#b388ff'); sfx('whoosh', 0.5); return; }
-  if (spellOf(p, 'foresight') && !(bs.foreT > 0) && (myShots >= 1 || (G.bullets.length && Math.random() < 0.2))) { bs.foreT = SHADE_FORE_T; cast1('FORESIGHT', '#ff8a80'); sfx('scharge', 0.4); return; }
-  const known = (bs.src || p).spells.map(s => s.id).filter(id => SHADE_SPELLS.includes(id));
+  if (spellOf(own, 'agility') && !(bs.agilT > 0) && (Math.abs(here - shadePref(e, S)) > 120 || myShots >= 2 || Math.random() < 0.15)) { bs.agilT = SHADE_AGIL_T; cast1('AGILITY', '#b388ff'); sfx('whoosh', 0.5); return; }
+  if (spellOf(own, 'foresight') && !(bs.foreT > 0) && (myShots >= 1 || (G.bullets.length && Math.random() < 0.2))) { bs.foreT = SHADE_FORE_T; cast1('FORESIGHT', '#ff8a80'); sfx('scharge', 0.4); return; }
+  const known = own.spells.map(s => s.id).filter(id => SHADE_SPELLS.includes(id));
   const pool = known.length ? known : ['fireball'];
   const choice = bs.nextSpell && pool.includes(bs.nextSpell) ? bs.nextSpell : pool[0]; bs.lastSpell = choice;
   bs.nextSpell = pool.length > 1 ? pick(pool.filter(id => id !== choice)) : pool[0];   // (it picks its next one at once and holds it over its head, like yours)
   bs.castCd = 1 / Math.max(0.05, S.fr);
   const a = bs.aim, m = shadeMuzzle(e, a);
-  const lagged = () => { const tt = G.time - 0.3; for (const h of bs.hist) if (h.t >= tt) return h; return p; };
+  const ahead = id => { const T = SHADE_AHEAD[id], k = bs.foreT > 0 ? T : rand(0, T); return inMap(p.x + (p.vx || 0) * k, p.y + (p.vy || 0) * k, 12); };   // (its Foresight: right where you're heading)
   switch (choice) {
-    case 'fireball': spawnEB({ kind: 'sorb', shade: true, x: m.x, y: m.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 7, dmg: S.dmg * 2.2, burnP: S.dmg * 0.3, life: (S.range + 60) / 260 }); sfx('sflame', 0.6); break;
-    case 'icicle': spawnEB({ kind: 'sshot', shade: true, x: m.x, y: m.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 4, dmg: S.dmg * 1.2, slowP: 0.5, life: (S.range + 80) / 480 }); sfx('sshoot', 0.6); break;
-    case 'corruption': spawnEB({ kind: 'sorb', shade: true, x: m.x, y: m.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, r: 6, dmg: S.dmg * 0.2, corruptP: true, life: (S.range + 120) / 160 }); sfx('scharge', 0.5); break;
-    case 'missiles': for (let i = 0; i < 3; i++) { const q = a + (i - 1) * 60 * DEG; spawnEB({ kind: 'sshot', shade: true, x: m.x, y: m.y, vx: Math.cos(q) * 220, vy: Math.sin(q) * 220, r: 3.5, dmg: S.dmg * 0.6, homeP: 100 * DEG, life: 3 }); } sfx('sshoot', 0.6); break;
-    case 'strike': { const q = lagged(); G.warns.push({ x: q.x, y: q.y, r: 28, t: 0.6, max: 0.6, dmg: S.dmg * 3, kind: 'strike', src: e }); sfx('scharge', 0.5); break; }
-    case 'spellblade': { const sb = spellOf(p, 'spellblade'); G.blades.push(newBlade(m.x, m.y, a, S.dmg, sb ? sb.len : 50, true, e)); sfx('sswing', 0.5); break; }   // a shadow blade, after you
-    case 'detonate': { const q = lagged(); G.warns.push({ x: q.x, y: q.y, r: 44, t: 0.75, max: 0.75, dmg: S.dmg * 3, kind: 'detonate' }); sfx('scharge', 0.5); break; }
-    case 'hex': { const u = rand(0, TAU); for (let i = 0; i < 5; i++) spawnEB({ kind: 'sshot', shade: true, x: p.x, y: p.y, vx: 0, vy: 0, r: 3, dmg: S.dmg * 0.45, hexT: HEX_CHARGE, hexA: u + i * TAU / 5, hexQ: p, life: 9 }); sfx('scharge', 0.5); break; }
-    case 'stars': for (let i = 0; i < 2; i++) { const u = rand(0, TAU), r = rand(10, 90), q = inMap(p.x + Math.cos(u) * r, p.y + Math.sin(u) * r, 20); G.warns.push({ x: q.x, y: q.y, r: rand(40, 70), t: 0.9 + i * 0.15, max: 0.9 + i * 0.15, dmg: S.dmg * 1.2, kind: 'star' }); } sfx('scharge', 0.5); break;
+    case 'fireball': spawnEB({ kind: 'sorb', shade: true, x: m.x, y: m.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 7, dmg: S.dmg * SHADE_K.fireball, burnP: S.dmg * SHADE_K.burn, life: (S.range + 60) / 260 }); sfx('sflame', 0.6); break;
+    case 'icicle': for (let i = 0; i < SHADE_ICE_N; i++) { const q = a + (i - (SHADE_ICE_N - 1) / 2) * SHADE_ICE_FAN; spawnEB({ kind: 'sshot', shade: true, x: m.x, y: m.y, vx: Math.cos(q) * 480, vy: Math.sin(q) * 480, r: 4, dmg: S.dmg * SHADE_K.icicle, slowP: 0.5, life: (S.range + 80) / 480 }); } sfx('sshoot', 0.6); break;
+    case 'corruption': spawnEB({ kind: 'sorb', shade: true, x: m.x, y: m.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, r: 6, dmg: S.dmg * SHADE_K.corruption, corruptP: true, homeP: SHADE_CORR_HOME, life: (S.range + 120) / 160 }); sfx('scharge', 0.5); break;
+    case 'missiles': for (let i = 0; i < 3; i++) { const q = a + (i - 1) * 60 * DEG; spawnEB({ kind: 'sshot', shade: true, x: m.x, y: m.y, vx: Math.cos(q) * 220, vy: Math.sin(q) * 220, r: 3.5, dmg: S.dmg * SHADE_K.missiles, homeP: 100 * DEG, life: 3 }); } sfx('sshoot', 0.6); break;
+    case 'strike': { const q = ahead('strike'); G.warns.push({ x: q.x, y: q.y, r: 28, t: 0.6, max: 0.6, dmg: S.dmg * SHADE_K.strike, kind: 'strike', src: e }); sfx('scharge', 0.5); break; }
+    case 'spellblade': { const sb = spellOf(own, 'spellblade'), out = G.blades.filter(B => B.foe && B.src === e && !B.gone); if (out.length >= SHADE_BLADES) out[0].gone = true; G.blades.push(newBlade(m.x, m.y, a, S.dmg * SHADE_K.blade, sb ? sb.len : 50, true, e)); sfx('sswing', 0.5); break; }   // a shadow blade, after you
+    case 'detonate': { const q = ahead('detonate'); G.warns.push({ x: q.x, y: q.y, r: 44, t: 0.75, max: 0.75, dmg: S.dmg * SHADE_K.detonate, kind: 'detonate' }); sfx('scharge', 0.5); break; }
+    case 'hex': { const u = rand(0, TAU); for (let i = 0; i < 5; i++) spawnEB({ kind: 'sshot', shade: true, x: p.x, y: p.y, vx: 0, vy: 0, r: 3, dmg: S.dmg * SHADE_K.hex, hexT: HEX_CHARGE, hexA: u + i * TAU / 5, hexQ: p, life: 9 }); sfx('scharge', 0.5); break; }
+    case 'stars': for (let i = 0; i < 2; i++) { const u = rand(0, TAU), r = rand(0, 70), c0 = ahead('stars'), q = inMap(c0.x + Math.cos(u) * r, c0.y + Math.sin(u) * r, 20); G.warns.push({ x: q.x, y: q.y, r: rand(40, 70), t: 0.9 + i * 0.15, max: 0.9 + i * 0.15, dmg: S.dmg * SHADE_K.stars, kind: 'star' }); } sfx('scharge', 0.5); break;
   }
   bs.muzzle = 0.1;
 }
@@ -2936,7 +2942,7 @@ function openSpellStart() {
 }
 function makeSpellBook() {
   const p = G.player, full = basicCount(p) >= SPELL_MAX;
-  let newPool = BASIC_ORDER.filter(id => SPELLS[id].passive ? castables(p).length > 0 : !spellOf(p, id)), upPool = p.spells.filter(s => SPELLS[s.id].ups && SPELLS[s.id].ups(s).length);
+  let newPool = BASIC_ORDER.filter(id => SPELLS[id].passive ? offSpells(p).length > 0 : !spellOf(p, id)), upPool = p.spells.filter(s => SPELLS[s.id].ups && SPELLS[s.id].ups(s).length);
   const arc = gear('arcane'); if (arc && GEARS.arcane.ups(arc).length) upPool.push(arc);   // (Arcane Mastery's own upgrades can come up here too)
   const out = []; let statPool = cardStats(p);
   for (let i = 0; i < 3; i++) {
@@ -2946,8 +2952,8 @@ function makeSpellBook() {
     if (cat === 'new') { const id = weighted(newPool, id => SPELLS[id].rare ? 0.35 : SPELLS[id].passive ? 0.5 : 1); newPool = newPool.filter(x => x !== id); out.push({ type: 'spellNew', id }); }
     else { const s = pick(upPool); upPool = upPool.filter(x => x !== s); if (s === arc) out.push({ type: 'up', id: 'arcane', g: arc, opt: pick(GEARS.arcane.ups(arc)) }); else out.push({ type: 'spellUp', id: s.id, s, opt: pick(SPELLS[s.id].ups(s)) }); }
   }
-  // Relinquish: now and then, a real player with a basic spell gets it as one card (the Dice, for spells)
-  if (basicCount(p) && !p.bot && Math.random() < RELINQ_P) out[Math.floor(Math.random() * out.length)] = { type: 'relinquish', id: 'relinquish' };
+  // Relinquish: now and then, a real player with a basic spell to spare gets it as one card (the Dice, for spells)
+  if (p.spells.some(s => !SPELLS[s.id].super && !onlyOff(p, s)) && !p.bot && Math.random() < RELINQ_P) out[Math.floor(Math.random() * out.length)] = { type: 'relinquish', id: 'relinquish' };
   return out;
 }
 // ---- Relinquish: give up one of your basic spells (its upgrades go with it) for a fresh spell book: a swap, as the Dice is
@@ -2959,7 +2965,7 @@ function forgetSpell(s) {
 }
 function openRelinquish(q) {
   const keep = G.player; useP(q); G.modal = 'relinquish'; J.active = false; J.dx = J.dy = 0;
-  const cast = castables(q), cards = q.spells.filter(x => !SPELLS[x.id].super).map(x => ({ type: 'forget', id: x.id, s: x, off: cast.length === 1 && cast[0] === x && q.spells.some(y => SPELLS[y.id].passive) }));   // (your only spell you can cast, with passives: it has to stay)
+  const cards = q.spells.filter(x => !SPELLS[x.id].super).map(x => ({ type: 'forget', id: x.id, s: x, off: onlyOff(q, x) }));   // (your only offensive spell has to stay)
   showChoice('Relinquish', 'Give up one of your spells for a new spell book', cards, c => choiceApply(q, c, c2 => { forgetSpell(c2.s); G.afterPick = () => { const k = G.player; useP(q); openSpellBook(); useP(k); }; }));
   useP(keep);
 }
@@ -2970,7 +2976,7 @@ function openSpellBook() {
   showChoice(who + 'Spell book', `Spells ${basicCount(q)}/${SPELL_MAX}`, cards, c => choiceApply(q, c, applySpellChoice), ai);
 }
 function applySpellChoice(c) {
-  if (c.type === 'relinquish') { const q = G.player; if (q.bot) return; if (!UI.benchRun) G.afterPick = () => openRelinquish(q); else { const L = q.spells.filter(x => !SPELLS[x.id].super); forgetSpell(L[L.length - 1]); } sfx('gift'); return; }
+  if (c.type === 'relinquish') { const q = G.player; if (q.bot) return; if (!UI.benchRun) G.afterPick = () => openRelinquish(q); else { const L = q.spells.filter(x => !SPELLS[x.id].super && !onlyOff(q, x)); forgetSpell(L[L.length - 1]); } sfx('gift'); return; }
   if (c.type === 'stat') applyStatCard(c);
   else if (c.type === 'spellNew') learnSpell(c.id);
   else if (c.type === 'up') upgradeGear(c.g, c.opt);   // (Arcane Mastery's)
@@ -3992,6 +3998,7 @@ function updateBoss(e, targ) {
   if (e.stun > 0) { e.stun -= DT; e.vx = e.vy = 0; return; }
   if (e.atkCd > 0) e.atkCd -= DT;
   e.lookWant = Math.atan2(p.y - e.y, p.x - e.x);   // (each boss can point its body elsewhere)
+  if (e.boss === 'monster') monsterRelease(e);
   if (G.coop && altarTarget() && altarSeeker(e) && e.goAltar) { bossSeekAltar(e); e.seeking = true; }   // (Horde: can't find you: the altar)
   else { e.seeking = false;
   switch (e.boss) {
@@ -4216,7 +4223,7 @@ function monsterGroup(e, ang, cap) {
 function monsterTakePool(e, events, ang) {
   const bs = e.bs;
   for (let k = 0; k < events && bs.pool > 0; k++) bs.pool -= monsterGroup(e, ang, bs.pool);
-  if (bs.pool <= 0 && !bs.refreshed) { bs.refreshed = true; bossBanner(e, 'Monster is refreshed'); }
+  if (bs.pool <= 0 && !bs.refreshed) { bs.refreshed = true; if (!e.dead) bossBanner(e, 'Monster is refreshed'); }
 }
 const MONSTER_ENDLESS = [3, 1.8], MONSTER_CAP = 70;   // after its pool: a group every 3s (1.8s Hard), while fewer than 70 of its minions are out
 function updateMonster(e, targ) {
@@ -4228,7 +4235,10 @@ function updateMonster(e, targ) {
   if (targ && bs.hide && ti) { const a = Math.atan2(ti.y - p.y, ti.x - p.x), d = ti.r + e.r + 30, g = inMap(ti.x + Math.cos(a) * d, ti.y + Math.sin(a) * d, e.r + 10); bossGoTo(e, g.x, g.y, Math.max(spd, 75)); }
   else if (targ) bossChase(e, spd);
   else { bossWander(e, 0.4); e.lookWant = e.heading; }
-  // it lets the boss fight's whole count out quickly, then keeps on releasing for as long as it lives
+}
+// it lets the boss fight's whole count out quickly, then keeps on releasing for as long as it lives: hurt or not, whatever else it's up to (Horde: making for the altar too)
+function monsterRelease(e) {
+  const bs = e.bs;
   if (bs.pool > 0) { bs.relT -= DT; if (bs.relT <= 0) { bs.relT = bs.relInt; monsterTakePool(e, 1); } }
   else if (bs.refreshed) { bs.foreverT -= DT; if (bs.foreverT <= 0) { bs.foreverT = MONSTER_ENDLESS[e.hard ? 1 : 0]; let n = 0; for (const o of G.enemies) if (!o.dead && o.monster) n++; if (n < MONSTER_CAP) monsterGroup(e); } }
 }
@@ -4647,7 +4657,7 @@ function updateShade(e, targ) {
 function bossOnHit(e, dmg, o) {
   if (e.boss === 'monster') {   // every 3% of its health knocked off lets a group out, aimed your way; a killing blow empties it
     const bs = e.bs;
-    if (dmg >= e.hp) { if (bs.pool > 0) monsterTakePool(e, Infinity); return; }
+    if (dmg >= e.hp) return;   // (dying: see bossDie)
     bs.dmgAcc += dmg; const step = e.maxHp * 0.03;
     while (bs.dmgAcc >= step && bs.pool > 0) { bs.dmgAcc -= step; monsterTakePool(e, 1, Math.atan2(G.player.y - e.y, G.player.x - e.x)); }
   }
@@ -4668,6 +4678,7 @@ function bossDrops(x, y) {
 function bossDie(e) {
   const bs = e.bs, p = G.player;
   if (e.boss === 'titan') titanRelease(e);
+  if (e.boss === 'monster' && bs.pool > 0) monsterTakePool(e, Infinity);   // (killed, however fast or by whatever: every enemy still stored inside it comes out)
   if (e.boss === 'ghost') ghostEnd(e);
   if (e.boss === 'storm') { e.x = p.x; e.y = p.y - 60; G.rainSlow = false; }   // (its drops land by you)
   // one level-up orb and one gear per boss fight, however many bosses are in it: they drop where the last one falls
@@ -5931,7 +5942,7 @@ function drawShadeBody(c, e) {
   }
   // with your Staff: the shadow spell it's holding, over its head (its ring fills as its cast comes)
   if (w === 'staff' && bs.state === 'fight') {
-    if (!bs.nextSpell) { const known = G.player.spells.map(q => q.id).filter(id => SHADE_SPELLS.includes(id)); bs.nextSpell = known.length ? pick(known) : 'fireball'; }
+    if (!bs.nextSpell) { const known = (bs.src || G.player).spells.map(q => q.id).filter(id => SHADE_SPELLS.includes(id)); bs.nextSpell = known.length ? pick(known) : 'fireball'; }
     const sy = y - PR - 21, k = 1 - clamp(bs.cd / (bs.castCd || 1.6), 0, 1); circle(c, x, sy, 9.5, 'rgba(20,10,35,0.75)');
     c.beginPath(); c.arc(x, sy, 9.5, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = '#b388ff'; c.lineWidth = 1.8; c.stroke();
     drawShadowSpellIcon(c, bs.nextSpell, x, sy, 13);   // (in its shadow colours)
@@ -5964,7 +5975,8 @@ function drawTelegraphs(c) {
     }
     if (e.boss === 'titan' && bs.state === 'throwCharge' && bs.grab && bs.grab.length) { c.setLineDash([6, 6]); line(c, e.x, e.y, G.player.x, G.player.y, 'rgba(255,82,82,0.5)', 2); c.setLineDash([]); }
     if (e.boss === 'robot') {
-      if (bs.state === 'beamCharge') { const k = 1 - bs.t / 1.5; const w = 6 + 20 * k; const bx = e.x + Math.cos(bs.beamA) * 1000, by = e.y + Math.sin(bs.beamA) * 1000; line(c, e.x, e.y, bx, by, `rgba(255,145,0,${0.18 + 0.2 * k + 0.1 * Math.sin(G.time * 25)})`, w); line(c, e.x, e.y, bx, by, 'rgba(255,255,255,0.6)', 1); }
+      if (bs.state === 'beamCharge') { const k = 1 - bs.t / 1.5; const w = 6 + 20 * k, bt = G.blocks.length ? lineBlockT(e.x, e.y, e.x + Math.cos(bs.beamA) * 1000, e.y + Math.sin(bs.beamA) * 1000, 4) : -1, L = bt >= 0 ? 1000 * bt : 1000;   // (its warning line stops where the beam will: at a block)
+        const bx = e.x + Math.cos(bs.beamA) * L, by = e.y + Math.sin(bs.beamA) * L; line(c, e.x, e.y, bx, by, `rgba(255,145,0,${0.18 + 0.2 * k + 0.1 * Math.sin(G.time * 25)})`, w); line(c, e.x, e.y, bx, by, 'rgba(255,255,255,0.6)', 1); }
       if (bs.state === 'beam') { const L = bs.beamLen || 1000, bx = e.x + Math.cos(bs.beamA) * L, by = e.y + Math.sin(bs.beamA) * L; line(c, e.x, e.y, bx, by, 'rgba(255,23,68,0.35)', 40); line(c, e.x, e.y, bx, by, '#ff1744', 18); line(c, e.x, e.y, bx, by, '#ffffff', 5); }
     }
   }
@@ -7557,14 +7569,14 @@ function aiUtility(p, bonus, gears, spells) {
   const ch = g('chain'); if (ch) dps += ch.dmg * (1 + 0.85 * Math.min(ch.jumps, 4) * 0.6) / ch.cd;
   const bm = g('bomb'); if (bm) dps += bm.count * bm.dmg * 1.6 / bm.cd;
   const fz = g('frost'); if (fz) dps += (fz.dmg + 0.2 * dmg) * 3 / fz.cd;
-  const ca = g('cactus'); if (ca) dps += (ca.base + 3) * ca.dmg * (0.4 + 0.2 * ca.pierce) * 0.35;   // (about one hit a second when it matters; a few thorns of each burst land)
+  const ca = g('cactus'); if (ca) dps += (ca.base + 3) * thornDmg(ca, st.health) * (0.4 + 0.2 * ca.pierce) * 0.35;   // (about one hit a second when it matters; a few thorns of each burst land)
   const dg = g('drones'); if (dg) dps += dg.count * 0.25 * dmg * 0.25 * fr;
   const bg = g('boomerang'); if (bg) dps += bg.count * bg.dmg * (1 + bg.bounces * 0.7) / 1.4;
   const twg = g('twister'); if (twg) dps += twg.count * twg.dmg * (0.5 + 0.35 * twg.r / TW_R) * (shortW(w) ? 1.5 : 1.1);   // (a hit or two a lap on each of the few it passes; more for those who fight up close)
   if (has('inHalf')) dps *= 1.55;   // (half of every enemy, for one hit: more on bosses, less on what dies in a hit or two)
   if (has('leviathan')) dps += LEV_AI_DPS * levSegs(st.levLost || 0);   // (its leviathan: about this much a second per segment)
   const sgn = g('shotgun'); if (sgn) dps *= 1 + sgn.max / 100 * (w === 'sword' ? 0.75 : shortW(w) ? 0.45 : 0.12) * Math.min(1.5, (st.reach + SHOTGUN_BASE + sgn.ext) / 120);   // (most of a close-range weapon's hits are up close)
-  const sg = g('stinky'); if (sg) dps += (sg.lv ? 20 : 10) * (sg.lv ? 2.2 : 1.6) * (shortW(w) ? 1.6 : 1);
+  const sg = g('stinky'); if (sg) dps += stinkyDps(sg, st.health) * (sg.lv ? 2.2 : 1.6) * (shortW(w) ? 1.6 : 1);
   let ehp = st.health; if (twg) ehp *= 1 + 0.04 * twg.count;
   const mg = g('mirror'); if (mg) { ehp *= 1 + 0.1 * (6 / mg.cd); dps *= 1 + 0.015 * mg.mult; }   // a blocked shot every few seconds, plus a little return fire
   const rv = g('revive'); if (rv) ehp *= 1 + 0.6 * rv.pct / 100 * (60 / rv.cd);
@@ -8174,7 +8186,7 @@ function updateSentries() {
     for (const e of G.enemies) { if (e.dead || e.air || e.untouchable || e.type === 'dummy') continue; const d = d2(e.x, e.y, B.x, B.y); if (d < bd && (!G.blocks.length || lineBlockT(B.x, B.y, e.x, e.y, 0, true) < 0)) { bd = d; tgt = e; } }
     if (!tgt) continue;
     const a = Math.atan2(tgt.y - B.y, tgt.x - B.x); B.aim = turnTo(B.aim || 0, a, 9 * DT);
-    if (B.cd > 0 || Math.abs(angDiff(B.aim, a)) > 0.35) continue;
+    if (B.cd > 0) continue;   // (it never stops firing to turn: its shots go wherever its barrel points as it swings round)
     B.cd = 1 / S.fr; B.flash = 0.08;
     { const L = G.sentShots || (G.sentShots = []), mx = B.x + Math.cos(B.aim) * 16, my = B.y + Math.sin(B.aim) * 16;   // (a plain bullet: one enemy, stopped by walls)
       L.push({ x: mx, y: my, vx: Math.cos(B.aim) * SENTRY_SPD, vy: Math.sin(B.aim) * SENTRY_SPD, r: 2.5, dmg: S.dmg, life: reach / SENTRY_SPD, pierce: 1, col: '#ffe082', hit: new Set() }); if (inView(B.x, B.y, 0)) sfx('shoot', 0.2); }
@@ -9821,7 +9833,7 @@ function cardNode(c) {
   } else if (c.type === 'forget') {
     const S = SPELLS[c.id]; n.classList.add('gold'); n.appendChild(iconCanvas('s_' + c.id, 38)); const mid = el('div'); mid.style.flex = '1';
     mid.appendChild(el('div', 'nm', S.name + (c.s.ulv ? ` <span style="font-size:11px;color:#a99cc4">Lv ${c.s.ulv + 1}</span>` : '')));
-    if (c.off) { n.classList.add('off'); mid.appendChild(el('div', 'ds', 'Your only spell you can cast: it has to stay while you know a passive.')); n.appendChild(mid); }
+    if (c.off) { n.classList.add('off'); mid.appendChild(el('div', 'ds', 'Your only offensive spell: it has to stay.')); n.appendChild(mid); }
     else { mid.appendChild(el('div', 'ds', 'Give this spell up' + (c.s.ulv ? ' (and its upgrades)' : '') + '.')); n.appendChild(mid); n.appendChild(el('div', 'tag red', 'DROP')); }
   } else if (c.type === 'dice') {
     n.classList.add('gold'); n.appendChild(iconCanvas('g_dice', 38)); const mid = el('div'); mid.style.flex = '1';
@@ -10039,7 +10051,7 @@ function labSpells(b) {
   { const tr = lrow(b, 'TEST: Spellblade arc'); lbtn(tr, bladeArcOn() ? 'On' : 'Off', () => { SAVE.testBladeArc = !bladeArcOn(); writeSave(); renderLab(); }, bladeArcOn() ? 'on' : '');
     b.appendChild(el('div', 'hint', `A test, easy to take out: the Spellblade\'s 2nd thrust curves ${BLADE_ARC_P * 100}% of the time, swinging out left or right and round through its enemy. Saved for every run.`)); }
   lsec(b, 'Basic Spells'); for (const id of BASIC_ORDER.filter(i => !SPELLS[i].passive)) row(id, false);
-  lsec(b, 'Passive Spells (never cast; any number of each)'); for (const id of BASIC_ORDER.filter(i => SPELLS[i].passive)) row(id, false);
+  lsec(b, 'Passive Spells (never cast; each copy takes a slot)'); for (const id of BASIC_ORDER.filter(i => SPELLS[i].passive)) row(id, false);
   lsec(b, 'Super Spells (one at a time; learning one gives Arcane Mastery)'); for (const id of SUPERS) row(id, true);
 }
 function labGears(b) {
@@ -10179,7 +10191,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -10249,7 +10261,7 @@ const WIKI_WEAPON = {
   staff: () => [
     `Casts one spell every ${(1 / WEAPONS.staff.stats.fireRate).toFixed(2)}s (${WEAPONS.staff.stats.fireRate}/s, fixed: no Fire rate cards). It has <b>Power</b> instead of Damage: spells deal a share of it.`,
     `It knows up to ${SPELL_MAX} spells. When the run starts you learn one offensive spell (pick 1 of 3); every boss fight then drops a <b>spell book</b> along with its gear: a new spell or an upgrade, picked like a gear pull.`,
-    'Like the Bomb gear, it picks its next spell right after each cast and <b>holds</b> it over your head, idle or not: a random spell you know, weighted by the moment (see Spells; if nothing could go right then, by their usual weights), never the one it just cast unless it\'s the only one. Its ring fills as the cooldown runs, and stays full while it waits. Offensive spells go once the staff faces within 45° of the target.',
+    'Like the Bomb gear, it picks its next spell right after each cast and <b>holds</b> it over your head, idle or not: a random spell you know, weighted by the moment (see Spells; if nothing could go right then, by their usual weights), never the one it just cast unless it\'s the only one. Its ring fills as the cooldown runs, and stays full while it waits. Offensive spells go straight at the target, even while the staff is still turning to it.', `You always have at least one <b>offensive</b> spell: you start with one, and Relinquish can\'t take your last. Wisdom, Courage and Alacrity fill spell slots like the rest.`,
     'A held spell goes as soon as it can. If it can\'t (Heal at full health, say, or an offensive spell with no enemy in range) it dims, and after 1s it swaps for another spell that can go, if there is one. Pause → Inspect shows every spell\'s chance for the next pick.',
     `Extra fireballs and icicles fan out by its <b>Spread</b> (a fixed, hidden ${WEAPONS.staff.stats.spread}°). Offensive spells go for your target, within your Attack range.`,
     'Not for the Staff: Tickle Monster, Big Shot, Drone Support and From Afar (and the other weapons\' own gears). Staff-only gear: <b>Arcane Mastery</b> (a Super Spell slot).'],
@@ -10331,12 +10343,12 @@ const WIKI_GEAR = {
   mash: () => [`All your Move speed and Steering bonus % is moved into Max health at ${CONVERT * 100}%, and your total max health gets ×${MASH_K}.`],
   bigshot: () => [`All your Fire rate bonus % is moved into Damage at ${CONVERT * 100}%, and your total damage gets ×${CONV_TOTAL}. Can't be taken with Tickle Monster.`],
   stinky: () => [`You leave a trail of green smoke behind you: a puff (radius 36) every 0.1s as you move. Each puff lasts ${SMOKE_FULL}s, then shrinks away to nothing over ${SMOKE_SHRINK}s. The puffs run together into one seamless cloud.`,
-    'Anything in the smoke takes 10 damage per second plus 1% of its missing health per second, once however many puffs it\'s in.', 'Upgrade (once): 20 per second plus 2%, and puffs half as big again (radius 54).'],
+    `Anything in the smoke takes <b>10 damage + ${STINKY_HP * 100}% of your max health</b> a second (${10 + STINKY_HP * 100} at 100 health, ${10 + STINKY_HP * 300} at 300), plus 1% of its missing health a second, once however many puffs it\'s in.`, 'Upgrade (once): all of that doubled, and puffs half as big again (radius 54).'],
   frost: () => ['Every 6s a ring of frost bursts out around you (radius 130): <b>10 + 20% of your Damage or Power</b> to every enemy in it, and they\'re slowed 40% for 2s. Bosses are only slowed 20%.', 'Upgrades: +10 base damage; +30 ring size (up to 220); 1s faster (down to 3s).', `Evolution: each upgrade card has a ${EVO_P * 100}% chance to be an EVOLVE card instead, turning it into <b>Winter Storm</b>.`],
   cerbL: () => WIKI_HEAD(), cerbM: () => WIKI_HEAD(), cerbR: () => WIKI_HEAD(),
   wine: () => ['Does nothing on its own. It counts its <b>age</b>: the rounds since you took it, with no limit (give it up and it starts again). In creative, the lab can age it up or down.', `Evolution: every upgrade card for it is its EVOLVE card, so <b>Aged Wine</b> comes up far more often than other evolutions. The longer you wait, the better it gets, but evolving stops its aging for good.`],
   secondWind: () => ['Below 30% of your max health you get <b>+30% move speed and fire rate</b>, for as long as you stay that low (the stats panel shows it live, ' + svgI('up', 'gold') + ').', 'Upgrades: kicks in below 10% more health (up to 50%); +15% to the bonus (up to +75%).'],
-  cactus: () => ['Every hit you take bursts a <b>ring of thorns</b> out from you, spread evenly all round: <b>6 thorns</b>, plus 1 for every 5 damage that hit did (up to 36). Each does <b>6 damage</b>, flies 420 px/s for 240, pierce 1.', 'Bursts come at most every 0.3s: hits in between are saved up into the next, bigger burst. Burning and other damage over time is saved up too, and bursts once 15 of it has built up.', 'Upgrades: +3 thorn damage; +3 thorns per burst (up to 15 before the damage bonus); thorns pierce +1 (up to 4).'],
+  cactus: () => ['Every hit you take bursts a <b>ring of thorns</b> out from you, spread evenly all round: <b>6 thorns</b>, plus 1 for every 5 damage that hit did (up to 36). Each does <b>6 damage + ' + CACTUS_HP * 100 + '% of your max health</b> (' + (6 + CACTUS_HP * 100) + ' at 100 health, ' + (6 + CACTUS_HP * 300) + ' at 300), flies 420 px/s for 240, pierce 1.', 'Bursts come at most every 0.3s: hits in between are saved up into the next, bigger burst. Burning and other damage over time is saved up too, and bursts once 15 of it has built up.', 'Upgrades: +3 thorn damage; +3 thorns per burst (up to 15 before the damage bonus); thorns pierce +1 (up to 4).'],
   inHalf: () => [`The <b>first attack</b> you land on an enemy also takes <b>${HALF_K * 100}% of the health it has at that moment</b>, on top of the hit. Best on an enemy at full health.`, 'Once per enemy, <b>bosses too</b>. In Horde it\'s once for the whole team, whoever has it.', 'Your weapon and your spells set it off (with the Flamethrower, its flames). Your other gears\' hits, damage over time, Sentries, undead and the like don\'t, so they never waste it.', 'A hit the Titan\'s shield catches doesn\'t use it up.', 'The half is only itself: it can\'t crit, and adds nothing to Venom, life steal, Soul Sucker or The Split.', 'No upgrades.'],
   twister: () => [`A tornado circles you at your <b>Reach</b>, ${TW_FAR} away at most, always the same way (clockwise on screen): a lap every ${(TAU / TW_SPIN).toFixed(1)}s. More Reach takes it further out.`, `It hits what it touches for <b>12 damage</b>, again every ${TW_GAP}s while it\'s on it, and sweeps ordinary enemies along and flings them on. Heavy ones move less; bosses don\'t move.`, `<b>How you move matters.</b> Circle an enemy <b>against</b> its spin and it passes more often. Circle <b>with</b> it and it passes less often, unless you keep pace with it: then it stays right on the enemy (${(1 / TW_GAP).toFixed(1)} hits a second), or never touches it.`, `Upgrades: +6 damage (no limit); +25% size (radius ${TW_R} to ${TW_R_MAX} at most); +1 tornado (${TW_MAX} at most), evenly spaced.`],
   soul: () => ['A small aura around you (radius 60). Enemies in it take only <b>3 damage per second</b>, but you <b>heal 5% of all the damage they take</b> while they\'re in it, from anything (your weapon, gears, burning). Red wisps fly to you as it feeds.', 'Upgrades: +20 aura size (up to 140); +3% healing (up to 20%).'],
@@ -10354,7 +10366,7 @@ const WIKI_GEAR = {
   trap: () => ['Gives you <b>3 traps</b>: spike plates for the house\'s floor, placed from your block bag.', `An enemy <b>stepping onto</b> one is stabbed for <b>${TRAP_DMG}</b> damage (growing with the rounds). Each stab wears it down; after ${TRAP_USES} stabs it\'s worn out and comes back to your hand at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% trap damage; +50% trap wear; +1 trap (up to 6).'],
   pylon: () => ['Gives you <b>1 pylon</b>, a Tesla coil placed from your block bag. Best where a crowd gathers.', `It shocks the nearest enemy it can see within ${PYLON_RANGE}, <b>${PYLON_FR} times a second</b>, and each shock leaps on to the nearest new enemy within ${PYLON_JUMP}: up to <b>${PYLON_CHAIN} enemies at once</b>, <b>${PYLON_DMG} damage</b> each (growing with the rounds). Walls and crates stop it; soaked enemies take 50% more.`, 'It has half again a Sentry\'s health. Tanks and Spikers shocked right beside it turn on it, and Bombers go for it. A broken one comes back at the end of the round.', WIKI_PLACE, 'Upgrades: +30% pylon damage; +25% pylon fire rate; +20% pylon range (up to +60%); +1 pylon (up to 3).'],
   glue: () => ['Gives you <b>4 patches of glue</b> for the floor, placed from your block bag.', `Enemies on one are slowed by <b>40%</b>, bosses by <b>20%</b>. Once they're off it, the slow fades to nothing over <b>${GLUE_T}s</b>. You and your team walk over it freely.`, `It lasts <b>${GLUE_USES}</b> uses: one for each enemy that steps on, and one more for each second it stays. Worn out, it's gone for the round.`, 'At the <b>end of every round</b> it all comes up and goes back to your hand. <b>Put back</b> in the block bag lays it where it was.', 'Enemies don\'t avoid it, so the ways in are the best spots, and slowed enemies stay longer near your Pylons, Traps and Sentries.', WIKI_PLACE, 'Upgrades: +50% glue wear; +2 glue (up to 8); +10% glue slow (up to 60%, bosses half).'],
-  sentry: () => ['Gives you <b>1 sentry</b>, placed from your block bag.', `A turret with its own gun: it shoots the nearest enemy it can see within ${SENTRY_RANGE}, <b>${SENTRY_FR} shots a second</b> for <b>${SENTRY_DMG}</b> damage each (growing with the rounds). Enemies have to break it; a broken one comes back at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% sentry damage; +25% sentry fire rate; +20% sentry range (up to +60%); +1 sentry (up to 3).'],
+  sentry: () => ['Gives you <b>1 sentry</b>, placed from your block bag.', `A turret with its own gun: it shoots the nearest enemy it can see within ${SENTRY_RANGE}, <b>${SENTRY_FR} shots a second</b> for <b>${SENTRY_DMG}</b> damage each (growing with the rounds). It keeps firing as it swings round to a new one. Enemies have to break it; a broken one comes back at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% sentry damage; +25% sentry fire rate; +20% sentry range (up to +60%); +1 sentry (up to 3).'],
   block: () => ['Gives you <b>3 blocks</b>, placed from your block bag.', 'Blocks are steel, with half again a wall\'s health. You and your shots go through them; enemies have to break them. Broken ones come back at the end of the round.', WIKI_PLACE, 'Upgrades: +2 blocks (up to 9).'],
   rejuv: () => ['Heals 1 health per second.', 'Upgrade (no limit): +25% healing each.'],
   boxing: () => [`Your Attack range becomes 50. Damage or Power and Fire rate are each multiplied by 1 + ${BOXING_K * 100}% for every point of range lost (a multiplier, so level-ups don't water it down). Any range you gain later is lost too, and makes it stronger.`,
@@ -10392,22 +10404,22 @@ function wikiBoss(k) {
   switch (k) {
     case 'titan': return [
       `Walks at ${d.spd} px/s and hits on contact for <b>${dm(d.dmg)}</b> (once a second).`,
-      `Its <b>shield</b> is always up, and bigger than before: everything from within ±${Math.round(TITAN_ARC / DEG)}° of where it faces loses <b>${TITAN_BLOCK * 100}%</b> (damage over time ignores it). It turns its body at only ${d.steer}°/s, and its shield swings round slower still (${Math.round(TITAN_SHIELD_TURN / DEG)}°/s), falling behind on a turn, though never more than ${Math.round(TITAN_SHIELD_LAG / DEG)}°: get round its side.`,
-      `It never dashes. Alone, on a random cooldown (4 to 9s after the last one ends; Hard 2.5 to 6s) it either <b>tramples</b> or <b>leaps</b>, 50/50. <b>Leap</b>: it crouches ${TITAN_LEAP_CHARGE}s, then springs (${TITAN_LEAP_AIR}s in the air, untouchable by its body) to <b>where you are</b> as it jumps, marked on the ground, and shoves you out from under it, and takes ${TITAN_LAND_T}s to recover (no touch damage); landing blasts radius ${TITAN_LEAP_R} for <b>${dm(d.leap)}</b> and slows you ${TITAN_LEAP_SLOW * 100}%, wearing off over ${TITAN_LEAP_SLOW_T}s. <b>Trample</b>: almost a dash. Half the time it starts by wheeling round to face you in <b>0.2s</b> (its shield still lags behind). For 3 to 5s it charges in runs of 1.2 to 1.8s, <b>accelerating</b>: from ×1.5 speed up to its peak in the middle of the trample, ×${TRAMPLE_MUL} (${Math.round(d.spd * TRAMPLE_MUL)} px/s) or 20% faster than you're moving if that's more (Hard 35%), then easing off. Its path bends only a little (${TRAMPLE_TURN * 100}% of its Footwork), so sidestep late and it barrels past. At the end of each run it <b>adjusts</b> for ${TRAMPLE_ADJ}s: slower (${TRAMPLE_ADJ_SPEED * 100}%) but with ${TRAMPLE_ADJ_FOOT}× its Steering and Footwork, swinging round to line up the next run. Contact while trampling: <b>${dm(d.trample)}</b> every 0.6s. <b>Hard</b>: trample is far stronger: ×${TRAMPLE_HARD_MUL} speed (${Math.round(d.spd * TRAMPLE_HARD_MUL)} px/s), ${TRAMPLE_HARD_TURN * 100}% Footwork, runs of 1.4 to 2s with only ${TRAMPLE_HARD_ADJ}s to adjust (with its quick turn), 3.5 to 5.5s long, and ${Math.round((TRAMPLE_HARD_DMG - 1) * 100)}% more contact damage.`,
+      `Its <b>shield</b> is always up: everything from within ±${Math.round(TITAN_ARC / DEG)}° of where it faces loses <b>${TITAN_BLOCK * 100}%</b> (damage over time ignores it). It turns its body at only ${d.steer}°/s, and its shield swings round slower still (${Math.round(TITAN_SHIELD_TURN / DEG)}°/s), falling behind on a turn, though never more than ${Math.round(TITAN_SHIELD_LAG / DEG)}°: get round its side.`,
+      `It never dashes. Alone, on a random cooldown (4 to 9s after the last one ends; Hard 2.5 to 6s) it either <b>tramples</b> or <b>leaps</b>, 50/50. <b>Leap</b>: it crouches ${TITAN_LEAP_CHARGE}s, then springs (${TITAN_LEAP_AIR}s in the air, untouchable by its body) to <b>where you are</b> as it jumps, marked on the ground. Landing shoves you out from under it, blasts radius ${TITAN_LEAP_R} for <b>${dm(d.leap)}</b> and slows you ${TITAN_LEAP_SLOW * 100}%, wearing off over ${TITAN_LEAP_SLOW_T}s; then it takes ${TITAN_LAND_T}s to recover (no touch damage). <b>Trample</b>: almost a dash. Half the time it starts by wheeling round to face you in <b>0.2s</b> (its shield still lags behind). For 3 to 5s it charges in runs of 1.2 to 1.8s, <b>accelerating</b>: from ×1.5 speed up to its peak in the middle of the trample, ×${TRAMPLE_MUL} (${Math.round(d.spd * TRAMPLE_MUL)} px/s) or 20% faster than you're moving if that's more (Hard 35%), then easing off. Its path bends only a little (${TRAMPLE_TURN * 100}% of its Footwork), so sidestep late and it barrels past. At the end of each run it <b>adjusts</b> for ${TRAMPLE_ADJ}s: slower (${TRAMPLE_ADJ_SPEED * 100}%) but with ${TRAMPLE_ADJ_FOOT}× its Steering and Footwork, swinging round to line up the next run. Contact while trampling: <b>${dm(d.trample)}</b> every 0.6s. <b>Hard</b>: trample is far stronger: ×${TRAMPLE_HARD_MUL} speed (${Math.round(d.spd * TRAMPLE_HARD_MUL)} px/s), ${TRAMPLE_HARD_TURN * 100}% Footwork, runs of 1.4 to 2s with only ${TRAMPLE_HARD_ADJ}s to adjust (with its quick turn), 3.5 to 5.5s long, and ${Math.round((TRAMPLE_HARD_DMG - 1) * 100)}% more contact damage.`,
       '<b>Team-up with the Monster or the Robot</b>: it defends one of them (the Monster first; the more hurt, the more wanted). It stands between you and it with its shield toward you (Horde: toward wherever <b>most</b> of you are, not just the closest). When you move round it rushes (×' + TITAN_GUARD_RUSH + ' speed) to get back between you, braking and turning sharply as it arrives, and walks round its ward rather than into it. If it\'s far off (over ' + TITAN_GUARD_LEAP + ') or its ward is in the way, it <b>leaps</b> onto its guard spot instead (every 6s at most; Hard 4s, with a quicker crouch). In Hard it always wheels round quickly as it sets off.',
       hard('the shield stops <b>everything</b> from its front. Whenever it\'s <b>idle</b>, about <b>every second</b> (' + TITAN_THROW_HARD_EVERY + 's after each throw), it picks up a handful of ordinary enemies within 320, nearest first: <b>1 to 2</b> walkers, shooters, spikers or tanks and <b>1 to 4</b> runners or bombers (at random). It holds them out at its left and right, behind the line of its shield, for ' + TITAN_THROW_HARD_T + 's (still walking at half speed) and throws them all at once. It never picks up one that has already been thrown; it flies high and lands ' + TITAN_THROW_HARD_FLY[0] + '-' + TITAN_THROW_HARD_FLY[1] + 's later, 70-150 from where you\'ll be (mostly beyond you, now and then off to a side), and hits you for that enemy\'s damage if you\'re in it. Idle means just walking: never mid-trample or leap, nor in the second before one, nor while recovering from a landing, nor rushing to defend. Guarding the Monster, it throws the Monster\'s spawns out past its shield, where they can get at you.')];
     case 'monster': return [
       `Chases you at ${d.spd} px/s and hits on contact for <b>${dm(d.dmg)}</b> (once a second). Everything it releases has no XP.`,
-      `It carries the boss fight's whole count of enemies (${xplessCount(rd)} this round) and lets them out quickly: a group every ${wn(14 / Math.max(1, xplessCount(rd) / 1.85), 2)}s (a Tank, 1 to 2 Walkers or 2 to 4 Runners, taking turns), and another every time it loses 3% of its max health. A killing blow lets out everything left.`,
-      `Then it's <b>refreshed</b> (70 px/s) and keeps releasing <b>endlessly</b>: a group every ${MONSTER_ENDLESS[0]}s for as long as it lives (while fewer than ${MONSTER_CAP} of its own are out).`,
+      `<b>Stored enemies</b>: it carries as many as the boss fight itself sends at you (${xplessCount(rd)} this round; 5 more each round up to 60, and more still in <b>Hard</b>), on top of those, and lets them out quickly, all by itself, from the first second of the fight, hurt or not (<b>Horde</b>: on its way to the altar too): a group every ${wn(14 / Math.max(1, xplessCount(rd) / 1.85), 2)}s (a Tank, 1 to 2 Walkers or 2 to 4 Runners, taking turns), and another every time it loses 3% of its max health. However fast it dies, every enemy still stored comes out.`,
+      `<b>Forever enemies</b>: with its store empty it's <b>refreshed</b> (70 px/s) and keeps releasing more, slowly and without end: a group every ${MONSTER_ENDLESS[0]}s for as long as it lives (while fewer than ${MONSTER_CAP} of its own are out).`,
       'With the Titan in the fight, every few seconds it switches between chasing you and tucking in behind the Titan, where its shield guards it.',
-      hard(`its endless release comes every ${MONSTER_ENDLESS[1]}s, and a quarter of its groups are Shooters or Spikers.`)];
+      hard(`its endless release comes every ${MONSTER_ENDLESS[1]}s, and a quarter of all its groups are Shooters or Spikers instead (<b>Horde</b>: ${MONSTER_BOMBER_P * 100}% of them are a Bomber).`)];
     case 'robot': return [
       `It doesn't chase you: it <b>strafes</b> round you at about 300 (${d.spd} px/s), switching direction every 2.5 to 4.5s and turning back when a wall is ahead. Contact: <b>${dm(d.dmg)}</b>.`,
       `Its own <b>laser bolts</b>: ${wn(ROBOT_BOLT_RATE, 2)} a second, fired straight at where you are (320 px/s, <b>${dm(d.bolt)}</b>), much harder hitting than its drones'.`,
       `<b>Drones</b>: one for each time it has spawned this game, counting this one (1 the first time, 2 the second…), at most 6${spawnLine('robot', n => robotDrones(n, H))}. They take turns round the ring, one evenly spaced stream: ${wn(DRONE_BOLT_RATE, 2)} bolts a second for each drone (190 px/s, <b>${dm(d.drone)}</b>), never all at once.`,
       `<b>Analysis</b>: after ${robotAnalysisMax({ hard: false })}s its drones start predicting your dodges and aim where you're going. Every hit it lands on you takes 1s off.`,
-      `Every 5s, a 25% chance of a <b>beam</b>: a 1.5s charge, then a 0.9s beam 1000 long and 26 wide, hitting once for <b>${dm(d.beam)}</b>.`,
+      `Every 5s, a 25% chance of a <b>beam</b>: a ${ROBOT_BEAM_CHARGE}s charge along a warning line, then a 0.9s beam down it, 1000 long and 26 wide, hitting once for <b>${dm(d.beam)}</b>. Walls, crates and boards stop both the line and the beam, so what\'s lit up is what will be hit (<b>Horde</b>: the beam burns through what it hits, at ${ROBOT_BEAM_BLOCK}× its damage a second).`,
       hard(`analysis takes ${robotAnalysisMax({ hard: true })}s, it can have up to 12 drones, and its laser beam steers toward you: from nothing as it starts charging up to ${Math.round(ROBOT_BEAM_STEER / DEG)}°/s as it fires.`)];
     case 'storm': return [
       'No body to shoot: a red <b>storm</b> covers the screen and you have to <b>survive</b> it. Its boss bar is its clock.',
@@ -10416,7 +10428,7 @@ function wikiBoss(k) {
       '<b>Team-up</b>: it lasts until every other boss is dead. If its clock ran out first, it ends with them; if they die first, it plays out the time it has left.',
       'When it passes, its level-up orb and gear land right by you.',
       hard(`it lasts ${STORM_T_HARD}s (Impossible: ${STORM_T_HARD * STORM_IMP_K}s, since it has no health to scale). <b>Thunder</b> gathers over a spot near you every ${STORM_BOLT_EVERY.join(' to ')}s and strikes ${STORM_BOLT_CHARGE}s later (radius ${STORM_BOLT_R}): <b>${dm(d.thunder)}</b> and you're <b>stunned</b> for ${STORM_STUN}s. Patches of <b>rain</b> drift over the arena, running into each other seamlessly: inside them you're ${STORM_RAIN_SLOW * 100}% slower.`),
-      `<b>Horde</b>: its spikes always fly in from the forest, starting off your screen, and each wave comes with a <b>gust</b>: as many spikes again (${STORM_GUST_N} at most), faster (${STORM_GUST_SP} px/s), all from one side at one of you. The side changes every ${STORM_GUST_T}s or so. All its spikes hit walls, crates, doors and boards for <b>${STORM_BLOCK}×</b> their damage (other enemy shots ${SHOT_BLOCK}×; the altar ${BOSS_SHOT_BLOCK}×), so a gust can break right into the house. In Hard, its thunder breaks through the roof and strikes whoever is under it.`];
+      `<b>Horde</b>: its spikes always fly in from the forest, starting off your screen, and each wave comes with a <b>gust</b>: as many spikes again (${STORM_GUST_N} at most), faster (${STORM_GUST_SP} px/s), all from one side at one of you. The side changes every ${STORM_GUST_T}s or so. All its spikes hit walls, crates, doors and boards for <b>${STORM_BLOCK}×</b> their damage (other enemy shots ${SHOT_BLOCK}×; the altar ${BOSS_SHOT_BLOCK}×), so a gust can break right into the house. In Hard, its thunder breaks through the roof and strikes whoever is under it, or the altar; a whole roof keeps the rain off you.`];
     case 'ghost': return [
       `No collision: it passes through everything, and costs no pierce. Health <b>${wn(d.hp * whp(), 0)}</b>.`,
       `It and its <b>clones</b> circle you (${GHOST_RING_X} out to the sides, ${GHOST_RING} above and below), and one at a time (never the same one twice running, unless it's alone) they wind up for ${GHOST_WIND}s and <b>dash</b> right through you and out the far side at ${GHOST_DASH_SP} px/s: <b>${dm(d.dmg)}</b>. A new dash every ${GHOST_GAP}s.`,
@@ -10428,7 +10440,9 @@ function wikiBoss(k) {
       `Your own shadow. It rises out from under you (${SHADE_RISE + SHADE_SPLIT}s), then fights with your weapon, copying <b>100% of your health</b> and your Attack range and Spread, and ${SHADE_COPY * 100}% of your Damage or Power, Fire rate, Projectiles, Pierce and Move speed (Move speed capped at your weapon's base: ${WEAPON_ORDER.map(w => WEAPONS[w].name + ' ' + WEAPONS[w].stats.moveSpeed).join(', ')}). No damage reduction. Shots pass through it (no pierce cost). It doesn't deal contact damage.`,
       `<b>Dodging</b>: for its first ${SHADE_DODGE_T}s of fighting it dodges <b>every</b> attack, after that ${SHADE_DODGE * 100}% of them: a short dash (${Math.round(SHADE_DODGE_SPD * SHADE_DODGE_DASH)} px), usually back or to the side of the attack, ${SHADE_DODGE_FWD * 100}% of the time forward into it, never into a wall; then ${SHADE_DODGE_INV}s of being untouchable (it flickers) at ${SHADE_INV_MOVE * 100}% speed. Burning can't be dodged, but doesn't hurt it in its first ${SHADE_DODGE_T}s or while it's untouchable. <b>Tiring</b>: after its first ${SHADE_DODGE_T}s its alertness (the violet bar under it) drains from 100% to nothing over ${SHADE_TIRE_T}s, and it grows <b>sluggish</b>: its damage, move speed and fire rate fall with it, to ${SHADE_SLUG * 100}% at nothing. It never stops: it still moves, aims, dodges and fights, just slowly. Sluggish, it dodges less too: its ${SHADE_DODGE * 100}% falls to half that at its slowest. In Hard it takes ${SHADE_TIRE_T_HARD}s to wind down. Any dodge, or any damage at all (burning too), wakes it right up again: it only tires while you leave it alone.`,
       'Played by the standard AI: it picks its spots, dodges your shots and circles you at its range (a Sword steps in to swing, then back out).',
-      `Its weapons <b>lag behind you</b>: Gun, Flamethrower and Sword aim at where you were 0.2s ago. Its <b>Railgun</b> locks its line on you and charges 0.25s before firing down it (the line is shown).`,
+      `Its weapons <b>lag behind you</b>: Gun, Flamethrower, Hose and Sword aim at where you were 0.2s ago. Its Flamethrower sets the floor alight and you with it; each hit of its Hose soaks you, for half the slow a boss would take. Its <b>Railgun</b> locks its line on you and charges 0.25s before firing down it (the line is shown).`,
+      `Its <b>Staff</b> casts shadow versions of your offensive spells, one at a time, never the same twice running, holding the next over its head. Damage is a share of its own Power (${SHADE_COPY * 100}% of yours); your spells\' upgrades don\'t carry over, bar the Spellblade\'s length. <b>Fireball</b> ${SHADE_K.fireball * 100}% and burns you. <b>Icicle</b>: ${SHADE_ICE_N} in a fan, ${SHADE_K.icicle * 100}% each and a 50% slow for 1s. <b>Missiles</b>: 3 that home in, ${SHADE_K.missiles * 100}% each. <b>Corruption</b>: a slow orb that bends after you, ${SHADE_K.corruption * 100}% and a stack of Corruption. <b>Hex</b>: 5 needles hang round you, then strike at where you are, ${SHADE_K.hex * 100}% each. <b>Spellblade</b>: hunts you with up to 3 thrusts, ${Math.round(SHADE_K.blade * BLADE_FIRST * 100)}% each, ${SHADE_BLADES} blades out at most.`,
+      `These land on a <b>ring</b> you can step out of: <b>Strike</b> (${SHADE_K.strike * 100}%, 0.6s), <b>Detonate</b> (${SHADE_K.detonate * 100}%, wider, 0.75s) and 2 <b>Stars</b> (${SHADE_K.stars * 100}% each, about 1s). They aim anywhere from where you are to where you\'re heading, so change direction. It also uses your <b>Agility</b> (+${SHADE_AGIL_K * 100}% speed for ${SHADE_AGIL_T}s) and <b>Foresight</b> (for ${SHADE_FORE_T}s it dodges ${SHADE_DODGE_FORE * 100}% of attacks and aims where you\'re going) if you know them, but never your Super Spell or your other spells.`,
       hard('the advanced AI (also dodges your flames, keeps out of your melee reach, never stands still); its weapons lag 0.15s; its Railgun charges 0.2s, and half its shots lead you, locking onto where you\'re heading.')];
   }
   return [];
@@ -10472,7 +10486,7 @@ function wikiProjectiles() {
       ['Reflected shot', 'Mirror Plate gear', '3× the shot\'s damage (+1× per upgrade)', 'Its own speed, reversed', 'Its own', 'Its own', 'Hits the first enemy it touches.'],
       ['Overkill jump', 'Overkill gear', 'Leftover damage (half per extra chain)', 'Hurled in an arc, 0.16–0.34s', '—', '150 (+50 per upgrade)', 'Bosses too.'],
       ['Frost ring', 'Frost Nova gear', '10 + 20% of your Damage or Power (+10 per upgrade)', 'Bursts out', '130 (+30 per upgrade)', 'Every 6s', 'Slows 40% for 2s (bosses 20%).'],
-      ['Thorn', 'Cactus gear', '6 (+3 per upgrade)', '420 px/s', '2.5', '240', 'A ring of 6 (+3 per upgrade) +1 per 5 damage, every hit you take (0.3s apart at most); pierce 1.'],
+      ['Thorn', 'Cactus gear', '6 (+3 per upgrade) + 3% of your max health', '420 px/s', '2.5', '240', 'A ring of 6 (+3 per upgrade) +1 per 5 damage, every hit you take (0.3s apart at most); pierce 1.'],
       ['Water', 'Hose', 'Your Damage (a splash: half)', `${HOSE_SPEED} px/s (faster above ${HOSE_FR}/s, up to ${HOSE_SPEED_CAP})`, '4', 'Attack range of travel', `No pierce; soaks (slows); splashes within ${HOSE_SPLASH_R}.`],
       ['Fireball', 'Staff: Fireball', '220% Power; burns 15% of that a second for 5s', '300 px/s', '6', 'Attack range + 60', 'Bursts on the first enemy (in Horde, on a wall or crate too): half to those within 55, burning 2.5s.'],
       ['Strike', 'Staff: Strike', '300% Power, −15% each jump', 'Instant', '—', 'Your target; jumps 140', '3 chains (up to 6); leaves from your staff.'],
@@ -10491,7 +10505,7 @@ function wikiProjectiles() {
       ['Shattered missile', 'Super Spell', '45% Power each', '180 → 520 px/s', '3', '900', '84 over 4s, 3 at a time; homing; keeps going after a kill.'],
       ['Red sprite', 'Super Spell: Infinite Sprite', `${SPRITE_DMG * 100}% Power + ${SPRITE_PCT * 100}% current health a strike`, 'Lightning: instant', '—', `Leaps up to ${SPRITE_HOP}`, `Strikes, then leaps on every ${SPRITE_T}s (or on a kill) for ever while an enemy is in reach; no limit on how many.`],
       ['Obliteration Beam', 'Super Spell', '2000% Power', 'From the sky after 1.5s', '130', 'On the thickest crowd in range', 'Stuns ordinary enemies 2.5s; slows bosses 75% for 2s.'],
-      ['Smoke', 'Stinky gear', '10/s + 1% missing health/s (20 + 2% upgraded)', 'Left behind you', '36 (54)', `${SMOKE_FULL}s, then shrinks over ${SMOKE_SHRINK}s`, 'Overlapping puffs only count once.'],
+      ['Smoke', 'Stinky gear', '10/s + 5% of your max health/s + 1% missing health/s (doubled when upgraded)', 'Left behind you', '36 (54)', `${SMOKE_FULL}s, then shrinks over ${SMOKE_SHRINK}s`, 'Overlapping puffs only count once.'],
       ['Soul aura', 'Soul Sucker gear', '3/s, and you heal 5% of all damage taken inside', 'Aura', '60 (+20 per upgrade)', '—', 'Damage over time.'],
       ['Nuke', 'Nuke gift', `${NUKE_DMG} to every enemy and boss`, 'Instant', 'Whole map', '—', 'Stuns survivors 1s.']]],
     ['Enemy shots', [
@@ -10713,7 +10727,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
         if (id === 'skateboard') add(rcard(id, iconCanvas('g_car', 36), 'Car', 'Evolved Skateboard · all weapons', [['Speed', '+' + CAR_SPD], ['Damage taken', '−' + CAR_ARMOR * 100 + '% while driving'], ['Ram damage', Math.round(CAR_DMG * whp()) + ' this round']], WIKI_CAR())); }
       add(card(iconCanvas('g_dice', 36), 'Dice', 'A gear-pull card', null, [`Sometimes a gear pull offers the <b>Dice</b>, even when your gear slots are full. Take it to give up one of your gears and get a new gear pull.`, `Offered in ${DICE_P * 100}% of gear pulls once you have a gear. Real players only.`]));
     } else if (WK.tab === 'spells') {
-      add(el('div', 'sub', `The Staff's spells. It knows up to ${SPELL_MAX}: one offensive spell to start, then a spell book per boss fight. Right after each cast it picks and holds the next spell: a random one you know, weighted by the moment (the weights below), never the one it just cast unless it's the only one. Power is the Staff's own stat (it has no Damage). Spells are only upgraded in spell books, never on a level-up. The passive ones (Wisdom, Courage, Alacrity) are never cast: each just makes you stronger while you know it. They take spell slots, you can know any number of each, and books only offer them once you know a spell you can cast (Relinquish won\'t take that last one). With Arcane Mastery, a book can offer one of its upgrades too.`));
+      add(el('div', 'sub', `The Staff's spells. It knows up to ${SPELL_MAX}: one offensive spell to start, then a spell book per boss fight. Right after each cast it picks and holds the next spell: a random one you know, weighted by the moment (the weights below), never the one it just cast unless it's the only one. Power is the Staff's own stat (it has no Damage). Spells are only upgraded in spell books, never on a level-up. The passive ones (Wisdom, Courage, Alacrity) are never cast: each just makes you stronger while you know it. Each fills one of your ${SPELL_MAX} slots like any other spell, and a second copy fills another. You always keep at least one offensive spell: Relinquish won\'t take your last one. With Arcane Mastery, a book can offer one of its upgrades too.`));
       // the basic spells in one list, by type (each card says its own); the spell book's card; then the Super Spells, and only them
       const SP_WIKI = ['off', 'def', 'both', 'util', 'pass'].flatMap(t => BASIC_ORDER.filter(i => SPELLS[i].type === t)).concat(SUPERS);
       add(el('div', 'slab', 'Basic Spells'));
@@ -10736,7 +10750,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
         ["<i>The Bushes Are Mad.</i> It lives in the forest: spend " + BUSH_WAKE + "s out there (" + BUSH_WAKE / BUSH_HARD_K + "s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out longest. It's a dark, round bush with thorns for teeth, chomping as it comes, and it's hard to see in the dark. It chases at exactly your own speed, so heading straight for the light gets you away; after " + BUSH_EASY + "s of chasing it gains, up to twice your speed. It never comes into the light round the house and never touches the enemies, until the altar is broken: then there's no light, and it comes anywhere, into the house too, biting through walls, crates, doors and boards to get at you; but out of the forest, its element, it only manages " + BUSH_OUT_K * 100 + "% of your speed and never speeds up, so it's only a danger if it corners you."]));
       add(el('div', 'sub', 'XP tiers: small / medium / large orb chances. Bigger orbs also add score (+0 / +5 / +20).'));
     } else if (WK.tab === 'bosses') {
-      add(el('div', 'sub', `True stats in round ${WK.round}, in ${modeName(WK.hard)} mode. Bosses can't be knocked back, and most stop your shots. An Hourglass stops them (not the Storm): see Gifts in Rules. Each run they come in a shuffled order (see Rules).`));
+      add(el('div', 'sub', `True stats in round ${WK.round}, in ${modeName(WK.hard)} mode. Bosses can't be knocked back, and most stop your shots. An Hourglass stops them and a Timezone slows them (not the Storm, which has no body). Each run they come in a shuffled order (see Rules).`));
       add(el('div', 'sub', 'Tap an ability under a boss to watch it happen: the real boss, set up to do it straight away.'));
       for (const k of BOSS_ALL) { const c = card(iconCanvas('b_' + k, 44), BOSS[k].name, BOSS[k].about, wikiBossStats(k), wikiBoss(k));
         const ab = VW_SPEC[k] || [], box = el('div', 'wkab'); box.appendChild(el('div', 'wkabh', ab.length ? svgI('play') + ' Watch its abilities' : 'No abilities to watch yet'));
@@ -10783,11 +10797,11 @@ const vwB = k => G.bosses.find(o => o.boss === k);
 VW_SPEC.titan = [
   { n: 'Shield', dur: 8, d: () => `Its shield is always up: everything from within ±${Math.round(TITAN_ARC / DEG)}° of its front loses ${TITAN_BLOCK * 100}%. It turns at only ${BOSS.titan.steer}°/s and its shield trails up to ${Math.round(TITAN_SHIELD_LAG / DEG)}° behind that, so here you circle round it and your shots start landing in full on its side.`,
     setup() { const b = V.boss('titan', false, 0, -220); b.bs.actT = 99; V.shoot(true); }, step(t) { V.circle(t, 7); } },
-  { n: 'Leap', dur: 6, d: () => `Half the time its cooldown comes up it leaps instead of trampling: it crouches ${TITAN_LEAP_CHARGE}s, springs to a spot near where you're heading (marked on the ground), and lands with a small blast: minor damage and a 30% slow that wears off over 3s.`,
+  { n: 'Leap', dur: 6, d: () => `Half the time its cooldown comes up it leaps instead of trampling: it crouches ${TITAN_LEAP_CHARGE}s, springs to right where you are as it jumps (marked on the ground), and lands with a small blast (${vwDmg(BOSS.titan.leap)}) and a ${TITAN_LEAP_SLOW * 100}% slow that wears off over ${TITAN_LEAP_SLOW_T}s. Keep moving and it lands behind you.`,
     setup() { const b = V.boss('titan', false, 0, -260); b.bs.state = 'leapCharge'; b.bs.t = b.bs.tdur = TITAN_LEAP_CHARGE; b.bs.trampleCd = 99; }, step(t) { V.circle(t, 4); } },
-  { n: 'Trample', dur: 8, d: () => `Instead of dashing, it tramples: 3 to 5s of charging runs at ${Math.round(BOSS.titan.spd * TRAMPLE_MUL)} px/s (Hard ${Math.round(BOSS.titan.spd * TRAMPLE_HARD_MUL)}), so a late sidestep makes it overshoot. Contact does ${vwDmg(BOSS.titan.trample)} every 0.6s.`,
+  { n: 'Trample', dur: 8, d: () => `Instead of dashing, it tramples: 3 to 5s of charging runs at up to ${Math.round(BOSS.titan.spd * TRAMPLE_MUL)} px/s (Hard ${Math.round(BOSS.titan.spd * TRAMPLE_HARD_MUL)}), so a late sidestep makes it overshoot. Contact does ${vwDmg(BOSS.titan.trample)} every 0.6s.`,
     setup() { const b = V.boss('titan', false, 0, -280); b.bs.state = 'trample'; b.bs.t = 6.5; }, step(t) { V.circle(t, 5); } },
-  { n: 'Defending', dur: 10, z: 0.6, d: () => `With the Monster or the Robot in the fight it stands between you and one of them, shield toward you, and tramples across to get back in the way whenever you move round.`,
+  { n: 'Defending', dur: 10, z: 0.6, d: () => `With the Monster or the Robot in the fight it stands between you and one of them, shield toward you. When you move round it rushes back in the way, or leaps there if it's far off.`,
     setup() { const r = V.boss('robot', false, 120, -380); r.bs.rollT = 99; V.boss('titan', false, -200, -150); V.shoot(true); V.focus(r); }, step(t) { V.strafe(t, 3); } },
   { n: 'Unbreakable shield', hard: true, dur: 8, d: () => `Hard: the shield stops everything from its front.`,
     setup() { const b = V.boss('titan', true, 0, -220); b.bs.actT = 99; V.shoot(true); }, step(t) { V.circle(t, 9); } },
@@ -10795,15 +10809,15 @@ VW_SPEC.titan = [
     setup() { const b = V.boss('titan', true, 0, -230); for (const dx of [-60, 0, 60]) V.enemy('walker', dx, -160); b.bs.actT = 0.4; b.bs.state = 'walk'; }, step(t) { const b = vwB('titan'); if (b && b.bs.state === 'trample') { b.bs.state = 'walk'; b.bs.actT = 0.3; } } },
 ];
 VW_SPEC.monster = [
-  { n: 'Releasing its horde', dur: 8, z: 0.75, d: () => `It carries the boss fight's count of enemies (${xplessCount(WK.round)} this round) and lets one group out every ${wn(14 / Math.max(1, xplessCount(WK.round) / 1.85), 2)}s: a Tank, 1 to 2 Walkers or 2 to 4 Runners, taking turns, all with no XP.`,
+  { n: 'Releasing its horde', dur: 8, z: 0.75, d: () => `You needn't touch it: it stores as many enemies as the boss fight itself sends at you (${xplessCount(WK.round)} this round) and lets one group out every ${wn(14 / Math.max(1, xplessCount(WK.round) / 1.85), 2)}s: a Tank, 1 to 2 Walkers or 2 to 4 Runners, taking turns, all with no XP.`,
     setup() { const b = V.boss('monster', false, 0, -240); b.bs.relT = 0.3; } },
-  { n: 'Bursting when hurt', dur: 7, z: 0.75, d: () => `Every 3% of its health you knock off throws out another group, aimed your way. A killing blow empties whatever is left inside it.`,
+  { n: 'Bursting when hurt', dur: 7, z: 0.75, d: () => `Every 3% of its health you knock off throws out another group, aimed your way. Kill it early and everything still stored comes out at once.`,
     setup() { const b = V.boss('monster', false, 0, -240); b.bs.relT = 99; }, step(t) { if (vwEvery(t, 0.7, 0.8)) V.hit(vwB('monster'), 0.031); } },
-  { n: 'Endless horde', dur: 9, z: 0.7, d: () => `Once its count is all out it's refreshed (70 px/s) and never runs dry: a new group every ${MONSTER_ENDLESS[0]}s for as long as it lives.`,
+  { n: 'Forever enemies', dur: 9, z: 0.7, d: () => `Once its stored enemies are all out it's refreshed (70 px/s) and makes more, slowly but forever: a new group every ${MONSTER_ENDLESS[0]}s for as long as it lives.`,
     setup() { const b = V.boss('monster', false, 0, -260); b.bs.pool = 0; b.bs.refreshed = true; b.bs.foreverT = 0.4; }, step(t) { if (t > 1.5) V.circle(t, 6); } },
   { n: 'Behind the Titan', dur: 10, z: 0.6, d: () => `With the Titan in the fight it now and then tucks in behind it, where the Titan's shield guards it.`,
     setup() { V.boss('titan', false, 0, -200); const m = V.boss('monster', false, 120, -330); m.bs.pool = 0; m.bs.refreshed = true; m.bs.foreverT = 99; m.bs.hide = true; m.bs.hideT = 7; V.focus(m); }, step(t) { V.strafe(t, 3); } },
-  { n: 'Shooters and Spikers', hard: true, dur: 9, z: 0.7, d: () => `Hard: its endless release comes every ${MONSTER_ENDLESS[1]}s, and a quarter of its groups are Shooters or Spikers.`,
+  { n: 'Shooters and Spikers', hard: true, dur: 9, z: 0.7, d: () => `Hard: its endless release comes every ${MONSTER_ENDLESS[1]}s, and a quarter of all its groups are Shooters or Spikers.`,
     setup() { const b = V.boss('monster', true, 0, -260); b.bs.pool = 0; b.bs.refreshed = true; b.bs.foreverT = 0.4; b.bs.mix = []; } },
 ];
 VW_SPEC.robot = [
@@ -10813,13 +10827,15 @@ VW_SPEC.robot = [
     setup() { const b = V.boss('robot', false, 0, -240); b.bs.rollT = 99; b.bs.boltT = 99; }, step(t) { V.strafe(t); } },
   { n: 'Analysis', dur: 9, round: 4, d: () => `Every second it fights, and every hit it lands, fills its analysis (to ${robotAnalysisMax({ hard: false })}s). Complete, its drones fire where you're going, each to its own side.`,
     setup() { const b = V.boss('robot', false, 0, -240); b.bs.rollT = 99; b.bs.analysis = robotAnalysisMax(b) - 1.5; }, step(t) { V.circle(t, 6); } },
-  { n: 'Beam', dur: 5, round: 1, d: () => `Every 5s there's a 1 in 4 chance it stops to charge a beam: 1.5s of warning line, then a 0.9s beam down that line (${vwDmg(BOSS.robot.beam)}, hits once). Step out of the line.`,
+  { n: 'Beam', dur: 5, round: 1, d: () => `Every 5s there's a 1 in 4 chance it stops to charge a beam: 1.5s of warning line, then a 0.9s beam down that line (${vwDmg(BOSS.robot.beam)}, hits once). Walls, crates and boards stop both. Step out of the line.`,
     setup() { const b = V.boss('robot', false, 0, -220); b.bs.rollT = 99; b.bs.boltT = 99; b.bs.state = 'beamCharge'; b.bs.t = 1.5; b.bs.beamA = b.look = Math.PI / 2; } },
+  { n: 'Steering beam', hard: true, dur: 5, round: 1, d: () => `Hard: the beam follows you. As it charges it starts to turn, from nothing up to ${Math.round(ROBOT_BEAM_STEER / DEG)}°/s, and it keeps turning at that as it fires. Get round it quickly, close in.`,
+    setup() { const b = V.boss('robot', true, 0, -200); b.bs.rollT = 99; b.bs.boltT = 99; b.bs.droneCd = 99; b.bs.droneTurn = 0; b.bs.state = 'beamCharge'; b.bs.t = ROBOT_BEAM_CHARGE; b.bs.beamA = b.look = Math.PI / 2; }, step(t) { V.circle(t, 6); } },
   { n: 'Twelve drones', hard: true, dur: 8, z: 0.7, round: 12, d: () => `Hard: up to 12 drones (here, its 12th time), and its analysis takes only ${robotAnalysisMax({ hard: true })}s.`,
     setup() { const b = V.boss('robot', true, 0, -260); b.bs.rollT = 99; }, step(t) { V.circle(t, 7); } },
 ];
 VW_SPEC.storm = [
-  { n: 'Spike ring', dur: 9, z: 0.6, round: 1, d: () => `A red storm covers the screen; there's nothing to shoot, you survive it (${STORM_T}s alone). Waves of spikes fly in from a ring all round you every ${STORM_EVERY}s, the ring turning faster, slower and back, the aim shifting around you.`,
+  { n: 'Spike ring', dur: 9, z: 0.6, round: 1, d: () => `A red storm covers the screen; there's nothing to shoot, you survive it (${STORM_T}s alone). Waves of spikes fly in from a ring all round you every ${STORM_EVERY}s, the ring turning faster, slower and back, the aim shifting around you. (Horde: they come from the forest, with gusts from one side that break walls.)`,
     setup() { V.boss('storm', false); }, step(t) { V.circle(t, 8); } },
   { n: 'More every round', dur: 9, z: 0.6, round: 15, d: () => `More spikes in every wave as the rounds go by: ${stormSpikes(1)} in round 1, ${stormSpikes(15)} here in round 15 (at most 16).`,
     setup() { V.boss('storm', false); }, step(t) { V.circle(t, 8); } },
@@ -10829,9 +10845,9 @@ VW_SPEC.storm = [
     setup() { V.boss('storm', true); }, step(t) { V.circle(t, 10); } },
 ];
 VW_SPEC.ghost = [
-  { n: 'Clones', dur: 8, z: 0.7, round: 5, d: () => `It circles you with its clones: +1 for each time it has spawned this game, at most 5 (here, its 5th time). Each has ${GHOST_CLONE_HP * 100}% of its health, deals half its damage, and looks exactly like it.`,
+  { n: 'Clones', dur: 8, z: 0.7, round: 5, d: () => `It circles you with its clones: +1 for each time it has spawned this game, at most 5 (here, its 5th time). Each has ${GHOST_CLONE_HP * 100}% of its health, hits as hard as it does, and looks exactly like it.`,
     setup() { const b = V.boss('ghost', false, 0, -200); b.bs.gapT = 99; V.focus(null); }, step(t) { const b = vwB('ghost'); if (b && b.bs.state === 'haunt' && t < 4) b.bs.gapT = 99; else if (b && t >= 4 && b.bs.gapT > 1) b.bs.gapT = 0.2; } },
-  { n: 'Dash through you', dur: 7, z: 0.7, round: 3, d: () => `One at a time (never the same one twice running) they pull back for ${GHOST_WIND}s, then dash right through you and out the far side at ${GHOST_DASH_SP} px/s (${vwDmg(BOSS.ghost.dmg)}; a clone half that). Mid-dash they take ${GHOST_DASH_DR * 100}% less damage.`,
+  { n: 'Dash through you', dur: 7, z: 0.7, round: 3, d: () => `One at a time (never the same one twice running) they pull back for ${GHOST_WIND}s, then dash right through you and out the far side at ${GHOST_DASH_SP} px/s (${vwDmg(BOSS.ghost.dmg)}, a clone's too). Mid-dash they take ${GHOST_DASH_DR * 100}% less damage.`,
     setup() { V.boss('ghost', false, 0, -200); V.focus(null); }, step(t) { const b = vwB('ghost'); if (b && b.bs.state === 'haunt' && b.bs.gapT > 0.3) b.bs.gapT = 0.3; } },
   { n: 'Prediction dash', hard: true, dur: 9, z: 0.7, round: 3, d: () => `Hard: half its dashes aim where you're heading instead of where you are, and half of those go the other way, where you aren't heading.`,
     setup() { V.boss('ghost', true, 0, -200); V.focus(null); }, step(t) { V.circle(t, 5); const b = vwB('ghost'); if (b && b.bs.state === 'haunt' && b.bs.gapT > 0.4) b.bs.gapT = 0.4; } },
@@ -10839,6 +10855,7 @@ VW_SPEC.ghost = [
     setup() { V.boss('ghost', true, 0, -200); V.boss('titan', false, 0, 420); V.focus(null); }, step(t) { const b = vwB('ghost'); if (b && !b.haunt && t > 2) V.hit(b, 2); if (b && b.bs.state === 'haunt' && b.bs.gapT > 0.5) b.bs.gapT = 0.5; } },
 ];
 const vwShadeW = (w, txt, hard) => ({ n: WEAPONS[w].name + (hard ? ' (Hard)' : ''), hard, dur: 8, weapon: w, d: () => txt, setup() { V.boss('shade', hard, 0, 0); V.focus(null, 0.8); }, step(t) { if (t > SHADE_RISE + SHADE_SPLIT) V.strafe(t, 2); } });
+const vwStaff = (n, ids, d) => ({ n, dur: 12, weapon: 'staff', d, setup() { const p = G.player; p.spells = []; for (const id of ids) learnSpell(id, p); p.spellNext = ids[0]; V.boss('shade', false, 0, 0); V.focus(null, 0.8); }, step(t) { if (t > SHADE_RISE + SHADE_SPLIT) V.strafe(t, 2); } });   // (it copies the spells you know, so you're given some)
 VW_SPEC.shade = [
   { n: 'Rising from your shadow', dur: 4.5, weapon: 'gun', d: () => `It rises out of your own shadow (${SHADE_RISE + SHADE_SPLIT}s) with 100% of your max health and copies your weapon at ${SHADE_COPY * 100}% of your stats (all of your range and spread).`,
     setup() { V.boss('shade', false, 0, 0); V.focus(null, 0.9); } },
@@ -10847,7 +10864,10 @@ VW_SPEC.shade = [
   vwShadeW('flamethrower', `With your Flamethrower it sprays shadow flames at where you were 0.2s ago; they set the floor alight and set you burning.`),
   vwShadeW('sword', `With your Sword it steps in and swings, swings, thrusts at where you were a moment ago, then steps back out of reach.`),
   vwShadeW('hose', `With your Hose it sprays a shadow stream at where you were 0.2s ago. Each hit soaks you: half the slow a boss would take, stacking with other slows.`),
-  vwShadeW('staff', `With your Staff it casts shadow versions of your offensive spells (a shadow fireball if you know none), holding the next one over its head like yours (never your Super Spell): fireballs and corruption orbs, icicles that slow you, homing missiles, strikes, stars and detonations that land on a ring after a moment, a hex of 5 needles that hang round you and then strike at where you are, and shadow spellblades that hunt you down (slower than you: 3 thrusts, a beat before each, along a line you can side-step). If you know them, it slips in its own Agility (+${SHADE_AGIL_K * 100}% speed for ${SHADE_AGIL_T}s, when it's off where it wants to be, your shots are about it, or now and then) and Foresight (for ${SHADE_FORE_T}s it dodges ${SHADE_DODGE_FORE * 100}% of your attacks and aims where you're going, when your shots are about).`),
+  vwStaff('Staff: bolts', ['fireball', 'icicle', 'missiles', 'corruption'], () => `With your Staff it casts shadow versions of your offensive spells, holding the next one over its head. Here: a fireball, ${SHADE_ICE_N} icicles in a fan that slow you, 3 homing missiles, and a slow corruption orb that bends after you.`),
+  vwStaff('Staff: rings', ['strike', 'detonate', 'stars'], () => `Strike, Detonate and Stars land on a ring after a moment. They aim anywhere from where you are to where you're heading: step out of the ring, or turn back.`),
+  vwStaff('Staff: hunters', ['hex', 'spellblade'], () => `A Hex's 5 needles hang round you, then strike at where you are. Its spellblades hunt you down, slower than you: up to 3 thrusts, a beat before each, along a line you can side-step (${SHADE_BLADES} blades at most).`),
+  vwStaff('Staff: Agility and Foresight', ['fireball', 'agility', 'foresight'], () => `If you know them, it slips in its own Agility (+${SHADE_AGIL_K * 100}% speed for ${SHADE_AGIL_T}s) and Foresight (for ${SHADE_FORE_T}s it dodges ${SHADE_DODGE_FORE * 100}% of your attacks and aims where you're going).`),
   { n: 'Dodging', dur: 9, weapon: 'gun', d: () => `For its first ${SHADE_DODGE_T}s of fighting it dodges every attack, after that ${SHADE_DODGE * 100}%: a quick dash back or to the side (${SHADE_DODGE_FWD * 100}% of the time forward, into the attack), then ${SHADE_DODGE_INV}s it can't be touched (it flickers), moving at half speed. After that it tires whenever you leave it alone: its alertness drains over ${SHADE_TIRE_T}s (Hard ${SHADE_TIRE_T_HARD}s), slowing it, its attacks and its dodging; any dodge or damage wakes it fully.`,
     setup() { V.boss('shade', false, 0, 0); V.shoot(true); V.focus(null, 0.9); } },
   vwShadeW('railgun', `Hard: a 0.2s charge, and half its shots lead you, locking onto where you're heading. Its other weapons lag only 0.15s behind you.`, true),
