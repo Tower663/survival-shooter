@@ -1,6 +1,6 @@
 # Survival Shooter
 
-**Version 1.49.0**
+**Version 1.50.0**
 
 An arcade survival shooter for phones that runs as a web app. Play it solo, or in **Horde**: you and two AI bots hold a house against hordes coming out of a foggy forest. Add it to your iPhone or iPad Home Screen and it opens full screen, like a normal app. It works with no internet connection and never sends data anywhere.
 
@@ -46,6 +46,8 @@ Change the version number in all four places, then commit:
 2. `manifest.webmanifest`: `"version"` and the description
 3. `sw.js`: `VERSION` (this names the offline cache, so changing it makes devices download the update)
 4. `README.md` and `CHANGELOG.md`
+
+Then copy the whole of `CHANGELOG.md` into the `<script id="changelog">` block in `index.html`, over what's there. That copy is what Settings → Changelog shows (the game never loads anything, not even its own files, so it can't read `CHANGELOG.md` itself). Any `## version` heading and list is picked up as it is.
 
 The next time an installed copy opens with a connection, it fetches the new version. Close and reopen the app to use it.
 

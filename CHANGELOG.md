@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.50.0
+- New in Settings: a Changelog, with every version's changes. Tap a version to open it.
+- You with the Staff: its Hex looks like Hex now: needles spring out round you, draw back and strike, in its shadow colours.
+- Wiki, You: a shorter, clearer description. Its Staff spells are now shown in the ability viewer instead.
+- Wiki, You's abilities: one Staff scene in place of four, with a spell changer to watch each of its 11 spells.
+- Wiki, Projectiles: You's Hex needles have their own entry, and its spellblade and ring spells show their current damage and aim.
+
 ## 1.49.0
 - Cactus: each thorn also does 3% of your max health.
 - Stinky: its smoke also does 5% of your max health a second (10% upgraded).

@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.49.0">
+<meta name="application-version" content="1.50.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -219,6 +219,23 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .vchips{display:flex;gap:5px;overflow-x:auto;padding-bottom:7px;touch-action:pan-x;-webkit-overflow-scrolling:touch}
 .vchips .pill{flex:none}
 .vbot .row{gap:6px}
+.vspell{display:flex;align-items:center;justify-content:center;gap:14px;padding-bottom:9px;margin-bottom:8px;border-bottom:1px solid #34294a}
+.vspell .btn{flex:none;width:52px;margin:0}
+.vsp{width:130px;display:flex;flex-direction:column;align-items:center;font-size:14px;font-weight:900;color:#d1c4e9;line-height:1.15;text-align:center}
+.vsp small{display:block;font-size:10.5px;color:#a99cc4;font-weight:600;margin-top:1px}
+.clv{padding:0;flex:none;overflow:hidden}
+.clh{width:100%;display:flex;align-items:center;gap:8px;padding:11px 12px;background:none;border:0;color:#ffd54f;font:inherit;font-size:15px;font-weight:900;text-align:left}
+.clh .ct{margin-left:auto;font-size:11px;font-weight:700;color:#a99cc4}
+.clh .tg{font-size:10px;font-weight:800;color:#1c152a;background:#ffd54f;border-radius:7px;padding:2px 6px}
+.clh .ar{transition:transform .15s;color:#a99cc4;font-size:12px;display:flex}
+.clv.open .clh .ar{transform:rotate(90deg)}
+.clb{padding:0 13px 12px;font-size:12.5px;line-height:1.42;color:#d8cfee}
+.clb h4{margin:10px 0 4px;font-size:12.5px;color:#a99cc4}
+.clb p{margin:4px 0}
+.clb .li{position:relative;padding-left:13px;margin:5px 0}
+.clb .li::before{content:'';position:absolute;left:2px;top:.6em;width:5px;height:5px;border-radius:50%;background:#7c4dff}
+.clb b{color:#fff}
+.clb code{font-family:ui-monospace,monospace;font-size:11.5px;color:#ffe082}
 .wkcard{background:#1f1830;border:1.5px solid #34294a;border-radius:14px;padding:9px 11px}.wkcard.rar{border-color:var(--rc)}
 .wktop{display:flex;align-items:center;gap:9px}
 .wktop canvas{flex:none}
@@ -263,11 +280,1002 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 </head>
 <body>
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
+<script type="text/plain" id="changelog">
+# Changelog
+
+## 1.50.0
+- New in Settings: a Changelog, with every version's changes. Tap a version to open it.
+- You with the Staff: its Hex looks like Hex now: needles spring out round you, draw back and strike, in its shadow colours.
+- Wiki, You: a shorter, clearer description. Its Staff spells are now shown in the ability viewer instead.
+- Wiki, You's abilities: one Staff scene in place of four, with a spell changer to watch each of its 11 spells.
+- Wiki, Projectiles: You's Hex needles have their own entry, and its spellblade and ring spells show their current damage and aim.
+
+## 1.49.0
+- Cactus: each thorn also does 3% of your max health.
+- Stinky: its smoke also does 5% of your max health a second (10% upgraded).
+- The AI weighs both by its max health, and max health cards a little higher when it has them.
+- Monster: however it dies, every enemy still stored inside it comes out, and it no longer announces it's refreshed as it dies.
+- Wiki: the Monster's stored enemies (as many as the boss fight sends, growing each round) and its slow forever enemies are named and explained.
+
+## 1.48.0
+- Robot: the warning line of its beam stops at walls, crates and boards, just as the beam does.
+- Monster: it lets its enemies out all by itself throughout the fight. In Horde it used to stop while making for the altar, so it only did when hurt.
+- You with the Staff: its spells rebalanced. Strike, Detonate and Stars aim anywhere from where you are to where you're heading (they always landed behind you). Three icicles in a fan instead of one. Its corruption orb bends after you. Its spellblades do half as much, two out at most. Its Hex needles do a third more.
+- Fixed: in Horde, You looked at the wrong player's spells for its Agility, Foresight, spellblade length and the spell it holds up.
+- Staff: offensive spells go straight away, even while the staff is still turning. You always keep at least one offensive spell: Relinquish can't take your last one.
+- Wisdom, Courage and Alacrity: their text now says they fill spell slots, as they always did.
+- Sentry: it keeps firing as it swings round.
+- Wiki, Bosses: descriptions checked against the game and corrected, You's Staff spells listed, and new abilities to watch: the Robot's steering beam and four scenes for You's Staff.
+
+## 1.47.0
+- Timezone slows time by 75% instead of 50%, still easing in and out over 1s.
+- Wiki, Testing tab: takes on the Horde house, as scenes. Doors drawn as one piece, walls drawn as one piece, and one health and mending bar for a whole door (three of each, next to how they look now).
+- Wiki, Testing tab: three app icons, shown at Home Screen size.
+
+## 1.46.0
+- Timezone slows time instead of stopping it. Enemies, bosses, clones, shots, spellblades, thrown enemies and strikes in it ease down to half speed over 1s (movement, turning, attacks, charges and cooldowns alike), and back up over 1s once they're out or the field is gone. You, your team and all that's yours move freely in it.
+- Bosses are no longer immune to stopped time: the time bar and breaking free are gone. The Storm, which has no body, still only has its spikes held.
+- Hourglass: 5s instead of 10s, now the whole time for bosses too.
+- In Half is Legendary.
+- Robot (Hard): its laser beam already follows you as it charges, from nothing up to its full steering as it fires.
+- Fixed: in Horde, XP orbs drawn by a teammate's Magnet had their tails pointing away from you instead of away from whoever they were flying to.
+
+## 1.45.0
+- New Horde gear, Pylon (Rare): a Tesla coil you place like a Sentry. 5 shocks a second for 1 damage each, leaping through up to 6 enemies at once.
+- New Horde gear, Glue (Common): 4 patches for the floor. Enemies on one are slowed by 40% (bosses 20%), fading over 2s. It wears down as it's walked on, and all of it goes back to your hand at the end of the round.
+- The block bag: one button now holds Blocks, Sentries, Pylons, Traps and Glue, instead of a button for each. It stays open while you put down a whole set, Put back sets everything you've lost where it stood, and tapping one of yours takes it back so you can move it.
+- Enemies: Tanks and Spikers shocked right beside a Pylon turn on it, and Bombers and besieging Shooters target Pylons (Shooters go for Sentries too).
+- AI players place Pylons and Glue, spread their turrets out, and want each further placed gear less than the last.
+- Adrenaline Rush's icon is now test icon D, without outlines. The old one is in the Testing tab as B.
+
+## 1.44.0
+- Skip round: no more gifts dropped around you. The bosses it skips now count as met, so the next Robot or Ghost comes with the right number of drones or clones.
+- Raise Undead: the undead now steer like the living of their kind (same Steering and Footwork), so they curve and overshoot instead of turning on the spot. Undead Shooters sidestep as they fire. Raised Shooters are rare, about 1 in 20 instead of 1 in 4 of the mix.
+- Timezone: the field itself now does the freezing. Anything that touches it freezes at once and stays frozen until the field is gone, with no timer on each enemy. It also holds You's spellblades and enemies the Titan has thrown. Bosses still break free after 3s.
+- Wiki and gear texts: wherever your Damage stat is meant, Power is named too (Frost Nova, Boxing, Can't Touch This, Critical Hit, Adrenaline Rush, Overpower, Shotgun, the Medic, You and more).
+- Wiki, Testing tab: Adrenaline Rush's icons without outlines, plus the game's current one without them (D).
+
+## 1.43.0
+- Timezone now freezes enemies that walk into it, not just those there when it lands. They're held till it ends, and one pushed out is caught again if it comes back. Bosses too, once per Timezone and still for 3s at most. AI players know they're safe from ordinary enemies well inside one.
+
+## 1.42.0
+- New in the pause menu, Normal and Horde: Skip round. It ends the round as if you'd won it, boss included, and gives you what was left in it: the XP of every remaining enemy, the rest of the score, their gifts, and the boss's level-up, gear, spell book (Staff) and healing. In Horde the whole team gets it and the fallen come back. It takes two taps, and runs with skipped rounds don't set records.
+
+## 1.41.1
+- Raise Undead's wiki page is much shorter, with its Power scaling in a table. Its card text is shorter too. Nothing about the spell itself changed.
+
+## 1.41.0
+- Gears now have a rarity: Common, Rare, Epic or Legendary (Bush's Favor is Secret). It colours their cards, the slots by your health, Inspect and the wiki. Next to a Common, a new Rare is 10% less likely to come up, an Epic 20% and a Legendary 30%. Spells have no rarity.
+- New gear, In Half (Epic, all weapons): your first attack on each enemy also takes 50% of its current health. Once per enemy, bosses too; in Horde, once for the whole team. No upgrades.
+- New icons for Leviathan's Contract, Critical Hit, Adrenaline Rush, Infinite Sprite and Shattered Missiles, from the wiki's Testing tab. The tab now keeps the ones that weren't picked.
+
+## 1.40.0
+- Wiki, Testing tab: two more takes each on the icons of Leviathan's Contract, Critical Hit, Adrenaline Rush and the Car, and two each for Infinite Sprite, Wisdom, Courage, Alacrity, Shattered Missiles and Soul Stealer. Each has a letter. The game still uses the current ones.
+
+## 1.39.0
+- New gear, Twister: a tornado circles you at your Reach (up to 125 away), hitting for 12 damage and sweeping enemies along. Circling an enemy against its spin makes it hit more often. Upgrades: +6 damage, +25% size (twice at most), +1 tornado (3 at most).
+- Raise Undead: undead Shooters. They cost 2 of a cast's worth, keep their distance and fire bolts that hit like any undead's blow. Living Shooters can turn too.
+- Raise Undead: turning now needs 50 Power or more, and the spread no longer runs out: it goes on as long as there are enemies to turn.
+- Monster Mash, Tickle Monster and Big Shot raise the total they feed by 20% (was 10%).
+- Cerberus's Heads can no longer be upgraded.
+- Wiki: a new Testing tab for unfinished things. First in it: new icons on trial for Leviathan's Contract, Critical Hit, Adrenaline Rush and the Car. The game still uses the current ones.
+
+## 1.38.0
+- Raise Undead: every undead hit leaves 1s of decay on its victim, adding up to 10s. It does 1 + 1% of the enemy's missing health a second.
+- Raise Undead: Runners, Walkers and Tanks that die with decay on them turn undead, whoever killed them. This replaces turning only what an undead itself killed. Turned ones start with a full bar but last 25% as long as raised ones, and one cast's spread ends soon after its raised undead's time is up.
+- Horde: enemy shots now fly on until they leave the map. They used to vanish off your screen out past the yard, even when about to hit an AI player there.
+- Horde: the Storm sends up to twice as many spikes. The extra ones come in gusts, faster and all from one side at one player, and the side changes every 5s or so. All its spikes hit blocks for 4x their damage (was 3x).
+- Cerberus's Heads redesigned as a set. Cerberus Tamed is gone: the heads no longer join up and free two slots. Holding all three (every gear slot) gives a set bonus: Venom also deals 0.5% of the enemy's current health a second.
+- Cerberus's Heads can be upgraded (+10% Venom damage each, no limit), and while you hold one, the others come up 3x as often (6x for the last one).
+- Cerberus's Heads have new icons, a set tracker on their cards and in Inspect, and are linked by your gears, glowing green once the set is complete.
+
+## 1.37.1
+- Raise Undead: enemies killed by undead now turn right where they stand, instead of rising out of the ground, and act at once. They no longer get the 90% damage protection that freshly raised undead have for their first 3s.
+
+## 1.37.0
+- Raise Undead: a Runner, Walker or Tank killed by an undead gets up on the spot as undead, with the same copied stats, but with only 75% of what its killer had left on its bar. Each is gone sooner than the one before, so the spread dies out. Up to 40 of these at once.
+- The undead's share of their living kind's health stops at 100%, and of its speed at 150% (was 175%).
+
+## 1.36.0
+- Raise Undead: Dashers are now Tramplers. They charge like the Titan tramples: runs at 1.5x their speed that turn at half their Footwork, so they overshoot and come round again. No more dash and no bonus damage: each enemy they run into takes a usual hit and is shoved aside.
+- The undead's speed bonus from Power stops at 175% (was 200%). Their attack rate (was 200% at most) and what a cast is worth (was 42 at most) no longer have a limit. They still last 30s at most.
+- Inspect shows their attack rate and speed separately.
+
+## 1.35.0
+- Raise Undead: from 30 Power each cast also raises an undead boss, one at a time, on top of the rest. 2000 health grown by the round like any boss's, nearly as big as the Robot, and slow. Each blow sets off a blast on the side it strikes, for bonus damage, throwing enemies back.
+- Every undead hit does +1% of its victim's current health.
+- Dashers now dash like the Ghost: they stop for 0.45s, then dash a short way, right through everyone in the way for 150% of their usual hit. No more instant leap.
+- Undead last 15s at 8 Power and 20s at 15, as before, and now on up to 30s (was 20s at most).
+- Undead circle you again when idle. They still push by weight.
+
+## 1.34.0
+- Hex: 25 needles at most (was 50), slimmer, and they fly twice as fast. Every needle now makes its own sound; past 10 needles their hits used to be silent.
+- Time stops (Timezone, the Hourglass): no more rings round frozen enemies and shots, and frozen enemies can be pushed about.
+- Timezone: an enemy pushed out of the area is let go. It's now thrown to guard you, on you or right beside you, and it's never held over your head on its cooldown or when it can't go.
+- Raise Undead: full stats (50% health, 100% damage, 150% attack rate and speed) at 15 Power instead of 20, and on up from there at that rate. A cast is worth 18 at 8 Power, 21 at 15 and on (42 at most).
+- Undead take 90% less damage as they rise, fading to none over 3s.
+- New: 15% of undead are Dashers, with speed lines at their back. Every 2.5s they leap up to 130 onto their target in an instant, hitting all in the way for 150% damage.
+- Fixed: undead pushed each other equally whatever their size, so Tanks were shoved around by Runners. They now push by weight, and no longer circle you when idle.
+
+## 1.33.1
+- Wiki, Spells: all basic spells are in one Basic Spells list, each with its own tag (Offensive, Defensive, Offensive & Defensive, Utility or Passive). Relinquish has its own Spell Book section, and Super Spells only appear under Super Spells.
+
+## 1.33.0
+- Bosses and time stops (Timezone, the Hourglass): a boss can only be held for 3s. A new time bar by its health bar (up to 10s) fills while a time stop has hold of it and drains at the same rate after. Past 3s it breaks free and can't be held until the bar is back down to 3s; under that, it can be held for whatever is left. Replaces Timezone's old 10s boss immunity and half slow.
+- What a boss fires after breaking free is free too (Titan's thrown enemies as well); its earlier shots stay held.
+- The Storm can never be held and goes on through an Hourglass. Its spikes can be held for the whole time, new ones too; after an Hourglass they're let go at the pace they came.
+- Timezone: a 10s cooldown of its own. Enemy shots flying into it are held too, not just those there when it lands.
+- Raise Undead now scales with your Power. At 8: 30% of the living one's max health, 50% damage, 100% attack rate and speed. At 20: 50%, 100% and 150%, and on up past that (attack rate and speed to 200% at most).
+- Undead rot away over 15s at 8 Power, up to 20s from 15 Power. New icon: a simple zombie face. Inspect shows their numbers at your Power.
+- AI players know when each boss breaks free, and which shots are really held.
+- Wiki: no more Passive Spells section. Basic spells are listed by type, with Wisdom under Offensive, Courage under Defensive and Alacrity under Utility.
+
+## 1.32.0
+- New basic spell, Detonate (offensive): blows your target up from the inside for 350% Power, double to bosses, past any shield. If it dies, it explodes: the bigger it was, the bigger the blast, damage and knockback. Upgrades: +25% damage, twice at most.
+- New basic spell, Hex (offensive): 5 needles ring your target, move with it, then all strike at different speeds for 45% Power + 0.1% of its missing health each. They can miss, or hit another enemy in the way. Upgrades: +5 needles (up to 50); +25% damage, twice at most.
+- New basic spell, Timezone (defensive): a time capsule lands in 1s and stops every enemy, boss and enemy shot in a small area for 5s. Bosses can't be stopped again for 10s after. Likelier the more enemies and shots are near you, with a boss close, and below half health. Upgrades: +1s (up to 8s); +20 area (up to 150).
+- New Super Spell, Raise Undead: 21 worth of undead Tanks (3), Walkers (2) and Runners (1) in a random mix, over 3s (faster with cast rate). Half their living kind's health, the same damage, +50% attack rate and speed. They last till they fall, 42 worth at most.
+- Undead find their way round walls and crates, go through doors, Blocks and Sentries, and take shots and blows meant for you. Many Runners, Walkers and Spikers get drawn off by them; Tanks, Shooters, Bombers and bosses don't.
+- Detonate and Hex can be your first spell, and You can copy them. AI players use all four.
+- Horde: every enemy and boss shot now hits any block for 3x its damage (was only bosses' shots and Shooters breaking in). A shot your Mirror Plate sends back still does its normal damage to blocks.
+- Cerberus's heads and Cerberus Tamed are never offered with the Flamethrower (its burning puts on no Venom). AI players' gear lists updated.
+
+## 1.31.0
+- Horde, the Bush: leaves anyone untouchable alone, you or an AI player, for as long as it lasts (after any pick, rising at the altar, Back From The Dead, mid-Teleport). It picks its chase up where it was after.
+- Horde: AI players are now untouchable for 1s after gear and spell book picks too, not just level-ups.
+- Horde, Shooters: 30% (was 15%) first stay outside and shoot a way in for the others, for 3 to 18s (was at least 15s, until something broke), then come for you as usual. They aim for outside walls, doors and Blocks with floor behind, weak and damaged ones first, and these shots hit the house 3x as hard.
+- Horde: Blocks, Traps and Sentries can't go on a doorway (even a broken one), a Well or the Hut. Broken walls are still fine.
+- AI players pick gears by weapon: each has gears it goes for first, and gears it never takes unless there's nothing else (Boxing for everything but the Sword, for one). All AI levels, Watch AI and "Let AI pick" too.
+- Staff: level-ups no longer offer spell upgrades; those come from spell books only.
+- Spell books can offer an Arcane Mastery upgrade while you have the gear.
+- Arcane Mastery: losing the gear in any way (the Dice, the lab, swapping weapon) takes its Super Spell with it, along with its Sprites and soul Power.
+- Foresight: shots that a wall, crate, door, Block, Sentry or the altar will stop no longer show as threats, or count toward casting it.
+
+## 1.30.0
+- Wine: ages with no limit, and Aged Wine's bonus has no limit either: +3% per round of age (was +100% at most).
+- Aged Wine: its age is locked the moment it evolves and never changes again; its text now says it's done aging.
+- Fireball, Horde: explodes when it hits a wall or crate. The blast deals its usual half damage and 2.5s burn within 55, on both sides of the wall. It still flies through doors, Blocks and Sentries.
+
+## 1.29.0
+- Horde: between rounds, everything broken goes back up weak and every wall, door, crate, Block, Sentry and Trap mends steadily to full over the 6s breather (instead of all at once). The lab's Repair map is still instant.
+- Carpenter: now also mends Traps and anyone's Sentries (and Blocks, as before).
+- Medic: heals 6 health a second in all, shared evenly by every hurt teammate within reach.
+- Impossible: the Storm lasts 50% longer (90s).
+- Hard and Impossible Horde: the Bush comes 50% sooner in the forest.
+- Horde Shooters: about 15% stay outside and shoot the nearest wall, door or Block for at least 15s, until it breaks.
+- 1s untouchable after any pick (was 0.5s, level-ups only).
+- Evolutions are one system now; once you have an evolution, the gear it came from never comes up again.
+- New gears: Cerberus's Left, Middle and Right Head (Venom: 50% of each hit's damage a second, 1s per head held). All three join into Cerberus Tamed: 3s Venom plus 0.5% current health a second per hit (current-health part capped at 3%/s).
+- New gear: Wine (does nothing, counts its age in rounds; age it up or down in the lab). Evolves into Aged Wine: +3% per round of age (max +100%) to max health, damage/Power, fire rate, move speed, reach and steering.
+- Shield: no more turning upgrade; can evolve into the Golden Shield (a sliver in its middle stops 95%).
+- Frost Nova: can evolve into Winter Storm (a 20% slow ring always round you, bosses 10%, plus the usual nova).
+- Spellblade (TEST, toggle in the lab's Spells tab, on by default): its 2nd thrust curves 75% of the time, left or right, through its enemy.
+- New passive spells: Wisdom (+15% total Power), Courage (+20% total max health), Alacrity (+10% total cast rate). Never cast, any number of each, offered only once you know a spell you can cast; Relinquish keeps your last castable spell while you have passives.
+- Wiki, descriptions and icons for all of the above; Relinquish greys out the spell it can't take.
+## 1.28.2
+- Monster Mash icon: bigger eyes, no eyebrows.
+
+## 1.28.1
+- New Monster Mash icon: a lumpy potato monster with blank glowing eyes, scowling brows and a fanged grin.
+
+## 1.28.0
+- Staff: basic spells' damage upgrades are capped: +25% damage (Fireball, Strike, Icicle, Missiles, Stars, Spellblade) and +30% (Vortex) twice at most, Gust's +50% once; Barrier's +25% health twice at most.
+- Wiki/lab gear order: all weapons, then gears for several weapons (most first), then single-weapon gears (in weapon order), then Horde only; newest last within each.
+- New icons: Leviathan's Contract (a contract seal like Arcane Mastery's circle: the eel coiled round a gold star inside a ring of wave runes); Monster Mash softened (scalloped fringe, rounded eyes, curved mouth).
+## 1.27.0
+- Wiki and in-game descriptions rewritten to be shorter and plainer: Monster Mash, Adrenaline Rush, Painless, Overpower, Skateboard, Car, Aim Assist, The Split, Ricochet, Hellfire, Arcane Mastery, Leviathan's Contract, Block, Bush's Favor, Trap, Sentry, Dice, Relinquish.
+- Wiki: Relinquish moved to Spells; Monster Mash listed last among gears; stale "Infinite Chaos" mentions fixed.
+- New icons: Monster Mash (a red square monster head, blank eyes) and Leviathan's Contract (a crested cosmic serpent coiled round a galaxy).
+- Horde Hut: its XP comes out as a random mix of big, middling and small orbs (bigger ones are drawn bigger).
+## 1.26.0
+- Horde creative: Repair map also refills the Wells and stands the Hut back up.
+- Monster Mash reworked to work like Big Shot and Tickle Monster: the % your level-ups and shop upgrades raised Move speed and Steering by moves into Max health % at 80%, then ×1.1 max health. Gears' own speed and Horde trait costs are left alone. New flat icon (a stitched heart monster).
+- Infinite Sprite: new flat icon (a red bolt striking, then leaping on).
+## 1.25.0
+- Titan: never picks up an enemy that's already been thrown; holds what it grabs out at its left and right, behind the line of its shield; grabs and throws a handful at once (1-2 walkers/shooters/spikers/tanks and 1-4 runners/bombers, at random).
+- Titan, Horde: guarding the Monster or Robot, it now sets itself and turns its shield toward where most of you are, not the closest of you.
+- Bush's Favor pet: no longer bites faster at enemies with more max health; instead 25% faster at bosses.
+- Infinite Sprite: +1% current health per strike; no limit on how many at once; new icon (a red sprite: a glowing crown with jagged red-to-violet forks).
+- Horde: the Hut. One in the forest, well clear of the Wells. Stand near it for 10s to tear it down: lots of XP, a random Gift, and a 6% chance of a spell book (with a Staff player), a gear, or a boss level-up orb, shared. AI players never go for its loot. It stands again every round.
+- Skateboard and Car: stop when something blocks the way (walls, trees, Blocks, bosses, a crowd, the map's edge). A Car ram that kills what's in the way doesn't stop it.
+- New gear: Monster Mash. All gained move speed and steering become max health, 1 for 1, then ×1.1 max health.
+## 1.24.0
+- Infinite Sprite replaces Infinite Chaos (Arcane Mastery Super Spell): a red sprite of lightning hits one enemy for 200% Power, then every 1s (or right when that enemy dies) leaps to another enemy within 260 and strikes again, forever while someone's in reach. Back to the normal 30s cooldown. AI players use it. New icon, wiki entries.
+- Leviathan's Contract: takes 90% of your Power; +1 segment per Power lost; dash hits 1% current health (was 5%); its body soaks up enemy projectiles.
+- Stars: no more 5%-current-health bonus; double damage to bosses.
+- Strike: stuns ordinary enemies 0.25s (bosses aren't; not upgradable).
+- Corruption: 0.1% max health a second per stack (was 0.2%).
+- Dice and Relinquish 16% (was 12%); spell upgrades on level-up 19% (was 15%).
+- Horde: no Team panel on the Dice and Relinquish screens.
+- Horde: three Wells round the house, a third of the way round from each other and never closer than 700.
+## 1.23.0
+- **Staff level-ups:** 15% of level-ups now offer an upgrade to one of your basic spells in place of one stat card, the same way stat cards can show up in gear pulls. AI players get these too.
+- **New card, Relinquish (Staff):**
+  - The Dice for spells.
+  - In 12% of spell books, once you have a basic spell (even with all 6 learned), one card is Relinquish.
+  - Taking it lists your basic spells. Pick one to give up, along with its upgrades, and you get a fresh spell book.
+  - It's a swap: you must give one up.
+  - Real players only; AI players never get it.
+  - Works in Normal and Horde.
+
+## 1.22.1
+- **Dice:**
+  - Real players only. AI players never get it in a pull and can't use it.
+  - It's now a true swap: you must give up a gear you own. Empty slots still show on its screen but can't be picked, so it can never give a free gear pull.
+  - Works in both Normal and Horde.
+- **Skateboard / Car:** the +25 speed upgrade can now be taken up to 3 times (was once), counted across the Skateboard and the Car together.
+- **House:** removed the small side door in the top-left room and its path.
+
+## 1.22.0
+- **Horde, the island:**
+  - The map is now an island: a sandy beach around its edge and animated sea beyond, with waves rolling in and foam at the shoreline.
+  - Trees no longer grow on the beach.
+- **Horde, the Well:**
+  - A stone well appears somewhere deep in the forest, in a different spot each run.
+  - Stand within 95 of it and it brings up an XP orb every 0.3s until its reserve is empty (110 XP, +20 per round).
+  - It refills at the start of each new round.
+- **Horde, small side door:** the top-left room now has a one-tile door in its west wall, with a narrow path leading to it so you can find it with the roof on.
+- **Bombers:**
+  - Now explode only when actually touching a block (the nearest point of its square within the Bomber's radius).
+  - No more early blasts off a block's corner a few pixels away.
+  - If touching the block it was heading for, that's the block it hits.
+- **New card, the Dice (all modes):**
+  - Shows up in 12% of gear pulls once you have a gear, even with all 3 slots full.
+  - Pick one of your gears to give up, or the empty slot if you have fewer than 3. You then get a fresh gear pull.
+  - In Creative, with no cap, it shows 3 of your gears at random.
+  - Giving up the Block, Sentry or Trap gear removes everything of it you've placed.
+  - AI players use it too, giving up the gear they'd miss least.
+- **Skateboard:**
+  - The +25 speed upgrade can be taken once only (shared with the Car).
+  - Steering on the board now scales with your Steering stat (40% of it).
+  - A fully upgraded Skateboard always offers its evolution.
+- **Car:** ram damage now scales with your speed: (Move Speed + the car's own) ÷ 250. A Gun at base speed does the same as before; +150 Move Speed does 1.6×.
+- **Horde Creative:** the Round tab is back in the lab.
+- **Carpenter AI:**
+  - When nothing is near, it now mends any damaged wall or block, not just badly damaged ones.
+  - It finishes one before moving to the next, and stands on a free tile beside it.
+  - It gives up for 20s on any it can't reach.
+  - Mending reach is now 2 tiles (was 1.5).
+  - With every wall at 88%, it fully mended 13 walls in 40s (was 0).
+
+## 1.21.2
+- **Leviathan's Contract:** +1 segment for every 0.5 Power the contract takes (was every 1), still up to 60 segments. At the base 8 Power it now starts with 18 segments.
+- **Bush's Favor pet:**
+  - Bites get quicker by +0.005% per point of the target's max health (was +0.0025%).
+  - Each bite also deals 0.1% of the target's max health on top of its 10 damage.
+  - Against a 10,000-health boss: 15 bites a second for 20 each, about 300 damage a second (was 125).
+
+## 1.21.1
+- **Bush's Favor in Horde Creative:**
+  - Fixed: Bush's Favor could never come up in a gear pull in Creative, because the Nature's Favor roll skipped Creative entirely, so filling the bar in the lab did nothing.
+  - It now works in Creative the same as in a normal game.
+  - Nature's Favor sets the chance that one card in a gear pull is Bush's Favor: 25% at half, about 50% at full (measured over 4000 pulls).
+  - As before, it can't come up while you already have all 3 gears (there's no room for it).
+
+## 1.21.0
+- **Horde, Team panel on the level-up and gear screens, simplified:**
+  - Each teammate is now a tile with their name above their weapon icon.
+  - The icon turns gold once they've made this screen's pick, and what they took appears beside it: the stat for a level-up, the gear for a gear pull (or the stat, if they took one there).
+  - While they're still picking, a pulsing "…" shows instead.
+  - The HP, level, trait and "Picked:" text lines are gone.
+- **Nature's Favor bar:** removed from the Team panel. It now appears only in the Horde Creative lab's Team tab.
+- **AI fix, Robot attacking the Altar from range:**
+  - The bots treated the Altar itself as the thing to defend, so the close-range ones (Flamethrower, Hose, Sword) huddled at the Altar while the Robot lasered it from 280 away.
+  - A Robot firing at the Altar now counts as its attacker, so they go after it.
+  - In testing, the Flamethrower bot's average distance from the Robot's edge dropped from about 115 to about 65, and it stayed in flame range almost the whole fight.
+
+## 1.20.5
+- **Leviathan's Contract:** the ripples now look like a boat's wake instead of rings.
+  - Wake lines peel off both sides of the eel's head and spread outward behind it in a V. A straight run leaves a clean V, and turns curve it.
+  - The lines ripple slightly and fade as they age.
+  - In a dash the wake is wider, brighter and lasts longer.
+  - The push on enemies is unchanged.
+
+## 1.20.4
+- **Leviathan's Contract:**
+  - The eel's whole body now hurts whatever it touches while it moves.
+    - Each touch deals 50% of a dash hit: 1.2 per segment plus 2.5% of current health, without the first-hit bonus.
+    - Each enemy can be hit this way at most once every 0.5s.
+  - It sends ripples through space around its body as it swims.
+    - The rings overlap seamlessly, and more appear the longer it is.
+    - They nudge enemies gently away, out to 34 from the body.
+    - In a dash, they grow to reach 80 and push about three times as hard.
+    - Bosses aren't moved.
+
+## 1.20.4
+- **New app icon:**
+  - Same scene as before: the player firing its gun at enemies.
+  - Redrawn in a polished icon style: glossy, shaded orbs with bold outlines, angry purple and orange enemies, bullets with glowing trails, a muzzle flash and an impact burst, on a deep violet arena lit blue and pink.
+  - New versions for every size: 512 and 192 (Android and PWA), 180 (iOS Home Screen), a maskable 512 with everything inside the safe zone, and a 32px favicon.
+
+## 1.20.3
+- **Leviathan's Contract:** the eel now gains +1 segment for every 1 Power the contract takes (was every 6), and can grow to 60 segments (was 45).
+
+## 1.20.2
+- **Leviathan's Contract, now a cosmic eel:**
+  - No more legs.
+  - A thin fin runs down its back and flares into the tail.
+  - New face: one smooth rounded head with glowing eyes and gill slits. Its mouth gapes open with needle teeth during a dash.
+  - New eel-shaped icon.
+  - It starts with 10 segments (was 5), still +1 for every 6 Power the contract takes, now up to 45.
+  - The whole body now follows the exact path the head swam, so every part of it moves together, with a ripple running down it. In testing, the head, middle and tail of a 23-segment eel all moved the same distance; before, the tail moved much less.
+  - Smoother dash: it speeds up into the dash and eases back out over 0.5s, turning onto its target as it gathers speed. Its speed eases instead of jumping.
+  - If its target is too close to turn onto, it swims out to 300 away and comes back around, so it no longer circles a target without attacking.
+  - Scream and cosmic dust are removed.
+
+## 1.20.1
+- **Puddles:** an enemy standing in a puddle takes 5% more damage from every source.
+- **Leviathan's Contract, redone:**
+  - **New look:** a cosmic dragon with a see-through nebula body full of twinkling stars, a glowing rim, spines down its back, four clawed legs, a finned tail, and a horned, whiskered head. New icon to match.
+  - **Size:** bigger, with its segments spread further apart.
+  - **Segments:** +1 for every 6 Power the contract takes (was 3).
+  - **Movement:** it passes through everything (walls, enemies and bosses).
+  - **Guarding:** it always goes for the enemy nearest you. With nothing near you, it coils around you.
+  - **Dash:** now its only attack. Everything it goes through takes 2.4 damage per segment (+50% on the first) plus 5% of its current health (no cap) and is knocked aside. The whips, chomp and contact damage are gone.
+  - **Scream (from 10 segments):** a shockwave from its head every 6s when enemies are within 150. It deals 3 damage per segment, knocks enemies back, and stuns them for 1s, bosses included.
+  - **Cosmic dust (from 15 segments):** every segment fires one mote in a random direction at the same time, every 2.5s, getting faster with more segments (25 segments: every 1.1s).
+
+## 1.20.0
+- **Shattered Missiles:** Break stacks now add +10% each (was +50%). Keeping every missile on one boss now deals about 5× the normal damage, down from about 22×.
+- **Infinite Chaos:** cooldown is now 20s (other Super Spells stay at 30s). Arcane Mastery's cooldown upgrades still reduce it.
+- **New weapon-only gears:**
+  - **The Split (Gun):**
+    - Each enemy a bullet hits sprays 3 pieces of shrapnel out of its far side, each dealing 30% of the damage that bullet did.
+    - A bullet that pierces splits again on every enemy it hits.
+    - Shrapnel pierces once and can't split again.
+    - No upgrades.
+  - **Ricochet (Railgun):**
+    - A slug that pierces an enemy turns toward the nearest enemy it hasn't hit and carries on for the rest of its range.
+    - This repeats until it runs out of Pierce or range.
+    - No upgrades.
+  - **Hellfire (Flamethrower):**
+    - While an enemy is burning, superheat never cools and has no cap. It keeps building at +100% a second while your flames are on the enemy.
+    - Superheat only builds from your flames hitting. When the burn ends, superheat drops back to the normal cap and cools as usual.
+    - No upgrades.
+  - **Shield moved to the Sword:** the Shield gear is now Sword-only.
+  - **Puddles (Hose):**
+    - Splashes leave puddles that merge into one shape, like Stinky's smoke.
+    - Puddles soak enemies standing in them with 1.5s of Wet a second.
+    - They last 5s and shrink as they dry.
+    - Upgrade: +1.5s puddle time.
+  - **Leviathan's Contract (Staff):**
+    - Halves your Power. This is the very last change to Power, after cards, gears and Soul Stealer.
+    - In exchange, a cosmic leviathan swims around you and flies over walls.
+    - Length: 5 segments, +1 for every 3 Power the contract takes (up to 40).
+    - It goes for the nearest enemy within 340 of you, attacking in a fixed cycle: dash, left tail whip, dash, right tail whip, dash, chomp.
+      - Dash: 2.4 damage per segment to everything it passes through, +50% on the first enemy hit.
+      - Tail whips: 2 damage per segment to everything the coil sweeps, knocking those enemies outward.
+      - Chomp: 10% of the target's current health (at least 3 per segment).
+    - Its whole body deals 0.5 damage per segment on contact, at most once every 0.5s per enemy.
+    - No upgrades.
+  - All six have icons and wiki entries, and the AI players can take them.
+
+## 1.19.0
+- **Infinite Chaos, reworked:**
+  - The ball now bounces forever and remembers only the last enemy it hit.
+  - Each bounce goes to a random enemy within 300, other than that last one. Anything it runs into on the way takes the bounce instead.
+  - Two bosses close together keep it going indefinitely.
+  - With nobody in range, it flies straight on until someone is. If it travels 900 px without a hit, or reaches the map edge, it's gone.
+  - It's now very weak: 12% Power a hit (bosses take 35% of that), and damage no longer grows with speed. Speed goes up to 700 px/s.
+  - The old fuse, memory of 10 enemies and wear-out are gone.
+- **Shattered Missiles, Break stacks:**
+  - Each missile hit leaves a Break stack, and each stack makes later missiles from the same use hit that enemy 50% harder. The stacks add up.
+  - All 84 missiles on one boss now deal about 22× what they did before.
+  - Stacks last for that use only.
+  - Every 5th stack shows BREAK ×N.
+- **Nature's Favor:**
+  - Now shown as a green bar for each player in the Team panel on the gear-pull and level-up screens.
+  - The Horde creative lab's Team tab has bars too, with Fill and Empty buttons.
+  - Explained in the wiki's Horde section.
+  - It now fades very slowly: full to nothing takes 5 minutes (was 8 seconds).
+  - Bush's Favor now always appears in the wiki's gear list.
+
+## 1.18.1
+- **Staff, Missiles:**
+  - Missiles now come out of the staff's tip.
+  - The burst is paced on the Staff's true fire rate at that moment, including Second Wind and Adrenaline Rush, so every missile is out before the next cast.
+  - Any missiles still waiting when the next cast starts go out at once.
+- **Aim Assist with the Flamethrower and Hose:**
+  - Instead of holding on its target, the aim sweeps back and forth across the crowd around it (enemies in range within 50° of its line, plus 9° on each side, up to 40° each way), as fast as your Steering allows.
+  - Against a lone enemy, it wavers 9° on either side.
+  - In a test against a fan of 9 enemies, the Flamethrower dealt 28% more damage in total. The Hose hit 8 enemies instead of 3 and dealt 30% more.
+
+## 1.18.0
+- **Horde creative: Repair map** button in the lab's Team tab.
+  - Does what the start of a round does: walls, doors, roof and altar mended, and fallen players brought back at the altar.
+  - Blocks and Sentries go back to full health, and broken Blocks, Sentries and Traps go back in hand.
+- **Level-up:** after each level-up card (yours or a bot's), you can't be hurt for 0.5s, shown by a fading golden ring.
+- **Staff, Missiles:**
+  - Missiles now go out one after another at 10 per second instead of all at once.
+  - The upgrade gives +3 missiles (up to 15) instead of +1.
+  - A burst always finishes before your next cast: 15 missiles take 1.4s, under the Staff's base 1.67s between casts. With a higher Fire Rate, they go out faster to fit.
+- **The Bush and the Bush's Favor pet:** no more shadow underneath them.
+- **Bush's Favor pet:**
+  - Drawn on top of the doors, Blocks and Sentries it walks through.
+  - It uses the same paths through the house as the AI players.
+  - If it catches on a corner, it steps sideways.
+  - The ring around it is gone.
+  - In a 90-second walk around the house past Blocks, it was stuck 0.0s (was 6.8s) and never fell more than 59 behind (was 418).
+
+## 1.17.0
+- **New gear, Shield (all weapons):**
+  - A steel shield in front of you (±60°) that follows your aim at 40% of your Steering.
+  - It never falls more than 35° behind your aim, like the Titan's shield, so it can't end up at your back.
+  - Hits from within its arc deal 75% less damage.
+  - Upgrades: +30% shield turning, or +15° shield width (up to ±105°).
+- **New gear, Shotgun (all weapons):**
+  - Each hit deals up to +100% damage the closer the enemy is: the full bonus when touching you, fading to none at your Reach + 50.
+  - Upgrades: +25% max bonus, or +25 shotgun distance.
+- **Horde, placed Blocks, Sentries and Traps:** ones that broke during a round go back into your hand at the start of the next round instead of being rebuilt (this changes 1.16.1). Ones still standing are repaired to full.
+
+## 1.16.1
+- **Horde, rebuilding the house at the start of a round:**
+  - Fixed: a wall or door tile with an enemy or player standing on it was skipped and stayed missing for the whole round.
+  - Now that tile goes back up as soon as the way is clear. If someone is still on it after 3 seconds, it goes up anyway; a player in a wall gap is moved inside first.
+  - A Block, Sentry or Trap placed on a broken house tile goes back to its owner's hand when the tile is rebuilt.
+- **Horde, placeable gears are repaired each round like the house:**
+  - Broken Blocks, Sentries and Traps are rebuilt where they were, at full health.
+  - Damaged Sentries are healed, and Traps are back to full use.
+  - If a spot has been taken, that piece goes back to its owner's hand instead.
+- **Staff, Spellblade:** its first thrust always goes for the enemy nearest you when you cast it. After that, it picks targets as before.
+- **Horde, Storm:**
+  - Its rain falls only outside and where the roof is broken; under an intact roof, there's no rain and no slow.
+  - The rain's slow is now worked out for each player separately, by where they stand.
+  - Rain is no longer drawn over intact roof tiles.
+
+## 1.16.0
+- **Gear evolution: Skateboard → Car (all modes):**
+  - With the Skateboard, each upgrade card it would get has a 20% chance to be an orange EVOLVE card instead.
+  - Taking it turns the Skateboard into the **Car**, in the same gear slot.
+  - Its base boost goes from +75 to **+100** move speed, and every Skateboard upgrade carries over.
+  - You get going the same way: move one way to start driving, and a sharp turn or stopping leaves the car.
+  - While driving, you take **50% less damage** (not upgradable).
+  - Enemies you drive into take ram damage and are shoved aside, once every 0.5s each. The damage is 25, scaled by the round's enemy health growth.
+  - Car upgrades: +25 car speed, 0.25s quicker into the car, or +30% ram damage.
+  - The Car has its own icon, a car drawn under you while driving, a wiki entry, and an Evolve button in the Creative gear lab.
+  - AI players take the evolution when it's offered.
+
+## 1.15.0 (Horde)
+- **New gear, Trap (Horde only):**
+  - Gives you 3 spike plates to place on floor tiles with the new Trap button. Placing one stops the game for 5 seconds, like Blocks and Sentries.
+  - Everyone can walk over a trap, enemies included. An enemy is stabbed once as it steps on, for 30 damage scaled by the round's enemy health growth. It isn't stabbed again while it stays on, so traps work best in doorways rather than around the altar.
+  - Each stab wears the trap down. After 30 stabs it's worn out. Nothing enemies do can damage a trap, including their shots.
+  - Worn-out traps come back to your hand at the end of the round.
+  - Upgrades: +30% damage, +50% stabs before wearing out, or +1 trap (up to 6).
+  - AI players put theirs on the floor beside doors and gaps in the walls.
+- **Medkit gift (Horde):** it now fully heals every living player, not just whoever picked it up.
+- **You (Horde):** one You spawns for every two living players, rounded down, with at least one. Each copies a random living player.
+
+## 1.14.3
+- **Skateboard:**
+  - Its gear glows orange and reads "+75 speed" (or your upgraded amount) while you're riding.
+  - While you're building up to it, a ring shows how long until you're on.
+  - The speed belongs to the board, so your Move Speed stat doesn't show it.
+  - Nothing that copies your speed (the Bush, the Bush's Favor pet) copies the skate speed.
+- **AI players vs the Bush with the altar broken (Horde):** with the light out there's no safe place to retreat to, so a bot the Bush is chasing, or that's within 320 of it, now keeps running. It picks the clearest way out that leads furthest from the Bush. Before, it walked back to the house and stood still. In a 20-second chase test, Rex took 276–690 Bush damage instead of 1,012–1,150.
+
+## 1.14.2
+- **Impossible:** removed the double spawning and the halved XP and score. Spawning is back to normal; enemies and bosses still have 3× health and 2× damage.
+- **Staff, Stars:** the bonus damage of 5% of the enemy's current health is now capped at 500.
+- **Staff, Spellblade:** the blade now cuts any enemy it touches, including while flying in, turning or coasting between thrusts. It used to only hurt enemies during its thrusts, so it could pass through enemies without damaging them. Each blade can hit the same enemy at most once every 0.35s.
+- **Fixed (Horde):** when an AI player took Arcane Mastery, its Super Spell choice opened on your screen. AI players now pick their own Super Spell, and only the player who took the gear gets one.
+- **Bush's Favor (Horde):**
+  - The pet now finds its way to you. If a wall is in the way, it follows the path you walked, through the doors you used. If it's completely lost, it pops back beside you.
+  - It only goes after enemies it can reach in a straight line, so it no longer runs into walls.
+
+## 1.14.1 (Horde)
+- **Bush's Favor is now melee.** The pet is a young version of the forest Bush, brighter green with small thorn teeth.
+  - It goes for the nearest enemy within 220 of you, never straying further, and bites it.
+  - 10 bites a second at 10 damage each. The bite rate still rises with the target's max health.
+  - It moves at your speed, a little faster when chasing or catching up.
+  - It walks through doors and Blocks like you do, and goes around walls.
+  - The gear icon now matches.
+
+## 1.14.0 (Horde)
+- **New secret gear, Bush's Favor:**
+  - It never appears in ordinary gear pulls. Only Nature's Favor (below) can offer it.
+  - A small Bush pet follows you at your move speed, and jumps back to you if it falls far behind.
+  - It fires thorns at the nearest enemy it can see within 300: 10 shots a second, 10 damage each. The damage never grows with rounds or stats.
+  - Its fire rate rises by 0.0025% per point of its target's max health, so a 10,000-health boss makes it fire 25% faster.
+  - With it, the Bush never wakes for you, never chases you and never bites you.
+  - It has no upgrades.
+  - It appears in the wiki only after you've had it once.
+- **Nature's Favor (hidden, nothing shows it):**
+  - While you're out in the forest, where the Bush can wake, it slowly builds, reaching full after 60 seconds.
+  - Back in the light, it drains in about 8 seconds.
+  - Each gear pull has a chance of including a Bush's Favor card, up to 50% at full Favor.
+
+## 1.13.0
+- **Big crowds run much faster.** Enemies now check only the neighbours close enough to touch them, and a Runner pack steers by a sample of its nearest members. Times are per game tick, measured in a test browser:
+
+| Scenario | Before | After |
+|---|---|---|
+| 500 Runners in a tight clump | 8.7 ms | 1.8 ms |
+| 1,000 Runners in a tight clump | 22.9 ms | 3.7 ms |
+| 500 Runners spread out | 2.4 ms | 1.5 ms |
+| 500 Walkers clumped | 2.9 ms | 1.0 ms |
+| Horde, all six AI players and 500 clumped Runners | 18.8 ms | about 10 ms |
+
+  In Horde, each AI player now pays attention to its nearest 40 enemies, plus every boss.
+- **Impossible:** twice as many enemies come. That applies to each round's total, how many are out at once, boss-fight enemies and the Monster's horde. Each enemy drops half the XP and is worth half the score, rounded up, so a round still takes the same score and gives about the same XP.
+- **Fixed (Horde):** the Staff's Strike spell drew its lightning from your staff even when an AI player cast it. It now comes from whoever cast it.
+
+## 1.12.3 (Horde)
+- **Fixed: a boss only hurt the player it was targeting.** Anyone else, including you, could stand in its way and take no damage. A boss's blows now land on every player they reach:
+  - Contact, and the Titan's trample dash. Each player has their own hit cooldown.
+  - The Titan's leap landing, which hurts, slows and shoves everyone under it.
+  - The Robot's beam, which hits everyone in its line once per beam.
+  - The Ghost's dashes, which hit everyone they pass through once per dash.
+  - You's rail shot, sword sweeps and thrusts.
+  - Projectiles from bosses (drone bolts, lasers, spikes) and the Storm's thunderbolts already hit anyone.
+
+## 1.12.2 (Horde)
+- The Monster only releases Bombers on Hard and Impossible, with a 10% chance per group.
+
+## 1.12.1 (Horde)
+- **Bomber explosions** now deal set damage instead of always leaving Blocks a sliver:
+  - The block it runs into takes 120% of a wall's health. That smashes a wall tile, a doorway or a crate.
+  - Blocks from the Block gear now have 150% of a wall's health, so they survive one direct hit but not two.
+  - The tiles around take 80% of a wall's health.
+- **Bombers always give XP and score.** Blowing themselves up on contact now drops their XP orb too, not just their score.
+- **Monster (Horde):** each group it releases has a 10% chance of being a single Bomber, whatever the difficulty. That's rarer than its Hard-only Shooters and Spikers (25%). Like everything it releases, the Bomber gives no XP.
+- **Huntsman:** your kills now drop +30% XP, down from +50%.
+
+## 1.12.0
+- **New difficulty, Impossible** (Play and Horde): a third button next to Normal and Hard.
+  - It has every Hard boss change.
+  - Every enemy and boss starts from 3× its base health and 2× its base damage. Hard's round-by-round scaling then builds on that.
+  - It keeps its own records, and shows as IMPOSSIBLE on the HUD and boss banners.
+- **Bomber swarm (Horde):** swarm rounds now rotate between Shooter, Spiker and Bomber swarms, starting at round 6 and coming every 4th round. In a Bomber swarm, about 6 in 10 of the round's enemies are Bombers.
+
+## 1.11.0 (Horde)
+- **New enemy, the Bomber (Horde only):** a round black bomb with a fizzing fuse. Very fast (165 px/s) and very frail (5 health).
+  - **Rarity:** rarer than Shooters and Spikers, at 2.5% of the mix in round 1 rising to 5%.
+  - **Targets:** about 70% of the time it runs at a block it has a clear path to. Walls and sentries are its likeliest targets, then doors, Blocks and crates, and nearer blocks are likelier. The rest of the time it goes for one of you.
+  - **Explosion:** it blows up when it touches any block, any player or the altar, and also when it's killed. The blast deals heavy damage (32, growing each round) to everyone within 64, and to the altar.
+  - **Block damage:** the block it hits is smashed outright, whether a wall tile or a whole doorway. A Block from the Block gear survives with 12% of its health. Every tile around it loses half its health, but Blocks never drop below 12%.
+  - **Score:** when it blows itself up you get no XP, but its score still counts toward the round.
+  - In the Horde creative lab's Spawn tab, and in the wiki's Enemies tab.
+
+## 1.10.2 (Horde)
+- **Carpenter bots rebuild broken doors.**
+  - A broken door within 900 is now their top job. Only staying alive and escaping the Bush come first.
+  - They stand in the doorway until the door is back up, shooting from there instead of wandering off to fight.
+  - In tests with two doors broken (7 door tiles), Brook rebuilt all of them in a quiet house and with a gang on the altar, and 4 of the 7 during Robot and Titan fights. Before this, he rebuilt none in any of those fights.
+- **Enemies and bosses target everyone fairly.** When a few of you are about as close (within 120 for enemies, 240 for bosses), they pick one at random, and stick with them while that player stays about as close. They no longer default to you.
+- Carpenter bots skip a broken door while the Bush is right next to it.
+
+## 1.10.1 (Horde)
+- Fixed: Hose splashes were drawn once for every teammate, so with a big team they piled up and looked solid instead of see-through. They're now drawn once, at the right transparency.
+- AI teammates now pick level-ups, gears and spell books at random moments, each taking between about half a second and 3 seconds. They no longer go strictly top to bottom. Best AI tends to pick a little quicker, and Low AI a little slower.
+
+## 1.10.0
+- **New gear, Skateboard (all modes, all weapons):** keep moving one way for 1.5s and a skateboard appears under you, giving +75 move speed. Gentle steering keeps you on it. A sharp turn or stopping knocks you off and the 1.5s starts again. Upgrades: +25 skate speed, or getting onto the board 0.25s quicker (down to 0.75s).
+- **Sentry rework (Horde):**
+  - It no longer copies your weapon or stats. It has its own plain gun: 2.5 shots a second, 360 range, 4 damage per shot that grows with the rounds like enemy health.
+  - Upgrades from more Sentry gear pulls: +30% damage, +25% fire rate, +20% range (up to +60%), or +1 sentry (up to 3).
+  - It now says "Sentry broken!" when destroyed, instead of "Crate smashed".
+- **Blocks (Horde)** are riveted steel crates instead of wooden planks, with a matching gear icon. They now say "Block broken!".
+- **Storm (Horde):**
+  - Each wave of spikes and each thunderbolt now targets a random teammate instead of always you, and a bolt hurts whoever it lands on.
+  - Under the roof you only see a bolt's warning circle on the floor. The thunderclouds show above the roof, or through it where it's broken.
+- **Ghost (Horde)** now appears inside the house instead of in the forest.
+- **The Bush** no longer has a name label.
+- **AI picks (Horde):** your level-up, gear or spell-book pick now waits until every AI teammate has made theirs. The bots also pick their shared gears and books live beside you instead of instantly out of sight.
+- Fixed: in Play, AI-controlled players placed Blocks with no cooldown.
+
+## 1.9.3 (Horde)
+- **Wheelsman** now costs 30% of your weapon's base steering instead of a flat 90°/s, like the other traits' costs. It's taken off once at the start of the run, so steering level-ups win it back.
+
+## 1.9.2 (Horde)
+- **New trait, Maniac:** deals 30% more damage to ordinary enemies and 30% less to bosses and the Ghost's clones, the reverse of Destroyer. Maniac bots hunt more and go for ordinary enemies first in a boss fight.
+- **New trait, Wheelsman:** +30% fire rate and −90°/s steering. Both work like level-up bonuses. The fire rate does nothing for the Staff, whose cast rate is fixed.
+- **New favourite traits:** Rex Huntsman, Nova Destroyer, Gus Wheelsman, Ash Maniac, Brook Carpenter, Sage Medic.
+- **The trait picker** now shows two neat rows: four traits on top, three below. Seven names don't fit on one line at a readable size.
+
+## 1.9.1 (Horde)
+- **The breather after a boss fight** is 6 seconds, down from 12.
+- **Pick any AI players, or none.** Rex and Nova are now optional like the rest. On the Horde screen, tap any of Rex, Nova, Gus, Ash, Brook or Sage to add them, or leave them all off to play alone. A solo run plays at single-player strength. Older saves keep Rex and Nova switched on.
+- **Horde creative mode:**
+  - The Creative tile now opens a page where you choose Normal or Horde.
+  - Horde creative uses the Horde screen to pick your team, then starts with no rounds. Nothing comes unless you spawn it, though the Bush still wakes up.
+  - The lab has a new **Team** tab. Tap a teammate to take control of them: the joystick moves them, and every lab change (weapon, stats, gears, spells, health, level-ups) applies to them. Your own character stands still until you switch back.
+  - The Team tab can also add or remove AI players at any time.
+  - Anyone who falls comes back at the altar 2 seconds later.
+- **Carpenter:** two Carpenters at one broken door now rebuild it twice as fast. Their mending of blocks already stacked.
+
+## 1.9.0 (Horde)
+- **Up to 4 more AI players.** On the Horde screen, tap a name to add that player. Each one gets their own weapon and trait row, with their favourites starred like Rex's and Nova's.
+  - **Gus:** Average AI. Favourite weapon Gun, favourite trait None. Leans toward following you.
+  - **Ash:** Low AI. Favourite weapon Flamethrower, favourite trait Destroyer. Leans toward hunting.
+  - **Brook:** Average AI. Favourite weapon Hose, favourite trait Carpenter. Leans toward guarding the altar.
+  - **Sage:** Best AI. Favourite weapon Staff, favourite trait Medic. Leans toward staying with the team.
+- **The game scales with the team.** For each player past the first:
+  - Score targets go up 25%.
+  - Up to 25% more enemies are out at once, capped at twice as many.
+  - Bosses get 60% more health, except You, which already comes once for each player.
+  - A team of 3 plays exactly as before. The team panel goes compact when there are more than 3 players.
+- **Super Heal (Staff, Horde only)** now heals every other living player the same way it heals you: 100% at once, plus 100% more over time. It also goes off when any teammate is hurt, not only you.
+- Your choices for the extra players are saved.
+
+## 1.8.4 (Horde)
+- **Nova defends the altar properly.** Bots fight from spots where they can see their target, instead of peeking in and out of a side room. Enemies busy with the altar no longer scare them off, since those enemies only turn on a bot standing nearer to them than the altar is. In a test against a 10-enemy gang at the altar, Nova had the enemies in sight 93–100% of the time (down from 71–89% missing), and cleared the gang up to twice as fast.
+- **Bots stay out of the forest.** They no longer chase bosses or enemies into the trees. They wait in the light and draw a boss in to the house. The only exception is the round's last few stragglers.
+- **Bot AI improvements:**
+  - A badly hurt bot in a boss fight (under 35% health) backs off from the boss and goes to its teammates, a Medic first.
+  - Following you, or healing someone as a Medic, never pulls a bot into the forest.
+  - When something shoots the altar from a distance, bots go for that Shooter or Spiker instead of standing by the altar.
+  - Bots aim at an enemy they can see, not one behind a wall, unless that one is at the altar.
+  - Bots now read how far You's sword copy reaches when it lunges.
+  - In three 10-minute test runs, the bots spent no time in the forest and none of them died. The old AI had 6 bot deaths, two of them deep in the forest.
+- **Carpenter:** a door, crate, board or sentry that has been hit in the last second can't be mended, so a Carpenter can't keep a door up while it's being attacked. Walls still mend while being attacked, and broken doors can still be rebuilt.
+
+## 1.8.3 (Horde)
+- **Favourite traits:** Rex's favourite trait is Huntsman and Nova's is Carpenter. Each is starred on the Horde screen, next to their favourite weapon.
+- **Carpenter rebuilds doors:**
+  - A broken door leaves its wood on the tile.
+  - A Carpenter standing by the wood rebuilds the whole door from nothing to full health in 5 seconds, with a progress bar. It waits if an enemy is standing in the doorway.
+  - Damaged doors also mend at the same rate, 20% of their health per second.
+  - Doors are the only blocks that can be rebuilt.
+  - Carpenter bots go and rebuild broken doors too.
+- **Shared boss drops:**
+  - A boss fight drops one set by the altar: a level-up orb, a gear, and a spell book if anyone has the Staff.
+  - Whoever picks a drop up, everyone gets it, including fallen players. The orb levels everyone up, the gear gives each player a gear pull, and the book gives each Staff player a spell book.
+  - The bots pick theirs straight away without pausing the game.
+
+## 1.8.2 (Horde)
+- **New trait: Destroyer.** It deals 30% more damage to bosses, including the Ghost's clones, and 30% less to every other enemy. It costs no stats. A Destroyer bot goes for the boss first in a boss fight.
+- **The trait picker** on the Horde screen now fits on one line for each player.
+
+## 1.8.1 (Horde)
+- **Traits:** on the Horde screen you, Rex and Nova each pick one. Its cost is a negative stat bonus, so level-ups in that stat win it back.
+  - **None:** nothing gained, nothing lost.
+  - **Carpenter:** mends every block within a tile of you by 6% of its health per second, even while it's under attack. You can still move and fight. −30% movement speed.
+  - **Medic:** heals the nearest teammate within 70 of you by 3% of their max health per second, shown with a green link. −10% max health, damage (or Power), and movement speed.
+  - **Huntsman:** enemies you kill drop 50% more XP, which is shared like all XP. −30% max health.
+  - Defaults: you None, Rex Huntsman, Nova Carpenter.
+  - Bots use their trait: a Carpenter goes to mend whatever is being broken nearby, a Medic stays beside whoever is hurt, and a Huntsman goes hunting more often.
+  - Your trait shows in the team panel and in Inspect.
+
+## 1.8.0 (Horde)
+- **New Horde-only gear: Sentry.**
+  - It gives you 1 sentry, and upgrades add one more each, up to 3.
+  - Place it like a block with the Sentry button, which sits above the Block button.
+  - It has a door's health and fires your own weapon at 50% of your damage and fire rate, at the nearest enemy it can see:
+    - Gun: bullets.
+    - Railgun: a slug through everything in a line.
+    - Flamethrower: flames.
+    - Hose: water that knocks enemies back.
+    - Sword: a sweep at anything close.
+    - Staff: homing orbs.
+  - You and your shots go through it; enemies have to break it.
+  - A broken sentry comes back at the round's end.
+  - Rex and Nova place theirs straight away in the hall around the altar.
+- **Only you stop the game** to place a block or sentry. The bots always place theirs without pausing.
+- **Shared XP:** everyone gets all of every orb's XP, fallen players included, so you all level up together. While your level-up screen is open, Rex and Nova show "Choosing a level-up…" and then make their picks one at a time in the team panel.
+- **You:** one You now spawns for each player, copying that player and rising from their shadow. Each has its own health instead of the boosted shared boss health. Each dodges every attack for its first 5 seconds.
+- **Robot:** when it goes for the altar it stops at range and shoots it with its lasers and drones. It no longer hits the altar by touching it.
+
+## 1.7.1 (Horde)
+- **Enemies that seemed to stand still** were breaking a door or wall too slowly to notice. They now break blocks three times as fast and visibly lunge with each hit, at blocks and at the altar.
+- **Shooter bullets and Spiker spikes** now damage the walls, crates, doors and boards they hit.
+- **You** always knows where you are, like the Ghost and the Storm. It no longer heads for the altar, no longer deals contact damage to it, and no longer goes untouchable while ignoring you. Its shots still hurt the altar if they hit it.
+
+## 1.7.0 (Horde)
+- **The Bush** is only fast in the forest. Out of it (once the altar's broken and the light is out) it moves at 75% of your speed and never speeds up, so running gets you away and it's only a danger when it corners you.
+- **Bosses** now hit the altar 3× as hard as their normal damage, down from 6×.
+- **Altar on the HUD:**
+  - A small altar health bar sits under the round line, with its ward marks. It turns gold while warded, and reads "Altar under attack!" with a pulsing red edge while it's being hit.
+  - While the altar is under attack and off your screen, an arrow at the screen's edge points to it. The arrow stays above the boss health bars and the spectator buttons.
+- **A breather between rounds:** after each boss fight you get 12 seconds with no new enemies, counted down in the round line, then "Here they come!"
+- **Boss drops** now land around the altar wherever the boss fell, so nothing is left out in the forest. Rex and Nova head back to the altar in the breather to collect theirs.
+- **Rex and Nova pick their own roles,** with no buttons:
+  - Every 6 to 10 seconds each one chooses to follow you, guard the altar, or hunt enemies around the house (never out in the forest).
+  - Following you is more likely when you're low on health, and guarding when the altar is below half.
+  - Rex leans towards hunting and Nova towards guarding the altar.
+  - Defending the altar when it's attacked, hunting the round's last few enemies and fleeing the Bush still come first.
+
+## 1.6.9
+- **Horde spectating:** the spectator buttons now sit above the boss health bars instead of covering them.
+- **The altar:** every enemy shot that hits it breaks there and damages it. Shots from the Storm, Robot and You do 3× their damage; other shots do their normal damage.
+
+## 1.6.8
+- **Rex and Nova:**
+  - They always know when the altar is under attack, meaning an enemy is at it or it was hit in the last 4 seconds. They go straight for the nearest attacker and make it their first target.
+  - A bot that has been trying to get somewhere without getting anywhere for 2.5 seconds now walks straight at its next waypoint for a moment to break free.
+- **Altar bars:** the altar's health bar has marks at 75%, 50% and 25%. When damage reaches a mark it stops there, and the altar is warded for 10 seconds. While warded it glows gold, takes no damage, and every enemy knows where you are and comes for you. After the ward, enemies can go for it again.
+- **No more "!"** over Horde enemies when they spot you.
+- **Storm:**
+  - The Sky Spike is removed, along with its wiki entry.
+  - In Horde its spikes now damage walls, crates, doors and boards, so they wear the house down.
+  - In Hard its thunder breaks through the roof and still strikes whoever is under it.
+
+## 1.6.7
+- **Horde: enemies need line of sight to find you.**
+  - An enemy or boss only knows about a player it can see: within 420, with no wall, crate, door or board in between. It remembers you for 3 seconds after losing sight, and always knows where you are right after you hit it.
+  - With no one in sight it goes for the altar.
+  - About once a second, 30% of the time, it switches to the closest thing it knows about, the altar included. It always turns on a player within 110 of it.
+  - The Ghost, its clones and the Storm still always know where you are.
+- **Altar:** its health is raised from 8,000 to 12,000 in round 1. Rex and Nova now defend the altar for 4 seconds whenever it's hit.
+- **Horde: enemy shots never vanish early.** A shot keeps flying until it's well out in the forest, off every player's screen and heading away from the house. Before this, shots aimed at the bots could vanish when they left the screen.
+- **Horde: paths to every way into the house:** the front and back doors and the open ways east and west, so you can find them with the roof on.
+- **Wiki:**
+  - The Enemies tab has a new "Horde only" section with The Bush and the Storm's Sky Spike.
+  - The Block gear is now Horde only. It no longer appears in Play, not even in the creative lab, and its wiki entry says so.
+
+## 1.6.6
+- **Ghost:** in Horde, a dash by the Ghost or any of its clones that passes through the altar damages it, once per dash.
+- **You:** in Horde, it copies one player picked at random, taking their weapon, stats and spells, and rises out of that player's shadow as in Play. Like the other bosses, it goes for the altar when it can't find anyone.
+- **A broken altar:** with the light out, the Bush follows you into the house. It goes around walls where it can and bites straight through walls, crates, doors and boards where it can't. It wakes outside the house's walls.
+
+## 1.6.5
+- **The altar has health all round long**, and is only mended when a new round starts.
+  - Any enemy, not just a boss, that can't find you heads for the altar, smashing through walls if needed, and hits it once a second.
+  - The Ghost and the Storm always know where you are, so they ignore the altar.
+  - The Storm's thunder and spikes still hurt the altar if they hit it.
+  - Enemies that can't find you are no longer teleported closer to you.
+- **The Storm in Horde:**
+  - New **Sky Spike**: a big spike falls from the clouds, its shadow growing first, onto a player in the open or through a hole in the roof onto a player inside. It then bursts into two rings of spikes.
+  - Its regular spikes always start in the forest and off your screen, even when you're zoomed out.
+- **The Ghost:** each clone now has its own off-screen pointer, so the pointers no longer give away the real one. Clones now deal full damage instead of half.
+
+## 1.6.4
+- **Mute** is now in Settings and the pause menu, under Sound and Music. It's no longer on the title screen or the play screen, which leaves the top-right corner clear for the health bar.
+- **Roofs and treetops** fade out over about a third of a second when you go under them, and fade back when you leave.
+- **The altar in Horde boss fights:**
+  - The altar now has health during boss fights.
+  - The Titan, Monster and Robot no longer always know where you are. They spot you within 420 if you're on the same side of the house's walls, or hear you within 170 through them. They also keep track of you for a few seconds after spotting you or being hit.
+  - A boss that can't find anyone heads for the altar, smashing through the walls, and pounds it.
+  - If the altar breaks, the light goes out: the yard turns dark like the forest, the Bush can go anywhere including the house, and every boss knows where you are for the rest of the fight.
+  - The altar is mended and the light comes back when the round ends.
+
+## 1.6.3
+- **Mute button** on the title screen (next to the settings cog) and in play (under the pause button). Muted, the game's audio is fully let go, so a video in picture-in-picture keeps playing. Your choice is remembered.
+- **Horde spectating:** a reset-zoom button between − and +.
+- **Joystick fix:** it could stay stuck moving when the game lost track of your finger, which was most likely while fast-forwarding. Lifting your finger anywhere now ends it, and a new touch takes over a joystick whose finger has gone.
+
+## 1.6.2
+- **Horde spectating:**
+  - The bots always make their own choices now. While you're down you only pick your own level-ups.
+  - New game-speed buttons (0.25x to 4x) sit between zoom and Free cam, which moved to the right. The speed goes back to 1x when you rise.
+- **Crates** are scattered at random over the house and yard, and they're never repaired. Each one smashed reappears somewhere else when the next round starts. A crate is never placed in or next to a doorway, by the altar, near a player, or anywhere that would shut off a spot you could reach.
+- **Bosses** pressed against a wall, crate, door or board on the side they face now damage it.
+- **The Bush** is simpler: a dark body with two big thorns for teeth on each lip.
+- **Shooters:** the highlight stripe on their gun is gone; the faint outline stays.
+
+## 1.6.1
+- **The Bush** is redrawn dark, like a boss, so it blends into the forest. It has no eye, thorns all round its edge, and thorns for teeth.
+- **Falling:** you burst in blood (in Play too). In Horde you then rise as a see-through ball of your own colour and streak to the altar.
+- **Outlines:** only the Shooter's gun has one now, in a dimmer grey. The weapons you hold have none.
+
+## 1.6.0
+
+### Horde
+- **The Bush ("The Bushes Are Mad")** replaces Mother Nature.
+  - It's a round green bush with one angry eye and a chomping mouth. It can't be killed.
+  - It wakes after 9 seconds in the forest. The yard around the house, where the light falls, is safe.
+  - It chases at exactly your speed. After 10 seconds of chasing it gains, reaching twice your speed 10 seconds later.
+  - It never leaves the forest and ignores the enemies. Once nobody is in the forest, it waits at the edge for 3 seconds, then leaves.
+- **Falling:** a ghost rises from where you fell and streaks to the altar at the Staff's Teleport speed.
+- **Bots hunt the last enemies:** with 10 or fewer of a round's enemies left and none still to come, Rex and Nova go after the nearest one wherever it is. They also find their way around walls better.
+- **Drops never get stuck.** Anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach.
+- **Magnet fix:** orbs pulled by your Magnet, or already flying to you, can't be taken by a bot on the way. Gifts work for whoever picks them up.
+- **No more moonwalking:** an enemy or boss finding its way around the walls now faces the way it's walking. Enemies also switch targets less often.
+- **Titan:**
+  - Its leap breaks the roof where it takes off as well as where it lands.
+  - While it's in the air over the roof, it's drawn above the roof from outside and hidden from inside.
+  - Enemies it throws do the same.
+  - Its trample runs smash walls, crates, doors and boards.
+- **Robot:** its lasers, its drones' bolts and its beam all damage blocks.
+- **You (your shadow):** finds its way around the house like the other bosses, and its shots damage blocks.
+
+### Everywhere
+- The Shooter's gun has a pale outline so it shows on dark ground. The Railgun, Flamethrower and Staff you hold get a faint one too.
+
+## 1.5.0
+
+### Horde (replaces House Survival)
+- **HORDE** now has its own big button under PLAY on the title screen.
+- **Bots:** Rex thinks like the Low AI and loves the Sword; Nova thinks like the Best AI and loves the Railgun. A favourite is marked with a star when you pick weapons. It's only personality: you still choose every weapon.
+- **Falling and the altar:**
+  - The revive button is gone. A player at 0 health falls and kneels at the altar in the middle of the hall until the round ends.
+  - At the end of the round, every fallen player rises at the altar with 50% health.
+  - While you're down you spectate and make the bots' choices, as before.
+  - The run ends when all three have fallen.
+- **Everything breaks except the altar:**
+  - Walls have as much health as a board; crates a little less; doorways least.
+  - Breakers weigh up a door, a crate and a wall differently. Bosses barely care and smash through.
+  - At the end of every round, walls, doors, crates and the roof are rebuilt.
+- **The roof:** from outside you can't see into the house; from inside you can. Only the Titan's leap landing and the Storm's thunder break it, and light falls through the holes. Under an intact roof the Storm's rain and strikes can't reach you.
+- **The forest:**
+  - Trees have trunks that stop you and the enemies; bosses crash through, and shots pass.
+  - Leaves hide what's under them until one of you steps under, then that tree turns see-through.
+  - Enemies, the Shade and the Storm's spikes all come in from the forest.
+- **Mother Nature:** stay outside the house for 18 seconds (time in the forest counts double) and she rises from the ground behind whoever has been out longest. She's unkillable and never enters the house. She speeds up as she hunts, hits hard, and makes roots burst up under you. The screen edges turn green as a warning.
+- **The Block gear in Horde:** it can come up in gear pulls.
+  - It places wooden boards on the house's grid, with a wall's health. You and your shots pass through them; enemies must break them.
+  - Broken boards come back to their owner at the end of the round, never more than the gear gives.
+  - Rex and Nova use theirs to board up the gaps into the house.
+  - New gear icon: planks nailed across two posts.
+- **Inspect** in the pause menu now shows any of the three players.
+
+### Everywhere
+- **Ascension orbs are removed**, along with their stats, the lab controls and the stats-panel rings.
+- **Life orbs are removed.** Instead, winning a boss fight gives every player still standing **50% of their missing health back over 3 seconds**.
+- Boss drops are back to three items: the level-up orb in the middle, the gear on the right, and the Staff's spell book on the left.
+- **Gear cooldowns** no longer dim the icon; the ring and countdown stay.
+- **Titan:** while in the air during a leap it has no collision, so it no longer shoves things around its landing spot before it lands.
+- **Vector icons replace symbol characters**, which iOS can show as colour emoji. This covers the title tiles, settings, trophy, play, pause, stop, close, replay, check and star icons, and the stats panel's arrows.
+
+## 1.4.0
+
+### New mode: House Survival (co-op)
+- A new **House** tile on the title screen. You and two AI bots, **Rex** and **Nova**, hold a house in a forest clearing. You pick all three weapons, and the usual rounds and bosses come.
+- **The house:**
+  - **Walls** never break.
+  - **Doors** let you and your shots through but stop enemies and their shots. Each doorway is one door with one health bar.
+  - **Crates** stop everyone and every shot.
+  - Enemies break doors and crates down; bosses hit them hard. After each boss fight the house is patched up, and the doors come back stronger each round.
+- **The forest:** enemies spawn in the woods around the yard, hidden in fog. You see the yard and 250 around each of you.
+- **Enemy pathfinding:**
+  - With a clear way to you, an enemy plays its usual plan. Otherwise it follows a path around the walls.
+  - Tanks, Spikers, half the Walkers and bosses smash through doors and crates. Other enemies look for an open way in.
+  - While one of you is inside, Cutters and Corners go and hold the four ways out, up to 3 at each.
+  - An enemy stuck for a second smashes whatever it's up against.
+- **Down, revive, out:**
+  - At 0 health you go down: you can crawl but not fight, and you bleed out over 30s.
+  - Stand next to a downed teammate and tap **Revive**. After 3.5s they're up with 40% health. You can't attack while reviving.
+  - The bots revive automatically and come to you when you're down.
+  - Bleed out and you're out for good. The run ends when all three are down or out.
+- **Spectating:** once you're out, follow either bot or use a free camera, with zoom. You also make the bots' level-up, gear and spell choices.
+- **XP and loot:**
+  - Each XP orb gives all its XP to whoever made the kill and half to each teammate. Everyone levels separately.
+  - Every boss fight drops a set for each player: a level-up orb, a gear, a life orb, and a spell book for the Staff. Each set is locked to its owner.
+  - Hard mode's ascension orb is shared: whoever reaches it first takes it.
+- **Bots:**
+  - They run the game's AI, pick their own cards and gears, follow you around, and find their way around walls.
+  - Each bot has its name and health shown over it. Choice screens show the whole team's weapons, levels, gears and recent picks.
+- **Balance for three:** score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health.
+- Records are kept separately for House Survival.
+
+### Under the hood
+- Blocks are looked up through a grid, so the house's ~150 tiles stay fast.
+
+## 1.3.1
+
+### Ascension
+- Ascension orbs now drop in **Hard mode only** (still 5% of boss fights).
+- Ascensions are their own set of stats, kept apart from level-ups. A white ring around a stat's icon in the stats panel shows it has ascended, with a small number if it has more than once.
+- The creative lab's Stats tab has its own **Ascensions** section. It lets you set how many times each stat has ascended, with Random ascension and Clear buttons.
+- Health and Move speed ascensions multiply the total, so every later Health or Move speed card gives more. A Health card now heals you by what it really adds, ascension included. Damage and Fire rate ascensions still add to the weapon's base before any % card.
+
+### Gears
+- **Overpower:** the icon is now a simple purple pyramid that no longer clips at the top. The tag over an enemy is just its stacks and the extra damage, without the bar. The numbers turn a brighter colour for each +100%.
+- **Overkill:** its wiki picture is now the hurled body, not the old red lightning.
+
+### Wiki
+- Removed leftover Ricochet mentions on the Gun and Railgun pages and in the Projectiles list.
+- Drone Support, the Robot's drones and the Drone bolt entry now say the drones take turns in one evenly spaced stream.
+- The Overkill jump entry now says the body is hurled in an arc (0.16–0.34s) instead of "Instant".
+- The Chaos ball entry now describes its fuse.
+- The status-pip guide now lists the Overpower pip.
+
+## 1.3.0
+
+### New: Ascension orbs
+- A white **ascension orb** can drop from a boss fight, very rarely (5% of fights). Picking it up raises one random stat at its root for the rest of the run, so the level-up cards you take afterwards multiply it:
+  - Health +30% of your total
+  - Damage (Staff: Power) +50% of your weapon's starting value, added flat to its base (Gun +2.5, Railgun +25)
+  - Fire rate +40% of your weapon's starting value, added flat to its base (Gun +2/s; never the Staff)
+  - Move speed +15% of your total
+  - +1 Projectile
+  - +1 Pierce
+- It only picks stats your weapon has. Ascensions can repeat and they add up. The creative lab can spawn one.
+
+### Boss drops
+- Drops now land evenly around the spot where the last boss falls: the level-up orb in the middle, the gear on the right, the spell book on the left, the life orb above and the ascension orb below.
+- The green orb is now the **life orb**: a plain green orb with no cross. It drops in **every** boss fight, not only team-ups.
+
+### Gears
+- **Aim Assist:** enemies spawn beyond both the normal view and Aim Assist's wider one. The creative lab's zoom no longer pushes spawns further out, so zooming out in creative or AI mode lets you watch them spawn.
+- **Overpower:** new icon, a golden pyramid with a charged violet capstone. The bar by the boss bars is gone. Stacks now show in a tag over the enemy itself: every boss with stacks, the enemy you're shooting, and any other enemy at +10% or more. Each tag shows the stack count, the extra damage and a bar.
+
+### Super Spells
+- **Infinite Chaos** now burns on a fuse: it starts with 3s, can hold up to 6s, and the ring around the ball shows what's left. The ball remembers the last 10 enemies it hit and heads for new ones; each hit adds 0.6s. Each hit on an enemy it remembers cuts what every later hit adds by 30%, permanently. A horde keeps it going, but bouncing between the bosses of a team-up burns it out in a few seconds.
+
+## 1.2.0
+
+### Fixes
+- **Gear cooldown timers:** Chain Lightning's and Bomb's timers vanished at about 0.3s and seemed to lag behind. They now count right down and reach 0.1 the moment the gear fires. Waiting for an enemy to come into reach no longer counts as a cooldown.
+
+### Gears
+- **Ricochet** removed from the game.
+- **Second Wind:** its icon in the gear row glows red and pulses while it's active.
+- **Cactus:** new icon, a saguaro in flower firing off thorns.
+- **Overkill:** new icon and a new in-game look. The red lightning is gone: the slain enemy's body is now hurled in an arc onto the next enemy, X-eyed and tumbling, with a glow, a short trail and a shadow, and the leftover damage lands with it. If that enemy dies first, it lands on whoever is nearest.
+- **Drone Support:** the drones fire in step, taking turns round the ring in one evenly spaced stream. The total fire rate is unchanged.
+- **Aim Assist:** also widens your sight. The camera pulls back so you see 25% further (a set amount, never upgraded). Enemies always spawn beyond the edge of what you can see, with Aim Assist, the lab zoom or a tall screen.
+- **Salt Water:** now gives the Hose its knockback from the first drop, with no fire-rate requirement (12 at 12/s, +4 for each 1/s faster, up to 40). Without Salt Water, the Hose no longer pushes enemies.
+- **Overload is now Overpower,** with a pyramid icon and the same stats. A new Overpower bar at the bottom of the screen (above the boss bars) shows the enemy you're shooting, or the most charged boss: its stacks and the extra damage they give you. It fills toward +100%, then starts again in a brighter colour for each further +100%.
+
+### Super Spells
+- **Obliteration Beam:** new icon, a column of light slamming down onto a target ring.
+
+### Bosses
+- **Robot:** its drones also fire in step, one evenly spaced stream round the ring. The bolts per second are unchanged, and they no longer bunch up after a pause.
+
+### Creative lab
+- A **Green orb** button in the Spawn tab's Gifts row drops a team-up healing orb.
+
+## 1.1.0
+
+### Gears
+- **Cooldown timers:** every gear with a timer shows it on its icon in the stats panel's gear row. A dark sweep covers the time left, a gold ring fills as it recharges, and the seconds count down. This covers Chain Lightning, Frost Nova, Bomb, Boomerang, Back From The Dead, Mirror Plate and Cactus, plus Bullet Hell (seconds to its next roll, then a green ring while it runs) and Arcane Mastery (the Super Spell's cooldown, green while it's being cast).
+- Long gear names are cut short with "…" so they no longer run into the next gear.
+- **Overload:** Discharge removed. The 1.0.2 damage buff stays.
+
+### Hard mode
+- **Scaling:** enemy and boss health and damage grow +10% a round for the whole run. Hard no longer slows to +5% after round 11, and damage is no longer capped at ×2. From round 21, both also multiply ×1.12 every round, a wall at the end: ×2.9 at round 20, ×5.1 at round 25, ×9.0 at round 30.
+- **Bigger crowds:** after round 9, Hard adds 3 more enemies out at once each round, up to 100 (Normal stays at 70). Boss fights get 3 more no-XP enemies a round, up to 90, with up to 55 out at once.
+- **Lag safeguard:** if the game drops below 45 frames a second, Hard eases those extra enemies back towards the usual numbers. They return slowly once it runs smoothly again.
+
+### Enemies and rounds
+- **The mix hardens** from round 1 to round 15: Walkers go from 62% to 44%, Tanks from 13% to 20%, Shooters and Spikers from 6% to 11% each. Runners barely change.
+- **Swarm rounds:** from round 6, every 4th round (6, 10, 14, 18...) is mostly one kind of enemy, about 6 in 10: a Shooter swarm, then a Spiker swarm, taking turns. Only 70% as many enemies are out at once. A banner announces the round.
+- **No soft lock, fair XP:** each round's enemies still add up to exactly its score target, and the existing refill and failsafe still apply. Each round's XP is evened out to what round 1's mix gives for the same score (×1.0 to ×1.13), so harder mixes and swarm rounds don't slow your levels.
+
+### Boss fights
+- **Team-ups on Normal:** bosses in a team-up (two or more) come with 80% of their health. The Storm's time is unchanged. Hard keeps them at full health.
+- **Green orb:** every team-up fight also drops a green orb beside the level-up orb. Picking it up regenerates you to full health over 3 seconds. The Watch AI goes for it too, more eagerly the more hurt it is.
+
+## 1.0.2
+
+- **Hose sounds:** while the Hose sprays you hear a steady jet of water. It flutters and its pitch wanders with the stream, it stops the moment you stop spraying or pause, and it plays at about the Gun's loudness. Hits make a splash and a drip a few times a second. You's shadow hose has its own lower, darker spray, and a splash when it soaks you.
+- **Overload buff:**
+  - +50% damage per stack: +0.03% for every point of weapon Damage (was +0.02%). That's Gun +0.15%, Railgun +1.5% and Sword +0.6% per stack at base. The upgrade adds +0.015% per stack, up to 0.09% (was 0.06%).
+  - New **Discharge:** when a charged enemy dies, half its stacks jump to the nearest enemy within 150, bosses included. A violet spark shows the jump. Overload now pays off against crowds too, not only on bosses.
+
+## 1.0.1
+
+- **iPhone screen fit:** opened from the Home Screen, the game now fills the screen to the bottom edge. Before, an empty strip was left at the bottom (on an iPhone 13 Pro Max, for example). The game runs under the home indicator, and the buttons and bars near the bottom (boss health, Block button, LAB, the AI bar, menus) sit just above it.
+- When iOS reports the page shorter than the screen (it can just after launch), the game measures the actual screen height instead, and measures again a moment after launch and whenever you come back to the app.
+- The background behind the status bar now matches the game's colour.
+
+## 1.0.0
+
+First versioned release, packaged as an offline web app for the iPhone and iPad Home Screen.
+
+### Changes
+
+- **Music room:** removed the "Test variations" option. The music room now plays the same themes as the game.
+- **Storm theme:** now only the string section shivering in tremolo. The tam-tam crash and the gong tones that came in with it are gone.
+- **Overload gear:**
+  - Every hit adds a stack (1 per hit; upgrades raise it by 0.5, up to 2.5). Weapons with a higher fire rate build stacks faster.
+  - Each stack's damage bonus scales on your weapon's Damage (the Staff uses its Power): +0.02% per stack for every point of Damage. At base that's +0.1% per stack for the Gun, +1% for the Railgun and +0.4% for the Sword. The upgrade adds +50% per stack, up to 0.06%.
+- **Block gear:** creative lab only. Real runs never offer it in gear pulls, including Watch AI runs and the Test bench. You can still give it in the lab, and the lab's own gear pulls can offer it.
+
+### Fixes
+
+- The ice-shatter sound (Icicle, Frost Nova, a Barrier breaking) was called but never defined, so those moments were silent. It now plays.
+- A line of code that makes thrown enemies spin had been commented out by accident. It runs again.
+- Some effects were timed by frame instead of by real time, so on 120 Hz iPhones and iPads they ran twice as fast. Affected: the Titan's shield flash, the Frost Nova rim, the Mirror Plate flash, the Medkit heal flash and the Storm's lightning flicker.
+- You (the shadow boss) with a Staff could cast Spellblade, but its fallback list for the spell held over its head left Spellblade out.
+- Wiki: Aim Assist is now listed for the Hose too, and From Afar now lists every weapon it can't be used with.
+- Music room: the bar counter now starts at "Bar 1 / 8" (it showed "1 / 4" until the first beat). Leaving the music room now stops its themes at once.
+
+### iPhone / web app
+
+- Add to Home Screen support: app manifest, icons and a full-screen standalone mode.
+- Works offline: a service worker stores the game on the device.
+- Nothing is sent online: a Content Security Policy blocks all outgoing connections, and the service worker refuses requests to other sites.
+- The layout stays clear of the notch, the Dynamic Island and the home indicator.
+- The version number appears on the title screen and in Settings.
+</script>
 <script>
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.49.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.50.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -2430,9 +3438,10 @@ function updateHexes() {
     if (!on) G.hexes.splice(i, 1);
   }
 }
-function drawNeedle(c, x, y, a, glow, sc = 1) {
-  const ux = Math.cos(a), uy = Math.sin(a), L = 9.5 * sc, w = 1.05 * sc; line(c, x - ux * L * (1 + glow), y - uy * L * (1 + glow), x + ux * L, y + uy * L, `rgba(255,64,129,${0.25 + 0.3 * glow})`, 2.6 * sc);
-  c.beginPath(); c.moveTo(x + ux * L, y + uy * L); c.lineTo(x - ux * L * 0.4 - uy * w, y - uy * L * 0.4 + ux * w); c.lineTo(x - ux * L, y - uy * L); c.lineTo(x - ux * L * 0.4 + uy * w, y - uy * L * 0.4 - ux * w); c.closePath(); c.fillStyle = '#f8bbd0'; c.fill(); c.strokeStyle = '#ec407a'; c.lineWidth = 0.45 * sc; c.stroke();
+const NEEDLE_YOU = ['255,64,129', '#f8bbd0', '#ec407a'], NEEDLE_SHADE = ['124,77,255', '#d1c4e9', '#7c4dff'];   // (its trail, body and edge: yours, and You's)
+function drawNeedle(c, x, y, a, glow, sc = 1, col = NEEDLE_YOU) {
+  const ux = Math.cos(a), uy = Math.sin(a), L = 9.5 * sc, w = 1.05 * sc; line(c, x - ux * L * (1 + glow), y - uy * L * (1 + glow), x + ux * L, y + uy * L, `rgba(${col[0]},${0.25 + 0.3 * glow})`, 2.6 * sc);
+  c.beginPath(); c.moveTo(x + ux * L, y + uy * L); c.lineTo(x - ux * L * 0.4 - uy * w, y - uy * L * 0.4 + ux * w); c.lineTo(x - ux * L, y - uy * L); c.lineTo(x - ux * L * 0.4 + uy * w, y - uy * L * 0.4 - ux * w); c.closePath(); c.fillStyle = col[1]; c.fill(); c.strokeStyle = col[2]; c.lineWidth = (col === NEEDLE_SHADE ? 0.9 : 0.45) * sc; c.stroke();
 }
 function drawHexes(c) {
   for (const H of G.hexes) { if (!inView(H.x, H.y, 160)) continue; const k = clamp(H.t / HEX_CHARGE, 0, 1), sc = H.N.length > 15 ? 0.88 : 1;
@@ -2889,7 +3898,8 @@ const SHADE_K = { fireball: 2.2, burn: 0.3, icicle: 0.8, missiles: 0.6, strike: 
 const SHADE_ICE_N = 3, SHADE_ICE_FAN = 10 * DEG, SHADE_CORR_HOME = 45 * DEG, SHADE_BLADES = 2;   // (icicles a cast, and the angle between them; how fast its corruption orb bends after you; the most of its blades out at once)
 const SHADE_HEX_R = 95, SHADE_HEX_FLY = 0.5;   // (slower than yours: time to step aside)
 function shadeNeedle(b) {   // (its Hex: a needle hanging SHADE_HEX_R from who it's after, moving with them, then straight at where they are)
-  const q = b.hexQ; b.hexT -= DT; b.hexA += DT * 0.7; b.x = q.x + Math.cos(b.hexA) * SHADE_HEX_R; b.y = q.y + Math.sin(b.hexA) * SHADE_HEX_R; b.vx = -Math.cos(b.hexA) * 0.01; b.vy = -Math.sin(b.hexA) * 0.01;
+  const q = b.hexQ; b.hexT -= DT; b.hexA += DT * 0.7; const t = HEX_CHARGE - b.hexT, R = (SHADE_HEX_R - 14) * (0.35 + 0.65 * clamp(t / 0.18, 0, 1)) + 14 * clamp((t - 0.35) / (HEX_CHARGE - 0.35), 0, 1);   // (springing out round you, then drawing back to strike, as yours do)
+  b.x = q.x + Math.cos(b.hexA) * R; b.y = q.y + Math.sin(b.hexA) * R; b.vx = -Math.cos(b.hexA) * 0.01; b.vy = -Math.sin(b.hexA) * 0.01;
   if (b.hexT <= 0) { const sp = SHADE_HEX_R / (SHADE_HEX_FLY * rand(0.7, 1.3)); b.vx = -Math.cos(b.hexA) * sp; b.vy = -Math.sin(b.hexA) * sp; b.life = SHADE_HEX_R * 1.7 / sp; }
 }
 function shadeCast(e, S) {
@@ -2898,8 +3908,8 @@ function shadeCast(e, S) {
   // when it's well off where it wants to be or your shots are thick round it; Foresight when your shots are about
   const cast1 = (what, col) => { bs.castCd = 1 / Math.max(0.05, S.fr); bs.muzzle = 0.1; addText(e.x, e.y - e.r - 14, what, col, 10, 0.8); addFx({ kind: 'ring', x: e.x, y: e.y, r: 34, color: col, dur: 0.35 }); };
   const myShots = G.bullets.reduce((n, b) => n + (d2(b.x, b.y, e.x, e.y) < 320 * 320 ? 1 : 0), 0);
-  if (spellOf(own, 'agility') && !(bs.agilT > 0) && (Math.abs(here - shadePref(e, S)) > 120 || myShots >= 2 || Math.random() < 0.15)) { bs.agilT = SHADE_AGIL_T; cast1('AGILITY', '#b388ff'); sfx('whoosh', 0.5); return; }
-  if (spellOf(own, 'foresight') && !(bs.foreT > 0) && (myShots >= 1 || (G.bullets.length && Math.random() < 0.2))) { bs.foreT = SHADE_FORE_T; cast1('FORESIGHT', '#ff8a80'); sfx('scharge', 0.4); return; }
+  if (spellOf(own, 'agility') && !(bs.agilT > 0) && (Math.abs(here - shadePref(e, S)) > 120 || myShots >= 2 || bs.showOff || Math.random() < 0.15)) { bs.agilT = SHADE_AGIL_T; cast1('AGILITY', '#b388ff'); sfx('whoosh', 0.5); return; }
+  if (spellOf(own, 'foresight') && !(bs.foreT > 0) && (myShots >= 1 || bs.showOff || (G.bullets.length && Math.random() < 0.2))) { bs.foreT = SHADE_FORE_T; cast1('FORESIGHT', '#ff8a80'); sfx('scharge', 0.4); return; }
   const known = own.spells.map(s => s.id).filter(id => SHADE_SPELLS.includes(id));
   const pool = known.length ? known : ['fireball'];
   const choice = bs.nextSpell && pool.includes(bs.nextSpell) ? bs.nextSpell : pool[0]; bs.lastSpell = choice;
@@ -2915,7 +3925,7 @@ function shadeCast(e, S) {
     case 'strike': { const q = ahead('strike'); G.warns.push({ x: q.x, y: q.y, r: 28, t: 0.6, max: 0.6, dmg: S.dmg * SHADE_K.strike, kind: 'strike', src: e }); sfx('scharge', 0.5); break; }
     case 'spellblade': { const sb = spellOf(own, 'spellblade'), out = G.blades.filter(B => B.foe && B.src === e && !B.gone); if (out.length >= SHADE_BLADES) out[0].gone = true; G.blades.push(newBlade(m.x, m.y, a, S.dmg * SHADE_K.blade, sb ? sb.len : 50, true, e)); sfx('sswing', 0.5); break; }   // a shadow blade, after you
     case 'detonate': { const q = ahead('detonate'); G.warns.push({ x: q.x, y: q.y, r: 44, t: 0.75, max: 0.75, dmg: S.dmg * SHADE_K.detonate, kind: 'detonate' }); sfx('scharge', 0.5); break; }
-    case 'hex': { const u = rand(0, TAU); for (let i = 0; i < 5; i++) spawnEB({ kind: 'sshot', shade: true, x: p.x, y: p.y, vx: 0, vy: 0, r: 3, dmg: S.dmg * SHADE_K.hex, hexT: HEX_CHARGE, hexA: u + i * TAU / 5, hexQ: p, life: 9 }); sfx('scharge', 0.5); break; }
+    case 'hex': { const u = rand(0, TAU); for (let i = 0; i < 5; i++) spawnEB({ kind: 'sshot', shade: true, x: p.x, y: p.y, vx: 0, vy: 0, r: 3, dmg: S.dmg * SHADE_K.hex, hexT: HEX_CHARGE, hexA: u + i * TAU / 5, hexI: i, hexQ: p, life: 9 }); sfx('scharge', 0.5); break; }
     case 'stars': for (let i = 0; i < 2; i++) { const u = rand(0, TAU), r = rand(0, 70), c0 = ahead('stars'), q = inMap(c0.x + Math.cos(u) * r, c0.y + Math.sin(u) * r, 20); G.warns.push({ x: q.x, y: q.y, r: rand(40, 70), t: 0.9 + i * 0.15, max: 0.9 + i * 0.15, dmg: S.dmg * SHADE_K.stars, kind: 'star' }); } sfx('scharge', 0.5); break;
   }
   bs.muzzle = 0.1;
@@ -2995,6 +4005,9 @@ function aiSpellValue(c, u0) {   // through the AI's build model, like any card
 // a spell's icon as You holds it: recoloured into its shadow palette (ink, through violet, to pale lavender, by how
 // bright each part was) with a violet glow round it. Drawn once per spell and kept
 const SHADOW_ICON = {};
+function shadowSpellCanvas(id, size) {   // (for a screen, sharp at its size)
+  const cv = document.createElement('canvas'), d = Math.min(3, window.devicePixelRatio || 1) * SCALE; cv.width = cv.height = size * d; cv.style.width = cv.style.height = size + 'px'; const c = cv.getContext('2d'); c.scale(d, d); drawShadowSpellIcon(c, id, size / 2, size / 2, size * 0.8); return cv;
+}
 function drawShadowSpellIcon(c, id, x, y, s) {
   let im = SHADOW_ICON[id];
   if (!im) {
@@ -6147,7 +7160,11 @@ function drawEnemyBullets(c, list = G.eb) {
       case 'lbolt': line(c, b.x, b.y, b.x - ux * 12, b.y - uy * 12, 'rgba(255,145,0,0.4)', 5); line(c, b.x, b.y, b.x - ux * 9, b.y - uy * 9, '#ffb74d', 2.4); circle(c, b.x, b.y, 2.4, '#fff3e0'); break;   // a Shooter's bullet
       case 'rlaser': c.lineCap = 'round'; line(c, b.x, b.y, b.x - ux * 26, b.y - uy * 26, 'rgba(255,23,68,0.45)', 10); line(c, b.x, b.y, b.x - ux * 22, b.y - uy * 22, '#ff5252', 5); line(c, b.x, b.y, b.x - ux * 18, b.y - uy * 18, '#ffebee', 2); c.lineCap = 'butt'; break;   // the Robot's laser bolt
       case 'dbolt': c.lineCap = 'round'; line(c, b.x, b.y, b.x - ux * 10, b.y - uy * 10, 'rgba(0,229,255,0.45)', 6.5); line(c, b.x, b.y, b.x - ux * 9, b.y - uy * 9, '#e0f7fa', 2.2); c.lineCap = 'butt'; break;
-      case 'sshot': circle(c, b.x, b.y, b.r + 3, 'rgba(149,117,205,0.55)'); circle(c, b.x, b.y, b.r, '#140a23'); circle(c, b.x - ux * 5, b.y - uy * 5, b.r * 0.7, 'rgba(20,10,35,0.5)'); break;
+      case 'sshot':
+        if (b.hexQ) {   // (its Hex: needles, and a ring closing on whoever they're for)
+          const hung = b.hexT > 0, k = hung ? 1 - b.hexT / HEX_CHARGE : 1; if (hung && !b.hexI) ring(c, b.hexQ.x, b.hexQ.y, PR + 6, `rgba(179,136,255,${0.25 + 0.45 * k})`, 1.3);
+          if (hung) c.globalAlpha = Math.min(1, (HEX_CHARGE - b.hexT) / 0.15); drawNeedle(c, b.x, b.y, Math.atan2(uy, ux), hung ? k * 0.6 : 1, 1.15, NEEDLE_SHADE); c.globalAlpha = 1; break; }
+        circle(c, b.x, b.y, b.r + 3, 'rgba(149,117,205,0.55)'); circle(c, b.x, b.y, b.r, '#140a23'); circle(c, b.x - ux * 5, b.y - uy * 5, b.r * 0.7, 'rgba(20,10,35,0.5)'); break;
       case 'sflame': { const k = 1 - b.life / b.max, rr = 4 + 7 * (1 - k); circle(c, b.x, b.y, rr + 3, `rgba(149,117,205,${0.45 * (1 - k)})`); circle(c, b.x, b.y, rr, `rgba(26,14,46,${0.9 * (1 - k * 0.6)})`); break; }
       case 'spike': { const L = 19; c.save(); c.translate(b.x, b.y); c.rotate(b.ang); c.beginPath(); c.moveTo(L / 2, 0); c.lineTo(0, -L * 0.22); c.lineTo(-L / 2, 0); c.lineTo(0, L * 0.22); c.closePath(); c.fillStyle = b.storm ? '#8b0000' : '#ff5252'; c.fill(); c.beginPath(); c.moveTo(L / 2, 0); c.lineTo(L * 0.2, -L * 0.1); c.lineTo(L * 0.2, L * 0.1); c.closePath(); c.fillStyle = b.storm ? '#ff8a80' : '#ffcdd2'; c.fill(); c.restore(); break; }
     }
@@ -9499,6 +10516,34 @@ function weaponShowcase(w) {
   const chips = el('div', 'wchips'); for (const k of Object.keys(st)) if (!WBARS.includes(k) && !STATS[k].hidden) chips.appendChild(el('span', 'chip', `${statLabel(w, k)} <b>${st[k]}</b>`));
   box.appendChild(chips); return box;
 }
+// The changelog, as written in CHANGELOG.md: a copy of that file sits in this page (the #changelog block above the script), as the page may
+// load nothing. Nothing here knows any version: whatever headings and lists the text has are what's shown, the newest first as written
+function readChangelog(text) {   // -> [{ title, rows: [{ k: 'h' | 'li' | 'p', t, in: how deep }] }]
+  const out = []; let cur = null, last = null;
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    const line = raw.replace(/\t/g, '  '), tx = line.trim(); let m;
+    if (!tx) { last = null; continue; }
+    if ((m = /^##\s+(.+)$/.exec(tx))) { cur = { title: m[1].replace(/^\[(.+?)\]/, '$1'), rows: [] }; out.push(cur); last = null; continue; }
+    if (!cur || /^#\s/.test(tx) || /^[-*_]{3,}$/.test(tx)) continue;   // (the file's own title and intro; a rule)
+    if ((m = /^#{3,}\s+(.+)$/.exec(tx))) { cur.rows.push({ k: 'h', t: m[1] }); last = null; continue; }
+    if ((m = /^(\s*)(?:[-*+]|\d+[.)])\s+(.+)$/.exec(line))) { last = { k: 'li', t: m[2], in: Math.min(3, Math.floor(m[1].length / 2)) }; cur.rows.push(last); continue; }
+    if (last) { last.t += ' ' + tx; continue; }   // (a line that carries on)
+    last = { k: 'p', t: tx }; cur.rows.push(last);
+  }
+  return out;
+}
+const mdInline = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+function showChangelog() {
+  const s = el('div', 'screen solid wiki'), head = el('div', 'wkhead'), body = el('div', 'wkbody'), src = document.getElementById('changelog'); head.appendChild(el('div', 'h2', 'Changelog'));
+  head.appendChild(tap(el('button', 'tgear wkback', svgI('close')), () => { showTitle(); showSettings(UI.screen); })); s.appendChild(head); s.appendChild(body);
+  const L = readChangelog(src ? src.textContent : ''); if (!L.length) body.appendChild(el('div', 'sub', 'No changelog in this copy of the game.'));
+  L.forEach((v, i) => {
+    const c = el('div', 'wkcard clv'), n = v.rows.filter(q => q.k === 'li' && !q.in).length, box = el('div', 'clb'); let made = false;
+    const h = el('button', 'clh', `<span>${mdInline(v.title)}</span>${v.title.split(/\s/)[0] === VERSION ? '<span class="tg">this version</span>' : ''}<span class="ct">${n ? n + (n === 1 ? ' change' : ' changes') : ''}</span><span class="ar">${svgI('play')}</span>`);
+    const set = on => { if (on && !made) { made = true; for (const q of v.rows) { const d = el(q.k === 'h' ? 'h4' : q.k === 'p' ? 'p' : 'div', q.k === 'li' ? 'li' : '', mdInline(q.t)); if (q.in) d.style.marginLeft = q.in * 13 + 'px'; box.appendChild(d); } } box.style.display = on ? '' : 'none'; c.classList.toggle('open', on); h.setAttribute('aria-expanded', on); };
+    tap(h, () => set(!c.classList.contains('open'))); c.appendChild(h); c.appendChild(box); set(i === 0); body.appendChild(c); });
+  showScreen(s);
+}
 function showSettings(host) {
   const back = el('div', 'sheetbg'), sh = el('div', 'sheet');
   sh.appendChild(el('div', 'h2', 'Settings'));
@@ -9506,6 +10551,7 @@ function showSettings(host) {
   sh.appendChild(el('div', 'blab', 'AI player (Watch AI)')); sh.appendChild(UI.skillRow());
   sh.appendChild(el('div', 'sub hint2', 'Drag anywhere to move. Aim and fire are automatic. Reach the score target, beat the boss, repeat.'));
   sh.appendChild(el('div', 'sub hint2', `Version ${VERSION} · works offline · nothing is sent anywhere: your records stay on this device.`));
+  const cl = tap(el('button', 'btn small', svgI('book') + ' Changelog'), () => showChangelog()); cl.style.width = '100%'; sh.appendChild(cl);
   const done = tap(el('button', 'btn gold', 'Done'), () => back.remove()); done.style.width = '100%'; done.style.marginTop = '6px'; sh.appendChild(done);
   back.appendChild(sh); back.addEventListener('click', e => { if (e.target === back) back.remove(); }); host.appendChild(back);
 }
@@ -10191,7 +11237,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -10437,12 +11483,12 @@ function wikiBoss(k) {
       hard('half its dashes are predicted, aiming where you\'re heading; and half of those are reversed, aiming where you aren\'t heading.'),
       hard(`<b>Haunting</b> (team-up): killed while another boss still lives, it doesn\'t die. Its clones go, and it keeps circling and dashing at you alone, see-through and <b>untouchable</b>: nothing hits it, auto-aim and the AI pass it over. Its dashes deal half (${dm(d.dmg * GHOST_HAUNT_DMG)}). It dies for good, drops and all, the moment every other boss is dead.`)];
     case 'shade': return [
-      `Your own shadow. It rises out from under you (${SHADE_RISE + SHADE_SPLIT}s), then fights with your weapon, copying <b>100% of your health</b> and your Attack range and Spread, and ${SHADE_COPY * 100}% of your Damage or Power, Fire rate, Projectiles, Pierce and Move speed (Move speed capped at your weapon's base: ${WEAPON_ORDER.map(w => WEAPONS[w].name + ' ' + WEAPONS[w].stats.moveSpeed).join(', ')}). No damage reduction. Shots pass through it (no pierce cost). It doesn't deal contact damage.`,
-      `<b>Dodging</b>: for its first ${SHADE_DODGE_T}s of fighting it dodges <b>every</b> attack, after that ${SHADE_DODGE * 100}% of them: a short dash (${Math.round(SHADE_DODGE_SPD * SHADE_DODGE_DASH)} px), usually back or to the side of the attack, ${SHADE_DODGE_FWD * 100}% of the time forward into it, never into a wall; then ${SHADE_DODGE_INV}s of being untouchable (it flickers) at ${SHADE_INV_MOVE * 100}% speed. Burning can't be dodged, but doesn't hurt it in its first ${SHADE_DODGE_T}s or while it's untouchable. <b>Tiring</b>: after its first ${SHADE_DODGE_T}s its alertness (the violet bar under it) drains from 100% to nothing over ${SHADE_TIRE_T}s, and it grows <b>sluggish</b>: its damage, move speed and fire rate fall with it, to ${SHADE_SLUG * 100}% at nothing. It never stops: it still moves, aims, dodges and fights, just slowly. Sluggish, it dodges less too: its ${SHADE_DODGE * 100}% falls to half that at its slowest. In Hard it takes ${SHADE_TIRE_T_HARD}s to wind down. Any dodge, or any damage at all (burning too), wakes it right up again: it only tires while you leave it alone.`,
-      'Played by the standard AI: it picks its spots, dodges your shots and circles you at its range (a Sword steps in to swing, then back out).',
-      `Its weapons <b>lag behind you</b>: Gun, Flamethrower, Hose and Sword aim at where you were 0.2s ago. Its Flamethrower sets the floor alight and you with it; each hit of its Hose soaks you, for half the slow a boss would take. Its <b>Railgun</b> locks its line on you and charges 0.25s before firing down it (the line is shown).`,
-      `Its <b>Staff</b> casts shadow versions of your offensive spells, one at a time, never the same twice running, holding the next over its head. Damage is a share of its own Power (${SHADE_COPY * 100}% of yours); your spells\' upgrades don\'t carry over, bar the Spellblade\'s length. <b>Fireball</b> ${SHADE_K.fireball * 100}% and burns you. <b>Icicle</b>: ${SHADE_ICE_N} in a fan, ${SHADE_K.icicle * 100}% each and a 50% slow for 1s. <b>Missiles</b>: 3 that home in, ${SHADE_K.missiles * 100}% each. <b>Corruption</b>: a slow orb that bends after you, ${SHADE_K.corruption * 100}% and a stack of Corruption. <b>Hex</b>: 5 needles hang round you, then strike at where you are, ${SHADE_K.hex * 100}% each. <b>Spellblade</b>: hunts you with up to 3 thrusts, ${Math.round(SHADE_K.blade * BLADE_FIRST * 100)}% each, ${SHADE_BLADES} blades out at most.`,
-      `These land on a <b>ring</b> you can step out of: <b>Strike</b> (${SHADE_K.strike * 100}%, 0.6s), <b>Detonate</b> (${SHADE_K.detonate * 100}%, wider, 0.75s) and 2 <b>Stars</b> (${SHADE_K.stars * 100}% each, about 1s). They aim anywhere from where you are to where you\'re heading, so change direction. It also uses your <b>Agility</b> (+${SHADE_AGIL_K * 100}% speed for ${SHADE_AGIL_T}s) and <b>Foresight</b> (for ${SHADE_FORE_T}s it dodges ${SHADE_DODGE_FORE * 100}% of attacks and aims where you\'re going) if you know them, but never your Super Spell or your other spells.`,
+      `Your own shadow. It rises from under you (${SHADE_RISE + SHADE_SPLIT}s) and fights with your weapon: <b>100% of your max health</b>, all of your Attack range and Spread, and <b>${SHADE_COPY * 100}%</b> of your Damage or Power, Fire rate, Projectiles, Pierce and Move speed (never faster than the weapon's base).`,
+      'Touching it doesn\'t hurt you, and your shots pass through it. It keeps to its range, circling and dodging; with a Sword it steps in to swing, then back out.',
+      `<b>Dodging</b>: for its first ${SHADE_DODGE_T}s of fighting it dodges <b>every</b> attack, after that ${SHADE_DODGE * 100}%. Each dodge is a quick dash, then ${SHADE_DODGE_INV}s when nothing can hurt it (it flickers) at half speed. It can't dodge burning.`,
+      `<b>Tiring</b>: leave it alone and it slows down over ${SHADE_TIRE_T}s (Hard ${SHADE_TIRE_T_HARD}s; the violet bar under it): its damage, move speed and fire rate drop to ${SHADE_SLUG * 100}%, and it dodges half as often. Any dodge or damage wakes it right up.`,
+      `<b>Weapons</b>: it aims at where you were 0.2s ago, so keep moving. Its Railgun instead locks a line on you and fires down it after 0.25s. Its Flamethrower leaves shadow fire on the floor, and its Hose slows you.`,
+      `<b>Staff</b>: it casts shadow versions of the offensive spells you know, without their upgrades, and your Agility and Foresight if you have them. It never uses your Super Spell or any other spell. See each one below, under <b>Staff</b>.`,
       hard('the advanced AI (also dodges your flames, keeps out of your melee reach, never stands still); its weapons lag 0.15s; its Railgun charges 0.2s, and half its shots lead you, locking onto where you\'re heading.')];
   }
   return [];
@@ -10526,10 +11572,11 @@ function wikiProjectiles() {
       ['Shadow flame', 'You (Flamethrower)', `${SHADE_COPY * 100}% Damage on touch, and sets you alight`, '221–286 px/s', '6', 'Your Attack range', 'Leaves shadow fire on the floor.'],
       ['Shadow fire', 'A shadow flame dying out', 'Sets you alight', 'Still', '14', '2s', 'Your burn: its damage per second for 3s, Superheat up to ×3.'],
       ['Shadow blade', 'You (Sword)', `${SHADE_COPY * 100}% of your Damage`, 'Swing', '—', 'Your Attack range (thrust ×1.4)', 'Slash, slash, thrust.'],
-      ['Shadow spellblade', 'You (Staff: Spellblade)', `${SHADE_COPY * 100}% of your Power a hit (thrust +50%)`, 'Flies 120 px/s (slower than you)', '—', 'Your blade length', 'Hunts you: 3 thrusts, a beat before each, along the line it picked (side-step it). Gone with You.'],
+      ['Shadow spellblade', 'You (Staff: Spellblade)', `${Math.round(SHADE_K.blade * BLADE_FIRST * 100)}% of its Power a thrust`, 'Flies 120 px/s (slower than you)', '—', 'Your blade length', `Hunts you: 3 thrusts, a beat before each, along the line it picked (side-step it). At most ${SHADE_BLADES} out at once. Gone with You.`],
+      ['Shadow needle', 'You (Staff: Hex)', `${SHADE_K.hex * 100}% of its Power each`, `About ${SHADE_HEX_FLY}s to reach you`, '3', 'Round you, then through you', `5 hang round you for ${HEX_CHARGE}s, then strike at where you are.`],
       ['Shadow water', 'You (Hose)', `${SHADE_COPY * 100}% of your Damage`, `${HOSE_SPEED} px/s`, '4', 'Your Attack range', 'Soaks you: half the slow a boss takes.'],
       ['Shadow orb', 'You (Staff: Fireball, Corruption)', 'Fireball 220% of its Power (and burns you); Corruption 20% (and corrupts you)', '260 / 160 px/s', '7 / 6', 'Your Attack range + 60 / + 120', 'Corruption on you lasts until You or the boss fight is done.'],
-      ['Shadow strike', 'You (Staff: Strike, Detonate, Stars)', 'Strike and Detonate 300% of its Power; each star 120%', 'Lands after 0.6s / 0.75s / 0.9s', '28 / 44 / 40–70', 'Where you were / around you', 'A ring shows where it lands. Its Hex: 5 needles round you, 45% each. Its icicles (slow you) and missiles (home in) are shadow bullets.']]],
+      ['Shadow strike', 'You (Staff: Strike, Detonate, Stars)', 'Strike and Detonate 300% of its Power; each star 120%', 'Lands after 0.6s / 0.75s / 0.9s', '28 / 44 / 40–70', 'Between where you are and where you\'re heading', 'A ring shows where it lands. Its icicles (slow you) and missiles (home in) are shadow bullets.']]],
     ['Hazards', [
       ['Rain', 'Storm (Hard)', 'None', 'Drifts', '150–230', 'While the Storm lasts', `${STORM_RAIN_SLOW * 100}% slower inside.`],
       ['Contact', 'Any enemy or boss touching you', 'Its damage', '—', '—', '—', 'Once per its attack time (basic enemies: 1 ÷ attack rate).']]],
@@ -10590,6 +11637,7 @@ const SHOT_ICON = {
   'Thunder': c => { const P = [[2, -17], [-4, -7], [2, -5], [-3, 6], [1, 6], [-1, 15]]; for (const [w, col] of [[7, 'rgba(255,245,157,0.4)'], [2.5, '#ffffff']]) { c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.stroke(); } circle(c, -1, 15, 4, 'rgba(255,249,196,0.6)'); },
   'Ghost dash': c => drawBossMini(c, 'ghost', 0, 0, 15),
   'Shadow bullet': c => drawEnemyBullets(c, [{ kind: 'sshot', x: 3, y: 0, vx: 650, vy: 0, r: 3.5 }]),
+  'Shadow needle': c => { c.scale(1.5, 1.5); for (const [y, x] of [[-5, -2], [0, 2], [5, -2]]) drawNeedle(c, x, y, 0, 0.4, 0.9, NEEDLE_SHADE); },
   'Shadow slug': c => drawFx(c, { kind: 'rail', shade: true, x: -16, y: 0, x2: 16, y2: 0, t: 0.04, dur: 0.22 }),
   'Shadow flame': c => drawEnemyBullets(c, [{ kind: 'sflame', x: 0, y: 0, vx: 260, vy: 0, r: 6, life: 0.6, max: 1 }]),
   'Shadow fire': c => { c.scale(1.2, 1.2); drawPatches(c, [{ x: 0, y: 0, r: 14, t: 2, max: 2, dps: 1, seed: 0, shade: true }]); },
@@ -10855,7 +11903,22 @@ VW_SPEC.ghost = [
     setup() { V.boss('ghost', true, 0, -200); V.boss('titan', false, 0, 420); V.focus(null); }, step(t) { const b = vwB('ghost'); if (b && !b.haunt && t > 2) V.hit(b, 2); if (b && b.bs.state === 'haunt' && b.bs.gapT > 0.5) b.bs.gapT = 0.5; } },
 ];
 const vwShadeW = (w, txt, hard) => ({ n: WEAPONS[w].name + (hard ? ' (Hard)' : ''), hard, dur: 8, weapon: w, d: () => txt, setup() { V.boss('shade', hard, 0, 0); V.focus(null, 0.8); }, step(t) { if (t > SHADE_RISE + SHADE_SPLIT) V.strafe(t, 2); } });
-const vwStaff = (n, ids, d) => ({ n, dur: 12, weapon: 'staff', d, setup() { const p = G.player; p.spells = []; for (const id of ids) learnSpell(id, p); p.spellNext = ids[0]; V.boss('shade', false, 0, 0); V.focus(null, 0.8); }, step(t) { if (t > SHADE_RISE + SHADE_SPLIT) V.strafe(t, 2); } });   // (it copies the spells you know, so you're given some)
+// Staff: one ability with every spell it can cast; the changer (the spell's icon, an arrow either side) picks which. [spell, what it does]
+const VW_STAFF = [
+  ['fireball', () => `${pct0(SHADE_K.fireball)} of its Power, straight at you, and it sets you burning.`],
+  ['strike', () => `${pct0(SHADE_K.strike)} of its Power, 0.6s after the ring shows. It lands anywhere from where you are to where you're heading: step out, or turn back.`],
+  ['icicle', () => `${SHADE_ICE_N} fast icicles in a fan, ${pct0(SHADE_K.icicle)} of its Power each. A hit slows you 50% for 1s.`],
+  ['missiles', () => `3 homing missiles, ${pct0(SHADE_K.missiles)} of its Power each. They bend after you for 3s, so turn sharply as they come in.`],
+  ['stars', () => `2 stars fall near you or where you're heading, about 1s after their rings show: ${pct0(SHADE_K.stars)} of its Power each.`],
+  ['corruption', () => `A slow orb that bends after you: ${pct0(SHADE_K.corruption)} of its Power, and a stack of Corruption, ${wn(CORRUPT_PCT * 100, 2)}% of your max health a second until You or the boss fight is done.`],
+  ['spellblade', () => `A shadow blade that hunts you, slower than you: up to 3 thrusts, ${pct0(SHADE_K.blade * BLADE_FIRST)} of its Power each, along a line you can side-step. ${SHADE_BLADES} out at most, as long as your own.`],
+  ['detonate', () => `${pct0(SHADE_K.detonate)} of its Power in a wide ring, 0.75s after it shows. It lands anywhere from where you are to where you're heading.`],
+  ['hex', () => `5 needles hang round you for ${HEX_CHARGE}s, moving with you, then strike at where you are: ${pct0(SHADE_K.hex)} of its Power each. Keep moving as they go.`],
+  ['agility', () => `Your own Agility: +${pct0(SHADE_AGIL_K)} speed for ${SHADE_AGIL_T}s, slipped in between its attacks.`],
+  ['foresight', () => `Your own Foresight: for ${SHADE_FORE_T}s it dodges ${pct0(SHADE_DODGE_FORE)} of your attacks and aims where you're going.`],
+];
+const pct0 = k => Math.round(k * 100) + '%';
+const vwSpell = () => VW_STAFF[(UI.viewer && UI.viewer.sp || 0) % VW_STAFF.length];
 VW_SPEC.shade = [
   { n: 'Rising from your shadow', dur: 4.5, weapon: 'gun', d: () => `It rises out of your own shadow (${SHADE_RISE + SHADE_SPLIT}s) with 100% of your max health and copies your weapon at ${SHADE_COPY * 100}% of your stats (all of your range and spread).`,
     setup() { V.boss('shade', false, 0, 0); V.focus(null, 0.9); } },
@@ -10864,10 +11927,9 @@ VW_SPEC.shade = [
   vwShadeW('flamethrower', `With your Flamethrower it sprays shadow flames at where you were 0.2s ago; they set the floor alight and set you burning.`),
   vwShadeW('sword', `With your Sword it steps in and swings, swings, thrusts at where you were a moment ago, then steps back out of reach.`),
   vwShadeW('hose', `With your Hose it sprays a shadow stream at where you were 0.2s ago. Each hit soaks you: half the slow a boss would take, stacking with other slows.`),
-  vwStaff('Staff: bolts', ['fireball', 'icicle', 'missiles', 'corruption'], () => `With your Staff it casts shadow versions of your offensive spells, holding the next one over its head. Here: a fireball, ${SHADE_ICE_N} icicles in a fan that slow you, 3 homing missiles, and a slow corruption orb that bends after you.`),
-  vwStaff('Staff: rings', ['strike', 'detonate', 'stars'], () => `Strike, Detonate and Stars land on a ring after a moment. They aim anywhere from where you are to where you're heading: step out of the ring, or turn back.`),
-  vwStaff('Staff: hunters', ['hex', 'spellblade'], () => `A Hex's 5 needles hang round you, then strike at where you are. Its spellblades hunt you down, slower than you: up to 3 thrusts, a beat before each, along a line you can side-step (${SHADE_BLADES} blades at most).`),
-  vwStaff('Staff: Agility and Foresight', ['fireball', 'agility', 'foresight'], () => `If you know them, it slips in its own Agility (+${SHADE_AGIL_K * 100}% speed for ${SHADE_AGIL_T}s) and Foresight (for ${SHADE_FORE_T}s it dodges ${SHADE_DODGE_FORE * 100}% of your attacks and aims where you're going).`),
+  { n: 'Staff', dur: 8, weapon: 'staff', spells: VW_STAFF, d: () => vwSpell()[1](),
+    setup() { const p = G.player, id = vwSpell()[0], help = !SHADE_SPELLS.includes(id); p.spells = []; for (const q of help ? ['fireball', id] : [id]) learnSpell(q, p); p.spellNext = p.spells[0].id; V.boss('shade', false, 0, 0).bs.showOff = help; if (id === 'foresight') V.shoot(true);   /* (showOff: it casts that one first) */ V.focus(null, 0.8); },
+    step(t) { if (t > SHADE_RISE + SHADE_SPLIT) V.strafe(t, 2); } },   // (it copies the spells you know, so you're given the one to watch)
   { n: 'Dodging', dur: 9, weapon: 'gun', d: () => `For its first ${SHADE_DODGE_T}s of fighting it dodges every attack, after that ${SHADE_DODGE * 100}%: a quick dash back or to the side (${SHADE_DODGE_FWD * 100}% of the time forward, into the attack), then ${SHADE_DODGE_INV}s it can't be touched (it flickers), moving at half speed. After that it tires whenever you leave it alone: its alertness drains over ${SHADE_TIRE_T}s (Hard ${SHADE_TIRE_T_HARD}s), slowing it, its attacks and its dodging; any dodge or damage wakes it fully.`,
     setup() { V.boss('shade', false, 0, 0); V.shoot(true); V.focus(null, 0.9); } },
   vwShadeW('railgun', `Hard: a 0.2s charge, and half its shots lead you, locking onto where you're heading. Its other weapons lag only 0.15s behind you.`, true),
@@ -10875,7 +11937,7 @@ VW_SPEC.shade = [
 // ---------- the viewer itself ----------
 function showAbility(k, idx) {
   WK.scroll = (document.querySelector('.wkbody') || {}).scrollTop || 0;
-  UI.viewer = { boss: k, idx, list: VW_SPEC[k] }; clearScreen(); audioInit();
+  UI.viewer = { boss: k, idx, sp: 0, list: VW_SPEC[k] }; clearScreen(); audioInit();
   const s = el('div', 'screen vwr'); const top = el('div', 'vtop'), bot = el('div', 'vbot'); s.appendChild(top); s.appendChild(bot); UI.viewer.ui = { top, bot };
   showScreen(s); vwStart();
 }
@@ -10885,6 +11947,10 @@ function vwPaint() {
   hd.appendChild(el('div', 'vname', `${BOSS[v.boss].name} · ${ab.n}<small>${modeName(ab.hard)} · round ${ab.round || WK.round}</small>`));
   hd.appendChild(tap(el('button', 'tgear vx', svgI('close')), vwClose)); top.appendChild(hd);
   top.appendChild(el('div', 'vdesc', ab.d()));
+  if (ab.spells) {   // (the spell changer)
+    const n = ab.spells.length, id = ab.spells[v.sp % n][0], go = d => () => { v.sp = (v.sp + d + n) % n; vwStart(); }, sw = el('div', 'vspell');
+    sw.appendChild(tap(el('button', 'btn small', svgI('prev')), go(-1))); const mid = el('div', 'vsp'); mid.appendChild(shadowSpellCanvas(id, 44)); mid.appendChild(el('div', '', `${SPELLS[id].name}<small>${v.sp % n + 1} of ${n}</small>`)); sw.appendChild(mid);
+    sw.appendChild(tap(el('button', 'btn small', svgI('next')), go(1))); bot.appendChild(sw); }
   const chips = el('div', 'vchips'); v.list.forEach((a, i) => chips.appendChild(tap(el('button', 'pill' + (i === v.idx ? ' on' : a.hard ? ' t2' : ''), a.n), () => { v.idx = i; vwStart(); }))); bot.appendChild(chips);
   const row = el('div', 'row');
   row.appendChild(tap(el('button', 'btn small', svgI('prev')), () => { v.idx = (v.idx + v.list.length - 1) % v.list.length; vwStart(); }));
