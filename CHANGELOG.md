@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.59.0
+
+### New gear: Dispenser (Horde only, Rare)
+- One block for the house that heals everyone hurt within 100 of it, you and the AI players: 20 health a second, a little every tick, shared evenly between them.
+- It has 300 healing in it a round, and fills up again in the breather between rounds. It gives none out during the breather, or to anyone still recovering from a boss fight.
+- What's left shows in its tank. Moving it doesn't fill it up.
+- Upgrade: +150 healing a round (no limit). You only ever have one.
+- AI players put theirs by the altar, and go to one when they're hurt.
+
+### Healing
+- Healing over time shows as a green number now, adding up a second's worth: the half of your missing health you get back after a boss fight (Normal and Horde), the Medic, the Dispenser, and Super Heal's second half.
+
+### Wiki
+- Updated to match.
+
 ## 1.58.0
 
 ### Staff
