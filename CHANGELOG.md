@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.58.0
+
+### Staff
+- Mend, in Horde: it gives a block a set amount of health now, instead of all of it: 360 in round 1, and 60 more each round. That fills a door, Sentry or Pylon, and does a bit under half of a wall, over half of a crate and about a third of a Block. The blocks round it get half that amount (up to 75% of it with upgrades).
+
+### Fixed
+- Barrier: enemies pressed up against it (Shooters, mostly) could shoot into it, because the tip of their gun was already inside. Shots it met while it was still growing could get in too. Now it stops them all.
+
+### Wiki
+- Updated to match.
+
 ## 1.57.1
 
 ### Staff
