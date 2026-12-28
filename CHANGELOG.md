@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.57.1
+
+### Staff
+- Mend, in Horde: it's broken doors that go back up, and broken walls that don't (1.57.0 had it the wrong way round). Nothing else that's destroyed comes back either. Anything that's only damaged is still repaired, walls too.
+
+### Wiki
+- Updated to match.
+
+## 1.57.0
+
+### Staff
+- Hex: its needle upgrade adds 5 needles (was 1). Twice at most, so 15 in all. It's the one upgrade that goes past the usual 50%.
+- Mend, in Horde: broken walls still go back up, but broken doors don't any more, like smashed crates, Blocks, Sentries and Pylons. Anything that's only damaged is still repaired.
+
+### You (boss)
+- Its Hex has as many needles as yours when it's summoned, so up to 15 too.
+
+### Wiki
+- Updated to match.
+
 ## 1.56.0
 
 ### Staff
