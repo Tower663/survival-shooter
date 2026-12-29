@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.64.0
+
+### Mech (Horde only)
+- It's a weapon type of its own, not a Gun: Gun-only gears (Bullet Hell, The Split) and Aim Assist aren't for it. Gears for every weapon still are.
+- The body steers with your joystick, 25% faster than the tracks. An enemy close to where you're steering is aimed at. Stand still and it aims at the nearest enemy.
+- Base Steering is 90°/s (was 130) and Footwork 80% (was 50%), so the tracks turn at 72°/s.
+- The main gun fires at whoever's in front of it.
+- Each arm aims by itself, up to 25° either way, and goes for a different enemy than the main gun when it can.
+- Looks: the arms are built onto the body with solid shoulders, and their weapons are in the Mech's own steel and yellow. Wider tracks, and no shadow under it.
+
+### Bosses
+- You never copies the Mech: it copies someone else on the team. With nobody else to copy (Horde creative), it's a Gun with the Mech's stats.
+
+### Wiki
+- Updated to match.
+
 ## 1.63.0
 
 ### Mech: it's a real tank now (Horde only)
