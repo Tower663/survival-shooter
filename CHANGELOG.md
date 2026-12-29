@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.75.0
+
+### Mech (Horde only)
+- New headlights: a thin strip of light along the outer edge of each track's armor, round its corner to the front. Their light, and when they come on, are the same.
+
+### Wiki
+- Testing: the headlight sprites are gone.
+- Updated to match.
+
+## 1.74.0
+
+### Mech (Horde only)
+- Fortress covers the house too: its walls, doors and crates take 50% less damage, and nothing can break them close to the Mech. Placed blocks still take 25% less, or 75% close to it.
+
+### The Bush (Horde only)
+- Cut down by the Chainsaw, it's gone for 10s in Normal and 5s in Hard and Impossible, was 60s.
+- It comes back as soon as that time is up if somebody stayed in the forest. Before, it needed another 9s of someone being out there (6s in Hard and Impossible). The bushes rustle shortly before.
+
+### Wiki
+- Testing: three more headlight sprites for the Mech, G (Bumper), H (Edge) and I (Glare).
+- Updated to match.
+
 ## 1.73.0
 
 ### Wiki
