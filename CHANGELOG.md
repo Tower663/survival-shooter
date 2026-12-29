@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.63.0
+
+### Mech: it's a real tank now (Horde only)
+- Bigger: 1.8 blocks wide, for hits and for walls. It can't fit through a gap one block wide.
+- It runs on tank tracks. It takes 1s to reach full speed, backs up instead of turning right round, and its base speed is 110 (was 150).
+- New stat, Footwork: how fast it can turn its tracks, as a share of its Steering. It starts out terrible at both: 130°/s Steering and 50% Footwork. Level-up cards can raise them.
+- It runs over what it drives into: 30% of your Damage at its base speed, twice a second.
+- The Ward is a small dome round you in the cockpit now, not round the whole Mech.
+- New headlights, with beams. Empty arms have no sockets any more.
+- The Ward and arms no longer have a list down the left side: that's the Staff's. Inspect still shows them.
+
+### Mech arms
+- They all fire straight ahead from where they are, side by side with the main gun.
+- Cooldowns are random each time, from half to all of what they were: Missiles 1.5 to 3s, Torch 2 to 4s, Cannonball 3 to 6s, Plasma 2.5 to 5s.
+- Assault: each shot comes up to 25% sooner or later than the main gun's would.
+- Torch: a straight line of fire that also sets the ground under it alight.
+- Chainsaw, in place of Sweep: it never stops, and does 300% of your Damage a second to everything it touches. No cooldown.
+- Cannonball and Plasma wait until there's someone in front of them.
+
+### Horde
+- Crates never close off a way that's wide enough for the Mech.
+
+### Wiki
+- Updated to match.
+
 ## 1.62.0
 
 ### The Mech is a weapon of its own (Horde only)

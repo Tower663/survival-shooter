@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.62.0">
+<meta name="application-version" content="1.63.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -283,6 +283,31 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.63.0
+
+### Mech: it's a real tank now (Horde only)
+- Bigger: 1.8 blocks wide, for hits and for walls. It can't fit through a gap one block wide.
+- It runs on tank tracks. It takes 1s to reach full speed, backs up instead of turning right round, and its base speed is 110 (was 150).
+- New stat, Footwork: how fast it can turn its tracks, as a share of its Steering. It starts out terrible at both: 130°/s Steering and 50% Footwork. Level-up cards can raise them.
+- It runs over what it drives into: 30% of your Damage at its base speed, twice a second.
+- The Ward is a small dome round you in the cockpit now, not round the whole Mech.
+- New headlights, with beams. Empty arms have no sockets any more.
+- The Ward and arms no longer have a list down the left side: that's the Staff's. Inspect still shows them.
+
+### Mech arms
+- They all fire straight ahead from where they are, side by side with the main gun.
+- Cooldowns are random each time, from half to all of what they were: Missiles 1.5 to 3s, Torch 2 to 4s, Cannonball 3 to 6s, Plasma 2.5 to 5s.
+- Assault: each shot comes up to 25% sooner or later than the main gun's would.
+- Torch: a straight line of fire that also sets the ground under it alight.
+- Chainsaw, in place of Sweep: it never stops, and does 300% of your Damage a second to everything it touches. No cooldown.
+- Cannonball and Plasma wait until there's someone in front of them.
+
+### Horde
+- Crates never close off a way that's wide enough for the Mech.
+
+### Wiki
+- Updated to match.
 
 ## 1.62.0
 
@@ -1550,7 +1575,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.62.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.63.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -1636,8 +1661,9 @@ const STATS = {
   reach:      { name: 'Reach', dec: 0, icon: 'reach' },
   lifeSteal:  { name: 'Life steal', dec: 0, unit: '%', rare: true, icon: 'lifesteal' },
   steering:   { name: 'Steering', dec: 0, unit: '°/s', icon: 'steering' },
+  footwork:   { name: 'Footwork', dec: 0, unit: '%', icon: 'footwork' },   // (the Mech's only: how fast its tracks turn, as a share of its Steering)
 };
-const STAT_ORDER = ['health', 'damage', 'power', 'fireRate', 'projectile', 'pierce', 'spread', 'range', 'moveSpeed', 'reach', 'lifeSteal', 'steering'];
+const STAT_ORDER = ['health', 'damage', 'power', 'fireRate', 'projectile', 'pierce', 'spread', 'range', 'moveSpeed', 'reach', 'lifeSteal', 'steering', 'footwork'];
 // Level-up gain rolls. max=true gives the best value (gear pull fallback cards)
 function rollGain(stat, max) {
   switch (stat) {
@@ -1646,6 +1672,7 @@ function rollGain(stat, max) {
     case 'lifeSteal': return max ? 3 : randi(1, 3);
     case 'range': return max ? 30 : randi(10, 30);
     case 'steering': return max ? 25 : randi(10, 25);
+    case 'footwork': return max ? 15 : randi(5, 15);
     case 'moveSpeed': return max ? 15 : randi(5, 15);
     case 'reach': return max ? 30 : randi(10, 30);
     case 'health': return max ? 20 : pick([5, 10, 15, 20]);
@@ -1683,7 +1710,7 @@ const BOMBS = {
   dynamite: { mult: 1.5, blast: 30, fuse: 1.0, color: '#ef5350' },
 };
 const statLabel = (w, s) => (WEAPONS[w].labels && WEAPONS[w].labels[s]) || STATS[s].name;
-const weaponUses = (w, s) => s === 'health' || s === 'steering' || WEAPONS[w].stats[s] !== undefined;
+const weaponUses = (w, s, p) => s === 'footwork' ? !!(p && p.mech) : s === 'health' || s === 'steering' || WEAPONS[w].stats[s] !== undefined;
 
 // ---------- Enemies ----------
 // foot (Footwork): how fast it can bend its path, as a share of its Steering. Steering turns its body, eyes and aim;
@@ -2327,6 +2354,7 @@ function sNoise(t, dur, vol, f0, f1, type = 'bandpass', q = 1, atk = 0.005) {
   s.connect(f); f.connect(g); g.connect(AU.sfxGain); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
 }
 const SFX2 = {
+  saw: (t, v) => { sTone(t, 118 + Math.random() * 14, 96, 0.13, 'sawtooth', 0.07 * v, { vib: [55, 30] }); sNoise(t, 0.12, 0.09 * v, 2600, 1500, 'bandpass', 1.4); },   // (the Chainsaw, biting)
   thud: (t, v) => { sTone(t, 70, 34, 0.35, 'sine', 0.5 * v); sNoise(t, 0.22, 0.25 * v, 500, 90, 'lowpass'); },
   roar: (t, v) => { sTone(t, 120, 70, 0.7, 'sawtooth', 0.09 * v, { vib: [9, 45], atk: 0.06 }); sTone(t, 60, 42, 0.7, 'square', 0.05 * v, { atk: 0.06 }); sNoise(t, 0.6, 0.08 * v, 700, 300, 'lowpass', 1, 0.05); },
   grab: (t, v) => { sTone(t, 320, 170, 0.12, 'square', 0.06 * v); sNoise(t, 0.08, 0.1 * v, 900, 400); },
@@ -2584,7 +2612,7 @@ function startMusic() {
 function newPlayer(weapon, perm) {
   const p = {
     x: MAP / 2, y: MAP / 2, vx: 0, vy: 0, r: PR, aim: -Math.PI / 2, weapon, perm,
-    bonus: { damage: 0, power: 0, fireRate: 0, projectile: 0, pierce: 0, range: 0, moveSpeed: 0, reach: 0, lifeSteal: 0, steering: 0, health: 0 },
+    bonus: { damage: 0, power: 0, fireRate: 0, projectile: 0, pierce: 0, range: 0, moveSpeed: 0, reach: 0, lifeSteal: 0, steering: 0, footwork: 0, health: 0 },
     override: {}, gears: [], gearIds: new Set(), level: 1, xp: 0, hp: 100, maxHp: 100,
     cd: 0, target: null, aimPt: null, retarget: 0, flash: 0, muzzle: 0, charge: 0,
     slowT: 0, slowDur: 3, slowAmt: 0, pullT: 0, pullVx: 0, pullVy: 0,
@@ -2633,7 +2661,7 @@ function computeStats(p, b) {
   st.moveSpeed = base.moveSpeed + b.moveSpeed + pm.ms * 3;
   st.reach = base.reach + b.reach + pm.reach * 5;
   if (base.lifeSteal !== undefined) st.lifeSteal = base.lifeSteal + b.lifeSteal;
-  st.steering = base.steering + b.steering;
+  st.steering = base.steering + b.steering; if (base.footwork !== undefined) st.footwork = base.footwork + (b.footwork || 0);
   // Monster Mash, like Big Shot and Tickle Monster: the % your level-ups and the shop have raised Move speed and Steering by
   // (over your weapon's base) moves across into Max health % (of its base 100) at 80%, then ×MASH_K max health. A Horde trait's
   // cost (Carpenter's and Medic's slower feet, Wheelsman's slower turning) is left as it is, and so is what gears add on their own
@@ -2807,11 +2835,12 @@ function updatePlayer(p) {
   if (p.slowT > 0) p.slowT -= DT;
   const sk = gear('skateboard'); if (sk) { skateCrash(p, sk); skateTick(p, iv, sk); } else p.skOn = false;
   const sp = (st.moveSpeed + (p.skOn ? sk.spd : 0)) * playerSpeedK(p);   // (boosts and slows, one chain; the Skateboard's speed on top)
-  p.vx = iv.x * sp; p.vy = iv.y * sp;
+  if (p.mech) mechDrive(p, iv, sp); else { p.vx = iv.x * sp; p.vy = iv.y * sp; }
   if (sk) { p.skPx = p.x; p.skPy = p.y; p.skExp = p.skOn ? Math.hypot(p.vx, p.vy) * DT : 0; }   // (for skateCrash, next tick: how far it should have got)
   if (p.pullT > 0) { p.vx += p.pullVx; p.vy += p.pullVy; p.pullT -= DT; }
   p.x = clamp(p.x + p.vx * DT, p.r, MAP - p.r); p.y = clamp(p.y + p.vy * DT, p.r, MAP - p.r);
   if (p.skOn && sk && sk.car) carRam(p, sk);
+  if (p.mech) mechStomp(p);
   const shg = gear('shield'); if (shg) shieldTick(p, shg);   // (the Car: rams what's in the way)
   if (p.flash > 0) p.flash -= DT; if (p.muzzle > 0) p.muzzle--;
   if (p.invuln > 0) p.invuln -= DT; if (p.reviveCd > 0) p.reviveCd -= DT; if (p.lvlInv > 0) p.lvlInv -= DT; if (p.beltT > 0) p.beltT -= DT; if (p.mech) wardTick(p);
@@ -2885,7 +2914,7 @@ function updateWeapons(p) {
   p.cd -= DT;
   const fire = (tol) => { let n = 0; while (p.cd <= 0 && aligned(tol) && n < 4) { p.cd += 1 / fr; n++; } if (p.cd < 0) p.cd = 0; return n; };
   switch (w) {
-    case 'gun': { const n = fire(180); for (let k = 0; k < n; k++) fireGun(p, st); break; }   // (Gun and Flamethrower keep firing while they turn: a spray in a crowd rarely misses)
+    case 'gun': { const n = fire(p.mech ? MECH_TOL : 180); for (let k = 0; k < n; k++) fireGun(p, st); break; }   // (Gun and Flamethrower keep firing while they turn: a spray in a crowd rarely misses)
     case 'railgun': { p.charge = clamp(1 - p.cd * fr, 0, 1); const n = fire(5); for (let k = 0; k < n; k++) fireRail(p, st); break; }
     case 'flamethrower': { const n = fire(180); for (let k = 0; k < n; k++) fireFlame(p, st); break; }
     case 'sword': updateSword(p, st, fr, t, range); break;
@@ -5193,7 +5222,7 @@ function resolveCollisions(frozen) {
     p.x -= nx * ov * wp; p.y -= ny * ov * wp; if (wp < 1) { e.x += nx * ov * (1 - wp); e.y += ny * ov * (1 - wp); }
     if (p.mech && wp < 1 && G.blocks.length) { pushOutBlocks(e, e.r); const ex = e.x - p.x, ey = e.y - p.y, dd = Math.hypot(ex, ey) || 0.01; if (dd < min) { p.x -= ex / dd * (min - dd); p.y -= ey / dd * (min - dd); } }   // (pinned on a wall: it holds the Mech off, never squeezed through)
   }
-  if (G.blocks.length && !playerPhased(p)) pushOutBlocks(p, (p.mech ? MECH_WALL : PR), true);   // (you while teleporting: through; doors and boards: you walk through them)
+  if (G.blocks.length && !playerPhased(p)) pushOutBlocks(p, p.r, true);   // (you while teleporting: through; doors and boards: you walk through them)
   if (G.coop && !playerPhased(p)) pushOutTrees(p, (p.mech ? MECH_WALL : PR));   // (Horde: tree trunks)
   p.x = clamp(p.x, p.r, MAP - p.r); p.y = clamp(p.y, p.r, MAP - p.r);
   }
@@ -5243,7 +5272,7 @@ const pickHeld = id => heldOf(G.player, id);   // (Horde: a broken one comes bac
 // where the ones you've lost stood (broken, worn out, or Glue at a round's end), so they can all go back at once
 function noteSpot(p, id, x, y) { if (!p) return; const L = p.oldSpots || (p.oldSpots = []); if (!L.some(o => o.id === id && o.x === x && o.y === y)) L.push({ id, x, y }); if (L.length > 40) L.shift(); }
 function putBackList(p) { const left = {}, L = []; for (const o of p.oldSpots || []) { if (left[o.id] === undefined) left[o.id] = heldOf(p, o.id); if (left[o.id] > 0 && spotOkFor(o.id, o.x, o.y) && !L.some(q => q.x === o.x && q.y === o.y)) { left[o.id]--; L.push(o); } } return L; }
-const purpleSpotOk = (x, y) => blockSpotOk(x, y) && !G.players.some(q => !q.dead && Math.abs(tileSnap(x) - q.x) < BLOCK_H + PR && Math.abs(tileSnap(y) - q.y) < BLOCK_H + PR);   // (solid: never on top of one of you)
+const purpleSpotOk = (x, y) => blockSpotOk(x, y) && !G.players.some(q => !q.dead && Math.abs(tileSnap(x) - q.x) < BLOCK_H + q.r && Math.abs(tileSnap(y) - q.y) < BLOCK_H + q.r);   // (solid: never on top of one of you)
 const spotOkFor = (id, x, y) => id === 'purple' ? purpleSpotOk(x, y) : PLACE[id].floor ? trapSpotOk(x, y) : blockSpotOk(x, y);
 function placeAt(id, x, y) {
   const p = G.player, ok = id === 'sentry' ? placeSentryAt(x, y) : id === 'pylon' ? placePylonAt(x, y) : id === 'dispenser' ? placeDispenserAt(x, y) : id === 'purple' ? placePurpleAt(x, y) : id === 'trap' ? placeTrapAt(x, y) : id === 'glue' ? placeGlueAt(x, y) : placeBlockAt(x, y);
@@ -6455,12 +6484,12 @@ function gainXp(v) {
   while (p.xp >= xpNeed(p.level)) { p.xp -= xpNeed(p.level); p.level++; G.pendingLevels++; if (loud) sfx('level'); }
 }
 // ---------- level-up cards ----------
-function cardStats(p) { return STAT_ORDER.filter(s => weaponUses(p.weapon, s) && !STATS[s].hidden && !weaponFixed(p.weapon, s)); }   // (no Spread cards: it's fixed; no Fire rate cards for the Staff)
+function cardStats(p) { return STAT_ORDER.filter(s => weaponUses(p.weapon, s, p) && !STATS[s].hidden && !weaponFixed(p.weapon, s)); }   // (no Spread cards: it's fixed; no Fire rate cards for the Staff)
 function previewChange(p, stat, gain) {
   const before = computeStats(p, p.bonus); const nb = Object.assign({}, p.bonus); nb[stat] += gain; const after = computeStats(p, nb);
   const rows = [];
   if (before[stat] !== after[stat]) rows.push({ s: stat, a: before[stat], b: after[stat] });
-  else for (const s of STAT_ORDER) if (before[s] !== undefined && weaponUses(p.weapon, s) && Math.abs(before[s] - after[s]) > 1e-9) rows.push({ s, a: before[s], b: after[s] });
+  else for (const s of STAT_ORDER) if (before[s] !== undefined && weaponUses(p.weapon, s, p) && Math.abs(before[s] - after[s]) > 1e-9) rows.push({ s, a: before[s], b: after[s] });
   return rows;
 }
 function makeLevelCards() {
@@ -7744,26 +7773,43 @@ function drawTelegraphs(c) {
 }
 
 // ---------- player ----------
-// ---------- the Mech (Horde): you, sitting in a big open walking machine ----------
-// It fires like the Gun (and takes the Gun's gears), but slower and harder. More health, a much bigger body (p.r: what can be
-// hit, and what enemies walk into) and heavy: it shoves enemies aside and can stand in their way. Its Ward soaks up a hit, it
-// goes up in a blast when you fall, and at levels ARM_LV it gets a weapon on each arm, sharing its stats
-const MECH_R = 32, MECH_HIT = 26, MECH_WALL = 15, MECH_MASS = 60, MECH_W = 'gun';   // (MECH_R: how big it's drawn; MECH_HIT: what can be hit; MECH_WALL: its size against walls and trees, so it still fits through every doorway; MECH_W: the weapon it stands on)
-const MECH_HP = 200, MECH_STATS = { damage: 15, fireRate: 1.75, projectile: 1, pierce: 1, spread: 8, range: 400, moveSpeed: 150, reach: 50, steering: 360 };
+// ---------- the Mech (Horde): you, sitting in a big open tank ----------
+// It fires like the Gun (and takes the Gun's gears), but slower and harder. More health, a body 1.8 blocks wide (p.r: what can be
+// hit, what walls stop and what enemies walk into) and heavy: it takes a second to get going, turns badly (Steering its aim,
+// Footwork its tracks), runs over what it drives into and can stand in enemies' way. Its Ward soaks up a hit, it goes up in a
+// blast when you fall, and at levels ARM_LV it gets a weapon on each arm, sharing its stats
+const MECH_R = 34, MECH_HIT = BLOCK_H * 1.8, MECH_WALL = 15, MECH_MASS = 60, MECH_W = 'gun';   // (MECH_R: how big it's drawn; MECH_HIT: half its width, for hits and walls; MECH_WALL: its size against tree trunks only, it crashes through the brush; MECH_W: the weapon it stands on)
+const MECH_HP = 200, MECH_STATS = { damage: 15, fireRate: 1.75, projectile: 1, pierce: 1, spread: 8, range: 400, moveSpeed: 110, reach: 50, steering: 130, footwork: 50 };
 const MECH_BOOM = 10, MECH_BOOM_R = 190, WARD_FADE = 1, WARD_BACK = 1;   // (its death blast: this × your Damage + your max health, to everything this near)
-const MECH_DESC = `${MECH_HP} health. Fires like the Gun, slower but harder. It's big and heavy: easier to hit, but it shoves enemies aside and can block their way. When it falls, it explodes.`;
-const WARD_DESC = `A shield round your Mech. It stops the first hit completely, then fades: the next hits are cut by 100% at first, down to 0% over ${WARD_FADE}s. Then it takes ${WARD_BACK}s to come back. Burning and other damage over time go through it.`;
+const MECH_ACC = 1, MECH_BRAKE = 0.45, STOMP = 0.3, STOMP_GAP = 0.5, MECH_TOL = 30;   // (s from standing to full speed, and from full speed to standing; running enemies over: this × your Damage at its base speed, to each this often; how far off its target it still fires, in degrees)
+const MECH_DESC = `${MECH_HP} health. Fires like the Gun, slower but harder. A heavy tank: slow to get going, bad at turning and too wide for a one-block gap, but it runs enemies over and can block their way. When it falls, it explodes.`;
+const WARD_DESC = `A shield round you, in the cockpit. It stops the first hit completely, then fades: the next hits are cut by 100% at first, down to 0% over ${WARD_FADE}s. Then it takes ${WARD_BACK}s to come back. Burning and other damage over time go through it.`;
 const mechOk = () => BOT_NAMES.every((_, k) => SAVE.team[k] && SAVE.botW[k] === BOT_FAV[k]);   // (every AI player on the team, each with its favourite weapon)
 const mechN = () => BOT_NAMES.filter((_, k) => SAVE.team[k] && SAVE.botW[k] === BOT_FAV[k]).length;
 const weaponName = q => q.mech ? 'Mech' : WEAPONS[q.weapon].name;
 function setMech(p, on) {
-  p.mech = !!on; p.r = on ? MECH_HIT : PR; if (on) { p.arms = { L: null, R: null }; mechReset(p); } const full = p.hp >= p.maxHp; refreshStats(p); if (full) p.hp = p.maxHp; else p.hp = Math.min(p.hp, p.maxHp);
+  p.mech = !!on; p.r = on ? MECH_HIT : PR; if (p.trait) { for (const k in p.traitCost) p.bonus[k] -= p.traitCost[k]; p.traitCost = {}; const c = TRAITS[p.trait].cost(on ? 'mech' : p.weapon); for (const k in c) { p.bonus[k] += c[k]; p.traitCost[k] = c[k]; } }   /* (a trait's cost is a share of its own base stats) */ if (on) { p.arms = { L: null, R: null }; mechReset(p); } const full = p.hp >= p.maxHp; refreshStats(p); if (full) p.hp = p.maxHp; else p.hp = Math.min(p.hp, p.maxHp);
 }
-function mechReset(p) { p.ward = { st: 'up', t: 0, hit: 0 }; for (const k of ['L', 'R']) { const a = p.arms[k]; if (a) { a.cd = a.on = 0; a.sw = null; } } }
+function mechReset(p) { p.ward = { st: 'up', t: 0, hit: 0 }; p.drv = { a: p.drv ? p.drv.a : p.aim, s: 1, k: 0 }; for (const k of ['L', 'R']) { const a = p.arms[k]; if (a) { a.cd = a.on = 0; a.len = 0; } } }
+// ---- driving: tracks (p.drv: a, which way they point; s, 1 forward or -1 in reverse; k, its speed, -1 to 1 of its top speed)
+// It turns its tracks at Steering × Footwork, slows for a turn, backs up rather than turning right round, and takes MECH_ACC s
+// to reach full speed. Stopped by something, it has to get going again
+function mechDrive(p, iv, sp) {
+  const D = p.drv, m = Math.min(1, Math.hypot(iv.x, iv.y)), turn = p.st.steering * p.st.footwork / 100 * DEG * DT; let want = 0;
+  if (D.exp > 0.05) { const got = Math.abs((p.x - D.x) * Math.cos(D.a) + (p.y - D.y) * Math.sin(D.a)); if (got < D.exp * 0.4 && Math.abs(D.k) > 0.2) D.k *= Math.max(0, 1 - 6 * DT); }
+  if (m > 0.12) { const a = Math.atan2(iv.y, iv.x), off = s => angDiff(D.a + (s < 0 ? Math.PI : 0), a); if (Math.abs(off(D.s)) > 115 * DEG) D.s = -D.s; D.a = turnTo(D.a, a - (D.s < 0 ? Math.PI : 0), turn); want = D.s * m * Math.max(0, Math.cos(off(D.s))); }
+  const slow = Math.abs(want) < Math.abs(D.k) || want * D.k < 0, step = DT / (slow ? MECH_BRAKE : MECH_ACC); D.k += clamp(want - D.k, -step, step);
+  p.vx = Math.cos(D.a) * D.k * sp; p.vy = Math.sin(D.a) * D.k * sp; D.x = p.x; D.y = p.y; D.exp = Math.abs(D.k) * sp * DT;
+}
+function mechStomp(p) {   // (moving: what it drives into gets run over, a little every STOMP_GAP s, more the faster it goes)
+  const v = Math.hypot(p.vx, p.vy); if (v < 25 || SET.noAttack) return; const id = p.slot || 0;
+  for (const e of gridQuery(p.x, p.y, p.r + 75, [])) { if (e.dead || e.air || e.ghost || e.untouchable || d2(e.x, e.y, p.x, p.y) > (p.r + e.r + 4) ** 2) continue; const k = e.stompT || (e.stompT = {}); if (G.time - (k[id] ?? -9) < STOMP_GAP) continue; k[id] = G.time;
+    hitEnemy(e, p.st.damage * STOMP * v / MECH_STATS.moveSpeed, { fx: p.x, fy: p.y, gear: true, quiet: true }); burst(e.x, e.y, 3, '#a1887f', 80, 0.3, 2); if (inView(e.x, e.y, 0)) sfx('thud', 0.18); }
+}
 // ---- the Ward: up (stops a hit whole), fading (stops less and less), coming back
 function wardTake(p, amt) {
   const W = p.ward; W.hit = 0.15;
-  if (W.st === 'up') { W.st = 'fade'; W.t = WARD_FADE; addFx({ kind: 'ring', x: p.x, y: p.y, r: 58, color: '#80d8ff', dur: 0.3 }); sfx('clank', 0.5); return 0; }
+  if (W.st === 'up') { W.st = 'fade'; W.t = WARD_FADE; addFx({ kind: 'ring', x: p.x, y: p.y, r: 32, color: '#80d8ff', dur: 0.3 }); sfx('clank', 0.5); return 0; }
   if (W.st === 'fade') { const left = amt * (1 - clamp(W.t / WARD_FADE, 0, 1)); return left < 0.05 ? 0 : left; }
   return amt;
 }
@@ -7773,10 +7819,10 @@ function wardTick(p) {
 }
 const wardK = p => { const W = p.ward; return W.st === 'up' ? 1 : W.st === 'fade' ? W.t / WARD_FADE : 1 - W.t / WARD_BACK; };   // (how much of the dome you see)
 function drawWard(c, p) {
-  if (!p.ward || p.hp <= 0 || p.dead) return; const W = p.ward, k = clamp(wardK(p), 0, 1), R = MECH_R + 9, x = p.x, y = p.y, h = W.hit > 0 ? 1 : 0, t = G ? G.time : 0;
-  if (W.st === 'back') { c.beginPath(); c.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = 'rgba(128,216,255,0.55)'; c.lineWidth = 2; c.stroke(); }   // (a line closing round as it comes back)
+  if (!p.ward || p.hp <= 0 || p.dead) return; const W = p.ward, k = clamp(wardK(p), 0, 1), R = PR + 5.5, x = p.x, y = p.y, h = W.hit > 0 ? 1 : 0, t = G ? G.time : 0;
+  if (W.st === 'back') { c.beginPath(); c.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = 'rgba(128,216,255,0.75)'; c.lineWidth = 1.8; c.stroke(); }   // (a line closing round as it comes back)
   const a = W.st === 'back' ? k * k * 0.6 : k; if (a < 0.02) return;
-  const q = c.createRadialGradient(x, y, R * 0.45, x, y, R); q.addColorStop(0, 'rgba(128,216,255,0)'); q.addColorStop(0.75, `rgba(128,216,255,${0.1 * a})`); q.addColorStop(1, `rgba(128,216,255,${(0.34 + 0.3 * h) * a})`); circle(c, x, y, R, q);
+  const q = c.createRadialGradient(x, y, R * 0.45, x, y, R); q.addColorStop(0, 'rgba(128,216,255,0)'); q.addColorStop(0.7, `rgba(128,216,255,${0.2 * a})`); q.addColorStop(1, `rgba(64,196,255,${(0.6 + 0.3 * h) * a})`); circle(c, x, y, R, q);
   ring(c, x, y, R, `rgba(200,240,255,${(0.75 + 0.25 * h) * a})`, 1.8 + 1.4 * h);
   c.beginPath(); c.ellipse(x - R * 0.32, y - R * 0.5, R * 0.34, R * 0.14, -0.6, 0, TAU); c.fillStyle = `rgba(255,255,255,${0.35 * a})`; c.fill();   // (light on the dome)
   for (let i = 0; i < 3; i++) { const u = t * 0.7 + i * TAU / 3; c.beginPath(); c.arc(x, y, R - 3, u, u + 0.5); c.strokeStyle = `rgba(255,255,255,${0.3 * a})`; c.lineWidth = 1.2; c.stroke(); }
@@ -7789,44 +7835,47 @@ function mechBoom(p) {
   burst(x, y, 26, '#ff7043', 340, 0.8, 5); burst(x, y, 18, '#546e7a', 260, 1, 5); burst(x, y, 10, '#ffb300', 300, 0.7, 3); G.shake = Math.max(G.shake, 0.7); sfx('boom', 1);
 }
 const armKnock = (e, x, y, v) => { if (e.dead || e.isBoss || e.type === 'dummy' || e.untouchable) return; const a = Math.atan2(e.y - y, e.x - x), kb = v / knockRoot(e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; };
-// ---- the arms. k: damage, as a share of yours. cd: from the end of one use to the next, quicker as your fire rate goes up
-const ARM_LV = { L: 15, R: 30 }, ARM_Y = 25;   // (ARM_Y: how far out to the side they are)
-const ARM = { rocket: 0.6, rocketN: 6, rocketR: 36, assault: 0.6, torch: 0.65, torchT: 2, torchR: 0.34, torchA: 75, ball: 7, ballKb: 950, sweep: 1.6, sweepT: 0.24, plasma: 1.8, plasmaR: 78, jolt: 0.25 };
+// ---- the arms. k: damage, as a share of yours. cd: the longest from the end of one use to the next; each time it's somewhere from
+// half of that up to all of it (armCd), quicker as your fire rate goes up. They all fire straight ahead, side by side with your gun
+const ARM_LV = { L: 15, R: 30 }, ARM_Y = 31;   // (ARM_Y: how far out to the side they are)
+const ARM = { rocket: 0.6, rocketN: 6, rocketR: 36, assault: 0.6, assaultV: 0.25, torch: 1, torchT: 2, torchR: 0.45, ball: 7, ballKb: 950, saw: 3, sawHz: 10, sawL: 69, plasma: 1.8, plasmaR: 78, jolt: 0.25 };
 const SHOCK_T = 3, SHOCK_SLOW = 0.15, SHOCK_GAP = 0.25, SHOCK_REACH = 260;
+const armCd = id => ARMS[id].cd * rand(0.5, 1), cdTxt = id => ARMS[id].cd / 2 + ' to ' + ARMS[id].cd + 's';
 const pc = k => Math.round(k * 100) + '%';
 const ARMS = {
-  missiles: { name: 'Missiles', cd: 3, ai: 1, card: `${ARM.rocketN} tiny homing missiles that explode. 3s cooldown.`,
-    desc: `Fires ${ARM.rocketN} tiny missiles over 1s. They home in on the enemies in range and explode for ${pc(ARM.rocket)} of your Damage to everything close. 3s cooldown.` },
+  missiles: { name: 'Missiles', cd: 3, ai: 1, card: `${ARM.rocketN} tiny homing missiles that explode. 1.5 to 3s cooldown.`,
+    desc: `Fires ${ARM.rocketN} tiny missiles over 1s. They home in on the enemies in range and explode for ${pc(ARM.rocket)} of your Damage to everything close. Cooldown: 1.5 to 3s, at random.` },
   assault: { name: 'Assault', cd: 0, ai: 0.9, card: `A second gun like your main one, at ${pc(ARM.assault)} damage.`,
-    desc: `Another gun just like the one in the middle, firing as fast, for ${pc(ARM.assault)} of its damage a shot.` },
-  torch: { name: 'Torch', cd: 4, ai: 0.8, card: 'Sprays fire all round your front for 2s. 4s cooldown.',
-    desc: `Sprays short-ranged fire in a very wide cone for ${ARM.torchT}s. What it touches burns for ${pc(ARM.torch)} of your Damage a second, for 3s. 4s cooldown.` },
-  cannon: { name: 'Cannonball', cd: 6, ai: 0.9, card: `A heavy ball: ${pc(ARM.ball)} damage and a huge knockback. 6s cooldown.`,
-    desc: `Fires a heavy cannonball for ${pc(ARM.ball)} of your Damage. It rolls on through whatever it kills. What survives is thrown far back, and stops it. 6s cooldown.` },
-  sweep: { name: 'Sweep', cd: 1, ai: 1, card: 'A sword for an arm: slashes everything close. 1s cooldown.',
-    desc: `A sword for an arm. It sweeps right across your front for ${pc(ARM.sweep)} of your Damage to everything it touches: from the left on your left arm, from the right on your right. 1s cooldown.` },
-  plasma: { name: 'Plasma', cd: 5, ai: 1, card: 'A bomb that shocks: shocked enemies hurt each other. 5s cooldown.',
-    desc: `Shoots a plasma bomb that explodes on impact for ${pc(ARM.plasma)} of your Damage and shocks everything it catches for ${SHOCK_T}s: ${pc(SHOCK_SLOW)} slower, and every ${SHOCK_GAP}s each one passes a jolt on to another shocked enemy, for ${pc(ARM.jolt)} of the bomb's damage. 5s cooldown.` },
+    desc: `Another gun just like the one in the middle, for ${pc(ARM.assault)} of its damage a shot. It never quite keeps time: each shot comes up to ${pc(ARM.assaultV)} sooner or later than the main gun's would.` },
+  torch: { name: 'Torch', cd: 4, ai: 0.8, card: 'A straight line of fire for 2s that sets the ground alight. 2 to 4s cooldown.',
+    desc: `Blasts a straight line of fire ahead for ${ARM.torchT}s. Whatever it touches burns for ${pc(ARM.torch)} of your Damage a second, for 3s, and so does whatever walks into the fire it leaves on the ground. Cooldown: 2 to 4s, at random.` },
+  cannon: { name: 'Cannonball', cd: 6, ai: 0.9, card: `A heavy ball: ${pc(ARM.ball)} damage and a huge knockback. 3 to 6s cooldown.`,
+    desc: `Fires a heavy cannonball for ${pc(ARM.ball)} of your Damage. It rolls on through whatever it kills. What survives is thrown far back, and stops it. Cooldown: 3 to 6s, at random.` },
+  saw: { name: 'Chainsaw', cd: 0, ai: 1, card: `Tears through whatever it touches: ${pc(ARM.saw)} damage a second. No cooldown.`,
+    desc: `A chainsaw that never stops. Everything touching it takes ${pc(ARM.saw)} of your Damage a second. It reaches for the closest enemy in front of it. No cooldown.` },
+  plasma: { name: 'Plasma', cd: 5, ai: 1, card: 'A bomb that shocks: shocked enemies hurt each other. 2.5 to 5s cooldown.',
+    desc: `Shoots a plasma bomb that explodes on impact for ${pc(ARM.plasma)} of your Damage and shocks everything it catches for ${SHOCK_T}s: ${pc(SHOCK_SLOW)} slower, and every ${SHOCK_GAP}s each one passes a jolt on to another shocked enemy, for ${pc(ARM.jolt)} of the bomb's damage. Cooldown: 2.5 to 5s, at random.` },
 };
 const ARM_IDS = Object.keys(ARMS);
-function setArm(p, side, id) { p.arms[side] = { id, s: side === 'L' ? -1 : 1, cd: 0, on: 0, n: 0, i: 0, q: 0, kick: 0, sw: null }; if (p === G.view || !G.coop) { addFx({ kind: 'ring', x: p.x, y: p.y, r: 70, color: '#ffb300', dur: 0.5 }); } }
-const armExtra = st => Math.max(0, (st.projectile || 1) - 1), armMore = st => 1 + 0.3 * armExtra(st);   // (more Projectiles: more shots, or +30% damage for the Torch and Sweep)
-const torchR = st => Math.max(60, st.range * ARM.torchR), sweepR = st => MECH_HIT + Math.max(50, st.range * 0.1875);
+function setArm(p, side, id) { p.arms[side] = { id, s: side === 'L' ? -1 : 1, cd: 0, on: 0, n: 0, i: 0, q: 0, kick: 0, len: 0, sa: 0 }; if (p === G.view || !G.coop) { addFx({ kind: 'ring', x: p.x, y: p.y, r: 70, color: '#ffb300', dur: 0.5 }); } }
+const armExtra = st => Math.max(0, (st.projectile || 1) - 1), armMore = st => 1 + 0.3 * armExtra(st);   // (more Projectiles: more shots, or +30% damage for the Torch and Chainsaw)
+const torchR = st => Math.max(70, st.range * ARM.torchR);
 function armRows(p, id) {   // (for Inspect and the wiki)
   const st = p.st, d = k => fmtDmg(st.damage * k), x = armExtra(st);
   return id === 'missiles' ? [['Damage', d(ARM.rocket) + ' each'], ['Missiles', ARM.rocketN + 3 * x]] : id === 'assault' ? [['Damage', d(ARM.assault)], ['Fire rate', fmt(st.fireRate, 2) + '/s']]
     : id === 'torch' ? [['Burn', d(ARM.torch * armMore(st)) + ' a second'], ['Range', Math.round(torchR(st))]] : id === 'cannon' ? [['Damage', d(ARM.ball)], ['Balls', 1 + x]]
-    : id === 'sweep' ? [['Damage', d(ARM.sweep * armMore(st))], ['Reach', Math.round(sweepR(st))]] : [['Damage', d(ARM.plasma)], ['Jolt', d(ARM.plasma * ARM.jolt)], ['Bombs', 1 + x]];
+    : id === 'saw' ? [['Damage', d(ARM.saw * armMore(st)) + ' a second'], ['Cuts', fmt(ARM.sawHz * st.fireRate / MECH_STATS.fireRate, 1) + '/s']] : [['Damage', d(ARM.plasma)], ['Jolt', d(ARM.plasma * ARM.jolt)], ['Bombs', 1 + x]];
 }
 function armPt(p, s, f) {   // (a spot f forward and s to the side; back at your middle if a wall's in between)
   const ca = Math.cos(p.aim), sa = Math.sin(p.aim), o = s * ARM_Y, x = p.x + ca * f - sa * o, y = p.y + sa * f + ca * o;
   return G.blocks.length && lineBlockT(p.x, p.y, x, y, 2, true) >= 0 ? { x: p.x, y: p.y } : { x, y };
 }
-function armAim(p, P, speed) {   // (from there onto your target, never far off where the Mech faces)
-  const t = p.target; if (!t || t.dead) return p.aim; const q = speed ? leadPoint(P, t, speed) : p.aimPt || t; return p.aim + clamp(angDiff(p.aim, Math.atan2(q.y - P.y, q.x - P.x)), -0.6, 0.6);
+function armLine(p, P, R, w) {   // (is anyone on its line, that far ahead, with nothing solid before them?)
+  let L = R; const ca = Math.cos(p.aim), sa = Math.sin(p.aim); if (G.blocks.length) { const t = lineBlockT(P.x, P.y, P.x + ca * R, P.y + sa * R, 2, true); if (t >= 0) L = R * t; }
+  return { L, hits: enemiesOnSegment(P.x, P.y, P.x + ca * L, P.y + sa * L, w).filter(h => !h.e.untouchable) };
 }
 function mechGun(p, st, arm) {   // (the gun in its middle, or the Assault's)
-  const P = arm ? armPt(p, arm.s, 28) : armPt(p, 0, 30), n = st.projectile, a0 = arm ? armAim(p, P) : p.aim, sp = WEAPONS.gun.speed, bh = p.bh.state === 'on', k = arm ? ARM.assault : 1;
+  const P = arm ? armPt(p, arm.s, 34) : armPt(p, 0, 32), n = st.projectile, a0 = p.aim, sp = WEAPONS.gun.speed, bh = p.bh.state === 'on', k = arm ? ARM.assault : 1;
   for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * 6 * DEG + spreadOff(st);
     G.bullets.push({ x: P.x, y: P.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: arm ? 3.2 : 4, dmg: st.damage * k, pierce: st.pierce, range: st.range, trav: 0, kind: 'gun', hit: [], color: bh ? '#ff6e40' : '#fff59d' }); }
   if (arm) arm.kick = 1; else { p.muzzle = 3; p.kick = 1; } sfx('shoot', arm ? 0.4 : 0.8);
@@ -7854,34 +7903,42 @@ function updateShock() {
     if (G.coop && a.shockP && G.players.includes(a.shockP)) useP(a.shockP); hitEnemy(b, a.shockD, { fx: a.x, fy: a.y, quiet: true, chain: true, gear: true }); addFx({ kind: 'chain', pts: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], color: '#64ffda', dur: 0.16 }); }
   useP(keep); if (inView(q[0].x, q[0].y, 60)) sfx('zap', 0.2);
 }
-function sweepTick(p, st, A) {
-  const s = A.sw, R = sweepR(st), k = Math.min(1, (s.t += DT) / ARM.sweepT), cur = s.a0 + s.dir * (-SWORD_ARC + 2 * SWORD_ARC * k), prev = s.cur === undefined ? s.a0 - s.dir * SWORD_ARC : s.cur, lo = Math.min(prev, cur), hi = Math.max(prev, cur);
-  for (const e of gridQuery(p.x, p.y, R + 70, [])) { if (e.dead || e.air || s.hit.has(e)) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d - e.r > R) continue;
-    const tol = Math.asin(Math.min(1, e.r / Math.max(d, 1))), rel = s.a0 + angDiff(s.a0, Math.atan2(e.y - p.y, e.x - p.x)); if (rel < lo - tol || rel > hi + tol) continue;
-    s.hit.add(e); hitEnemy(e, st.damage * ARM.sweep * armMore(st), { fx: p.x, fy: p.y }); armKnock(e, p.x, p.y, 130); }
-  s.cur = cur; if (s.t >= ARM.sweepT) { A.sw = null; A.on = 0; A.cd = ARMS.sweep.cd; }
+function sawTick(p, st, A, rate) {   // (the Chainsaw: leans toward the closest enemy it can reach, and cuts everything along its bar)
+  const S = armPt(p, A.s, 3), L = ARM.sawL; let best = null, bd = L + 14;
+  const near = gridQuery(S.x, S.y, L + 80, []).filter(e => !e.dead && !e.air && !e.untouchable && Math.hypot(e.x - S.x, e.y - S.y) - e.r < L + 14);
+  for (const e of near) { const d = Math.hypot(e.x - S.x, e.y - S.y) - e.r, o = angDiff(p.aim, Math.atan2(e.y - S.y, e.x - S.x)) * -A.s; if (d < bd && o < 60 * DEG && o > -80 * DEG && blockSight(S.x, S.y, e.x, e.y)) { bd = d; best = angDiff(p.aim, Math.atan2(e.y - S.y, e.x - S.x)); } }
+  A.sa = turnTo(A.sa, best === null ? 0 : best, 420 * DEG * DT); A.on = 0; if (!near.length) { A.q = 0; return; }
+  const a = p.aim + A.sa, bx = S.x + Math.cos(a) * L, by = S.y + Math.sin(a) * L, hit = near.filter(e => segDist2(S.x, S.y, bx, by, e.x, e.y).d2 <= (e.r + 8) ** 2 && blockSight(S.x, S.y, e.x, e.y)); if (!hit.length) return;
+  A.on = 1; A.kick = 0.35; A.q += DT * rate * ARM.sawHz; let n = 0; while (A.q >= 1) { A.q--; n++; } if (!n) return;
+  for (const e of hit) { if (e.dead) continue; hitEnemy(e, st.damage * ARM.saw / ARM.sawHz * armMore(st) * n, { fx: S.x, fy: S.y, batch: true }); if (Math.random() < 0.6) { const u = a + Math.PI + rand(-0.9, 0.9); G.parts.push({ x: lerp(bx, e.x, 0.6), y: lerp(by, e.y, 0.6), vx: Math.cos(u) * rand(60, 190), vy: Math.sin(u) * rand(60, 190), life: 0.3, max: 0.3, r: rand(1.4, 2.6), c: Math.random() < 0.6 ? '#ffd54f' : e.color || '#ff5252' }); } }
+  sfx('saw', 0.7);
+}
+function torchTick(p, st, A) {   // (the Torch, burning: a line straight ahead, reaching out fast. It sets the enemies on it and the ground under it alight)
+  const P = armPt(p, A.s, 40), R = torchR(st), J = armLine(p, P, R, 7), dps = st.damage * ARM.torch * armMore(st), ca = Math.cos(p.aim), sa = Math.sin(p.aim); A.len = Math.min(J.L, (A.len || 0) + 620 * DT);
+  const beat = (A.i = (A.i || 0) + 1) % 15 === 1;
+  for (const h of J.hits) { const e = h.e; if (h.t * J.L - e.r > A.len) continue; let k = 1; if (titanBlocks(e, P.x, P.y)) { e.shieldHit = 0.15; if (e.hard) continue; k = 1 - TITAN_BLOCK; } if (e.boss === 'shade' && beat && shadeEvade(e, P.x, P.y)) continue;
+    ignite(e, dps * k * cttMult(p), 3); if (beat) overloadCharge(e); if (k === 1) { const x = takeHalf(e); if (x) hitEnemy(e, x, { raw: true, gear: true, sentry: true, fx: P.x, fy: P.y }); } }
+  A.q += DT * 14; while (A.q >= 1) { A.q--; const d = rand(0.12, 1) * A.len; addPatch(P.x + ca * d + rand(-3, 3), P.y + sa * d + rand(-3, 3), dps); }
+  if (Math.random() < 0.7) { const d = rand(0.2, 1) * A.len; G.parts.push({ x: P.x + ca * d, y: P.y + sa * d, vx: ca * 90 + rand(-50, 50), vy: sa * 90 + rand(-50, 50) - 20, life: 0.35, max: 0.35, r: rand(2, 4), c: Math.random() < 0.5 ? '#ffb300' : '#ff5722' }); }
+  if (G.tick % 5 === 0) sfx('flame', 0.7); A.on -= DT; if (A.on <= 0) { A.on = 0; A.len = 0; A.cd = armCd('torch'); }
 }
 function updateArms(p, st, fr, t) {
   const rate = fr / MECH_STATS.fireRate, near = t && !t.dead ? edgeDist(p, t) : Infinity, facing = t ? Math.abs(angDiff(p.aim, Math.atan2(t.y - p.y, t.x - p.x))) : 9, x = armExtra(st);
   if (p.kick > 0) p.kick -= DT * 6;
   for (const k of ['L', 'R']) { const A = p.arms[k]; if (!A) continue; if (A.kick > 0) A.kick -= DT * (A.id === 'cannon' ? 2.5 : 6);
-    if (A.sw) { sweepTick(p, st, A); continue; }
+    if (A.id === 'saw') { sawTick(p, st, A, rate); continue; }
     if (!(A.on > 0) && A.cd > 0) A.cd = Math.max(0, A.cd - DT * rate); const ready = !(A.on > 0) && A.cd <= 0;
-    if (A.id === 'assault') { if (ready && t && near <= st.range) { A.cd = 1 / MECH_STATS.fireRate; mechGun(p, st, A); } }   // (its cd runs at your fire rate)
+    if (A.id === 'assault') { if (ready && near <= st.range && facing < MECH_TOL * DEG) { A.cd = rand(1 - ARM.assaultV, 1 + ARM.assaultV) / MECH_STATS.fireRate; mechGun(p, st, A); } }   // (its cd runs at your fire rate)
     else if (A.id === 'missiles') { if (ready && near <= st.range) { A.on = 1; A.i = 0; A.n = ARM.rocketN + 3 * x; }
-      if (A.on > 0) { while (A.i < A.n && 1 - A.on >= A.i / A.n - 1e-6) { const L = enemiesNear(p.x, p.y, st.range), e = L.length ? L[A.i % Math.min(5, L.length)].e : null, P = armPt(p, A.s, 24), a = p.aim + A.s * rand(0.15, 0.8); A.i++; A.kick = 0.6;
-          G.bullets.push({ x: P.x, y: P.y, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, r: 3.5, dmg: st.damage * ARM.rocket, pierce: 1, range: st.range + 350, trav: 0, kind: 'mrocket', hit: [], home: e, turn: 420 * DEG, acc: 700, vmax: 460, onHit: rocketGo, onBlock: rocketGo, onEnd: rocketGo }); sfx('toss', 0.35); }
-        A.on -= DT; if (A.on <= 0) { A.on = 0; A.cd = ARMS.missiles.cd; } } }
-    else if (A.id === 'torch') { const R = torchR(st); if (ready && near <= R) { A.on = ARM.torchT; A.q = 0; }
-      if (A.on > 0) { A.q += DT * 42; while (A.q >= 1) { A.q--; const P = armPt(p, A.s, 30), a = p.aim + rand(-1, 1) * ARM.torchA * DEG, sp = 250 * rand(0.8, 1.1), life = R * rand(0.7, 1.05) / sp;
-          G.flames.push({ x: P.x, y: P.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life, left: st.pierce + 2, hit: new Set(), dps: st.damage * ARM.torch * armMore(st), arm: true, noPatch: Math.random() < 0.8 }); }
-        if (G.tick % 5 === 0) sfx('flame', 0.6); A.on -= DT; if (A.on <= 0) { A.on = 0; A.cd = ARMS.torch.cd; } } }
-    else if (A.id === 'sweep') { if (ready && near <= sweepR(st) - 6 && facing < 1.1) { A.sw = { t: 0, a0: p.aim, dir: -A.s, hit: new Set() }; A.on = 1; sfx('swing', 0.9); } }
-    else if (ready && near <= st.range && facing < 0.3) {   // (Cannonball and Plasma: one heavy shot)
-      const ball = A.id === 'cannon', sp = ball ? 520 : 360, P = armPt(p, A.s, 28), a0 = armAim(p, P, sp);
-      for (let i = 0; i <= x; i++) { const a = a0 + (i - x / 2) * 9 * DEG, b = { x: P.x, y: P.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: ball ? 9 : 8, dmg: st.damage * (ball ? ARM.ball : ARM.plasma), pierce: ball ? st.pierce : 1, range: st.range * 1.15, trav: 0, kind: ball ? 'cannon' : 'plasma', hit: [] };
+      if (A.on > 0) { while (A.i < A.n && 1 - A.on >= A.i / A.n - 1e-6) { const L = enemiesNear(p.x, p.y, st.range), e = L.length ? L[A.i % Math.min(5, L.length)].e : null, P = armPt(p, A.s, 32), a = p.aim + rand(-0.12, 0.12); A.i++; A.kick = 0.6;
+          G.bullets.push({ x: P.x, y: P.y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3.5, dmg: st.damage * ARM.rocket, pierce: 1, range: st.range + 350, trav: 0, kind: 'mrocket', hit: [], home: e, turn: 420 * DEG, acc: 700, vmax: 460, onHit: rocketGo, onBlock: rocketGo, onEnd: rocketGo }); sfx('toss', 0.35); }
+        A.on -= DT; if (A.on <= 0) { A.on = 0; A.cd = armCd('missiles'); } } }
+    else if (A.id === 'torch') { if (ready && near < Infinity && armLine(p, armPt(p, A.s, 40), torchR(st), 14).hits.length) { A.on = ARM.torchT; A.q = 0; A.i = 0; A.len = 0; } if (A.on > 0) torchTick(p, st, A); }
+    else if (ready && near < Infinity) {   // (Cannonball and Plasma: one heavy shot, once someone's on its line)
+      const ball = A.id === 'cannon', sp = ball ? 520 : 360, P = armPt(p, A.s, 34); if (!armLine(p, P, st.range, ball ? 7 : 34).hits.length) continue;
+      for (let i = 0; i <= x; i++) { const a = p.aim + (i - x / 2) * 9 * DEG, b = { x: P.x, y: P.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: ball ? 9 : 8, dmg: st.damage * (ball ? ARM.ball : ARM.plasma), pierce: ball ? st.pierce : 1, range: st.range * 1.15, trav: 0, kind: ball ? 'cannon' : 'plasma', hit: [] };
         if (ball) { b.onHit = cannonGo; b.keepOnKill = true; } else b.onHit = b.onBlock = b.onEnd = plasmaGo; G.bullets.push(b); }
-      A.kick = 1; A.cd = ARMS[A.id].cd; if (ball) { sfx('boom', 0.6); G.shake = Math.max(G.shake, 0.15); burst(P.x, P.y, 8, '#b0bec5', 120, 0.4, 3.5); } else sfx('zap', 0.6); }
+      A.kick = 1; A.cd = armCd(A.id); if (ball) { sfx('boom', 0.6); G.shake = Math.max(G.shake, 0.15); burst(P.x, P.y, 8, '#b0bec5', 120, 0.4, 3.5); } else sfx('zap', 0.6); }
   }
 }
 function drawArmShot(c, b, ux, uy) {
@@ -7889,66 +7946,66 @@ function drawArmShot(c, b, ux, uy) {
   else if (b.kind === 'cannon') { for (let i = 1; i <= 3; i++) circle(c, b.x - ux * i * 8, b.y - uy * i * 8, 8 - i * 1.6, `rgba(176,190,197,${0.32 - i * 0.08})`); circle(c, b.x, b.y, 9, '#12181b'); circle(c, b.x, b.y, 8, '#37474f'); circle(c, b.x - 2.6, b.y - 2.8, 2.4, 'rgba(255,255,255,0.45)'); }
   else { const t = (G ? G.time : 0) * 9; circle(c, b.x, b.y, 14, 'rgba(100,255,218,0.2)'); circle(c, b.x, b.y, 8, '#1de9b6'); circle(c, b.x, b.y, 4.6, '#e0fff7'); for (let i = 0; i < 3; i++) { const a = t + i * TAU / 3; line(c, b.x + Math.cos(a) * 5, b.y + Math.sin(a) * 5, b.x + Math.cos(a + 0.5) * 12, b.y + Math.sin(a + 0.5) * 12, '#b388ff', 1.5); } }
 }
-// ---- how it looks. Its legs walk the way you're going, its body turns with your aim. You sit in the middle, whole and at your own size
+// ---- how it looks. Tracks along the way it's driving, its body on top turning with your aim. You sit in the middle, whole and at your own size, your Ward round you
 const MC = { D: '#1c262b', H: '#546e7a', M: '#607d8b', L: '#90a4ae', Y: '#ffb300' };
 function mechBarrel(c, x, len, w, muz) { c.fillStyle = MC.D; c.fillRect(x, -w / 2 - 1.8, len, w + 3.6); c.fillStyle = '#78909c'; c.fillRect(x, -w / 2, len - 2, w); c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(x, -w / 2 + 0.8, len - 3, 1.4); c.fillStyle = MC.D; rrect(c, x + len - 6, -w / 2 - 2.8, 7, w + 5.6, 2); c.fill(); if (muz) { circle(c, x + len + 5, 0, 9, 'rgba(255,183,77,0.5)'); circle(c, x + len + 4, 0, 5, '#fffde7'); } }
-function drawArm(c, id, o = {}) {   // (at its shoulder, pointing right. o: s side, kick, ready, on, t, swing: its blade's away)
+function drawArm(c, id, o = {}) {   // (at its shoulder, pointing right. o: s side, kick, ready, on, t, sa: the Chainsaw's lean)
   const t = o.t || 0, kx = -(o.kick > 0 ? o.kick : 0) * 5; c.save(); c.translate(kx, 0);
   if (id === 'missiles') { c.fillStyle = MC.D; rrect(c, 6, -10, 17, 20, 3); c.fill(); c.fillStyle = MC.M; rrect(c, 7.5, -8.4, 13, 16.8, 2); c.fill(); for (const y of [-5.2, 0, 5.2]) { c.fillStyle = MC.D; c.fillRect(11, y - 1.9, 12, 3.8); c.fillStyle = o.ready === false ? '#455a64' : '#ff5252'; c.beginPath(); c.moveTo(24.5, y); c.lineTo(20, y - 1.7); c.lineTo(20, y + 1.7); c.fill(); } }
   else if (id === 'assault') mechBarrel(c, 8, 27, 7, o.kick > 0.6);
   else if (id === 'torch') { c.fillStyle = MC.D; c.fillRect(8, -4.4, 21, 8.8); c.fillStyle = '#8d6e63'; c.fillRect(8, -2.8, 20, 5.6); c.fillStyle = '#ffb74d'; c.fillRect(13, -2.8, 2.4, 5.6); c.fillStyle = MC.D; rrect(c, 26, -6.4, 6, 12.8, 2); c.fill(); const f = 1 + 0.18 * Math.sin(t * 21) + (o.on ? 0.8 : 0), y = Math.sin(t * 13) * 1.2; circle(c, 36, 0, 7 * f, 'rgba(255,112,67,0.3)'); for (const [r, l, col] of [[4.6, 12, '#ff5722'], [3, 8, '#ffb300'], [1.6, 4.5, '#fff8e1']]) { c.beginPath(); c.moveTo(32, -r); c.quadraticCurveTo(32 + l * 0.7 * f, -r, 32 + l * f, y); c.quadraticCurveTo(32 + l * 0.7 * f, r, 32, r); c.closePath(); c.fillStyle = col; c.fill(); } }
   else if (id === 'cannon') { c.fillStyle = MC.D; rrect(c, 6, -10.5, 24, 21, 4); c.fill(); c.fillStyle = '#455a64'; rrect(c, 7.5, -8.8, 21, 17.6, 3); c.fill(); c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(9, -7, 18, 2.6); c.fillStyle = MC.L; c.fillRect(12, -9.4, 3, 18.8); c.fillStyle = MC.D; rrect(c, 26, -11.8, 7, 23.6, 2.5); c.fill(); c.fillStyle = '#0a0e10'; c.fillRect(31, -7.4, 2.6, 14.8); if (o.kick > 0.75) { circle(c, 39, 0, 12, 'rgba(255,183,77,0.55)'); circle(c, 37, 0, 7, '#fffde7'); } }
-  else if (id === 'sweep') { c.fillStyle = MC.D; c.fillRect(7, -4.6, 8, 9.2); c.fillStyle = MC.L; c.fillRect(7, -3, 7, 6); if (!o.swing) mechBlade(c, 13, 44); }
+  else if (id === 'saw') { c.save(); c.translate(4, 0); c.rotate(o.sa || 0); if (o.on) c.translate(Math.sin(t * 70) * 0.8, Math.cos(t * 83) * 0.8); mechSaw(c, t, o.on); c.restore(); }
   else if (id === 'plasma') { for (const s of [-1, 1]) { c.fillStyle = MC.D; rrect(c, 7, s * 6 - 2.8, 25, 5.6, 2); c.fill(); c.fillStyle = '#7e57c2'; rrect(c, 8, s * 6 - 1.5, 22, 3, 1.2); c.fill(); } const k = o.ready === false ? 0.45 : 1, r = 5 * k + Math.sin(t * 8) * 0.5; circle(c, 26, 0, r + 4, `rgba(100,255,218,${0.35 * k})`); circle(c, 26, 0, r, '#1de9b6'); circle(c, 26, 0, r * 0.5, '#e0fff7'); if (k === 1) line(c, 26, -6, 26 + Math.sin(t * 30) * 2, 6, 'rgba(224,255,247,0.8)', 1); }
   c.restore();
   c.fillStyle = MC.D; rrect(c, -13, -8, 25, 16, 4.5); c.fill(); c.fillStyle = MC.H; rrect(c, -11, -6, 21, 12, 3.5); c.fill(); c.fillStyle = id ? MC.Y : '#78909c'; c.fillRect(-8, -6, 4, 12); c.fillRect(-1, -6, 4, 12);   // the shoulder it's on
-  if (!id) { circle(c, 11, 0, 5.4, MC.D); circle(c, 11, 0, 3.4, '#0a0e10'); ring(c, 11, 0, 4.4, '#78909c', 1); }   // (nothing yet: an open socket)
 }
-function mechBlade(c, x, len) { c.fillStyle = MC.D; c.fillRect(x - 1, -7.5, 5, 15); c.fillStyle = MC.Y; c.fillRect(x, -6.5, 3, 13); c.beginPath(); c.moveTo(x + 4, -4.6); c.lineTo(x + len - 9, -3.8); c.lineTo(x + len, 0); c.lineTo(x + len - 9, 3.8); c.lineTo(x + 4, 4.6); c.closePath(); c.fillStyle = '#eceff1'; c.fill(); c.strokeStyle = '#455a64'; c.lineWidth = 1.4; c.stroke(); line(c, x + 5, 0, x + len - 7, 0, '#90a4ae', 1.4); }
+function mechSaw(c, t, on) {   // (a chainsaw: its motor, a long bar, and teeth running round it)
+  const x0 = 12, x1 = 52, h = 5.2; c.fillStyle = MC.D; rrect(c, 0, -8.5, 17, 17, 4); c.fill(); c.fillStyle = '#e64a19'; rrect(c, 1.6, -6.9, 13.8, 13.8, 3); c.fill(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(3, -5.6, 10, 2); circle(c, 8.5, 1.5, 3, '#4e1a0a');
+  const bar = (k, col) => { c.beginPath(); c.moveTo(x0, -h - k); c.lineTo(x1, -h - k); c.arc(x1, 0, h + k, -Math.PI / 2, Math.PI / 2); c.lineTo(x0, h + k); c.closePath(); c.fillStyle = col; c.fill(); }; bar(1.4, MC.D); bar(-0.6, '#b0bec5'); bar(-2.6, '#78909c');
+  const L = x1 - x0, A = Math.PI * h, T = 2 * L + A, n = 20, off = (t * (on ? 150 : 60)) % (T / n);   // (the teeth: along the top, round the nose, back along the bottom)
+  for (let i = 0; i < n; i++) { let d = i * T / n + off, x, y, a; if (d < L) { x = x0 + d; y = -h - 0.6; a = -Math.PI / 2; } else if (d < L + A) { a = -Math.PI / 2 + (d - L) / h; x = x1 + Math.cos(a) * (h + 0.6); y = Math.sin(a) * (h + 0.6); } else { x = x1 - (d - L - A); y = h + 0.6; a = Math.PI / 2; } c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(-0.8, -1.7); c.lineTo(2.6, 0.5); c.lineTo(-0.8, 1.7); c.closePath(); c.fillStyle = '#eceff1'; c.fill(); c.restore(); }
+  if (on) circle(c, x1 - 8, 0, 11, 'rgba(255,213,79,0.18)');
+}
+function mechTrack(c, y, ph) {   // (one track: its links run as it rolls)
+  const L = 35, h = 7.2; c.fillStyle = '#11181c'; rrect(c, -L, y - h, L * 2, h * 2, 6); c.fill(); c.save(); rrect(c, -L + 1.4, y - h + 1.4, L * 2 - 2.8, h * 2 - 2.8, 5); c.clip(); c.fillStyle = '#37474f'; c.fillRect(-L, y - h, L * 2, h * 2);
+  const g = 7, o = ((ph % g) + g) % g; for (let x = -L - g + o; x < L + g; x += g) { c.fillStyle = '#1c262b'; c.fillRect(x, y - h, 2.4, h * 2); c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(x + 2.4, y - h, 1.2, h * 2); } c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(-L, y - 1.4, L * 2, 2.8); c.restore();
+}
+function mechLights(c, x, y) {   // (its headlights: a soft beam from each, out over the ground)
+  for (const s of [-1, 1]) { c.save(); c.translate(x, s * y); c.rotate(s * 0.07); const g = c.createRadialGradient(0, 0, 4, 0, 0, 150); g.addColorStop(0, 'rgba(255,245,200,0.34)'); g.addColorStop(0.35, 'rgba(255,240,180,0.15)'); g.addColorStop(1, 'rgba(255,240,180,0)'); c.beginPath(); c.moveTo(0, -3); c.lineTo(150, -36); c.arc(0, 0, 154, -0.235, 0.235); c.lineTo(0, 3); c.closePath(); c.fillStyle = g; c.fill(); c.restore(); }
+}
+function mechLamp(c, x, y) { c.fillStyle = MC.D; rrect(c, x - 5, y - 4.6, 9, 9.2, 2.6); c.fill(); c.fillStyle = '#90a4ae'; rrect(c, x - 3.6, y - 3.4, 5, 6.8, 1.8); c.fill(); circle(c, x + 2.4, y, 6.4, 'rgba(255,243,176,0.35)'); c.beginPath(); c.ellipse(x + 2, y, 2.4, 3.6, 0, 0, TAU); c.fillStyle = '#fff59d'; c.fill(); c.beginPath(); c.ellipse(x + 2.4, y, 1.2, 2.2, 0, 0, TAU); c.fillStyle = '#ffffff'; c.fill(); }
+function drawTorchFire(c, P, a, L, t) {   // (the Torch's line: a straight jet, white-hot at the core)
+  c.save(); c.translate(P.x, P.y); c.rotate(a); for (const [w, k, col] of [[10, 1, 'rgba(255,61,0,0.38)'], [7, 0.97, 'rgba(255,112,0,0.75)'], [4.4, 0.9, '#ffb300'], [2, 0.8, '#fff8e1']]) { const n = 9, E = L * k; c.beginPath(); c.moveTo(0, -w * 0.35);
+    for (let i = 1; i <= n; i++) { const u = i / n; c.lineTo(E * u, -w * (0.45 + 0.75 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.62)) * (u > 0.88 ? 0.55 : 1) + Math.sin(t * 38 - i * 1.9) * w * 0.16); } c.lineTo(E + w * 0.9, Math.sin(t * 29) * 1.5);
+    for (let i = n; i >= 1; i--) { const u = i / n; c.lineTo(E * u, w * (0.45 + 0.75 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.62)) * (u > 0.88 ? 0.55 : 1) + Math.sin(t * 41 - i * 2.3) * w * 0.16); } c.lineTo(0, w * 0.35); c.closePath(); c.fillStyle = col; c.fill(); } c.restore();
+}
 function drawMech(c, p, glass) {
-  const M = p.mechS || (p.mechS = { x: p.x, y: p.y, ph: 0, face: p.aim, go: 0 }), dx = p.x - M.x, dy = p.y - M.y, d = Math.hypot(dx, dy), t = G ? G.time : performance.now() / 1000; M.x = p.x; M.y = p.y;
-  if (d > 0.05 && d < 60) { M.ph += d * 0.085; M.face = turnTo(M.face, Math.atan2(dy, dx), 0.16); M.go = Math.min(1, M.go + 0.15); } else M.go = Math.max(0, M.go - 0.08);
-  const st = Math.sin(M.ph), arms = p.arms || {}; c.save(); c.translate(p.x, p.y);
-  if (!p.icon) { c.beginPath(); c.ellipse(2, 5, 36, 32, 0, 0, TAU); c.fillStyle = 'rgba(0,0,0,0.32)'; c.fill(); }
-  c.save(); c.rotate(M.face);   // legs: one forward as the other's back
-  for (const s of [-1, 1]) { const fx = st * s * 13 * M.go - 1, fy = s * 20; line(c, -2, s * 9, fx, fy, MC.D, 9); line(c, -2, s * 9, fx, fy, '#78909c', 5); c.fillStyle = MC.D; rrect(c, fx - 13, fy - 8, 28, 16, 5); c.fill(); c.fillStyle = '#455a64'; rrect(c, fx - 11, fy - 6, 24, 12, 4); c.fill(); c.fillStyle = MC.L; rrect(c, fx + 6, fy - 5, 6, 10, 2); c.fill(); }
-  c.restore(); c.rotate(p.aim);
-  c.save(); c.translate(-(p.kick > 0 ? p.kick : 0) * 4, 0); mechBarrel(c, 14, 27, 8, p.muzzle > 0); c.restore();   // the gun in its middle
-  for (const s of [-1, 1]) { const A = arms[s < 0 ? 'L' : 'R']; c.save(); c.translate(0, s * ARM_Y); drawArm(c, A ? A.id : null, A ? { s, t, kick: A.kick, on: A.on > 0, ready: !(A.cd > 0) || A.on > 0, swing: !!A.sw } : {}); c.restore(); }
-  c.fillStyle = MC.D; rrect(c, -25, -21, 46, 42, 12); c.fill(); c.fillStyle = MC.H; rrect(c, -23, -19, 42, 38, 10); c.fill(); c.fillStyle = MC.M; rrect(c, -20, -16.5, 37, 33, 9); c.fill();   // the hull
-  circle(c, -2, 0, 16.6, MC.D); circle(c, -2, 0, 15, '#263238');   // the open cockpit
-  c.beginPath(); c.arc(-2, 0, 14.2, Math.PI * 0.62, Math.PI * 1.38); c.strokeStyle = '#8d3b2f'; c.lineWidth = 4.4; c.stroke();   // the seat's back
-  circle(c, -1, 0, PR + 1.6, 'rgba(8,12,16,0.75)'); circle(c, -1, 0, PR, glass); circle(c, -4.4, -3.8, 4.1, 'rgba(255,255,255,0.55)');   // you
-  const bt = p.gears && p.gears.find(q => q.id === 'belt'); if (bt) drawBelt(c, -1, 0, PR, 0, bt.belt);
-  c.beginPath(); c.arc(-2, 0, 17.4, -0.62, 0.62); c.strokeStyle = 'rgba(128,222,234,0.75)'; c.lineWidth = 2.4; c.stroke();   // a low windscreen
-  for (const s of [-1, 1]) circle(c, 17, s * 14, 2.2, '#fff59d');
+  const face = p.drv ? p.drv.a : undefined, M = p.mechS || (p.mechS = { x: p.x, y: p.y, face: face === undefined ? p.aim : face, l: 0, r: 0 }), t = G ? G.time : performance.now() / 1000, f0 = M.face; M.face = face === undefined ? Math.atan2(p.y - M.y, p.x - M.x) : face;
+  { const d = (p.x - M.x) * Math.cos(M.face) + (p.y - M.y) * Math.sin(M.face), w = angDiff(f0, M.face) * 22; if (Math.abs(d) < 60) { M.l += d + w; M.r += d - w; } M.x = p.x; M.y = p.y; }   // (how far each track has rolled: they go opposite ways as it turns)
+  const arms = p.arms || {}, K = 1.2; c.save(); c.translate(p.x, p.y);
+  if (!p.icon) { c.save(); c.rotate(p.aim); mechLights(c, 24, 14); c.restore(); c.save(); c.rotate(M.face); c.fillStyle = 'rgba(0,0,0,0.32)'; rrect(c, -33, -25, 72, 60, 12); c.fill(); c.restore(); }
+  c.save(); c.rotate(M.face); mechTrack(c, -21.6, M.l); mechTrack(c, 21.6, M.r); c.fillStyle = MC.D; rrect(c, -24, -17, 48, 34, 5); c.fill(); c.fillStyle = '#455a64'; rrect(c, -22, -15, 44, 30, 4); c.fill(); c.restore();   // the tracks, and the chassis between them
+  c.rotate(p.aim);
+  c.save(); c.translate(-(p.kick > 0 ? p.kick : 0) * 4, 0); mechBarrel(c, 16, 33, 9, p.muzzle > 0); c.restore();   // the gun in its middle
+  for (const s of [-1, 1]) { const A = arms[s < 0 ? 'L' : 'R']; c.fillStyle = MC.D; c.fillRect(-9, s > 0 ? 14 : -26, 13, 12); c.save(); c.translate(-2, s * ARM_Y); c.scale(K, K); drawArm(c, A ? A.id : null, A ? { s, t, kick: A.kick, on: A.on > 0, ready: !(A.cd > 0) || A.on > 0, sa: A.sa } : {}); c.restore(); }
+  c.fillStyle = MC.D; rrect(c, -28, -22, 52, 44, 13); c.fill(); c.fillStyle = MC.H; rrect(c, -26, -20, 48, 40, 11); c.fill(); c.fillStyle = MC.M; rrect(c, -23, -17.5, 43, 35, 10); c.fill();   // the hull
+  c.fillStyle = MC.Y; c.fillRect(-23.5, -9, 2.6, 18); for (const y of [-14, 14]) circle(c, -19, y, 1.6, MC.L);
+  for (const s of [-1, 1]) mechLamp(c, 20, s * 14);
+  circle(c, 0, 0, 19, MC.D); circle(c, 0, 0, 17.4, '#263238');   // the open cockpit
+  c.beginPath(); c.arc(0, 0, 15.6, Math.PI * 0.62, Math.PI * 1.38); c.strokeStyle = '#8d3b2f'; c.lineWidth = 4.2; c.stroke();   // the seat's back
+  circle(c, 0, 0, PR + 1.4, 'rgba(8,12,16,0.75)'); circle(c, 0, 0, PR, glass); circle(c, -3.4, -3.8, 4.1, 'rgba(255,255,255,0.55)');   // you
+  const bt = p.gears && p.gears.find(q => q.id === 'belt'); if (bt) drawBelt(c, 0, 0, PR, 0, bt.belt);
   c.restore();
-  for (const k of ['L', 'R']) { const A = arms[k], s = A && A.sw; if (!s || s.cur === undefined) continue; const R = sweepR(p.st), a0 = s.a0 - s.dir * SWORD_ARC, f = 1 - 0.4 * s.t / ARM.sweepT, h = { x: p.x + Math.cos(p.aim + Math.PI / 2) * A.s * ARM_Y, y: p.y + Math.sin(p.aim + Math.PI / 2) * A.s * ARM_Y }, bx = p.x + Math.cos(s.cur) * 34, by = p.y + Math.sin(s.cur) * 34;   // (mid-sweep: the arm reaching over, its blade out in front)
-    c.lineCap = 'round'; c.globalAlpha = 0.3 * f; c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, R, Math.min(a0, s.cur), Math.max(a0, s.cur)); c.closePath(); c.fillStyle = '#ffe082'; c.fill(); c.globalAlpha = f; c.beginPath(); c.arc(p.x, p.y, R - 4, Math.min(a0, s.cur), Math.max(a0, s.cur)); c.strokeStyle = '#fff8e1'; c.lineWidth = 7; c.stroke(); c.globalAlpha = 1;
-    line(c, h.x, h.y, bx, by, MC.D, 9); line(c, h.x, h.y, bx, by, MC.L, 5.4); c.lineCap = 'butt'; c.save(); c.translate(p.x, p.y); c.rotate(s.cur); mechBlade(c, 32, R - 32); c.restore(); }
+  for (const k of ['L', 'R']) { const A = arms[k]; if (A && A.id === 'torch' && A.on > 0 && A.len > 4) drawTorchFire(c, armPt(p, A.s, 40), p.aim, A.len, t); }
 }
 function drawMechIcon(c) {   // (its icon: the Mech from above, facing up, you in it)
-  c.save(); c.scale(0.33, 0.33); c.rotate(-Math.PI / 2); c.translate(-8, 0); drawMech(c, { icon: true, x: 0, y: 0, aim: 0, muzzle: 0, mechS: { x: 0, y: 0, ph: 0, face: 0, go: 0 } }, '#d6ecff'); c.restore();
+  c.save(); c.scale(0.25, 0.25); c.rotate(-Math.PI / 2); c.translate(-9, 0); drawMech(c, { icon: true, x: 0, y: 0, aim: 0, muzzle: 0, drv: { a: 0 } }, '#d6ecff'); c.restore();
 }
 function drawArmIcon(c, id) {   // (m_ward, m_lock, or an arm)
   if (id === 'ward') { const q = c.createRadialGradient(0, 2, 2, 0, 2, 9); q.addColorStop(0, 'rgba(128,216,255,0.12)'); q.addColorStop(1, 'rgba(128,216,255,0.75)'); circle(c, 0, 0, 8.6, q); ring(c, 0, 0, 8.6, '#e1f5fe', 1.5); c.beginPath(); c.ellipse(-3, -4, 3, 1.4, -0.6, 0, TAU); c.fillStyle = 'rgba(255,255,255,0.85)'; c.fill(); circle(c, 0, 1.4, 3.4, '#546e7a'); circle(c, 0, 1.4, 1.9, '#d6ecff'); return; }
   if (id === 'lock') { c.beginPath(); c.arc(0, -2.4, 3.6, Math.PI, 0); c.strokeStyle = '#a99cc4'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#a99cc4'; rrect(c, -5.6, -2.6, 11.2, 9, 1.8); c.fill(); circle(c, 0, 1.6, 1.5, '#241a35'); return; }
-  c.save(); c.rotate(-Math.PI / 4); const k = id === 'sweep' ? 0.33 : 0.47; c.scale(k, k); c.translate(id === 'sweep' ? -20 : -11, 0); drawArm(c, id, { t: 0.4 }); c.restore();
-}
-// ---- the Ward and arms down the left side, like the Staff's spells: a tap hides them
-function drawMechHud(c, p) {
-  HUD.spellBox = null; if (!p.mech || p.dead) return; const ty = HUD.bottom + 8, x = 6, w = 32, st = 29, r = 11.5, cx = x + w / 2, top = -Math.PI / 2;
-  c.fillStyle = 'rgba(20,14,30,0.86)'; rrect(c, x, ty, w, 15, 6); c.fill(); c.strokeStyle = 'rgba(169,156,196,0.55)'; c.lineWidth = 1.2; c.stroke(); hudChevron(c, cx, ty + 7.5, HUD.spellMini);
-  if (HUD.spellMini) { HUD.spellBox = { x: 0, y: HUD.bottom + 2, w: 46, h: 30 }; return; }
-  let y = ty + 19; const box = (n, col) => { c.fillStyle = 'rgba(20,14,30,0.72)'; rrect(c, x, y, w, n * st + 4, 8); c.fill(); c.strokeStyle = col; c.lineWidth = 1.2; c.stroke(); }, arc = (cy, k, col, lw = 2) => { c.beginPath(); c.arc(cx, cy, r, top, top + TAU * clamp(k, 0, 1)); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); };
-  { box(1, 'rgba(128,216,255,0.6)'); const cy = y + 2 + st / 2, W = p.ward; circle(c, cx, cy, r, W.st === 'up' ? 'rgba(128,216,255,0.25)' : 'rgba(58,44,82,0.85)'); c.globalAlpha = W.st === 'up' ? 1 : W.st === 'fade' ? 0.35 + 0.65 * wardK(p) : 0.35; drawIcon(c, 'm_ward', cx, cy, 18); c.globalAlpha = 1; arc(cy, wardK(p), W.st === 'fade' ? '#ff8a65' : W.st === 'up' ? '#80d8ff' : '#ffd54f'); y += st + 8; }
-  box(2, 'rgba(255,179,0,0.55)');
-  ['L', 'R'].forEach((k, i) => { const A = p.arms[k], cy = y + 2 + st * (i + 0.5); circle(c, cx, cy, r, A && A.on > 0 ? 'rgba(105,240,174,0.28)' : 'rgba(58,44,82,0.85)');
-    if (!A) { c.globalAlpha = 0.55; drawIcon(c, 'm_lock', cx, cy - 3, 11); c.globalAlpha = 1; textOut(c, 'Lv ' + ARM_LV[k], cx, cy + 7, 6.5, '#d8cfee', 'center', '800'); return; }
-    const cd = A.on > 0 || A.id === 'assault' ? 0 : A.cd, use = { missiles: 1, torch: ARM.torchT }[A.id]; c.globalAlpha = cd > 0 ? 0.35 : 1; drawIcon(c, 'm_' + A.id, cx, cy, 19); c.globalAlpha = 1;
-    if (A.on > 0 && use) arc(cy, A.on / use, '#69f0ae'); else if (cd > 0) { arc(cy, 1 - cd / ARMS[A.id].cd, '#ffd54f'); const s = cd * MECH_STATS.fireRate / Math.max(0.01, p.st.fireRate); textOut(c, (Math.ceil(s * 10) / 10).toFixed(1), cx, cy + 0.5, 9, '#ffffff', 'center', '900'); } else ring(c, cx, cy, r, 'rgba(255,255,255,0.3)', 1.6);
-    textOut(c, k, x + 5.5, cy - r + 2.5, 6.5, '#ffb300', 'center', '900'); });
-  HUD.spellBox = { x: 0, y: HUD.bottom + 2, w: 46, h: y + 2 * st + 6 - HUD.bottom };
+  c.save(); c.rotate(-Math.PI / 4); const k = id === 'saw' ? 0.31 : 0.47; c.scale(k, k); c.translate(id === 'saw' ? -22 : -11, 0); drawArm(c, id, { t: 0.4 }); c.restore();
 }
 function drawBelt(c, x, y, r, a, b) {   // (your belt: round you, side to side, its knot and two ends in front)
   const [, col, dk] = BELTS[b]; c.save(); c.translate(x, y); c.rotate(a); c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip();
@@ -8265,7 +8322,7 @@ function hudStats(p) {
   const out = []; const st = p.st;
   out.push({ s: 'health', v: Math.ceil(p.hp) + '/' + Math.round(p.maxHp) });
   for (const s of STAT_ORDER) {
-    if (s === 'health' || st[s] === undefined || STATS[s].hidden || !weaponUses(p.weapon, s)) continue;   // (the Staff: Power, in Damage's place)
+    if (s === 'health' || st[s] === undefined || STATS[s].hidden || !weaponUses(p.weapon, s, p)) continue;   // (the Staff: Power, in Damage's place)
     let v = fmt(st[s], STATS[s].dec) + (STATS[s].unit && st[s] !== Infinity ? STATS[s].unit : '');
     let slowed = false;
     if (s === 'moveSpeed') { const k = p.stunT > 0 ? 0 : playerSpeedK(p); if (k < 0.995) { v = fmt(st[s] * k, 0); slowed = true; } else if (k > 1.005) { v = fmt(st[s] * k, 0); slowed = 'up'; } }   // the whole speed chain, live
@@ -8275,7 +8332,7 @@ function hudStats(p) {
   }
   return out;
 }
-const SHORT = { health: 'HP', damage: 'DMG', power: 'POW', fireRate: 'FR', projectile: 'PROJ', pierce: 'PRC', spread: 'SPR', range: 'RNG', moveSpeed: 'SPD', reach: 'RCH', lifeSteal: 'LS', steering: 'STR' };
+const SHORT = { health: 'HP', damage: 'DMG', power: 'POW', fireRate: 'FR', projectile: 'PROJ', pierce: 'PRC', spread: 'SPR', range: 'RNG', moveSpeed: 'SPD', reach: 'RCH', lifeSteal: 'LS', steering: 'STR', footwork: 'FTW' };
 function drawBannerTop(c) {
   if (!G.banners.length) return;
   const bn = G.banners[0]; const a = bn.t < 0.2 ? bn.t / 0.2 : bn.t > bn.dur - 0.5 ? (bn.dur - bn.t) / 0.5 : 1;
@@ -8389,7 +8446,7 @@ function drawHUD(c) {
   if (G.freeze > 0) textOut(c, 'Time stopped ' + G.freeze.toFixed(1) + 's', VW / 2, y + 42, 12, '#ffd54f');
   // boss bar
   // boss bars: one big bar for a single boss; a compact grid when several are alive; tap the bars for a mini strip
-  if (!(G.intro > 0)) { if (p.mech) drawMechHud(c, p); else drawSpellHud(c, p); }
+  if (!(G.intro > 0)) drawSpellHud(c, p);
   const bl = (G.bosses || []).filter(b => !b.dead);
   drawBossBars(c, bl); if (G.coop) drawAltarPointer(c);   // (after the boss bars: it keeps clear of them)
   const ptrs = bl.concat(G.enemies.filter(o => !o.dead && o.type === 'phantom' && o.master && !o.master.dead).map(o => Object.assign(Object.create(o), { boss: 'ghost' })));   // (the Ghost's clones get one each, the same: you can't tell which is real)
@@ -8959,30 +9016,33 @@ function wikiHordeTests(add) {
 }
 // ---------- the Mech in the wiki's Weapons tab: its numbers, and it walking about with each pair of arms ----------
 function mechScene(L, R) {
-  const p = { x: 0, y: 0, aim: -0.7, muzzle: 0, arms: { L: L && { id: L, s: -1, kick: 0, cd: 0, on: 0 }, R: R && { id: R, s: 1, kick: 0, cd: 0, on: 0 } } }; let last = 0;
-  return hmCanvas(320, 128, (c, t) => { const dt = Math.min(0.06, last ? t - last : 0); last = t; hmGrass(c, 0, 0, 320, 128); p.aim = -0.35 + 0.5 * Math.sin(t * 0.55); const go = Math.sin(t * 0.4) > -0.55 ? 70 : 0; p.x += Math.cos(p.aim * 0.6) * go * dt; p.y += Math.sin(p.aim * 0.6) * go * dt; p.muzzle = Math.sin(t * 9) > 0.85 ? 1 : 0;
-    c.save(); c.translate(150, 66); c.scale(1.35, 1.35); c.translate(-p.x, -p.y); drawMech(c, p, '#d6ecff'); c.restore(); }, true);
+  const p = { x: 0, y: 0, aim: -0.7, muzzle: 0, arms: { L: L && { id: L, s: -1, kick: 0, cd: 0, on: 0 }, R: R && { id: R, s: 1, kick: 0, cd: 0, on: 0 } } }; p.drv = { a: 0 }; let last = 0;
+  return hmCanvas(320, 128, (c, t) => { const dt = Math.min(0.06, last ? t - last : 0); last = t; hmGrass(c, 0, 0, 320, 128); p.aim = -0.35 + 0.5 * Math.sin(t * 0.55); const go = Math.sin(t * 0.4) > -0.55 ? 70 : 0; p.drv.a = p.aim * 0.6; p.x += Math.cos(p.aim * 0.6) * go * dt; p.y += Math.sin(p.aim * 0.6) * go * dt; p.muzzle = Math.sin(t * 9) > 0.85 ? 1 : 0;
+    c.save(); c.translate(130, 66); c.scale(1.15, 1.15); c.translate(-p.x, -p.y); drawMech(c, p, '#d6ecff'); c.restore(); }, true);
 }
 function wikiMech(add, card) {
   const q = { st: MECH_STATS }, cap = t => el('div', 'wkscl now', t);
   const n = card(iconCanvas('w_mech', 40), 'Mech', 'Horde only: with all six AI players on the team, each with their starred weapon', Object.keys(MECH_STATS).map(k => [statLabel('gun', k), MECH_STATS[k] + (STATS[k].unit || '')]).concat([['Health', MECH_HP]]), [
     'It fires <b>like the Gun</b>, from the gun in its middle, and takes the same gears as the Gun. Bullet Hell doubles its fire rate, as it does the Gun\'s.',
-    `<b>Ward</b>: a shield round it. It stops the first hit completely. From then on it cuts hits by 100%, falling evenly to 0% over ${WARD_FADE}s, and then takes ${WARD_BACK}s to come back. Being hit meanwhile doesn't delay it. Burning and other damage over time go through it.`,
-    `<b>Size</b>: ${MECH_HIT} across from its middle, where you'd be ${PR}, so it's easier to hit, and shots meant for someone behind it hit it instead. It fits through every gap you do.`,
+    `<b>Ward</b>: a shield round you, seen as a dome in the cockpit. It covers the whole Mech. It stops the first hit completely. From then on it cuts hits by 100%, falling evenly to 0% over ${WARD_FADE}s, and then takes ${WARD_BACK}s to come back. Being hit meanwhile doesn't delay it. Burning and other damage over time go through it.`,
+    `<b>Size</b>: ${wn(MECH_HIT * 2 / TILE, 1)} blocks wide, where you'd be ${wn(PR * 2 / TILE, 2)}. It's easier to hit, and shots meant for someone behind it hit it instead. It can't go through a gap one block wide, but every doorway and opening of the house is wide enough. In the forest it crashes through the brush.`,
+    `<b>Driving</b>: it takes ${MECH_ACC}s to reach full speed, and has to start again when something stops it. Its tracks turn at its <b>Steering × Footwork</b> (${MECH_STATS.steering * MECH_STATS.footwork / 100}°/s to start with), slowing down for a turn, and it backs up rather than turning right round. Its aim turns at its Steering, and it only fires once it's within ${MECH_TOL}° of its target.`,
+    `<b>Running over</b>: while it's moving, everything it touches takes <b>${pc(STOMP)} of your Damage</b> every ${STOMP_GAP}s at its base speed, more if it's faster.`,
     '<b>Weight</b>: ordinary enemies can\'t push it. It shoves them aside, and in a doorway it keeps them out. Bosses still shove it.',
     `<b>Falling</b>: it explodes for <b>${MECH_BOOM * 100}% of your Damage + all of your max health</b> (${fmtDmg(MECH_STATS.damage * MECH_BOOM + MECH_HP)} to start with) to everything within ${MECH_BOOM_R}, and throws enemies back. Bosses take it too.`,
     `<b>Arms</b>: both are empty at first. After your card for <b>level ${ARM_LV.L}</b> you pick a weapon for the left arm, and after <b>level ${ARM_LV.R}</b> one for the right: 1 of 3 at random, never the one you already have. They fire by themselves.`,
-    'The arms <b>share your stats</b>: Damage, Attack range, Pierce and Steering count for them too, and more Fire rate shortens their cooldowns. Each extra Projectile gives Missiles 3 more, the Assault, Cannonball and Plasma 1 more shot, and the Torch and Sweep +30% damage.']);
+    'The arms <b>share your stats</b>: Damage, Attack range, Pierce and Steering count for them too, and more Fire rate shortens their cooldowns. They fire <b>straight ahead</b>, side by side with the main gun. Each cooldown is random, from half its longest up to all of it. Each extra Projectile gives Missiles 3 more, the Assault, Cannonball and Plasma 1 more shot, and the Torch and Chainsaw +30% damage.']);
   n.insertBefore(mechScene(null, null), n.children[1]); add(n);
   add(el('div', 'slab', 'Mech arms')); add(el('div', 'sub', 'Any of them can be on either arm. Damage is with the Damage it starts with.'));
-  for (const [a, b] of [['missiles', 'assault'], ['torch', 'cannon'], ['sweep', 'plasma']]) for (const id of [a, b]) { const m = card(iconCanvas('m_' + id, 36), ARMS[id].name, 'Mech arm', (ARMS[id].cd ? [['Cooldown', ARMS[id].cd + 's']] : []).concat(armRows(q, id)), [ARMS[id].desc].concat(WIKI_ARM[id] || [])); if (id === a) m.insertBefore(mechScene(a, b), m.firstChild); add(m); }
+  for (const [a, b] of [['missiles', 'assault'], ['torch', 'cannon'], ['saw', 'plasma']]) for (const id of [a, b]) { const m = card(iconCanvas('m_' + id, 36), ARMS[id].name, 'Mech arm', (ARMS[id].cd ? [['Cooldown', cdTxt(id)]] : []).concat(armRows(q, id)), [ARMS[id].desc].concat(WIKI_ARM[id] || [])); if (id === a) m.insertBefore(mechScene(a, b), m.firstChild); add(m); }
 }
 const WIKI_ARM = {
   missiles: [`Each picks one of the 5 nearest enemies in range, and finds another if that one dies. Blast radius ${ARM.rocketR}. They go off on walls and crates too.`],
-  torch: [`The cone is ${ARM.torchA * 2}° wide. It starts when an enemy comes within its range, about a third of your Attack range. Some of the flames leave a patch of fire where they land. It doesn't superheat.`],
-  cannon: ['Bosses take the damage but aren\'t thrown. More Pierce lets it go on through survivors as well.'],
-  sweep: ['It covers 170°, like the Sword\'s slash, and hits each enemy once a sweep.'],
-  plasma: [`Blast radius ${ARM.plasmaR}. An enemy shocked on its own has nobody to jolt, so it's at its best in a crowd. Each takes one jolt at a time at most, from one within ${SHOCK_REACH}. Soaked enemies take 50% more from the jolts. It goes off at the end of its range and on walls and crates too.`],
+  torch: ['It starts once there\'s an enemy on its line, and turns with your aim while it burns. Walls and crates stop it. Fire on the ground lasts 2s. It doesn\'t superheat.'],
+  assault: ['It fires at the same time as the main gun can: whenever you\'re facing your target.'],
+  cannon: ['It waits until there\'s an enemy on its line. Bosses take the damage but aren\'t thrown. More Pierce lets it go on through survivors as well.'],
+  saw: [`It cuts ${ARM.sawHz} times a second, faster with more Fire rate. Its bar reaches ${ARM.sawL} from the shoulder, and leans in or out to the closest enemy it can touch.`],
+  plasma: [`It waits until there's an enemy close to its line. Blast radius ${ARM.plasmaR}. An enemy shocked on its own has nobody to jolt, so it's at its best in a crowd. Each takes one jolt at a time at most, from one within ${SHOCK_REACH}. Soaked enemies take 50% more from the jolts. It goes off at the end of its range and on walls and crates too.`],
 };
 // ---------- three takes on the app's icon, in a 100 × 100 box (safe: how much of it the drawing keeps to, for Android's round masks) ----------
 const APP_ICONS = [['A', 'Open fire: you, mid-shot, with one filling the corner'], ['B', 'In your sights: a Walker dead in the crosshair'], ['C', 'Last light: you in the only light there is, eyes all round']];
@@ -9035,6 +9095,7 @@ function drawIcon(c, id, x, y, s) {
     case 'speed': for (let i = 0; i < 3; i++) L(-9, -4 + i * 4, -2 + i, -4 + i * 4, '#90caf9', 2); c.beginPath(); c.moveTo(1, -7); c.lineTo(9, 0); c.lineTo(1, 7); c.strokeStyle = '#90caf9'; c.lineWidth = 2.5; c.stroke(); break;
     case 'reach': ring(c, 0, 0, 8, 'rgba(79,195,247,0.6)', 1.5); circle(c, 0, 0, 3.5, '#4fc3f7'); circle(c, 6, -5, 1.8, '#69f0ae'); break;
     case 'lifesteal': c.beginPath(); c.moveTo(0, -8); c.bezierCurveTo(6, -1, 6, 7, 0, 7); c.bezierCurveTo(-6, 7, -6, -1, 0, -8); c.fillStyle = '#e53950'; c.fill(); break;
+    case 'footwork': c.fillStyle = '#a5d6a7'; rrect(c, -8.5, -4.6, 17, 9.2, 4.6); c.fill(); c.fillStyle = '#1b3a22'; rrect(c, -6.6, -2.7, 13.2, 5.4, 2.7); c.fill(); for (const x of [-4, 0, 4]) circle(c, x, 0, 1.6, '#a5d6a7'); for (const y of [-6.3, 6.3]) for (const x of [-5, 0, 5]) { c.fillStyle = '#a5d6a7'; c.fillRect(x - 1.2, y - 0.8, 2.4, 1.6); } break;   // (a tank track)
     case 'steering': c.beginPath(); c.arc(0, 2, 7, Math.PI * 1.1, Math.PI * 1.95); c.strokeStyle = '#ce93d8'; c.lineWidth = 2.5; c.stroke(); c.beginPath(); c.moveTo(7, -1); c.lineTo(3, -5); c.lineTo(8, -6); c.fillStyle = '#ce93d8'; c.fill(); break;
     case 'spread': { c.beginPath(); c.moveTo(-8, 0); c.lineTo(8, -7); c.lineTo(8, 7); c.closePath(); c.fillStyle = 'rgba(255,245,157,0.25)'; c.fill(); L(-8, 0, 8, -7, '#fff59d', 1.6); L(-8, 0, 8, 7, '#fff59d', 1.6); circle(c, 5, -2, 1.6, '#fff59d'); circle(c, 7, 3, 1.6, '#fff59d'); break; }   // a cone of shots
     case 'xp': circle(c, 0, 0, 7, 'rgba(79,195,247,0.3)'); circle(c, 0, 0, 4.5, '#4fc3f7'); break;
@@ -10157,12 +10218,12 @@ function buildHouse() {
 }
 // a house tile that's coming back: not with an enemy (or, for walls, one of you) on it. Whatever was put on its tile meanwhile
 // (a Block, a Sentry or a Trap) goes back to its owner's hand
-const specBusy = s => G.enemies.some(e => !e.dead && !e.air && Math.abs(e.x - s.x) < BLOCK_H + e.r && Math.abs(e.y - s.y) < BLOCK_H + e.r) || (s.kind !== 'door' && G.players.some(q => !q.dead && Math.abs(q.x - s.x) < BLOCK_H + PR && Math.abs(q.y - s.y) < BLOCK_H + PR));
+const specBusy = s => G.enemies.some(e => !e.dead && !e.air && Math.abs(e.x - s.x) < BLOCK_H + e.r && Math.abs(e.y - s.y) < BLOCK_H + e.r) || (s.kind !== 'door' && G.players.some(q => !q.dead && Math.abs(q.x - s.x) < BLOCK_H + q.r && Math.abs(q.y - s.y) < BLOCK_H + q.r));
 function buildSpec(s) {
   for (let i = G.blocks.length - 1; i >= 0; i--) { const B = G.blocks[i]; if (!B.spec && Math.abs(B.x - s.x) < 1 && Math.abs(B.y - s.y) < 1) G.blocks.splice(i, 1); }
   if (G.traps) for (let i = G.traps.length - 1; i >= 0; i--) { const T = G.traps[i]; if (Math.abs(T.x - s.x) < 1 && Math.abs(T.y - s.y) < 1) { G.traps.splice(i, 1); } }
-  if (s.kind !== 'door') for (const q of G.players) if (!q.dead && Math.abs(q.x - s.x) < BLOCK_H + PR && Math.abs(q.y - s.y) < BLOCK_H + PR) {   // (one of you in a wall's gap: stepped inside first)
-    const ax = Math.abs(HOUSE_CX - s.x) * HOUSE_ROWS > Math.abs(HOUSE_CY - s.y) * HOUSE_COLS; if (ax) q.x = s.x + Math.sign(HOUSE_CX - s.x) * (BLOCK_H + PR + 2); else q.y = s.y + Math.sign(HOUSE_CY - s.y) * (BLOCK_H + PR + 2); }
+  if (s.kind !== 'door') for (const q of G.players) if (!q.dead && Math.abs(q.x - s.x) < BLOCK_H + q.r && Math.abs(q.y - s.y) < BLOCK_H + q.r) {   // (one of you in a wall's gap: stepped inside first)
+    const ax = Math.abs(HOUSE_CX - s.x) * HOUSE_ROWS > Math.abs(HOUSE_CY - s.y) * HOUSE_COLS; if (ax) q.x = s.x + Math.sign(HOUSE_CX - s.x) * (BLOCK_H + q.r + 2); else q.y = s.y + Math.sign(HOUSE_CY - s.y) * (BLOCK_H + q.r + 2); }
   const nb = houseBlock(s); if (G.regenBuild && nb.hp !== undefined) { if (nb.grp) nb.grp.hp = Math.min(nb.grp.hp, nb.grp.max * REGEN_LOW); else nb.hp = nb.max * REGEN_LOW; }   // (between rounds: back up low, and mends from there)
   G.blocks.push(nb); G.blkVer = (G.blkVer || 0) + 1;
 }
@@ -10928,7 +10989,14 @@ function reachFill(R, C, xs) {   // (xs: one more tile counted as solid, or -1).
 // crates, put down at random over the house and its yard (at the start, and each new round for the ones smashed). Never
 // in or next to a doorway or a gap into the house, by the altar, on top of or near any of you, on an enemy or a drop,
 // and never where it would shut any tile off: everywhere you could walk to before, you still can
-let _rfT = null;
+let _rfT = null, _wf = null;
+// ...and for the Mech, two tiles wide: the corners it can get its middle to (all four tiles round one clear), from the forest
+function wideFill(C, xs) {   // (xs: one more tile counted as solid. Returns how many, and leaves which in _wf)
+  const W = REG_W, solid = i => i === xs || C[i] === 1 || C[i] === 3 || C[i] === 5, ok = (x, y) => x > 0 && y > 0 && x < W && y < REG_H && !solid((y - 1) * W + x - 1) && !solid((y - 1) * W + x) && !solid(y * W + x - 1) && !solid(y * W + x);
+  if (!_wf || _wf.length !== REG_N) _wf = new Uint8Array(REG_N); _wf.fill(0); const st = [[1, 1]]; let n = 0; if (!ok(1, 1)) return 0; _wf[W + 1] = 1;
+  while (st.length) { const [x, y] = st.pop(); n++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (ok(nx, ny) && !_wf[ny * W + nx]) { _wf[ny * W + nx] = 1; st.push([nx, ny]); } } }
+  return n;
+}
 function scatterCrates(n) {
   const H = houseCells(), C = H.cell; if (!_rfT || _rfT.length !== REG_N) _rfT = new Uint8Array(REG_N);
   const no = new Uint8Array(REG_N), mark = (x, y) => { const i = regIdx(x, y); if (i < 0) return; const tx = i % REG_W, ty = (i / REG_W) | 0;
@@ -10946,6 +11014,7 @@ function scatterCrates(n) {
     if (G.orbs.concat(G.gifts, G.pickups).some(o => Math.abs(o.x - x) < 24 && Math.abs(o.y - y) < 24)) continue;
     const R = reachMap(); if (!R[j]) continue;
     if (reachFill(_rfT, C, j) !== H.reachN - 1) continue;   // (it would cut something off)
+    { const n0 = wideFill(C, -1), tx = j % REG_W, ty = (j / REG_W) | 0; let own = 0; for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (_wf[(ty + dy) * REG_W + tx + dx] && tx + dx < REG_W && ty + dy < REG_H) own++; if (wideFill(C, j) !== n0 - own) continue; }   // (or for the Mech)
     const hp = CRATE_HP(G.round); G.blocks.push({ x, y, t: 1, kind: 'crate', hp, max: hp, hitT: 0 }); G.blkVer = (G.blkVer || 0) + 1; houseCells(); placed++;
     if (G.tick > 1 && inView(x, y, 20)) addFx({ kind: 'puff', x, y, dur: 0.35 });
   }
@@ -11523,14 +11592,15 @@ const CARP_RATE = 0.06, CARP_R = TILE * 2, MEDIC_HPS = 6, MEDIC_R = 70, HUNT_XP 
 const TRAIT_ORDER = ['none', 'carpenter', 'medic', 'huntsman', 'destroyer', 'maniac', 'wheelsman'], DESTROY_K = 0.3, MANIAC_K = 0.3, WHEEL_FR = 30, WHEEL_STEER = 0.3;
 const TRAITS = {
   none: { name: 'None', short: 'Nothing gained, nothing lost', cost: () => ({}) },
-  carpenter: { name: 'Carpenter', short: 'Mends walls and everything placed near you, rebuilds doors · −30% move speed', cost: w => ({ moveSpeed: -0.3 * WEAPONS[w].stats.moveSpeed }) },
-  medic: { name: 'Medic', short: 'Heals teammates beside you, 6 health a second shared · −10% health, Damage or Power, speed', cost: w => ({ health: -10, damage: -10, power: -10, moveSpeed: -0.1 * WEAPONS[w].stats.moveSpeed }) },
+  carpenter: { name: 'Carpenter', short: 'Mends walls and everything placed near you, rebuilds doors · −30% move speed', cost: w => ({ moveSpeed: -0.3 * traitBase(w).moveSpeed }) },
+  medic: { name: 'Medic', short: 'Heals teammates beside you, 6 health a second shared · −10% health, Damage or Power, speed', cost: w => ({ health: -10, damage: -10, power: -10, moveSpeed: -0.1 * traitBase(w).moveSpeed }) },
   huntsman: { name: 'Huntsman', short: 'Your kills drop +30% XP · −30% max health', cost: () => ({ health: -30 }) },
   destroyer: { name: 'Destroyer', short: '+30% damage to bosses · −30% to other enemies', cost: () => ({}) },
   maniac: { name: 'Maniac', short: '+30% damage to enemies · −30% to bosses', cost: () => ({}) },
-  wheelsman: { name: 'Wheelsman', short: '+30% fire rate · −30% steering', cost: w => ({ fireRate: WHEEL_FR, steering: -WHEEL_STEER * WEAPONS[w].stats.steering }) },
+  wheelsman: { name: 'Wheelsman', short: '+30% fire rate · −30% steering', cost: w => ({ fireRate: WHEEL_FR, steering: -WHEEL_STEER * traitBase(w).steering }) },
 };
-function applyTrait(p, id) { p.trait = TRAITS[id] ? id : 'none'; const c = TRAITS[p.trait].cost(p.weapon); p.traitCost = p.traitCost || {}; for (const k in c) { p.bonus[k] += c[k]; p.traitCost[k] = (p.traitCost[k] || 0) + c[k]; } refreshStats(p); p.hp = p.maxHp; }   /* (traitCost: so Monster Mash can tell the trait's part from what you've gained) */
+const traitBase = w => w === 'mech' ? MECH_STATS : WEAPONS[w].stats;
+function applyTrait(p, id) { p.trait = TRAITS[id] ? id : 'none'; const c = TRAITS[p.trait].cost(p.mech ? 'mech' : p.weapon); p.traitCost = p.traitCost || {}; for (const k in c) { p.bonus[k] += c[k]; p.traitCost[k] = (p.traitCost[k] || 0) + c[k]; } refreshStats(p); p.hp = p.maxHp; }   /* (traitCost: so Monster Mash can tell the trait's part from what you've gained) */
 // every tick: the Carpenters mend what's beside them, the Medics heal the nearest teammate beside them
 const DOOR_REBUILD_T = 5, CARP_HIT_T = 1;   // (and anything but a wall that's been hit in the last CARP_HIT_T s can't be mended: no stalling at a door)
 const underAttack = B => B.kind !== 'wall' && G.time - ((B.grp || B).lastHitT ?? -99) < CARP_HIT_T;   // (a Carpenter: a door from nothing, or rebuilt from its broken wood, in this many seconds)
@@ -11657,7 +11727,7 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
   const body = el('div', 'wkbody'); s.appendChild(body); const add = n => body.appendChild(n);
   // weapon & stats
   const rows = [['Level', p.level], ['Health', Math.ceil(p.hp) + ' / ' + Math.round(p.maxHp)]]; if (G.coop) rows.unshift(['Trait', TRAITS[p.trait || 'none'].name]);
-  for (const k of STAT_ORDER) { if (k === 'health' || st[k] === undefined || !weaponUses(w, k)) continue; const S = STATS[k];
+  for (const k of STAT_ORDER) { if (k === 'health' || st[k] === undefined || !weaponUses(w, k, p)) continue; const S = STATS[k];
     rows.push([statLabel(w, k) + (S.hidden ? ' <small>(hidden)</small>' : weaponFixed(w, k) ? ' <small>(fixed)</small>' : ''), (st[k] === Infinity ? '∞' : fmt(st[k], S.dec)) + (S.unit || '')]); }
   add(p.mech ? wkCard(iconCanvas('w_mech', 40), 'Mech', MECH_DESC, rows) : wkCard(iconCanvas('w_' + w, 40), WEAPONS[w].name, WEAPONS[w].desc, rows));
   if (p.mech) {   // (its Ward and arms)
@@ -12509,7 +12579,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, drawPlayer, setMech, setArm, armDue, ARMS, ARM_IDS, MECH_STATS, MECH_HP, mechBoom, wardTake, armPt, openArmPick, updateShock, drawMechHud, pushOutBlocks, BELTS, beltName, beltPct, gearLv, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, drawPlayer, setMech, setArm, armDue, ARMS, ARM_IDS, wideFill, houseCells, MECH_HIT, MECH_STATS, MECH_HP, mechBoom, wardTake, armPt, openArmPick, updateShock, pushOutBlocks, BELTS, beltName, beltPct, gearLv, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -12642,6 +12712,7 @@ const WIKI_STAT = {
   reach: 'XP orbs within your Reach (plus your 12 px body) fly to you.',
   lifeSteal: 'Sword only: heals you this % of the damage the sword deals.',
   steering: 'How fast your aim turns, in degrees per second.',
+  footwork: 'The Mech\'s own. How fast it can bend its path, as a share of its Steering: at 50%, its tracks turn half as fast as its aim. Enemies have one too, see Enemies.',
 };
 const WIKI_HEAD = () => [`Your attacks (not damage over time) put <b>Venom</b> on what they hit: <b>${VENOM_K * 100}% of that hit\'s damage a second</b>, for <b>1s per Cerberus head you hold</b> (2 heads: 2s, all three: 3s). Each hit\'s Venom is its own stack, so they add up.`, 'No upgrades: more heads are the upgrade.', 'Part of the <b>Cerberus set</b>: see below its Right Head.', 'Never offered with the Flamethrower: its flames burn instead of hitting, so they\'d put on no Venom.'];
 const WIKI_CERBSET = () => ['A goal to build toward: hold <b>all three heads</b> at once. They take <b>every gear slot</b> you have.', `<b>Set bonus</b>: every stack of your Venom also deals <b>${VENOM_PCT * 100}% of the enemy\'s current health</b> a second, up to ${VENOM_PCT_CAP * 100}% a second for all its stacks together. Bosses too.`, `While you hold a head, the others come up <b>${CERB_PULL}×</b> as often in gear pulls; with two, the last comes up <b>${CERB_PULL * 2}×</b> as often.`, 'Give up a head (the Dice) and the bonus goes with it.', 'The heads show how much of the set you have on their cards, in Inspect, and by your gears, where they\'re linked and glow green once it\'s complete.'];
@@ -12802,6 +12873,7 @@ function wikiProjectiles() {
     ['Your attacks', [
       ['Bullet', 'Gun', 'Your Damage', `${WEAPONS.gun.speed} px/s`, '3', 'Attack range of travel', 'Pierces by your Pierce; strays within your Spread.'],
       ['Mech missile', 'Mech: Missiles', `${pc(ARM.rocket)} of your Damage`, '170 → 460 px/s', '3.5', 'Attack range + 350', `${ARM.rocketN} over 1s; homing; explodes, radius ${ARM.rocketR}.`],
+      ['Torch fire', 'Mech: Torch', `Ignites: ${pc(ARM.torch)} of your Damage per second for 3s`, 'A line, reaching out at 620 px/s', '14 wide', '45% of your Attack range', `${ARM.torchT}s; leaves fire patches on the ground.`],
       ['Cannonball', 'Mech: Cannonball', `${pc(ARM.ball)} of your Damage`, '520 px/s', '9', '115% of your Attack range', 'Goes on through what it kills; throws back what it doesn\'t.'],
       ['Plasma bomb', 'Mech: Plasma', `${pc(ARM.plasma)} of your Damage, then jolts for ${pc(ARM.jolt)} of that`, '360 px/s', '8', '115% of your Attack range', `Explodes, radius ${ARM.plasmaR}; shocks for ${SHOCK_T}s.`],
       ['Mech falling', 'Mech', `${MECH_BOOM * 100}% of your Damage + your max health`, 'Instant', String(MECH_BOOM_R), 'Round where it fell', 'Bosses take it too.'],
@@ -12879,6 +12951,7 @@ function wikiProjectiles() {
 // throwaway scene, so they look exactly as they do in a fight
 const SHOT_ICON = {
   'Mech missile': c => drawArmShot(c, { kind: 'mrocket', x: 3, y: 0 }, 1, 0),
+  'Torch fire': c => drawTorchFire(c, { x: -17, y: 0 }, 0, 32, 0.3),
   'Cannonball': c => drawArmShot(c, { kind: 'cannon', x: 5, y: 0 }, 1, 0),
   'Plasma bomb': c => drawArmShot(c, { kind: 'plasma', x: 0, y: 0 }, 1, 0),
   'Mech falling': c => { circle(c, 0, 0, 15, 'rgba(255,112,67,0.35)'); ring(c, 0, 0, 15, '#ff7043', 2); drawStar(c, 0, 0, 11, '#ffd54f'); circle(c, 0, 0, 4, '#fff8e1'); },
@@ -12980,7 +13053,7 @@ const WIKI_RULES = () => [
     `<b>The island</b>: the map is an island, beach all round its edge and the sea beyond. Deep in the forest, somewhere different each run, stand <b>three Wells</b>, a third of the way round the house from each other: stand within ${WELL_R} of one and it brings up XP, an orb every ${WELL_GAP}s (anyone of you nearby), till its reserve for the round is out (${WELL_XP} XP, +${WELL_XP_R} a round); every new round it\'s full again. It\'s out where the Bush wakes.`, `Out there too, well away from the Wells, stands one <b>Hut</b>. Stand within ${HUT_R} of it (any of you) and you tear it down: ${HUT_T}s of standing in all (leave and it keeps what\'s done). Down, it drops a heap of <b>XP</b> (${HUT_XP}, +${HUT_XP_R} a round), a random <b>Gift</b>, and now and then (${HUT_RARE * 100}%) one rare thing: a <b>spell book</b> (only if one of you has the Staff), a <b>gear</b> or a boss\'s <b>level-up orb</b>, shared by all of you like a boss\'s. There\'s nothing there till it\'s down, and the AI players never go out for its loot. Every new round it stands again.`,
     `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too. Each of you has your own XP bar and levels, and picks your own cards (the bots pick their AI's best). While your level-up screen is up, the AI players make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. The AI players pick theirs straight away, without stopping the game.`,
-    `<b>The Mech</b>: with all six AI players on the team, each with their favourite (starred) weapon, you can pick the Mech: more health, a shield called Ward, a bigger and much heavier body, and a weapon on each arm later in the run. See Weapons.`,
+    `<b>The Mech</b>: with all six AI players on the team, each with their favourite (starred) weapon, you can pick the Mech: more health, a shield called Ward, a tank's size, weight and slow turning, and a weapon on each arm later in the run. See Weapons.`,
     `<b>Your team</b>: on the Horde screen tap any AI player's name to add them (none: you play alone), up to six, each with a favourite weapon and trait: <b>Rex</b> (Low AI, the Sword, Huntsman), <b>Nova</b> (Best AI, the Railgun, Destroyer), <b>Gus</b> (Average AI, the Gun, Wheelsman), <b>Ash</b> (Low AI, the Flamethrower, Maniac), <b>Brook</b> (Average AI, the Hose, Carpenter) and <b>Sage</b> (Best AI, the Staff, Medic). Rex and Ash lean to hunting, Nova and Brook to guarding the altar, Gus sticks with you, Sage stays with the team. <b>Creative</b>: the Creative tile asks Normal or Horde; Horde's lab has no rounds (nothing comes unless you spawn it, though the Bush still wakes), and its <b>Team</b> tab lets you take over any teammate: the joystick and every lab change go to them while you stand still, till you switch back. It can add or remove AI players too, and the fallen are back at the altar in 2s. The game grows with the team: for each of you past the first, score targets +25%, enemies out at once +25% (up to twice as many), and bosses +60% health (You doesn't: there's one for every two of you standing instead). For three: score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of you.`]],
   ['The block bag', ['<b>One button</b> (B on a keyboard) holds everything you can put down in Horde: Blocks, Sentries, Pylons, Dispensers, Traps and Glue. Its number is how many you have in hand.', `Tap it and the game stops. Pick a kind from the tray, tap a tile, then tap it again or press Place. It stays open so you can put down a whole set: you get ${BLOCK_PICK_T}s for each.`, '<b>Put back</b> sets everything you\'ve lost where it stood (dashed gold tiles): last round\'s Glue, and anything that was broken or worn out.', '<b>Tap one of yours</b> to take it back into your hand and move it. Between rounds that\'s any of them; during a round, only one that isn\'t damaged or worn.']],
   ['Rounds', ['<b>Skip round</b> (pause menu, Normal and Horde): ends the round as if you\'d won it, boss and all. You get the XP of every enemy still left in it and of the orbs lying about, the rest of its score, and the boss\'s drops: a level-up, a gear, a spell book for the Staff, and half your missing health. In Horde every one of you gets it, and the fallen are back. No gifts. Its bosses count as met, so the next Robot or Ghost comes with more drones or clones. A run with skipped rounds can\'t set a record.', `Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
@@ -13063,10 +13136,10 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
       wikiMech(add, card);
     } else if (WK.tab === 'stats') {
       for (const s of STAT_ORDER) {
-        const rows = WEAPON_ORDER.map(w => [WEAPONS[w].name, s === 'health' ? 100 : WEAPONS[w].stats[s] !== undefined ? WEAPONS[w].stats[s] + (STATS[s].unit || '') : '—']);
-        const gain = { damage: '+5 to 25% of base', power: '+5 to 25% of base (Staff only)', fireRate: '+5 to 25% of base', projectile: '+1', pierce: '+1', spread: 'None (fixed)', lifeSteal: '+1 to 3%', range: '+10 to 30', steering: '+10 to 25', moveSpeed: '+5 to 15', reach: '+10 to 30', health: '+5, 10, 15 or 20' }[s];
+        const rows = (s === 'footwork' ? [] : WEAPON_ORDER).map(w => [WEAPONS[w].name, s === 'health' ? 100 : WEAPONS[w].stats[s] !== undefined ? WEAPONS[w].stats[s] + (STATS[s].unit || '') : '—']);
+        const gain = { damage: '+5 to 25% of base', power: '+5 to 25% of base (Staff only)', fireRate: '+5 to 25% of base', projectile: '+1', pierce: '+1', spread: 'None (fixed)', lifeSteal: '+1 to 3%', range: '+10 to 30', steering: '+10 to 25', footwork: '+5 to 15', moveSpeed: '+5 to 15', reach: '+10 to 30', health: '+5, 10, 15 or 20' }[s];
         if (MECH_STATS[s] !== undefined || s === 'health') rows.push(['Mech (Horde)', (s === 'health' ? MECH_HP : MECH_STATS[s]) + (s === 'health' ? '' : STATS[s].unit || '')]); rows.push(['Level-up card', gain]); if (!STATS[s].hidden) rows.push(['Card weight', STAT_WEIGHT[s] || 1]);
-        add(card(iconCanvas(STATS[s].icon, 34), STATS[s].name, s === 'spread' ? 'Hidden · lower is better' : '', rows, [WIKI_STAT[s]]));
+        add(card(iconCanvas(STATS[s].icon, 34), STATS[s].name, s === 'spread' ? 'Hidden · lower is better' : s === 'footwork' ? 'Only the Mech (Horde) has it' : '', rows, [WIKI_STAT[s]]));
       }
     } else if (WK.tab === 'gears') {
       add(el('div', 'sub', 'You can carry 3 gears. Each card in a gear pull is a new gear or an upgrade of one you have.'));
