@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.76.0
+
+### Mech (Horde only)
+- Its body always turns 20% faster than its tracks. Before, only at the start: every Footwork upgrade brought the tracks closer, until both turned at the same speed.
+- Plasma stuns for 0.1s, with the blast and again with every jolt. Bosses aren't stunned.
+- Inspect shows each arm's cooldown at your Fire rate, and "Ready in" counts real seconds. Before, it counted as if you had no Fire rate upgrades. The cooldowns themselves are the same: +100% Fire rate halves them.
+
+### Wiki
+- Updated to match.
+
 ## 1.75.0
 
 ### Mech (Horde only)

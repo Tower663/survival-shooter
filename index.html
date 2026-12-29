@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.75.0">
+<meta name="application-version" content="1.76.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -283,6 +283,16 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.76.0
+
+### Mech (Horde only)
+- Its body always turns 20% faster than its tracks. Before, only at the start: every Footwork upgrade brought the tracks closer, until both turned at the same speed.
+- Plasma stuns for 0.1s, with the blast and again with every jolt. Bosses aren't stunned.
+- Inspect shows each arm's cooldown at your Fire rate, and "Ready in" counts real seconds. Before, it counted as if you had no Fire rate upgrades. The cooldowns themselves are the same: +100% Fire rate halves them.
+
+### Wiki
+- Updated to match.
 
 ## 1.75.0
 
@@ -1716,7 +1726,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.75.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.76.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -3054,7 +3064,7 @@ function updateWeapons(p) {
     if (p.mech) { if (p.drv.j !== undefined) desired = p.drv.j; }   // (the Mech: where the joystick points, before its tracks get there)
     else if (Math.abs(p.vx) + Math.abs(p.vy) > 5 && !p.swing) desired = Math.atan2(p.vy, p.vx);
   }
-  p.aim = turnTo(p.aim, desired, st.steering * DEG * DT * (p.super && p.super.steer ? p.super.steer : 1));   // (Arcane Ray / Shattered Missiles: half steering)
+  p.aim = turnTo(p.aim, desired, (p.mech ? mechTurn(st) : st.steering) * DEG * DT * (p.super && p.super.steer ? p.super.steer : 1));   // (Arcane Ray / Shattered Missiles: half steering)
   const aligned = tol => t && Math.abs(angDiff(p.aim, desired)) <= tol * DEG;
   let fr = st.fireRate * secondWindK(p) * adrenK(p) * enhK(p, 'fr');   // (Second Wind, Adrenaline Rush, Enhance: the Staff's cast rate too)
   if (w === 'gun' && p.bh.state === 'on') fr += 5 * st.frFactor;
@@ -7646,7 +7656,7 @@ function drawEnemy(c, e) {
   if (e.slowT > 0) { circle(c, x, y, r, 'rgba(179,229,252,0.35)'); if (e.frostT > 0) { e.frostT -= RDT; ring(c, x, y, r + 1.5, 'rgba(225,245,254,0.8)', 1.2); } }   // slowed (frosted by Frost Nova)
   drawHeld(c, e);
   if (e.flash > 0) circle(c, x, y, r, `rgba(255,255,255,${Math.min(1, e.flash * 10) * 0.85})`);
-  if (e.stun > 0) drawStun(c, x, y, r);
+  if (e.stun > 0 && !shockOnly(e)) drawStun(c, x, y, r);
   if (G.player.invuln > 0) circle(c, x, y, r, 'rgba(10,6,16,0.45)');
   if (e.alert > 0) textOut(c, '!', x, y - r - 9, 12, '#ffd54f');
   if (e.hpShow && e.hp < e.maxHp && e.hp > 0) { const w = Math.max(14, r * 2); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x - w / 2, y - r - 6, w, 2.5); c.fillStyle = '#ff5252'; c.fillRect(x - w / 2, y - r - 6, w * clamp(e.hp / e.maxHp, 0, 1), 2.5); }
@@ -7731,7 +7741,7 @@ function drawBoss(c, e) {
   if (e.slowT > 0) { circle(c, x, y, r, 'rgba(179,229,252,0.2)'); ring(c, x, y, r + 1, 'rgba(225,245,254,0.6)', 1.2); }
   drawHeld(c, e);
   if (e.flash > 0) circle(c, x, y, r, `rgba(255,255,255,${Math.min(1, e.flash * 10) * 0.6})`);
-  if (e.stun > 0) drawStun(c, x, y, r);
+  if (e.stun > 0 && !shockOnly(e)) drawStun(c, x, y, r);
 }
 // the Titan's aspis: a big round bronze shield (seen edge-on from above, an arc) with a red rim and a lambda on it.
 // In Hard it's rimmed in white: nothing gets through
@@ -7982,6 +7992,8 @@ function drawTelegraphs(c) {
 const MECH_R = 34, MECH_HIT = BLOCK_H * 1.8, MECH_WALL = 15, MECH_MASS = 60, MECH_SHOVE = 0.3, MECH_W = 'mech';   // (MECH_R: how big it's drawn; MECH_HIT: half its width, for hits and walls; MECH_WALL: its size against tree trunks only, it crashes through the brush; MECH_SHOVE: how much of the way it gives, driving into a boss or run into by one at speed)
 const MECH_HP = 200, MECH_DR = 0.1, MECH_FRONT = 0.4, FRONT_ARC = 45 * DEG, TANK_DR = 0.1, MECH_STATS = WEAPONS.mech.stats;   // (how much less damage it always takes; how much less from in front of its tracks, and how far to either side that is; Tank: this much less on top of both)
 const MECH_BOOM = 10, MECH_BOOM_R = 190, WARD_FADE = 1, WARD_BACK = 1;   // (its death blast: this × your Damage + your max health, to everything this near)
+const MECH_LEAD = 1.2;   // (its body turns this much faster than its tracks, however good its Footwork gets)
+const mechTurn = st => st.steering * Math.max(1, MECH_LEAD * st.footwork / 100);
 const MECH_ACC = 1, MECH_BRAKE = 0.45, MECH_BACK = 0.8, STOMP = 0.3, STOMP_GAP = 0.5, MECH_TOL = 15;   // (s from standing to full speed, and from full speed to standing; its speed backwards, as a share of forwards; running enemies over: this × your Damage at its base speed, to each this often; how far off its target it still fires, in degrees)
 const MECH_ARMOR = 0.1, ARMOR_REGEN = 0.1;   // (its Armor: its size, as a share of its max health, and how much of itself it recovers a second)
 const MECH_DESC = `${MECH_HP} health, a white shield worth ${MECH_ARMOR * 100}% more, and it always takes ${MECH_DR * 100}% less damage, ${MECH_FRONT * 100}% less from the front. Fires like the Gun, slower but harder. A heavy tank: its tracks go with your joystick while its body aims at the nearest enemy, or where you point it with nobody near. It pushes bosses out of its way. It's slow to get going, bad at turning and too wide for a one-block gap, but it runs enemies over and can block their way. When it falls, it explodes.`;
@@ -8132,22 +8144,22 @@ const ARM_LV = { L: 15, R: 30 }, ARM_Y = 30, ARM_LEAN = 25, ARM_TURN = 110;   //
 // of its pace a Hut comes down on top; the Bush's health in a round, and how long it's gone
 const TREE_HP = 45, TREE_XP = 5, TREE_FALL = 0.7, BUSH_TREE = 0.01, HUT_SAW = 3, BUSH_HP = r => 75 + 15 * r, BUSH_GONE = 10, BUSH_GONE_HARD = 5;
 const ARM = { rocket: 0.6, rocketN: 6, rocketR: 36, assault: 0.6, assaultV: 0.25, torch: 1, torchT: 2, torchR: 0.45, ball: 7, ballKb: 950, ballBlast: 2, ballR: 60, saw: 3, sawHz: 10, sawL: 69, plasma: 1.8, plasmaR: 78, jolt: 0.25 };
-const SHOCK_T = 3, SHOCK_SLOW = 0.15, SHOCK_GAP = 0.25, SHOCK_REACH = 260;
-const armCd = id => ARMS[id].cd * rand(0.5, 1), cdTxt = id => ARMS[id].cd / 2 + ' to ' + ARMS[id].cd + 's';
+const SHOCK_T = 3, SHOCK_SLOW = 0.15, SHOCK_STUN = 0.1, SHOCK_GAP = 0.25, SHOCK_REACH = 260;
+const armCd = id => ARMS[id].cd * rand(0.5, 1), cdTxt = (id, k = 1) => [2, 1].map(n => +(ARMS[id].cd / n / k).toFixed(1)).join(' to ') + 's', armRate = st => st.fireRate / MECH_STATS.fireRate;   // (k: how much faster they run, armRate)
 const pc = k => Math.round(k * 100) + '%';
 const ARMS = {
   missiles: { name: 'Missiles', cd: 3, ai: 1, card: `${ARM.rocketN} tiny homing missiles that explode. 1.5 to 3s cooldown.`,
-    desc: `Fires ${ARM.rocketN} tiny missiles over 1s. They home in on the enemies in range and explode for ${pc(ARM.rocket)} of your Damage to everything close. Cooldown: 1.5 to 3s, at random.` },
+    desc: `Fires ${ARM.rocketN} tiny missiles over 1s. They home in on the enemies in range and explode for ${pc(ARM.rocket)} of your Damage to everything close. Cooldown: 1.5 to 3s, at random, shorter with more Fire rate.` },
   assault: { name: 'Assault', cd: 0, ai: 0.9, card: `A second gun like your main one, at ${pc(ARM.assault)} damage.`,
     desc: `Another gun just like the one in the middle, for ${pc(ARM.assault)} of its damage a shot. It never quite keeps time: each shot comes up to ${pc(ARM.assaultV)} sooner or later than the main gun's would.` },
   torch: { name: 'Torch', cd: 4, ai: 0.8, card: 'A straight line of fire for 2s that sets the ground alight. 2 to 4s cooldown.',
-    desc: `Blasts a straight line of fire ahead for ${ARM.torchT}s. Whatever it touches burns for ${pc(ARM.torch)} of your Damage a second, for 3s, and so does whatever walks into the fire it leaves on the ground. Cooldown: 2 to 4s, at random.` },
+    desc: `Blasts a straight line of fire ahead for ${ARM.torchT}s. Whatever it touches burns for ${pc(ARM.torch)} of your Damage a second, for 3s, and so does whatever walks into the fire it leaves on the ground. Cooldown: 2 to 4s, at random, shorter with more Fire rate.` },
   cannon: { name: 'Cannonball', cd: 6, ai: 0.9, card: `A heavy ball: ${pc(ARM.ball)} damage, through whatever it kills, and a blast where it hits. 3 to 6s cooldown.`,
-    desc: `Fires a heavy cannonball for ${pc(ARM.ball)} of your Damage. It goes through everything it kills, and stops at the first enemy it can't, throwing it far back. Each hit, on an enemy or a wall, sets off a blast for ${pc(ARM.ballBlast)} of your Damage to everything else close. Cooldown: 3 to 6s, at random.` },
+    desc: `Fires a heavy cannonball for ${pc(ARM.ball)} of your Damage. It goes through everything it kills, and stops at the first enemy it can't, throwing it far back. Each hit, on an enemy or a wall, sets off a blast for ${pc(ARM.ballBlast)} of your Damage to everything else close. Cooldown: 3 to 6s, at random, shorter with more Fire rate.` },
   saw: { name: 'Chainsaw', cd: 0, ai: 1, card: `Tears through whatever it touches: ${pc(ARM.saw)} damage a second. Cuts down trees, Huts and even the Bush.`,
     desc: `A chainsaw that never stops. Everything touching it takes ${pc(ARM.saw)} of your Damage a second. It reaches for the closest enemy in front of it. No cooldown. It cuts down trees for a little XP, tears a Hut down ${1 + HUT_SAW} times as fast, and it's the only thing that can hurt the Bush.` },
-  plasma: { name: 'Plasma', cd: 5, ai: 1, card: 'A bomb that shocks: shocked enemies hurt each other. 2.5 to 5s cooldown.',
-    desc: `Shoots a plasma bomb that explodes on impact for ${pc(ARM.plasma)} of your Damage and shocks everything it catches for ${SHOCK_T}s: ${pc(SHOCK_SLOW)} slower, and every ${SHOCK_GAP}s each one passes a jolt on to another shocked enemy, for ${pc(ARM.jolt)} of the bomb's damage. Cooldown: 2.5 to 5s, at random.` },
+  plasma: { name: 'Plasma', cd: 5, ai: 1, card: 'A bomb that shocks: shocked enemies hurt and stun each other. 2.5 to 5s cooldown.',
+    desc: `Shoots a plasma bomb that explodes on impact for ${pc(ARM.plasma)} of your Damage and shocks everything it catches for ${SHOCK_T}s: ${pc(SHOCK_SLOW)} slower, and every ${SHOCK_GAP}s each one passes a jolt on to another shocked enemy, for ${pc(ARM.jolt)} of the bomb's damage. The blast and every jolt stun for ${SHOCK_STUN}s, bosses aside. Cooldown: 2.5 to 5s, at random, shorter with more Fire rate.` },
 };
 const ARM_IDS = Object.keys(ARMS);
 function setArm(p, side, id) { p.arms[side] = { id, s: side === 'L' ? -1 : 1, cd: 0, on: 0, n: 0, i: 0, q: 0, kick: 0, len: 0, sa: 0 }; if (p === G.view || !G.coop) { addFx({ kind: 'ring', x: p.x, y: p.y, r: 70, color: '#ffb300', dur: 0.5 }); } }
@@ -8200,9 +8212,10 @@ function cannonGo(b, e, px, py) {
 }
 function cannonBlast(b, e) { armBlast(b.x, b.y, ARM.ballR, b.dmg * ARM.ballBlast / ARM.ball, '#ffcc80', 160, { far: b.trav }, e); addFx({ kind: 'ring', x: b.x, y: b.y, r: ARM.ballR, color: '#fff3e0', dur: 0.3 }); sfx('boom', 0.45); }   // (e: the one it hit, which has had the ball itself)
 function cannonWall(b) { cannonBlast(b); burst(b.x, b.y, 9, '#bcaaa4', 170, 0.4, 3); sfx('thud', 0.7); G.shake = Math.max(G.shake, 0.12); }
+const shockStun = e => { if (!e.dead && !e.isBoss) e.stun = Math.max(e.stun || 0, SHOCK_STUN); }, shockOnly = e => e.shockT > 0 && e.stun <= SHOCK_STUN;   // (shockOnly: just a jolt, too short for the stars)
 function plasmaGo(b) {
   if (b.done) return; b.done = true; b.pierce = 0; const L = G.shocked || (G.shocked = []), hit = armBlast(b.x, b.y, ARM.plasmaR, b.dmg, '#64ffda', 0);
-  for (const e of hit) { if (e.dead) continue; if (!(e.shockT > 0) && !L.includes(e)) L.push(e); e.shockT = SHOCK_T; e.shockD = b.dmg * ARM.jolt; e.shockP = G.player; }
+  for (const e of hit) { if (e.dead) continue; if (!(e.shockT > 0) && !L.includes(e)) L.push(e); e.shockT = SHOCK_T; e.shockD = b.dmg * ARM.jolt; e.shockP = G.player; shockStun(e); }
   addFx({ kind: 'ring', x: b.x, y: b.y, r: ARM.plasmaR + 12, color: '#e0fff7', dur: 0.4 }); burst(b.x, b.y, 14, '#64ffda', 220, 0.45, 3); sfx('zap', 0.8); sfx('boom', 0.35);
 }
 // Plasma's shock: every SHOCK_GAP s each shocked enemy jolts another one, round in a ring, so none is hit more than once a time. One on its own has nobody to jolt
@@ -8211,7 +8224,7 @@ function updateShock() {
   L = G.shocked = L.filter(e => !e.dead && e.shockT > 1e-6); G.shockC = (G.shockC || 0) + DT; if (G.shockC < SHOCK_GAP - 1e-6) return; G.shockC = 0; if (L.length < 2) return;
   const q = L.slice().sort((a, b) => Math.atan2(a.y - L[0].y, a.x - L[0].x) - Math.atan2(b.y - L[0].y, b.x - L[0].x)), keep = G.player;
   for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; if (b.dead || a === b || d2(a.x, a.y, b.x, b.y) > SHOCK_REACH ** 2) continue;
-    if (G.coop && a.shockP && G.players.includes(a.shockP)) useP(a.shockP); hitEnemy(b, a.shockD, { fx: a.x, fy: a.y, quiet: true, chain: true, gear: true }); addFx({ kind: 'chain', pts: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], color: '#64ffda', dur: 0.16 }); }
+    if (G.coop && a.shockP && G.players.includes(a.shockP)) useP(a.shockP); hitEnemy(b, a.shockD, { fx: a.x, fy: a.y, quiet: true, chain: true, gear: true }); shockStun(b); addFx({ kind: 'chain', pts: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], color: '#64ffda', dur: 0.16 }); }
   useP(keep); if (inView(q[0].x, q[0].y, 60)) sfx('zap', 0.2);
 }
 function sawTick(p, st, A, rate) {   // (the Chainsaw: leans toward the closest enemy it can reach, else the Bush, else a tree or the Hut, and cuts everything along its bar)
@@ -9394,14 +9407,14 @@ function wikiMech(add, card) {
     `<b>Passive</b>: when the match starts you pick one of three: <b>Ward</b>, <b>Tank</b> or <b>Fortress</b>. It's yours for the whole match. In Horde creative you pick when you choose the Mech, and the lab's Weapon tab switches it. They're below.`,
     `<b>Size</b>: ${wn(MECH_HIT * 2 / TILE, 1)} blocks wide, where you'd be ${wn(PR * 2 / TILE, 2)}. It's easier to hit, and shots meant for someone behind it hit it instead. It can't go through a gap one block wide, but every doorway and opening of the house is wide enough. In the forest it crashes through the brush.`,
     `<b>Driving</b>: it takes ${MECH_ACC}s to reach full speed, and has to start again when something stops it. Its tracks turn at its <b>Steering × Footwork</b> (${MECH_STATS.steering * MECH_STATS.footwork / 100}°/s to start with), slowing down for a turn, and it backs up rather than turning right round, at ${MECH_BACK * 100}% of its speed. The sloped plate is its front, the one with the exhausts its back.`,
-    `<b>Aiming</b>: its body turns to the nearest enemy in range at its <b>Steering</b> (${MECH_STATS.steering}°/s to start with), ${Math.round((100 / MECH_STATS.footwork - 1) * 100)}% faster than its tracks, whichever way you drive. With nobody to shoot, it looks where you point the joystick, before the tracks get there. The gun fires once its target's within ${MECH_TOL}°, or at anyone right in front of it.`,
+    `<b>Aiming</b>: its body turns to the nearest enemy in range at its <b>Steering</b> (${MECH_STATS.steering}°/s to start with), whichever way you drive. That's always ${Math.round((MECH_LEAD - 1) * 100)}% faster than its tracks: when Footwork upgrades speed those up, the body keeps ahead. With nobody to shoot, it looks where you point the joystick, before the tracks get there. The gun fires once its target's within ${MECH_TOL}°, or at anyone right in front of it.`,
     `<b>Headlights</b>: a strip of light along the outer edge of each track's armor, round to the front, lighting the way the tracks point, not the gun. They only come on in the <b>dark</b>: out in the forest, with the Bush within ${LIGHT_BUSH}, or once the altar's broken. They reach ${LIGHT_L} ahead through the forest's fog, where you'd otherwise see ${SIGHT_R}, and stop at walls. <b>The Bush</b> only goes ${LIGHT_SLOW * 100}% as fast in their light: back away with your front to it.`,
     `<b>Running over</b>: while it's moving, everything it touches takes <b>${pc(STOMP)} of your Damage</b> every ${STOMP_GAP}s at its base speed, more if it's faster.`,
     `<b>Plating</b>: it always takes <b>${MECH_DR * 100}% less damage</b>, from everything, burning too, and <b>${MECH_FRONT * 100}% less</b> from in front of its tracks: within ${Math.round(FRONT_ARC / DEG)}° to either side of where they point, whichever way its body faces. That comes off before its passive and your gears.`,
     `<b>Armor</b>: ${ARMOR_DESC.replace('A second', 'a second')} That's ${fmtDmg(MECH_HP * MECH_ARMOR)} to start with, growing with your max health. It's the white rim round the cockpit. Healing doesn't fill it, getting back up does.`,
     '<b>Weight</b>: ordinary enemies can\'t push it. It shoves them aside, and in a doorway it keeps them out. It <b>pushes bosses</b> too, though that slows it down, and one that walks into it stops. Only a boss at speed, like a Titan mid-trample, pushes it back a little, and a Titan landing on it shoves it out from under.',
     `<b>Falling</b>: it explodes for <b>${MECH_BOOM * 100}% of your Damage + all of your max health</b> (${fmtDmg(MECH_STATS.damage * MECH_BOOM + MECH_HP)} to start with) to everything within ${MECH_BOOM_R}, and throws enemies back. Bosses take it too.`,
-    `<b>Arms</b>: both are empty at first. After your card for <b>level ${ARM_LV.L}</b> you pick a weapon for the left arm, and after <b>level ${ARM_LV.R}</b> one for the right: 1 of 3 at random, never the one you already have. They fire by themselves.`,
+    `<b>Arms</b>: both are empty at first. After your card for <b>level ${ARM_LV.L}</b> you pick a weapon for the left arm, and after <b>level ${ARM_LV.R}</b> one for the right: 1 of 3 at random, never the one you already have. They fire by themselves, and their cooldowns run as fast as your Fire rate: +50% makes them a third shorter, +100% halves them.`,
     `The arms <b>share your stats</b>: Damage, Attack range, Pierce and Steering count for them too, and more Fire rate shortens their cooldowns. Each <b>aims by itself</b>, but only up to ${ARM_LEAN}° off the body, and picks another enemy than the main gun's if it can. Each cooldown is random, from half its longest up to all of it. Each extra Projectile gives Missiles 3 more, the Assault, Cannonball and Plasma 1 more shot, and the Torch and Chainsaw +30% damage.`]);
   n.insertBefore(mechScene(null, null), n.children[1]); add(n);
   add(el('div', 'slab', 'Mech passives')); const PD = { ward: ['It covers the whole Mech. Being hit while it\'s down doesn\'t delay it.'], tank: ['The front is the sloped plate between its tracks, not where the gun points.'], fortress: [`Close is within ${FORT_R} of the Mech's middle, about a block and a half past its sides. It works for everything the team has placed, not just yours. A doorway counts as close when any part of it is. The altar gets nothing from it.`] };
@@ -12147,7 +12160,7 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
     if (p.passive) add(wkCard(iconCanvas('m_' + p.passive, 34), PASSIVES[p.passive].name, 'Passive · ' + (p.passive === 'ward' ? { up: '<b style="color:#80d8ff">Up</b>', fade: 'Fading', back: 'Coming back' }[p.ward.st] : 'Always on'), null, [PASSIVES[p.passive].desc]));
     add(el('div', 'slab', 'Arms'));
     for (const k of ['L', 'R']) { const a = p.arms[k], side = k === 'L' ? 'Left arm' : 'Right arm'; if (!a) { add(wkCard(iconCanvas('m_lock', 34), side, 'Empty: unlocks at level ' + ARM_LV[k])); continue; }
-      add(wkCard(iconCanvas('m_' + a.id, 34), ARMS[a.id].name, side + (ARMS[a.id].cd ? ' · ' + (a.on > 0 ? '<b style="color:#69f0ae">Firing</b>' : a.cd > 0 ? 'Ready in ' + a.cd.toFixed(1) + 's' : '<b style="color:#ffd54f">Ready</b>') : ''), armRows(p, a.id), [ARMS[a.id].desc])); } }
+      add(wkCard(iconCanvas('m_' + a.id, 34), ARMS[a.id].name, side + (ARMS[a.id].cd ? ' · ' + (a.on > 0 ? '<b style="color:#69f0ae">Firing</b>' : a.cd > 0 ? 'Ready in ' + (a.cd / Math.max(0.01, armRate(p.st))).toFixed(1) + 's' : '<b style="color:#ffd54f">Ready</b>') : ''), (ARMS[a.id].cd ? [['Cooldown', cdTxt(a.id, Math.max(0.01, armRate(p.st)))]] : []).concat(armRows(p, a.id)), [ARMS[a.id].desc])); } }
   // spells (Staff)
   if (w === 'staff') {
     const x = spellCtx(p, st.range, p.target), ch = spellChances(p, x);
@@ -13139,7 +13152,7 @@ const WIKI_STAT = {
   reach: 'XP orbs within your Reach (plus your 12 px body) fly to you.',
   lifeSteal: 'Sword only: heals you this % of the damage the sword deals.',
   steering: 'How fast your aim turns, in degrees per second.',
-  footwork: 'The Mech\'s own. How fast it can bend its path, as a share of its Steering: at 80%, its tracks turn 80% as fast as its body. Enemies have one too, see Enemies.',
+  footwork: 'The Mech\'s own. How fast it can bend its path, as a share of its Steering: at 80%, its tracks turn at 80% of it. Its body always stays 20% faster than they are. Enemies have one too, see Enemies.',
 };
 const WIKI_HEAD = () => [`Your attacks (not damage over time) put <b>Venom</b> on what they hit: <b>${VENOM_K * 100}% of that hit\'s damage a second</b>, for <b>1s per Cerberus head you hold</b> (2 heads: 2s, all three: 3s). Each hit\'s Venom is its own stack, so they add up.`, 'No upgrades: more heads are the upgrade.', 'Part of the <b>Cerberus set</b>: see below its Right Head.', 'Never offered with the Flamethrower: its flames burn instead of hitting, so they\'d put on no Venom.'];
 const WIKI_CERBSET = () => ['A goal to build toward: hold <b>all three heads</b> at once. They take <b>every gear slot</b> you have.', `<b>Set bonus</b>: every stack of your Venom also deals <b>${VENOM_PCT * 100}% of the enemy\'s current health</b> a second, up to ${VENOM_PCT_CAP * 100}% a second for all its stacks together. Bosses too.`, `While you hold a head, the others come up <b>${CERB_PULL}×</b> as often in gear pulls; with two, the last comes up <b>${CERB_PULL * 2}×</b> as often.`, 'Give up a head (the Dice) and the bonus goes with it.', 'The heads show how much of the set you have on their cards, in Inspect, and by your gears, where they\'re linked and glow green once it\'s complete.'];
@@ -13302,7 +13315,7 @@ function wikiProjectiles() {
       ['Mech missile', 'Mech: Missiles', `${pc(ARM.rocket)} of your Damage`, '170 → 460 px/s', '3.5', 'Attack range + 350', `${ARM.rocketN} over 1s; homing; explodes, radius ${ARM.rocketR}.`],
       ['Torch fire', 'Mech: Torch', `Ignites: ${pc(ARM.torch)} of your Damage per second for 3s`, 'A line, reaching out at 620 px/s', '14 wide', '45% of your Attack range', `${ARM.torchT}s; leaves fire patches on the ground.`],
       ['Cannonball', 'Mech: Cannonball', `${pc(ARM.ball)} of your Damage`, '520 px/s', '9', '115% of your Attack range', 'Goes on through what it kills; throws back what it doesn\'t.'],
-      ['Plasma bomb', 'Mech: Plasma', `${pc(ARM.plasma)} of your Damage, then jolts for ${pc(ARM.jolt)} of that`, '360 px/s', '8', '115% of your Attack range', `Explodes, radius ${ARM.plasmaR}; shocks for ${SHOCK_T}s.`],
+      ['Plasma bomb', 'Mech: Plasma', `${pc(ARM.plasma)} of your Damage, then jolts for ${pc(ARM.jolt)} of that`, '360 px/s', '8', '115% of your Attack range', `Explodes, radius ${ARM.plasmaR}; shocks for ${SHOCK_T}s, stunning for ${SHOCK_STUN}s a jolt.`],
       ['Mech falling', 'Mech', `${MECH_BOOM * 100}% of your Damage + your max health`, 'Instant', String(MECH_BOOM_R), 'Round where it fell', 'Bosses take it too.'],
       ['Railgun slug', 'Railgun', 'Your Damage', 'Instant', '8 wide', 'Attack range (Obliterate: ≥1100)', 'Hits everything on the line; knocks back.'],
       ['Flame', 'Flamethrower', 'Ignites: your Damage per second for 3s', '221–286 px/s', '10 → 4', 'Attack range of travel', 'Within your Spread; leaves a fire patch where it dies.'],
