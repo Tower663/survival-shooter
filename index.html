@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.59.0">
+<meta name="application-version" content="1.60.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -166,6 +166,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 .wtab{border:2px solid #2b2140;background:#1f1830;border-radius:12px;padding:4px 0 3px;display:flex;flex-direction:column;align-items:center;gap:0;min-width:0}
 .wtab span{font-size:8.5px;font-weight:800;color:#a99cc4;white-space:nowrap;overflow:hidden;max-width:100%;text-overflow:ellipsis}
 .wtab.sel{border-color:#ffd54f;background:#2a2140}
+.mechtab{grid-column:1/-1;flex-direction:row;justify-content:center;gap:8px;padding:4px 8px}.mechtab span{white-space:normal;text-align:left;font-size:11px;line-height:1.25}.mechtab b{color:#ffb300}.mechtab small{display:block;font-size:10px;font-weight:600}.mechtab.locked{opacity:.6;border-style:dashed}.mechtab svg{width:10px;height:10px;color:#ffd54f;vertical-align:-1px}
 .wtab.sel span{color:#ffd54f}
 .ttl .dinfo{margin:3px 0 0;min-height:14px}
 .btn.play{width:100%;max-width:332px;margin-top:10px;font-size:20px;font-weight:900;min-height:56px;letter-spacing:1px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;box-shadow:0 6px 18px rgba(255,213,79,.22)}
@@ -282,6 +283,35 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.60.0
+
+### New weapon class: Boss (Horde only, looks only for now)
+- You're a big mech. It unlocks on the Horde screen while all six AI players are on the team, each with their favourite (starred) weapon.
+- Only its looks are in so far: underneath it plays exactly like the Gun, and what can be hit is still your usual size.
+
+### Staff
+- New spell list down the left side: your Super Spell on top, on its own, then Offensive, Defensive and Utility. The held spell is lit, with its cast filling round it, and cooldowns count down on their icons.
+- The Super Spell's cooldown shows there now, not on Arcane Mastery's icon.
+- Heal has a 6s cooldown. No upgrade shortens it.
+
+### Bosses
+- You: it can't lose more than half its max health at once, so nothing takes it down in one shot.
+- Ghost: in Hard, it and its clones dash 10% faster.
+
+### Cards
+- Gears, Basic Spells and Super Spells have short descriptions when you're picking, so the cards stay on the screen. Inspect and the wiki still have the full ones.
+- The Power stat is POW in the panel at the top.
+
+### Horde creative
+- You can know 6 Basic Spells at most, as in a real run. Each Wisdom, Courage and Alacrity counts as one.
+- New gear, Purple Block: solid blocks that nothing can break. Everyone goes round them: enemies, bosses, AI players and you. +10 blocks an upgrade, with no limit. It never comes up in a real run.
+
+### Fixed
+- Barrier: the picture could skip for a moment as one started to rise.
+
+### Wiki
+- Updated to match.
 
 ## 1.59.0
 
@@ -1469,7 +1499,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.59.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.60.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -1697,6 +1727,7 @@ const SHADE_LUNGE = 1.6, SHADE_INV_MOVE = 0.5;   // with a sword: the step in to
 // by SHADE_DODGE × (0.5 + 0.5 × alertness)). Any dodge, or any damage, wakes it fully
 const SHADE_TIRE_T = 10, SHADE_TIRE_T_HARD = 20, SHADE_SLUG = 0.4;
 const SHADE_DODGE_T = 5, SHADE_DODGE = 0.5, SHADE_DODGE_INV = 1, SHADE_DODGE_DASH = 0.14, SHADE_DODGE_SPD = 560;
+const SHADE_CAP = 0.5;   // (You can't lose more than this share of its max health at once, whatever hits it)
 const SHADE_COPY = 0.8, SHADE_HP = 1, SHADE_STEER = 150, SHADE_RISE = 0.8, SHADE_SPLIT = 0.7;
 // its tracking: it shoots at where you were this many seconds ago, by its weapon, one step sharper in Hard. In Hard, every second, there's a SHADE_SWITCH chance its
 // tracking switches for SHADE_SWITCH_T s, with nothing to show for it: reversed (ahead of you, where you'll be when its attack gets there) or head on (right where you
@@ -1708,7 +1739,8 @@ const shadeRailCharge = e => SHADE_RAIL_T[e.hard ? 1 : 0], shadeLag = e => SHADE
 const SUPERHEAT = 2;   // Flamethrower superheat: a fully heated target's burn deals +200% (x3)
 // Ghost: it and its clones circle you (an oval that fits a phone screen: 150 across, 245 up and down) and dash through
 // you one at a time. +1 clone each time it spawns this game (1 the first time), at most 5
-const GHOST_RING = 245, GHOST_RING_X = 150, GHOST_DASH_SP = 370, GHOST_WIND = 0.45, GHOST_GAP = 1.15, GHOST_CLONE_HP = 0.2, GHOST_CLONE_DMG = 1, GHOST_DASH_DR = 0.25;
+const GHOST_RING = 245, GHOST_RING_X = 150, GHOST_DASH_SP = 370, GHOST_WIND = 0.45, GHOST_GAP = 1.15, GHOST_CLONE_HP = 0.2, GHOST_CLONE_DMG = 1, GHOST_DASH_DR = 0.25, GHOST_DASH_HARD = 1.1;
+const ghostDashSp = m => GHOST_DASH_SP * (m && m.hard ? GHOST_DASH_HARD : 1);   // (its dash, and its clones': 10% quicker in Hard)
 const ghostClones = n => clamp(n, 1, 5);   // n: its spawn number this game
 // Storm: a red storm over the whole screen. Survive it: 30s alone (60s Hard), 10s less once every enemy of its boss
 // fight has spawned and died. In a team-up it lasts until the other bosses are dead, then plays out what's left
@@ -1880,6 +1912,9 @@ GEARS.pylon = { name: 'Pylon', horde: true, desc: 'Gives you a Tesla coil to pla
 GEARS.dispenser = { name: 'Dispenser', horde: true, desc: 'Gives you a healing station to place in the house. It heals everyone hurt near it, 20 health a second shared between them, until its 300 for the round run out. Full again every round.',
   init: g => { g.count = 1; g.cap = g.left = DISP_STORE; },
   ups: g => [{ t: '+150 healing a round', f: g => { g.cap += DISP_UP; g.left += DISP_UP; } }] };   // (only ever one of it)
+GEARS.purple = { name: 'Purple Block', horde: true, lab: true, noPull: true, desc: 'Gives you 10 solid purple blocks to place. Nothing can break them, and nothing gets through: you, the AI players, enemies and bosses all go round. Horde creative only.',
+  init: g => { g.count = 10; },
+  ups: g => [{ t: '+10 blocks', f: g => g.count += 10 }] };   // (lab: Horde's creative lab only, never in a gear pull)
 GEARS.glue = { name: 'Glue', horde: true, desc: 'Gives you 4 patches of glue for the floor. Enemies on one are slowed by 40% (bosses 20%), wearing off over 2s. It wears down as it\'s walked on, and is back in your hand every round.',
   init: g => { g.count = 4; g.slow = 0.4; g.useK = 1; },
   ups: g => { const o = [{ t: '+50% glue wear', f: g => g.useK = (g.useK || 1) + 0.5 }]; if (g.count < 8) o.push({ t: '+2 glue', f: g => g.count += 2 }); if ((g.slow || 0.4) < 0.595) o.push({ t: '+10% glue slow', f: g => g.slow = (g.slow || 0.4) + 0.1 }); return o; } };
@@ -1996,7 +2031,7 @@ GEARS.salt = { name: 'Salt Water', desc: 'Ordinary enemies take double damage fr
 for (const id of ['tickle', 'bigshot', 'drones', 'fromAfar']) GEARS[id].no = (GEARS[id].no || []).concat('staff');
 GEARS.fromAfar.no.push('hose');
 for (const id of CERB_HEADS) GEARS[id].no = ['flamethrower'];   // (Venom goes on with a hit, and flames only burn: it would never do anything)
-const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister', 'inHalf', 'pylon', 'glue', 'dispenser'];   /* (the newest gears, in the order they came: listed last) */
+const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister', 'inHalf', 'pylon', 'glue', 'dispenser', 'purple'];   /* (the newest gears, in the order they came: listed last) */
 // Rarity: gears only. It colours them (cards, the slots by your health, Inspect, the wiki) and tilts what a gear pull offers a little:
 // w is how likely a new one is to come up next to a Common. An evolution keeps its gear's
 const RARITY = { common: { name: 'Common', col: '#b0bec5', w: 1 }, rare: { name: 'Rare', col: '#42a5f5', w: 0.9 }, epic: { name: 'Epic', col: '#ba68c8', w: 0.8 }, legendary: { name: 'Legendary', col: '#ffa726', w: 0.7 }, secret: { name: 'Secret', col: '#66bb6a', w: 0 } };
@@ -2021,7 +2056,7 @@ const gearAllowed = (id, w) => { const g = GEARS[id]; if (g.weapons && !g.weapon
 const gearWeapons = id => WEAPON_ORDER.filter(w => gearAllowed(id, w));
 // the wiki's and lab's order: all weapons, then gears for some weapons (most first), then one weapon's own (in title-screen
 // weapon order), then Horde-only, then creative-lab-only; within each, oldest first (so the newest come last)
-const gearRank = id => gearCreativeOnly(id) ? 4 : gearHordeOnly(id) ? 3 : gearWeapons(id).length === WEAPON_ORDER.length ? 0 : gearWeapons(id).length > 1 ? 1 : 2;
+const gearRank = id => gearCreativeOnly(id) || GEARS[id].lab ? 4 : gearHordeOnly(id) ? 3 : gearWeapons(id).length === WEAPON_ORDER.length ? 0 : gearWeapons(id).length > 1 ? 1 : 2;
 const GEAR_LAB_ORDER = GEAR_ORDER.slice().sort((a, b) => {
   const ra = gearRank(a), rb = gearRank(b); if (ra !== rb) return ra - rb;
   const A = gearWeapons(a), B = gearWeapons(b);
@@ -2029,7 +2064,7 @@ const GEAR_LAB_ORDER = GEAR_ORDER.slice().sort((a, b) => {
   if (ra === 1 || ra === 2) { const d = WEAPON_ORDER.indexOf(A[0]) - WEAPON_ORDER.indexOf(B[0]); if (d) return d; }
   return GEAR_ORDER.indexOf(a) - GEAR_ORDER.indexOf(b);
 });
-const gearGroupName = id => { const ws = gearWeapons(id), miss = WEAPON_ORDER.filter(w => !ws.includes(w)); return gearHordeOnly(id) ? 'Horde only' : gearCreativeOnly(id) ? 'Creative lab only' : !miss.length ? 'All weapons' : ws.length > 2 && miss.length <= 2 ? 'All but the ' + miss.map(w => WEAPONS[w].name).join(' and ') : ws.map(w => WEAPONS[w].name).join(', ') + ' only'; };
+const gearGroupName = id => { const ws = gearWeapons(id), miss = WEAPON_ORDER.filter(w => !ws.includes(w)); return GEARS[id].lab ? 'Horde creative only' : gearHordeOnly(id) ? 'Horde only' : gearCreativeOnly(id) ? 'Creative lab only' : !miss.length ? 'All weapons' : ws.length > 2 && miss.length <= 2 ? 'All but the ' + miss.map(w => WEAPONS[w].name).join(' and ') : ws.map(w => WEAPONS[w].name).join(', ') + ' only'; };
 
 const AI_SKILLS = ['Low', 'Average', 'Best'];   // AI player brains
 const AI_EVERY = [15, 6, 2];                       // think every N ticks
@@ -3154,11 +3189,11 @@ const SPELLS = {
   corruption: { name: 'Corruption', type: 'util', color: '#6a1b9a', rare: true,
     desc: 'A slow, weak cursed ball. What it hits is corrupted forever: 0.1% of its max health a second, per stack, smoothly. Very rare; likelier in boss fights. No upgrades.',
     weight: x => x.tgt ? (x.boss ? 0.5 : 0.12) : 0, cast: castCorruption },
-  heal: { name: 'Heal', type: 'def', color: '#69f0ae',
-    desc: 'Heals 15% of your max health at once. 25% likelier below half health; never cast at full health. <b>Horde</b>: it goes to whichever of you nearby is hurt worst, for 15% of <b>their</b> max health.',
+  heal: { name: 'Heal', type: 'def', cd: true, color: '#69f0ae',
+    desc: 'Heals 15% of your max health at once. 6s cooldown. 25% likelier below half health; never cast at full health. <b>Horde</b>: it goes to whichever of you nearby is hurt worst, for 15% of <b>their</b> max health.',
     init: s => { s.pct = 15; },
     ups: s => grow(s, 'pct', 15, 2.5, '+2.5% healing'),
-    weight: x => { const q = healTarget(G.player), k = q === G.player ? x.hpK : q.hp / q.maxHp; return k >= 1 ? 0 : k < 0.5 ? 1 : 0.8; }, cast: castHeal },   // (Horde: whoever near you is hurt worst)
+    weight: (x, s) => { if (s && s.cdT > 0) return 0; const q = healTarget(G.player), k = q === G.player ? x.hpK : q.hp / q.maxHp; return k >= 1 ? 0 : k < 0.5 ? 1 : 0.8; }, cast: castHeal },   // (Horde: whoever near you is hurt worst)
   endure: { name: 'Endure', type: 'def', color: '#ffb74d',
     desc: 'You brace yourself: for 5s you take 40% less damage from everything, burning and other damage over time too. Only with something to brace for (enemies or enemy shots near, or a boss close); likelier the more there is, and below half health. <b>Horde</b>: it goes to whichever of you nearby is in the most danger.',
     init: s => { s.cut = 0.4; s.dur = 5; },
@@ -3297,7 +3332,7 @@ function rollSpell(p, x) { const ch = spellChances(p, x), ids = Object.keys(ch);
 const SPELL_BASE = { fireball: 1, strike: 1, icicle: 1, missiles: 1, stars: 0.8, corruption: 0.12, heal: 0.8, endure: 0.3, teleport: 0.1, vortex: 0.6, gust: 0.4, decoy: 0.3, foresight: 0.3, agility: 0.5, spellblade: 1, detonate: 1, hex: 1, timezone: 0.3, enhance: 0.5, mend: 0.4, barrier: 0.3 };
 function rollNext(p, x) {
   const r = rollSpell(p, x); if (r) return r;
-  let pool = p.spells.filter(s => !SPELLS[s.id].super && !SPELLS[s.id].passive); pool = pool.filter(s => !SPELLS[s.id].cd); /* (Timezone and Barrier have cooldowns of their own: only ever held when they can go, never just in case) */ if (pool.length > 1) pool = pool.filter(s => s.id !== p.spellLast);   // (a Super Spell is only ever picked when it can go)
+  let pool = p.spells.filter(s => !SPELLS[s.id].super && !SPELLS[s.id].passive); pool = pool.filter(s => !SPELLS[s.id].cd); /* (Heal, Timezone and Barrier have cooldowns of their own: only ever held when they can go, never just in case) */ if (pool.length > 1) pool = pool.filter(s => s.id !== p.spellLast);   // (a Super Spell is only ever picked when it can go)
   return pool.length ? weighted(pool.map(s => s.id), id => SPELL_BASE[id] || 0.5) : null;
 }
 function updateStaff(p, st, fr, t, range) {
@@ -3576,7 +3611,9 @@ const matesNear = (p, R) => G.coop ? G.players.filter(q => q !== p && !q.dead &&
 const allies = p => matesNear(p, allyReach(p)).filter(q => blockSight(p.x, p.y, q.x, q.y));
 function healTarget(p) { let best = p, bk = p.hp / p.maxHp; for (const q of allies(p)) { const k = q.hp / q.maxHp; if (k < bk - 0.02) { bk = k; best = q; } } return best; }
 function spellLine(p, q, color) { addFx({ kind: 'ally', p, q, dur: 0.4, color }); }   // (a straight line of light from the staff of whoever cast it to whoever it's for, there at once)
+const HEAL_CD = 6;   // (s from one Heal to the next at least; nothing shortens it)
 function castHeal(p, s) {
+  s.cdT = HEAL_CD;
   const q = healTarget(p), v = Math.min(q.maxHp - q.hp, q.maxHp * s.pct / 100); useP(q); heal(v); useP(p);
   if (q !== p) spellLine(p, q, '#69f0ae');
   addText(q.x, q.y - 26, '+' + fmtDmg(v), '#69f0ae', 11, 0.9); addFx({ kind: 'ring', x: q.x, y: q.y, r: 46, color: '#69f0ae', dur: 0.45 }); sfx('level', 0.5);
@@ -3717,6 +3754,7 @@ function drawDomes(c) {
     c.save(); c.translate(D.x, D.y); c.strokeStyle = `rgba(178,235,242,${0.22 * a})`; c.lineWidth = 1; for (let i = 0; i < 6; i++) { c.save(); c.rotate(i * TAU / 6 + t * 0.12); c.beginPath(); c.arc(r * 0.72, 0, r * 0.62, Math.PI * 0.72, Math.PI * 1.28); c.stroke(); c.restore(); }   // (panes meeting at its top)
     for (let i = 0; i < 12; i++) { const u = i * TAU / 12 - t * 0.25; c.save(); c.rotate(u); c.translate(r, 0); c.rotate(Math.PI / 4); c.fillStyle = `rgba(224,247,250,${0.75 * a})`; c.fillRect(-1.9, -1.9, 3.8, 3.8); c.restore(); } c.restore();
     ring(c, D.x, D.y, r, `rgba(178,235,242,${0.35 * a})`, 3.5); c.beginPath(); c.arc(D.x, D.y, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = `rgba(${k > 0.35 ? '178,235,242' : '255,171,145'},${0.95 * a})`; c.lineWidth = 2; c.stroke();   // (its rim is its health)
+    if (r < 8) continue;   // (just starting: no room for the shine)
     c.beginPath(); c.arc(D.x, D.y, r - 6, -2.5, -1.75); c.strokeStyle = `rgba(255,255,255,${0.5 * a})`; c.lineWidth = 2.4; c.stroke(); }
 }
 // All Control: CTL_N strings creep out to a boss over a whole cast's time, then hold it. Each is a line of its own, from the staff to its head, a hand or a
@@ -5128,7 +5166,7 @@ const GLUE_T = 2, GLUE_USES = 40, GLUE_BOSS_K = 0.5;
 const TRAP_DMG = 30, TRAP_USES = 30;
 const trapsHeldOf = p => heldOf(p, 'trap');
 // every gear that puts something down: kind (its block in G.blocks) or floor (it lies in G.traps), and where the player counts the ones lost this round
-const PLACE = { block: { name: 'Block', kind: 'pblock', lost: 'blkLost' }, sentry: { name: 'Sentry', kind: 'sentry', lost: 'sntLost' }, pylon: { name: 'Pylon', kind: 'pylon', lost: 'pylLost' }, dispenser: { name: 'Dispenser', kind: 'dispenser', lost: 'dspLost' }, trap: { name: 'Trap', floor: true, lost: 'trpLost' }, glue: { name: 'Glue', floor: true, lost: 'gluLost' } };
+const PLACE = { block: { name: 'Block', kind: 'pblock', lost: 'blkLost' }, sentry: { name: 'Sentry', kind: 'sentry', lost: 'sntLost' }, pylon: { name: 'Pylon', kind: 'pylon', lost: 'pylLost' }, dispenser: { name: 'Dispenser', kind: 'dispenser', lost: 'dspLost' }, purple: { name: 'Purple Block', kind: 'purple', lost: 'prpLost' }, trap: { name: 'Trap', floor: true, lost: 'trpLost' }, glue: { name: 'Glue', floor: true, lost: 'gluLost' } };
 const PLACE_IDS = Object.keys(PLACE), placeOfKind = k => k && PLACE_IDS.find(id => PLACE[id].kind === k);
 const placedOf = (p, id) => { const P = PLACE[id]; let n = 0; if (P.floor) { for (const T of G.traps || []) if (T.own === p && T.kind === id) n++; } else for (const B of G.blocks) if (B.kind === P.kind && B.own === p) n++; return n; };
 function heldOf(p, id) { if (id === 'block') return blocksHeldOf(p); if (!G.coop) return 0; const g = p.gears.find(g => g.id === id); return g ? Math.max(0, g.count - placedOf(p, id) - (p[PLACE[id].lost] || 0)) : 0; }
@@ -5137,14 +5175,15 @@ const pickHeld = id => heldOf(G.player, id);   // (Horde: a broken one comes bac
 // where the ones you've lost stood (broken, worn out, or Glue at a round's end), so they can all go back at once
 function noteSpot(p, id, x, y) { if (!p) return; const L = p.oldSpots || (p.oldSpots = []); if (!L.some(o => o.id === id && o.x === x && o.y === y)) L.push({ id, x, y }); if (L.length > 40) L.shift(); }
 function putBackList(p) { const left = {}, L = []; for (const o of p.oldSpots || []) { if (left[o.id] === undefined) left[o.id] = heldOf(p, o.id); if (left[o.id] > 0 && spotOkFor(o.id, o.x, o.y) && !L.some(q => q.x === o.x && q.y === o.y)) { left[o.id]--; L.push(o); } } return L; }
-const spotOkFor = (id, x, y) => PLACE[id].floor ? trapSpotOk(x, y) : blockSpotOk(x, y);
+const purpleSpotOk = (x, y) => blockSpotOk(x, y) && !G.players.some(q => !q.dead && Math.abs(tileSnap(x) - q.x) < BLOCK_H + PR && Math.abs(tileSnap(y) - q.y) < BLOCK_H + PR);   // (solid: never on top of one of you)
+const spotOkFor = (id, x, y) => id === 'purple' ? purpleSpotOk(x, y) : PLACE[id].floor ? trapSpotOk(x, y) : blockSpotOk(x, y);
 function placeAt(id, x, y) {
-  const p = G.player, ok = id === 'sentry' ? placeSentryAt(x, y) : id === 'pylon' ? placePylonAt(x, y) : id === 'dispenser' ? placeDispenserAt(x, y) : id === 'trap' ? placeTrapAt(x, y) : id === 'glue' ? placeGlueAt(x, y) : placeBlockAt(x, y);
+  const p = G.player, ok = id === 'sentry' ? placeSentryAt(x, y) : id === 'pylon' ? placePylonAt(x, y) : id === 'dispenser' ? placeDispenserAt(x, y) : id === 'purple' ? placePurpleAt(x, y) : id === 'trap' ? placeTrapAt(x, y) : id === 'glue' ? placeGlueAt(x, y) : placeBlockAt(x, y);
   if (ok && G.coop && p.oldSpots) { x = tileSnap(x); y = tileSnap(y); p.oldSpots = p.oldSpots.filter(o => o.x !== x || o.y !== y); } return ok;
 }
 // taking one of yours back into your hand (Horde): between rounds any of them, in a round only one that's unhurt (or it'd be a free repair)
 const mineAt = (p, x, y) => G.blocks.find(B => B.own === p && placeOfKind(B.kind) && Math.abs(B.x - x) < BLOCK_H && Math.abs(B.y - y) < BLOCK_H) || (G.traps || []).find(T => T.own === p && Math.abs(T.x - x) < BLOCK_H && Math.abs(T.y - y) < BLOCK_H);
-const takeOk = o => G.breatherT > 0 || (o.uses !== undefined ? o.uses / o.max : o.hp / o.max) > 0.99;
+const takeOk = o => G.breatherT > 0 || o.kind === 'purple' || (o.uses !== undefined ? o.uses / o.max : o.hp / o.max) > 0.99;
 function takeBack(o) {
   if (!o || !takeOk(o)) return false; if (o.uses !== undefined) { G.traps = G.traps.filter(T => T !== o); } else { const i = G.blocks.indexOf(o); if (i < 0) return false; G.blocks.splice(i, 1); o.dead = true; G.blkVer = (G.blkVer || 0) + 1; }
   burst(o.x, o.y, 6, '#cfd8dc', 80, 0.3, 2); sfx('clank', 0.4); return true;
@@ -5271,6 +5310,15 @@ function drawPylon(c, B, alpha = 1) {   // (a Tesla coil: a dark plate, a copper
   for (let i = 0; i < 2; i++) { const a = t * (3 + i) + i * 2.6, L = on ? 10 : 6.5; if (!on && Math.sin(t * 9 + i * 2) < 0.2) continue; c.beginPath(); c.moveTo(x + Math.cos(a) * 4.6, y - 9.4 + Math.sin(a) * 4.6); c.lineTo(x + Math.cos(a + 0.35) * L * 0.8, y - 9.4 + Math.sin(a + 0.35) * L * 0.8); c.lineTo(x + Math.cos(a - 0.1) * L, y - 9.4 + Math.sin(a - 0.1) * L); c.strokeStyle = '#80d8ff'; c.lineWidth = 1.2; c.stroke(); }
   if (B.hp < B.max) { const k = clamp(B.hp / B.max, 0, 1); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x - 13, y - BLOCK_H - 5, 26, 3); c.fillStyle = k > 0.5 ? '#ffca28' : '#ff7043'; c.fillRect(x - 13, y - BLOCK_H - 5, 26 * k, 3); }
   c.restore();
+}
+function placePurpleAt(x, y) {   // (no health at all: whatever damages blocks passes it by. Solid to everyone, players and their shots too)
+  if (!G.coop || heldOf(G.player, 'purple') <= 0 || !purpleSpotOk(x, y)) return false;
+  x = tileSnap(x); y = tileSnap(y); G.blocks.push({ x, y, t: 0, kind: 'purple', own: G.player }); G.blkVer = (G.blkVer || 0) + 1;
+  addFx({ kind: 'ring', x, y, r: BLOCK_H * 1.8, color: '#ab47bc', dur: 0.3 }); sfx('clank', 0.6); return true;
+}
+function drawPurple(c, x, y, alpha = 1) {   // (a plain purple block)
+  const h = BLOCK_H; c.save(); c.globalAlpha = alpha; c.fillStyle = '#38006b'; c.fillRect(x - h, y - h, TILE, TILE); c.fillStyle = '#7b1fa2'; c.fillRect(x - h + 2, y - h + 2, TILE - 4, TILE - 4);
+  c.fillStyle = '#ab47bc'; c.fillRect(x - h + 2, y - h + 2, TILE - 4, 3); c.fillRect(x - h + 2, y - h + 2, 3, TILE - 4); c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x - h + 2, y + h - 5, TILE - 4, 3); c.fillRect(x + h - 5, y - h + 2, 3, TILE - 4); c.restore();
 }
 function placeDispenserAt(x, y) {
   if (!G.coop || heldOf(G.player, 'dispenser') <= 0 || !blockSpotOk(x, y)) return false;
@@ -5424,7 +5472,7 @@ function drawBlocks(c) {
   const b = blockPick; if (b && G.coop) for (const o of putBackList(G.player)) { c.save(); c.globalAlpha = 0.5; c.setLineDash([4, 4]); c.strokeStyle = '#ffd54f'; c.lineWidth = 1.5; c.strokeRect(o.x - BLOCK_H + 3, o.y - BLOCK_H + 3, TILE - 6, TILE - 6); c.restore(); }   // (where Put back would set them)
   if (b && b.take) { ring(c, b.x, b.y, BLOCK_H + 4, takeOk(b.take) ? '#ffd54f' : '#ff1744', 2.5); }
   else if (b && b.x !== null) { const pulse = 0.55 + 0.15 * Math.sin(performance.now() / 120), rg = b.kind === 'sentry' ? sentryStats(G.player).range : b.kind === 'pylon' ? pylonStats(G.player).range : b.kind === 'dispenser' ? DISP_R : 0; if (rg && b.ok) ring(c, b.x, b.y, rg, 'rgba(144,202,249,0.45)', 1.5);   // (how far it'll reach)
-    if (b.kind === 'glue') { drawGlue(c, { x: b.x, y: b.y, uses: 1, max: 1 }, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'pylon') { drawPylon(c, { x: b.x, y: b.y, own: G.player, hp: 1, max: 1 }, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'dispenser') { drawDispenser(c, { x: b.x, y: b.y, own: G.player, hp: 1, max: 1 }, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'trap') drawTrap(c, { x: b.x, y: b.y, uses: 1, max: 1, stab: 0 }, pulse); else if (b.kind === 'sentry') { c.save(); c.globalAlpha = pulse; drawSentry(c, { x: b.x, y: b.y, aim: -Math.PI / 2, own: G.player, hp: 1, max: 1 }); c.restore(); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else drawBlockAt(c, b.x, b.y, BLOCK_H, pulse, b.ok ? '#00e676' : '#ff1744'); }   // (the ghost: green fits, red doesn't)
+    if (b.kind === 'glue') { drawGlue(c, { x: b.x, y: b.y, uses: 1, max: 1 }, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'pylon') { drawPylon(c, { x: b.x, y: b.y, own: G.player, hp: 1, max: 1 }, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'purple') { drawPurple(c, b.x, b.y, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'dispenser') { drawDispenser(c, { x: b.x, y: b.y, own: G.player, hp: 1, max: 1 }, pulse); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else if (b.kind === 'trap') drawTrap(c, { x: b.x, y: b.y, uses: 1, max: 1, stab: 0 }, pulse); else if (b.kind === 'sentry') { c.save(); c.globalAlpha = pulse; drawSentry(c, { x: b.x, y: b.y, aim: -Math.PI / 2, own: G.player, hp: 1, max: 1 }); c.restore(); ring(c, b.x, b.y, BLOCK_H + 2, b.ok ? '#00e676' : '#ff1744', 2); } else drawBlockAt(c, b.x, b.y, BLOCK_H, pulse, b.ok ? '#00e676' : '#ff1744'); }   // (the ghost: green fits, red doesn't)
 }
 // a shot stopped by a block: a spark where it struck
 function blockSpark(x, y) { if (Math.random() < 0.6) burst(x, y, 2, '#eceff1', 110, 0.18, 1.5); }
@@ -6025,7 +6073,7 @@ function hauntRelease() {
   return true;
 }
 function ghostAim(m, mode) {   // mode: 0 at you, 1 where you're heading, -1 where you aren't
-  const p = G.player, t = dist(m.x, m.y, p.x, p.y) / GHOST_DASH_SP;
+  const p = G.player, t = dist(m.x, m.y, p.x, p.y) / ghostDashSp(m);
   return { x: p.x + p.vx * t * mode, y: p.y + p.vy * t * mode };
 }
 function ghostWind(e, m) { m.gs.mode = 'wind'; m.gs.t = GHOST_WIND; sfx('gwhoosh', 0.8); }
@@ -6048,7 +6096,7 @@ function updateGhostMember(e, m, targ) {
     gs.t -= DT; const a = Math.atan2(m.y - p.y, m.x - p.x); m.x += Math.cos(a) * 25 * DT; m.y += Math.sin(a) * 25 * DT; m.heading = a + Math.PI;
     if (gs.t <= 0) ghostDash(e, m);
   } else if (gs.mode === 'dash') {
-    const st = Math.min(gs.left, GHOST_DASH_SP * DT); m.x += gs.dx * st; m.y += gs.dy * st; gs.left -= st;
+    const st = Math.min(gs.left, ghostDashSp(m) * DT); m.x += gs.dx * st; m.y += gs.dy * st; gs.left -= st;
     if (!gs.altHit && altarUp() && d2(m.x, m.y, ALTAR.x, ALTAR.y) < (m.r * 0.6 + ALTAR.r) ** 2) { gs.altHit = true; hitAltar(e, bdmg(e, BOSS.ghost.dmg) * ALTAR_HIT * (e.haunt ? GHOST_HAUNT_DMG : 1)); }   // (Horde: a dash through the altar hurts it, once a dash)
     if (G.coop) eachHurt(q => !hitOnce(gs, 'hitS').has(q) && d2(m.x, m.y, q.x, q.y) < (m.r * 0.6 + PR) ** 2, q => { gs.hitS.add(q); hurtPlayer(bdmg(e, BOSS.ghost.dmg) * (m.clone ? GHOST_CLONE_DMG : 1) * (e.haunt ? GHOST_HAUNT_DMG : 1), { kind: 'ghost' }); });   // (Horde: anyone it dashes through)
     else if (!gs.hit && targ && d2(m.x, m.y, p.x, p.y) < (m.r * 0.6 + PR) ** 2) { gs.hit = true; hurtPlayer(bdmg(e, BOSS.ghost.dmg) * (m.clone ? GHOST_CLONE_DMG : 1) * (e.haunt ? GHOST_HAUNT_DMG : 1), { kind: 'ghost' }); }
@@ -6585,13 +6633,14 @@ function hitEnemy(e, amt, o = {}) {
   if (SET.oneHit && !o.dot && e.type === 'dummy' && !e.infinite) dmg = Math.max(dmg, e.hp);
   if (!o.dot && !o.sentry && dmg > 0) { const vn = venomOf(p); if (vn) addVenom(e, dmg, vn); }   // (Cerberus: Venom)
   const half = !o.dot && !o.raw && !o.sentry && !o.blocked && !o.gear && !o.chain && !o.boom && !o.bomb && !o.mirror && dmg > 0 ? takeHalf(e) : 0; dmg += half;   // (In Half)
+  if (e.boss === 'shade' && !SET.oneHit) { if (e.capTick !== G.tick) { e.capTick = G.tick; e.capD = 0; } dmg = Math.min(dmg, Math.max(0, e.maxHp * SHADE_CAP - e.capD)); e.capD += dmg; if (dmg <= 0) return 0; }   // (You: never one shot. Everything landing in the same instant counts together)
   if (e.isBoss) bossOnHit(e, dmg, o);
   const before = e.hp;
   if (!(e.type === 'dummy' && e.infinite)) e.hp -= dmg;
   if (e.boss === 'shade' && dmg > 0) shadeWakeUp(e);   // (any damage wakes You fully)
   const dealt = e.type === 'dummy' && e.infinite ? dmg : Math.min(dmg, Math.max(0, before));
   G.dmgDealt += dealt;
-  const own = half ? Math.min(dmg - half, Math.max(0, dealt - half)) : dealt;   // (what the hit itself did: life steal and the like go by this)
+  const own = half ? Math.max(0, Math.min(dmg - half, dealt - half)) : dealt;   // (what the hit itself did: life steal and the like go by this)
   if (own > 0) soulFeed(e, own);   // (Soul Sucker)
   if (e.type === 'dummy') { const s = e.dstat; s.total += dmg; if (o.dot) s.dot += dmg; else { s.last = dmg; s.hits++; if (crit) s.crits++; } s.hist.push({ t: G.time, d: dmg }); }
   if (o.dot) e.dotAcc += dmg;
@@ -7521,7 +7570,7 @@ function drawGhostEnt(c, e) {
   c.fillStyle = `rgba(0,0,0,${0.22 * alpha})`; c.beginPath(); c.ellipse(m.x, m.y + m.r * 0.9, m.r * 0.9, m.r * 0.35, 0, 0, TAU); c.fill();
   const vr = m.r * 1.2;   // drawn a little bigger than its hitbox
   if (m.gdash) {   // afterimages, like a Runner's: a few fading blobs left behind along the dash
-    for (let k = 1; k <= 3; k++) { const back = k * 0.06 * GHOST_DASH_SP; circle(c, m.x - gs.dx * back, m.y - gs.dy * back + bob, vr * (0.8 - k * 0.14), `rgba(179,229,252,${alpha * (0.32 - k * 0.08)})`); }
+    for (let k = 1; k <= 3; k++) { const back = k * 0.06 * ghostDashSp(m); circle(c, m.x - gs.dx * back, m.y - gs.dy * back + bob, vr * (0.8 - k * 0.14), `rgba(179,229,252,${alpha * (0.32 - k * 0.08)})`); }
   }
   drawGrandGhost(c, m.x, m.y + bob, vr, m.heading, t, { alpha: alpha * (m.gdash ? 1 : 0.94), flash: m.flash > 0, glow: m.gdash ? 1 : gs.mode === 'wind' ? 0.8 : 0.2, eyes: gs.mode === 'wind' || m.gdash ? '#ff1744' : undefined });
   if (e.burn) circle(c, m.x, m.y, m.r + 5, 'rgba(255,23,68,0.3)');
@@ -7610,79 +7659,117 @@ function drawTelegraphs(c) {
 }
 
 // ---------- player ----------
+// ---------- the Boss class (Horde): you, a big mech. Only its looks so far: underneath it's the Gun, and what can be hit is still PR ----------
+// Its legs walk the way you're going, its body turns with your aim: two shoulder pods, a chest cannon (where the shots come from) and a glass cockpit
+const MECH_R = 32, MECH_W = 'gun';   // (MECH_W: the weapon it stands on till it has its own)
+const mechOk = () => BOT_NAMES.every((_, k) => SAVE.team[k] && SAVE.botW[k] === BOT_FAV[k]);   // (every AI player on the team, each with its favourite weapon)
+const mechN = () => BOT_NAMES.filter((_, k) => SAVE.team[k] && SAVE.botW[k] === BOT_FAV[k]).length;
+const weaponName = q => q.mech ? 'Boss' : WEAPONS[q.weapon].name;
+function drawMech(c, p, glass) {
+  const M = p.mechS || (p.mechS = { x: p.x, y: p.y, ph: 0, face: p.aim, go: 0 }), dx = p.x - M.x, dy = p.y - M.y, d = Math.hypot(dx, dy); M.x = p.x; M.y = p.y;
+  if (d > 0.05 && d < 60) { M.ph += d * 0.085; M.face = turnTo(M.face, Math.atan2(dy, dx), 0.16); M.go = Math.min(1, M.go + 0.15); } else M.go = Math.max(0, M.go - 0.08);
+  const st = Math.sin(M.ph), bob = Math.abs(st) * 1.2 * M.go, fire = p.muzzle > 0, D = '#1c262b', H = '#546e7a', L = '#90a4ae', Y = '#ffb300';
+  c.save(); c.translate(p.x, p.y);
+  c.beginPath(); c.ellipse(2, 5, MECH_R + 5, MECH_R + 1, 0, 0, TAU); c.fillStyle = 'rgba(0,0,0,0.32)'; c.fill();
+  c.save(); c.rotate(M.face);   // legs: one forward as the other's back
+  for (const s of [-1, 1]) { const fx = st * s * 13 * M.go - 1, fy = s * 19; line(c, -2, s * 9, fx, fy, D, 9); line(c, -2, s * 9, fx, fy, '#78909c', 5);
+    c.fillStyle = D; rrect(c, fx - 14, fy - 8.5, 30, 17, 5); c.fill(); c.fillStyle = '#455a64'; rrect(c, fx - 12, fy - 6.5, 26, 13, 4); c.fill(); c.fillStyle = L; rrect(c, fx + 7, fy - 5.5, 6, 11, 2); c.fill(); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(fx - 7, fy - 6.5, 2, 13); c.fillRect(fx, fy - 6.5, 2, 13); }
+  c.restore();
+  c.rotate(p.aim); c.scale(1 + bob * 0.012, 1 + bob * 0.012);
+  c.fillStyle = D; rrect(c, -31, -15, 15, 30, 4); c.fill(); c.fillStyle = '#37474f'; rrect(c, -29, -13, 12, 26, 3); c.fill();   // the pack on its back, its exhausts glowing as it walks
+  for (const s of [-1, 1]) { circle(c, -29, s * 7.5, 4.2, D); circle(c, -29, s * 7.5, 2.7, mix('#5d4037', '#ff6d00', 0.35 + 0.65 * M.go)); }
+  for (const s of [-1, 1]) {   // shoulder pods: twin barrels, hazard stripes
+    for (const o of [-3.6, 3.6]) { c.fillStyle = D; c.fillRect(6, s * 26 + o - 2.6, 25, 5.2); c.fillStyle = '#78909c'; c.fillRect(6, s * 26 + o - 1.4, 23, 2.8); c.fillStyle = D; c.fillRect(27, s * 26 + o - 3.2, 5, 6.4); }
+    c.fillStyle = D; rrect(c, -14, s * 26 - 10, 27, 20, 5); c.fill(); c.fillStyle = H; rrect(c, -12, s * 26 - 8, 23, 16, 4); c.fill(); c.save(); rrect(c, -12, s * 26 - 8, 9, 16, 3); c.clip(); c.fillStyle = Y; c.fillRect(-12, s * 26 - 8, 9, 16); c.strokeStyle = D; c.lineWidth = 2.6; for (let i = -2; i < 4; i++) { c.beginPath(); c.moveTo(-14, s * 26 - 8 + i * 6.5); c.lineTo(-1, s * 26 - 1 + i * 6.5); c.stroke(); } c.restore();
+    c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(-2, s * 26 - 7, 11, 2); circle(c, 7, s * 26, 1.6, L); }
+  c.fillStyle = D; c.fillRect(14, -6, 25, 12); c.fillStyle = '#607d8b'; c.fillRect(14, -4, 22, 8); c.fillStyle = D; rrect(c, 32, -7, 8, 14, 2); c.fill();   // the chest cannon
+  if (fire) { circle(c, 44, 0, 10, 'rgba(255,183,77,0.5)'); circle(c, 43, 0, 5.5, '#fffde7'); }
+  const hull = k => { c.beginPath(); for (const [i, [x, y]] of [[21, -9], [12, -20], [-12, -20], [-21, -11], [-21, 11], [-12, 20], [12, 20], [21, 9]].entries()) i ? c.lineTo(x * k, y * k) : c.moveTo(x * k, y * k); c.closePath(); };
+  hull(1.09); c.fillStyle = D; c.fill(); hull(1); c.fillStyle = H; c.fill(); hull(0.8); c.fillStyle = '#607d8b'; c.fill();
+  c.fillStyle = Y; c.fillRect(-15, -16.5, 14, 2.4); c.fillRect(-15, 14.1, 14, 2.4); for (const [x, y] of [[-15, -8], [-15, 8], [12, -14], [12, 14]]) circle(c, x, y, 1.5, L);
+  c.beginPath(); c.ellipse(3, 0, 12, 10, 0, 0, TAU); c.fillStyle = D; c.fill(); c.beginPath(); c.ellipse(3, 0, 10, 8, 0, 0, TAU); c.fillStyle = glass; c.fill();   // the cockpit: you, behind glass
+  c.beginPath(); c.ellipse(6, 0, 5.2, 6.2, 0, 0, TAU); c.fillStyle = 'rgba(2,60,90,0.5)'; c.fill(); c.beginPath(); c.ellipse(0, -3.4, 5, 2, -0.35, 0, TAU); c.fillStyle = 'rgba(255,255,255,0.65)'; c.fill();
+  line(c, -17, -13, -25, -21, L, 1.4); circle(c, -25, -21, 2.1, Math.sin(G.time * 5) > 0 ? '#ff5252' : '#7f1d1d');   // its aerial, blinking
+  c.restore();
+}
+function drawMechIcon(c) {   // (its icon: the mech from the front)
+  c.fillStyle = '#ffb300'; for (const s of [-1, 1]) { c.fillStyle = '#263238'; rrect(c, s * 8.4 - 3, -4.5, 6, 9.5, 1.6); c.fill(); c.fillStyle = '#ffb300'; c.fillRect(s * 8.4 - 2, -3.5, 4, 1.8); c.fillStyle = '#90a4ae'; c.fillRect(s * 8.4 - 1.2, 2, 2.4, 5); c.fillStyle = '#455a64'; rrect(c, s * 3.8 - 2.2, 5, 4.4, 5.4, 1.2); c.fill(); }
+  c.fillStyle = '#263238'; rrect(c, -6.4, -8.4, 12.8, 14.6, 3); c.fill(); c.fillStyle = '#607d8b'; rrect(c, -5.4, -7.4, 10.8, 12.6, 2.4); c.fill(); c.fillStyle = '#0d2b3a'; rrect(c, -4.4, -5.8, 8.8, 5, 1.8); c.fill(); c.fillStyle = '#4dd0e1'; rrect(c, -3.6, -5, 7.2, 3.2, 1.3); c.fill();
+  circle(c, 0, 2.4, 2, '#263238'); circle(c, 0, 2.4, 1.1, '#ff7043'); line(c, 4, -8, 6, -11, '#90a4ae', 0.9); circle(c, 6, -11, 1.1, '#ff5252');
+}
 function drawPlayer(c, p) {
-  const x = p.x, y = p.y, a = p.aim, t = G.time, w = p.weapon;
+  const x = p.x, y = p.y, a = p.aim, t = G.time, w = p.weapon, BR = p.mech ? MECH_R : PR;   // (BR: how big its body's drawn; what can be hit is PR, always)
   // aim assist target marker
   if (hasGear('aim') && p.target && !p.target.dead) {
     ring(c, p.target.x, p.target.y, p.target.r + 4, 'rgba(255,255,255,0.8)', 1);
     if (p.aimPt) { c.globalAlpha = 0.5; line(c, p.aimPt.x - 4, p.aimPt.y, p.aimPt.x + 4, p.aimPt.y, '#fff', 1); line(c, p.aimPt.x, p.aimPt.y - 4, p.aimPt.x, p.aimPt.y + 4, '#fff', 1); c.globalAlpha = 1; }
   }
   if (hasGear('boxing')) ring(c, x, y, 50, 'rgba(239,83,80,0.35)', 1.5);
-  const ctg = gear('ctt'); if (ctg) { const k = Math.min(1, p.ctt / 60); c.beginPath(); c.arc(x, y, PR + 7, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = k >= 1 ? '#ffe082' : 'rgba(255,213,79,0.8)'; c.lineWidth = k >= 1 ? 2.5 : 1.5; c.stroke(); if (k >= 1 && Math.random() < 0.2) G.parts.push({ x: x + rand(-14, 14), y: y + rand(-14, 14), vx: 0, vy: -20, life: 0.5, max: 0.5, r: 1.5, c: '#ffd54f' }); }
-  if (p.bh.state !== 'idle' && hasGear('bulletHell')) { const k = p.bh.state === 'on' ? p.bh.t / 6 : 1 - p.bh.t / 10; c.beginPath(); c.arc(x, y, PR + 11, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = p.bh.state === 'on' ? '#ff6e40' : 'rgba(158,158,158,0.7)'; c.lineWidth = 2; c.stroke(); }
-  if (p.skOn && p.gears.some(g => g.id === 'skateboard' && g.car)) { c.save(); c.translate(x, y); c.rotate(p.skA || 0);   // (driving the Car: a little open-top car round you, nose along the way you're going)
+  const ctg = gear('ctt'); if (ctg) { const k = Math.min(1, p.ctt / 60); c.beginPath(); c.arc(x, y, BR + 7, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = k >= 1 ? '#ffe082' : 'rgba(255,213,79,0.8)'; c.lineWidth = k >= 1 ? 2.5 : 1.5; c.stroke(); if (k >= 1 && Math.random() < 0.2) G.parts.push({ x: x + rand(-14, 14), y: y + rand(-14, 14), vx: 0, vy: -20, life: 0.5, max: 0.5, r: 1.5, c: '#ffd54f' }); }
+  if (p.bh.state !== 'idle' && hasGear('bulletHell')) { const k = p.bh.state === 'on' ? p.bh.t / 6 : 1 - p.bh.t / 10; c.beginPath(); c.arc(x, y, BR + 11, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = p.bh.state === 'on' ? '#ff6e40' : 'rgba(158,158,158,0.7)'; c.lineWidth = 2; c.stroke(); }
+  if (p.skOn && p.gears.some(g => g.id === 'skateboard' && g.car)) { c.save(); c.translate(x, y); c.rotate(p.skA || 0); if (p.mech) c.scale(2, 2);   // (driving the Car: a little open-top car round you, nose along the way you're going)
     c.fillStyle = 'rgba(0,0,0,0.3)'; rrect(c, -24, -13, 50, 28, 8); c.fill();
     for (const wx of [-14, 14]) for (const wy of [-14, 14]) { c.fillStyle = '#212121'; rrect(c, wx - 6, wy - 3.5, 12, 7, 2.5); c.fill(); }
     c.fillStyle = '#b71c1c'; rrect(c, -25, -14, 50, 28, 8); c.fill(); c.fillStyle = '#e53935'; rrect(c, -23, -12, 46, 24, 7); c.fill();
     c.fillStyle = '#90caf9'; rrect(c, 9, -10, 6, 20, 2.5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(-20, -10.5, 28, 1.6);
     c.fillStyle = '#3e2723'; rrect(c, -15, -10, 22, 20, 6); c.fill();
     c.fillStyle = '#fff59d'; c.fillRect(22, -10, 2.5, 4.5); c.fillRect(22, 5.5, 2.5, 4.5); c.fillStyle = '#ff5252'; c.fillRect(-25, -10, 2, 4); c.fillRect(-25, 6, 2, 4); c.restore(); }
-  else if (p.skOn) { c.save(); c.translate(x, y + 7); c.rotate(p.skA || 0); c.fillStyle = 'rgba(0,0,0,0.3)'; rrect(c, -21, -4, 42, 11, 5); c.fill();   // (on the Skateboard: the board under you)
+  else if (p.skOn) { c.save(); c.translate(x, y + 7); c.rotate(p.skA || 0); if (p.mech) c.scale(2, 2); c.fillStyle = 'rgba(0,0,0,0.3)'; rrect(c, -21, -4, 42, 11, 5); c.fill();   // (on the Skateboard: the board under you)
     for (const wx of [-13, 13]) for (const wy of [-6, 6]) circle(c, wx, wy, 2.4, '#ffcc80');
     c.fillStyle = '#5d4037'; rrect(c, -21, -5.5, 42, 11, 5.5); c.fill(); c.fillStyle = '#ef5350'; rrect(c, -19, -3.5, 38, 7, 3.5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-16, -3, 32, 1.4); c.restore(); }
-  { const sh = gear0(p, 'shield'); if (sh && p.shA !== undefined && p.hp > 0) { const a = p.shA, A = sh.arc, R = PR + 6; c.lineCap = 'round';   // (the Shield: a steel arc before you)
+  { const sh = gear0(p, 'shield'); if (sh && p.shA !== undefined && p.hp > 0) { const a = p.shA, A = sh.arc, R = BR + 6; c.lineCap = 'round';   // (the Shield: a steel arc before you)
     if (p.shHit > 0) { c.beginPath(); c.arc(x, y, R, a - A, a + A); c.strokeStyle = 'rgba(236,239,241,0.6)'; c.lineWidth = 7; c.stroke(); }
     c.beginPath(); c.arc(x, y, R, a - A, a + A); c.strokeStyle = sh.gold ? '#8d6e00' : '#37474f'; c.lineWidth = 5; c.stroke();
     c.beginPath(); c.arc(x, y, R, a - A, a + A); c.strokeStyle = p.shHit > 0 ? '#ffffff' : sh.gold ? '#ffca28' : '#90a4ae'; c.lineWidth = 3; c.stroke();
     if (sh.gold) { if (p.shGold > 0) p.shGold -= DT; c.beginPath(); c.arc(x, y, R, a - GOLD_ARC, a + GOLD_ARC); c.strokeStyle = p.shGold > 0 ? '#ffffff' : '#fff8e1'; c.lineWidth = 4; c.stroke(); }   // (the Golden Shield's middle: the sliver that stops nearly all)
     else circle(c, x + Math.cos(a) * R, y + Math.sin(a) * R, 2, '#eceff1'); c.lineCap = 'butt'; } }
-  if (p.lvlInv > 0) { const k = p.lvlInv / LVL_INV; ring(c, x, y, PR + 4 + (1 - k) * 6, `rgba(255,241,118,${0.8 * k})`, 2); }   // (just levelled up: a golden ring, fading as it runs out)
+  if (p.lvlInv > 0) { const k = p.lvlInv / LVL_INV; ring(c, x, y, BR + 4 + (1 - k) * 6, `rgba(255,241,118,${0.8 * k})`, 2); }   // (just levelled up: a golden ring, fading as it runs out)
   // weapon layer (under body for barrels)
   c.save(); c.translate(x, y); c.rotate(a);
-  if (w === 'gun') { c.fillStyle = '#9e9e9e'; c.fillRect(PR - 4, -2.5, 12, 5); if (p.muzzle > 0) circle(c, PR + 10, 0, 4, '#fffde7'); }
-  if (w === 'railgun') { c.fillStyle = '#424242'; c.fillRect(PR - 4, -3, 20, 6); c.fillStyle = '#00e5ff'; c.fillRect(PR - 2, -4, 17, 1.2); c.fillRect(PR - 2, 2.8, 17, 1.2); if (p.charge > 0.5) circle(c, PR + 17, 0, 2 + 5 * (p.charge - 0.5) * 2, rgba('#00e5ff', 0.5)); }
-  if (w === 'flamethrower') { c.fillStyle = '#6d4c41'; c.fillRect(PR - 4, -4.5, 8, 9); c.fillStyle = '#8d6e63'; c.fillRect(PR + 3, -5.5, 4, 11); }
-  if (w === 'hose') { c.fillStyle = '#43a047'; c.fillRect(PR - 5, -3.5, 8, 7); c.fillStyle = '#ffca28'; c.fillRect(PR + 2, -2.5, 8, 5); c.fillStyle = '#ffb300'; c.fillRect(PR + 9, -3.2, 2.5, 6.4); }
+  if (w === 'gun' && !p.mech) { c.fillStyle = '#9e9e9e'; c.fillRect(BR - 4, -2.5, 12, 5); if (p.muzzle > 0) circle(c, BR + 10, 0, 4, '#fffde7'); }
+  if (w === 'railgun') { c.fillStyle = '#424242'; c.fillRect(BR - 4, -3, 20, 6); c.fillStyle = '#00e5ff'; c.fillRect(BR - 2, -4, 17, 1.2); c.fillRect(BR - 2, 2.8, 17, 1.2); if (p.charge > 0.5) circle(c, BR + 17, 0, 2 + 5 * (p.charge - 0.5) * 2, rgba('#00e5ff', 0.5)); }
+  if (w === 'flamethrower') { c.fillStyle = '#6d4c41'; c.fillRect(BR - 4, -4.5, 8, 9); c.fillStyle = '#8d6e63'; c.fillRect(BR + 3, -5.5, 4, 11); }
+  if (w === 'hose') { c.fillStyle = '#43a047'; c.fillRect(BR - 5, -3.5, 8, 7); c.fillStyle = '#ffca28'; c.fillRect(BR + 2, -2.5, 8, 5); c.fillStyle = '#ffb300'; c.fillRect(BR + 9, -3.2, 2.5, 6.4); }
   if (w === 'staff') { const gem = p.spellNext ? SPELLS[p.spellNext].color : '#b388ff', fl = p.spellFlash ? p.spellFlash.t / 0.4 : 0;
-    line(c, PR - 8, 0, PR + 13, 0, '#6d4c41', 3); line(c, PR - 8, -0.6, PR + 13, -0.6, 'rgba(255,255,255,0.15)', 1);   // (held straight out along your aim)
-    if (fl > 0) circle(c, PR + 16, 0, 6 + 8 * fl, rgba(SPELLS[p.spellFlash.id].color, 0.5 * fl));
-    circle(c, PR + 16, 0, 4.2, gem); circle(c, PR + 15, -1, 1.5, 'rgba(255,255,255,0.8)'); }
+    line(c, BR - 8, 0, BR + 13, 0, '#6d4c41', 3); line(c, BR - 8, -0.6, BR + 13, -0.6, 'rgba(255,255,255,0.15)', 1);   // (held straight out along your aim)
+    if (fl > 0) circle(c, BR + 16, 0, 6 + 8 * fl, rgba(SPELLS[p.spellFlash.id].color, 0.5 * fl));
+    circle(c, BR + 16, 0, 4.2, gem); circle(c, BR + 15, -1, 1.5, 'rgba(255,255,255,0.8)'); }
   c.restore();
   drawTeleport(c, p);
   // body
-  if (p.invuln > 0) circle(c, x, y, PR + 3, `rgba(255,236,179,${0.3 + 0.3 * Math.sin(t * 20)})`);
+  if (p.invuln > 0) circle(c, x, y, BR + 3, `rgba(255,236,179,${0.3 + 0.3 * Math.sin(t * 20)})`);
   const b0 = p.body || '#d6ecff', body = p.chillT > 0 ? mix(b0, '#4fc3f7', 0.6) : p.slowT > 0 ? mix(b0, '#795548', 0.6 * p.slowT / p.slowDur) : b0;   // (the bots: their own colours)
-  circle(c, x, y, PR, body);
-  if (p.flash > 0) circle(c, x, y, PR, 'rgba(255,255,255,0.9)');
-  if (p.chillT > 0) { ring(c, x, y, PR + 2, 'rgba(225,245,254,0.8)', 1.4); for (let i = 0; i < 6; i++) { const u = i * TAU / 6 + 0.3; line(c, x + Math.cos(u) * (PR + 1), y + Math.sin(u) * (PR + 1), x + Math.cos(u) * (PR + 5), y + Math.sin(u) * (PR + 5), 'rgba(179,229,252,0.9)', 1.4); } }   // (You's Icicle: rimed)
-  if (p.burn) { circle(c, x, y, PR + 4, `rgba(124,77,255,${0.3 + 0.1 * Math.sin(t * 20)})`); if (Math.random() < 0.45) G.parts.push({ x: x + rand(-9, 9), y: y + rand(-6, 8), vx: rand(-8, 8), vy: rand(-70, -40), life: 0.45, max: 0.45, r: rand(2, 3.5), c: Math.random() < 0.6 ? '#140a23' : '#7c4dff' }); }
-  if (G.coop ? rainAt(p.x, p.y) : G.rainSlow) circle(c, x, y, PR + 3, 'rgba(144,202,249,0.35)');
-  if (p.wet > 0 || p.corrupt > 0) drawStatus(c, { x, y, r: PR, wet: p.wet, corrupt: p.corrupt, id: 0, shadowWet: true });
-  { const ap = adrenPct(p); if (ap > 1) { const k = Math.min(1, ap / 40); circle(c, x, y, PR + 5 + 3 * k + Math.sin(G.time * 22) * 1.2, `rgba(255,61,0,${0.12 + 0.25 * k})`); } }   // (Adrenaline Rush: a red flush)
-  if (p.hp > 0) drawStatusPips(c, x, y + PR + 8, statusList({ adrenP: adrenPct(p), painL: painLeft(p), maxHp: p.maxHp, burn: p.burn, shadowBurn: true, wet: p.wet, shadowWet: true, chillT: p.chillT, chillMax: p.chillMax, corrupt: p.corrupt, slowT: p.slowT, slowMax: p.slowDur, superRegen: p.superRegen, endure: p.endure, enh: p.enh, agility: p.agility, agilityMax: p.agilityMax, foresight: p.foresight, foresightMax: p.foresightMax }));   // (your own: burning, soaked, slowed, corrupted)
-  if (p.heat > 0.02) { circle(c, x, y, PR, `rgba(124,77,255,${0.45 * p.heat})`); circle(c, x, y, PR * 0.55, `rgba(237,231,246,${0.35 * p.heat})`); }
+  if (p.mech) drawMech(c, p, body); else circle(c, x, y, BR, body);
+  if (p.flash > 0) circle(c, x, y, BR, 'rgba(255,255,255,0.9)');
+  if (p.chillT > 0) { ring(c, x, y, BR + 2, 'rgba(225,245,254,0.8)', 1.4); for (let i = 0; i < 6; i++) { const u = i * TAU / 6 + 0.3; line(c, x + Math.cos(u) * (BR + 1), y + Math.sin(u) * (BR + 1), x + Math.cos(u) * (BR + 5), y + Math.sin(u) * (BR + 5), 'rgba(179,229,252,0.9)', 1.4); } }   // (You's Icicle: rimed)
+  if (p.burn) { circle(c, x, y, BR + 4, `rgba(124,77,255,${0.3 + 0.1 * Math.sin(t * 20)})`); if (Math.random() < 0.45) G.parts.push({ x: x + rand(-9, 9), y: y + rand(-6, 8), vx: rand(-8, 8), vy: rand(-70, -40), life: 0.45, max: 0.45, r: rand(2, 3.5), c: Math.random() < 0.6 ? '#140a23' : '#7c4dff' }); }
+  if (G.coop ? rainAt(p.x, p.y) : G.rainSlow) circle(c, x, y, BR + 3, 'rgba(144,202,249,0.35)');
+  if (p.wet > 0 || p.corrupt > 0) drawStatus(c, { x, y, r: BR, wet: p.wet, corrupt: p.corrupt, id: 0, shadowWet: true });
+  { const ap = adrenPct(p); if (ap > 1) { const k = Math.min(1, ap / 40); circle(c, x, y, BR + 5 + 3 * k + Math.sin(G.time * 22) * 1.2, `rgba(255,61,0,${0.12 + 0.25 * k})`); } }   // (Adrenaline Rush: a red flush)
+  if (p.hp > 0) drawStatusPips(c, x, y + BR + 8, statusList({ adrenP: adrenPct(p), painL: painLeft(p), maxHp: p.maxHp, burn: p.burn, shadowBurn: true, wet: p.wet, shadowWet: true, chillT: p.chillT, chillMax: p.chillMax, corrupt: p.corrupt, slowT: p.slowT, slowMax: p.slowDur, superRegen: p.superRegen, endure: p.endure, enh: p.enh, agility: p.agility, agilityMax: p.agilityMax, foresight: p.foresight, foresightMax: p.foresightMax }));   // (your own: burning, soaked, slowed, corrupted)
+  if (p.heat > 0.02) { circle(c, x, y, BR, `rgba(124,77,255,${0.45 * p.heat})`); circle(c, x, y, BR * 0.55, `rgba(237,231,246,${0.35 * p.heat})`); }
   { // facing marker: a broad arrowhead floating just off the body
-    const ca = Math.cos(a), sa = Math.sin(a), tip = PR + 13, base = PR + 4, hw = 6.5;
+    const ca = Math.cos(a), sa = Math.sin(a), tip = BR + 13, base = BR + 4, hw = 6.5;
     c.beginPath(); c.moveTo(x + ca * tip, y + sa * tip); c.lineTo(x + ca * base - sa * hw, y + sa * base + ca * hw); c.lineTo(x + ca * (base + 2.5), y + sa * (base + 2.5)); c.lineTo(x + ca * base + sa * hw, y + sa * base - ca * hw); c.closePath();
     c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = 'rgba(10,6,16,0.6)'; c.lineWidth = 1; c.stroke(); }
   { const mg = gear('mirror'); if (mg) {   // Mirror Plate: a bright hexagon when charged, a filling arc while it recharges
-    if (mg.t <= 0) { c.save(); c.translate(x, y); c.rotate(t * 0.8); c.beginPath(); for (let i = 0; i < 6; i++) { const q = i * TAU / 6; c.lineTo(Math.cos(q) * (PR + 7), Math.sin(q) * (PR + 7)); } c.closePath();
+    if (mg.t <= 0) { c.save(); c.translate(x, y); c.rotate(t * 0.8); c.beginPath(); for (let i = 0; i < 6; i++) { const q = i * TAU / 6; c.lineTo(Math.cos(q) * (BR + 7), Math.sin(q) * (BR + 7)); } c.closePath();
       c.strokeStyle = `rgba(178,235,242,${0.55 + 0.25 * Math.sin(t * 4)})`; c.lineWidth = 1.8; c.stroke(); c.restore(); }
-    else { c.beginPath(); c.arc(x, y, PR + 7, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - mg.t / mg.cd)); c.strokeStyle = 'rgba(178,235,242,0.25)'; c.lineWidth = 1.5; c.stroke(); }
-    if (p.mirrorFlash > 0) { circle(c, x, y, PR + 9, `rgba(224,247,250,${p.mirrorFlash * 2})`); p.mirrorFlash -= RDT; } } }
-  if (p.invuln > 0 && hasGear('revive')) { c.beginPath(); c.ellipse(x, y - PR - 6, 7, 2.5, 0, 0, TAU); c.strokeStyle = '#ffd54f'; c.lineWidth = 1.5; c.stroke(); }
+    else { c.beginPath(); c.arc(x, y, BR + 7, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - mg.t / mg.cd)); c.strokeStyle = 'rgba(178,235,242,0.25)'; c.lineWidth = 1.5; c.stroke(); }
+    if (p.mirrorFlash > 0) { circle(c, x, y, BR + 9, `rgba(224,247,250,${p.mirrorFlash * 2})`); p.mirrorFlash -= RDT; } } }
+  if (p.invuln > 0 && hasGear('revive')) { c.beginPath(); c.ellipse(x, y - BR - 6, 7, 2.5, 0, 0, TAU); c.strokeStyle = '#ffd54f'; c.lineWidth = 1.5; c.stroke(); }
   // sword
   if (w === 'sword') drawSword(c, p);
-  if (p.detK > 0 && p.hp > 0) { circle(c, x, y, PR + 6 + 20 * p.detK, `rgba(${DET_SHADE[0]},${0.28 * p.detK})`); drawDetGlow(c, x, y, PR, p.detK, DET_SHADE); }   // (You's Detonate: glowing brighter till you blow)
-  if (p.stunT > 0) drawStun(c, x, y, PR);   // struck by the Storm's thunder
-  if (hasGear('boxing')) { for (const s of [-1, 1]) { const jab = p.target ? Math.max(0, Math.sin(t * 14 + (s > 0 ? 0 : 1.5))) * 10 : 0; circle(c, x + Math.cos(a + s * 0.9) * (PR + 3) + Math.cos(a) * jab, y + Math.sin(a + s * 0.9) * (PR + 3) + Math.sin(a) * jab, 4, '#ef5350'); } }
+  if (p.detK > 0 && p.hp > 0) { circle(c, x, y, BR + 6 + 20 * p.detK, `rgba(${DET_SHADE[0]},${0.28 * p.detK})`); drawDetGlow(c, x, y, BR, p.detK, DET_SHADE); }   // (You's Detonate: glowing brighter till you blow)
+  if (p.stunT > 0) drawStun(c, x, y, BR);   // struck by the Storm's thunder
+  if (hasGear('boxing')) { for (const s of [-1, 1]) { const jab = p.target ? Math.max(0, Math.sin(t * 14 + (s > 0 ? 0 : 1.5))) * 10 : 0; circle(c, x + Math.cos(a + s * 0.9) * (BR + 3) + Math.cos(a) * jab, y + Math.sin(a + s * 0.9) * (BR + 3) + Math.sin(a) * jab, 4, '#ef5350'); } }
   // gear entities
   for (const d of p.drones) { if (d.x === undefined) continue; circle(c, d.x, d.y, 5, '#b0bec5'); circle(c, d.x, d.y, 2.2, d.flash > 0 ? '#ffffff' : '#00e5ff'); }
   for (const b of p.booms) { if (b.state === 'ready') continue; b.trail.forEach((q, i) => drawBoomerang(c, q.x, q.y, b.spin - (i + 1) * 0.6, 0.35 - i * 0.1)); drawBoomerang(c, b.x, b.y, b.spin, 1); }
   drawEndure(c, p); drawEnhanced(c, p);
   // the Staff's next spell, over your head (its ring fills as the cast comes); it goes first, and the Bomb gear's bombs sit above it
   const showId = p.super ? p.super.id : p.spellNext, spellUp = w === 'staff' && showId && spellOf(p, showId) && p.hp > 0; let up = 0;
-  if (spellUp) { const sy = y - PR - 21, sup = SPELLS[showId].super, ray = p.super && p.super.id === 'infinity' && p.super.phase === 'fire', k = ray ? clamp(p.super.t / p.super.max, 0, 1) : p.super ? 1 - p.super.t / p.super.max : 1 - clamp(p.cd * (p.staffFr || p.st.fireRate), 0, 1);   // (ray: Arcane Ray firing, its ring is what's left of it, running down, slower while it hits)
+  if (spellUp) { const sy = y - BR - 21, sup = SPELLS[showId].super, ray = p.super && p.super.id === 'infinity' && p.super.phase === 'fire', k = ray ? clamp(p.super.t / p.super.max, 0, 1) : p.super ? 1 - p.super.t / p.super.max : 1 - clamp(p.cd * (p.staffFr || p.st.fireRate), 0, 1);   // (ray: Arcane Ray firing, its ring is what's left of it, running down, slower while it hits)
     circle(c, x, sy, 9.5, 'rgba(20,12,32,0.6)'); if (sup) ring(c, x, sy, 11.5, '#ffd54f', 1.2);   // (a Super Spell: gold)
     c.beginPath(); c.arc(x, sy, 9.5, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.strokeStyle = rgba(SPELLS[showId].color, 0.9); c.lineWidth = 1.8; c.stroke();
     if (p.spellWait > 0 && !p.super) c.globalAlpha = 0.55;   // (held: it can't go yet)
@@ -7690,7 +7777,7 @@ function drawPlayer(c, p) {
   // the Bomb gear's next bombs, hovering over your head above the facing arrow, rows of 6 (bobbing; the next one a bit bigger, all swelling as the throw comes)
   const bmg = gear('bomb'); if (bmg) { bombQueue(bmg); const n = bmg.q.length, ready = 1 - clamp(p.bombCd / bmg.cd, 0, 1), top = Math.floor((n - 1) / 6);
     for (let i = 0; i < n; i++) { const row = Math.floor(i / 6), inRow = row === top ? n - row * 6 : 6, col = i % 6;
-      drawBombShape(c, bmg.q[i], x + (col - (inRow - 1) / 2) * 13, y - PR - 21 - up - row * 15 + Math.sin(t * 3 + i) * 1.5, (i === 0 ? 1.1 : 0.85) * (1 + 0.12 * ready * ready), t); } }
+      drawBombShape(c, bmg.q[i], x + (col - (inRow - 1) / 2) * 13, y - BR - 21 - up - row * 15 + Math.sin(t * 3 + i) * 1.5, (i === 0 ? 1.1 : 0.85) * (1 + 0.12 * ready * ready), t); } }
 }
 function drawBoomerang(c, x, y, a, alpha) {
   c.save(); c.translate(x, y); c.rotate(a); c.globalAlpha = alpha; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -7883,6 +7970,31 @@ function drawOverlays(c) {
   if (p.invuln > 0 && hasGear('revive')) { c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, 0, VW, VH); }
   if (G.whiteFlash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(1, G.whiteFlash * 2.5)})`; c.fillRect(0, 0, VW, VH); }
 }
+// ---- the Staff's spells down the left side: the Super Spell on its own on top, then Offensive, Defensive, Utility. The held one's lit, its cast filling
+// round it; one on cooldown is dimmed, its seconds counting down. Copies of a passive share a row (×n)
+const SPELL_HUD = [['off', '#ff8a65'], ['def', '#4fc3f7'], ['util', '#b388ff']];
+const spellCdMax = id => SPELLS[id].super ? superCd() : id === 'heal' ? HEAL_CD : id === 'timezone' ? TZ_CD : id === 'barrier' ? DOME_CD : 0;
+function spellHudGroups(p) {
+  const L = [], by = {}; for (const s of p.spells) { const S = SPELLS[s.id]; if (S.passive && by[s.id]) { by[s.id].n++; continue; } L.push(by[s.id] = { s, S, n: 1 }); }
+  return [{ col: '#ffd54f', rows: L.filter(r => r.S.super), sup: true }].concat(SPELL_HUD.map(([t, col]) => ({ col, rows: L.filter(r => !r.S.super && r.S.type === t) }))).filter(q => q.rows.length);
+}
+function drawSpellHud(c, p) {
+  if (p.weapon !== 'staff' || !p.spells.length || p.dead) return;
+  const Q = spellHudGroups(p), n = Q.reduce((a, q) => a + q.rows.length, 0), y0 = HUD.bottom + 8, st = clamp((VH - PADB - 190 - y0 - Q.length * 8) / n, 13, 27), r = st * 0.4, x = 6, w = st + 5, cx = x + w / 2; let y = y0;
+  for (const q of Q) {
+    const h = q.rows.length * st + 4; c.fillStyle = 'rgba(20,14,30,0.72)'; rrect(c, x, y, w, h, 8); c.fill(); c.strokeStyle = rgba(q.col, q.sup ? 0.95 : 0.55); c.lineWidth = q.sup ? 1.6 : 1.1; c.stroke();
+    q.rows.forEach((R, i) => { const id = R.s.id, cy = y + 2 + st * (i + 0.5), run = p.super && p.super.id === id ? p.super : null, cd = R.s.cdT > 0 && !run ? R.s.cdT : 0, held = !run && !p.super && id === p.spellNext, top = -Math.PI / 2;
+      const arc = (k, col, lw) => { c.beginPath(); c.arc(cx, cy, r, top, top + TAU * clamp(k, 0, 1)); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); };
+      circle(c, cx, cy, r, held || run ? rgba(R.S.color, 0.32) : 'rgba(58,44,82,0.85)');
+      c.globalAlpha = cd ? 0.3 : R.S.passive ? 0.8 : 1; drawSpellIcon(c, id, cx, cy, r * 1.35); c.globalAlpha = 1;
+      if (run) { arc(run.t / (run.max || 1), '#69f0ae', 2.2); textOut(c, Math.max(0, run.t).toFixed(1), cx, cy + 0.5, 8.5, '#b9f6ca', 'center', '900'); }
+      else if (cd) { arc(1 - cd / Math.max(cd, spellCdMax(id) || cd), '#ffd54f', 1.8); textOut(c, cd >= 10 ? String(Math.ceil(cd)) : (Math.ceil(cd * 10) / 10).toFixed(1), cx, cy + 0.5, 9, '#ffffff', 'center', '900'); }
+      else if (held) { ring(c, cx, cy, r, 'rgba(255,255,255,0.25)', 2.2); arc(1 - clamp(p.cd * (p.staffFr || p.st.fireRate), 0, 1), '#ffffff', 2.2);
+        c.beginPath(); c.moveTo(x + w + 1.5, cy); c.lineTo(x + w + 7, cy - 4.5); c.lineTo(x + w + 7, cy + 4.5); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = 'rgba(10,6,16,0.6)'; c.lineWidth = 0.8; c.stroke(); }   // (and a marker beside it)
+      if (R.n > 1) textOut(c, '×' + R.n, cx + r * 0.75, cy + r * 0.7, 7.5, '#ffffff', 'center', '900'); });
+    y += h + (q.sup ? 9 : 4);
+  }
+}
 const HUD = { collapsed: false, panelH: 0, bossMini: false, bossBox: null };
 function hudStats(p) {
   const out = []; const st = p.st;
@@ -7898,14 +8010,14 @@ function hudStats(p) {
   }
   return out;
 }
-const SHORT = { health: 'HP', damage: 'DMG', power: 'POWER', fireRate: 'FR', projectile: 'PROJ', pierce: 'PRC', spread: 'SPR', range: 'RNG', moveSpeed: 'SPD', reach: 'RCH', lifeSteal: 'LS', steering: 'STR' };
+const SHORT = { health: 'HP', damage: 'DMG', power: 'POW', fireRate: 'FR', projectile: 'PROJ', pierce: 'PRC', spread: 'SPR', range: 'RNG', moveSpeed: 'SPD', reach: 'RCH', lifeSteal: 'LS', steering: 'STR' };
 function drawBannerTop(c) {
   if (!G.banners.length) return;
   const bn = G.banners[0]; const a = bn.t < 0.2 ? bn.t / 0.2 : bn.t > bn.dur - 0.5 ? (bn.dur - bn.t) / 0.5 : 1;
   c.globalAlpha = clamp(a, 0, 1); const sz = bn.text.length > 22 ? 20 : 28; textOut(c, bn.text, VW / 2, UI.viewer ? Math.max(VH * 0.3, (UI.viewer.topH || 170) + 30) : VH * 0.3, sz, '#ffd54f', 'center', '900'); c.globalAlpha = 1;
 }
 // Gear cooldowns, for the gear row of the stats panel: { left, total } while a gear recharges, { left, total, on }
-// while it runs (Bullet Hell's burst, a Super Spell being cast), null when it's ready or has no timer. Chain
+// while it runs (Bullet Hell's burst), null when it's ready or has no timer. Chain
 // Lightning and Bomb look again every moment while no enemy is in reach: that wait isn't a cooldown (chainMax and
 // bombMax are only set when one really fires), so their timers run right down to the moment they fire
 function gearTimer(g, p) {
@@ -7920,8 +8032,7 @@ function gearTimer(g, p) {
     case 'cactus': return T(g.cd, CACTUS_GAP);
     case 'bulletHell': { const b = p.bh; return !b ? null : b.state === 'on' ? T(b.t, 6, true) : T(b.t, 10); }   // (running, or till its next roll)
     case 'skateboard': return !p.skOn && p.skT > 0 ? T(g.wind - p.skT, g.wind) : null;   // (winding up: how long till you're on the board; on it, it glows and shows its speed instead)
-    case 'arcane': { if (p.super) return { left: Math.max(0, p.super.t), total: p.super.max || 1, on: true };
-      const sp = p.spells.find(q => SPELLS[q.id] && SPELLS[q.id].super); return sp ? T(sp.cdT, superCd(sp.id)) : null; }
+    // (Arcane Mastery: its Super Spell's cooldown is in the spell list on the left, see drawSpellHud)
   }
   return null;
 }
@@ -8013,6 +8124,7 @@ function drawHUD(c) {
   if (G.freeze > 0) textOut(c, 'Time stopped ' + G.freeze.toFixed(1) + 's', VW / 2, y + 42, 12, '#ffd54f');
   // boss bar
   // boss bars: one big bar for a single boss; a compact grid when several are alive; tap the bars for a mini strip
+  if (!(G.intro > 0)) drawSpellHud(c, p);
   const bl = (G.bosses || []).filter(b => !b.dead);
   drawBossBars(c, bl); if (G.coop) drawAltarPointer(c);   // (after the boss bars: it keeps clear of them)
   const ptrs = bl.concat(G.enemies.filter(o => !o.dead && o.type === 'phantom' && o.master && !o.master.dead).map(o => Object.assign(Object.create(o), { boss: 'ghost' })));   // (the Ghost's clones get one each, the same: you can't tell which is real)
@@ -8722,6 +8834,7 @@ function drawIcon(c, id, x, y, s) {
       for (let i = 0; i < 5; i++) { const w = 4.4 - i * 0.35, y = 3.6 - i * 2.1; c.fillStyle = i % 2 ? '#e08a4a' : '#ffab6b'; rrect(c, -w, y - 1, w * 2, 1.9, 0.9); c.fill(); }
       c.fillStyle = '#90a4ae'; c.beginPath(); c.ellipse(0, -7, 6, 2.6, 0, 0, TAU); c.fill(); circle(c, 0, -7.8, 2.7, '#e1f5fe');
       c.strokeStyle = '#40c4ff'; c.lineWidth = 1.5; c.lineJoin = 'round'; c.lineCap = 'round'; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 6, -7); c.lineTo(q * 8.6, -4.6); c.lineTo(q * 7.4, -2.4); c.lineTo(q * 10.6, 1.4); c.stroke(); } break; }
+    case 'g_purple': c.fillStyle = '#38006b'; c.fillRect(-9, -9, 18, 18); c.fillStyle = '#7b1fa2'; c.fillRect(-7.8, -7.8, 15.6, 15.6); c.fillStyle = '#ab47bc'; c.fillRect(-7.8, -7.8, 15.6, 2.2); c.fillRect(-7.8, -7.8, 2.2, 15.6); c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(-7.8, 5.6, 15.6, 2.2); c.fillRect(5.6, -7.8, 2.2, 15.6); break;
     case 'g_dispenser': {   // a healing station: a cabinet, a cross, a tank of green down each side
       c.fillStyle = '#37474f'; rrect(c, -10, -9, 20, 18.5, 3.4); c.fill(); c.fillStyle = '#eceff1'; rrect(c, -8.6, -7.6, 17.2, 15.6, 2.4); c.fill();
       for (const s of [-1, 1]) { c.fillStyle = '#263238'; rrect(c, s * 6.3 - 1.7, -5.8, 3.4, 12, 1.6); c.fill(); c.fillStyle = '#00e676'; rrect(c, s * 6.3 - 0.9, -2.6, 1.8, 8, 0.9); c.fill(); }
@@ -8778,6 +8891,7 @@ function drawIcon(c, id, x, y, s) {
       for (const ex of [-3.1, 0.1]) { L(ex - 0.9, -5.6, ex + 0.9, -3.8, '#ffffff', 0.9); L(ex + 0.9, -5.6, ex - 0.9, -3.8, '#ffffff', 0.9); }
       break; }
     // weapons (for menus)
+    case 'w_boss': drawMechIcon(c); break;
     case 'w_gun': case 'w_railgun': case 'w_flamethrower': case 'w_sword': case 'w_hose': case 'w_staff': drawWeaponIcon(c, id.slice(2)); break;
     case 'g_arcane': {   // Arcane Mastery: a glowing arcane circle with rune marks, a hexagram inside, a gold star at its heart
       circle(c, 0, 0, 10, 'rgba(124,77,255,0.28)'); ring(c, 0, 0, 9, '#b388ff', 1.4); ring(c, 0, 0, 6.6, 'rgba(209,196,233,0.7)', 0.8);
@@ -8888,7 +9002,7 @@ function aiGather(p) {
   ens.sort((a, b) => a._aid - b._aid); { const cap = G.coop ? AI_ENS_COOP : 110; if (ens.length > cap) { const bs = ens.slice(cap).filter(e => e.isBoss); ens.length = cap; ens.push(...bs); } }   // (the nearest are what matter; a Horde team of up to 7 AIs thinking at once keeps to fewer, bosses always kept)
   const buls = [];
   // a ghost mid-dash is a big fast bullet
-  for (const e of ens.concat(haunts)) if ((e.boss === 'ghost' || e.type === 'phantom') && e.gdash && e.gs && e.gs.mode === 'dash') { const ms = e.isBoss ? e : e.master; if (ms) buls.push({ x: e.x, y: e.y, vx: e.gs.dx * GHOST_DASH_SP * timeK(e), vy: e.gs.dy * GHOST_DASH_SP * timeK(e), r: e.r * 0.65, dmg: bdmg(ms, BOSS.ghost.dmg) * (e.clone ? GHOST_CLONE_DMG : 1) * (e.haunt ? GHOST_HAUNT_DMG : 1), delay: timeLeft(e), fr: true, life: e.gs.left / GHOST_DASH_SP / timeK(e) + 0.05 }); }
+  for (const e of ens.concat(haunts)) if ((e.boss === 'ghost' || e.type === 'phantom') && e.gdash && e.gs && e.gs.mode === 'dash') { const ms = e.isBoss ? e : e.master; if (ms) buls.push({ x: e.x, y: e.y, vx: e.gs.dx * ghostDashSp(e) * timeK(e), vy: e.gs.dy * ghostDashSp(e) * timeK(e), r: e.r * 0.65, dmg: bdmg(ms, BOSS.ghost.dmg) * (e.clone ? GHOST_CLONE_DMG : 1) * (e.haunt ? GHOST_HAUNT_DMG : 1), delay: timeLeft(e), fr: true, life: e.gs.left / GHOST_DASH_SP / timeK(e) + 0.05 }); }
   for (const b of G.eb) { if (!b.refl && d2(b.x, b.y, p.x, p.y) < 650 * 650) buls.push({ x: b.x, y: b.y, vx: b.vx * timeK(b), vy: b.vy * timeK(b), r: b.r, dmg: b.dmg + (b.burnP ? b.burnP * 3 : 0) + (b.corruptP ? p.maxHp * 0.03 : 0) + (b.chillP ? p.maxHp * 0.04 : 0), delay: b.tzT > 0 ? b.tzT : 0,   /* (and what comes after: You's burn, Corruption and chill) */ life: b.shade ? b.life / timeK(b) : 5 }); }
   const lands = [];
   for (const e of G.enemies) if (!e.dead && e.air && e.thrown) lands.push({ x: e.thrown.tx, y: e.thrown.ty, t: (e.thrown.dur - e.thrown.t) / timeK(e), r: e.r, dmg: e.dmg });
@@ -9315,7 +9429,7 @@ function aiSpellModel(spells, P, maxHp, fr, arc) {
       case 'corruption': dmg += sh * P * 4; break;
       case 'vortex': dmg += sh * s.mult * P * s.dur * 2.2 * (s.R / 100); ehpMul *= 1 + 0.35 * sh * (s.dur / 2.5) * (s.R / 100); break;   // (a little to each of a few, and a crowd held off you)
       case 'gust': dmg += sh * s.mult * P * 2; ehpMul *= 1 + 0.5 * sh * s.push; break;
-      case 'heal': ehpAdd += casts * sh * s.pct / 100 * maxHp * (G && G.coop && G.players.length > 1 ? 0.85 : 0.6); break;   // (Horde: more often someone to give it to)
+      case 'heal': ehpAdd += Math.min(casts * sh, 40 / HEAL_CD) * s.pct / 100 * maxHp * (G && G.coop && G.players.length > 1 ? 0.85 : 0.6); break;   // (Horde: more often someone to give it to)
       case 'endure': ehpMul *= 1 + (G && G.coop && G.players.length > 1 ? 1.25 : 1.1) * sh * s.cut / 0.4 * (s.dur / 5); break;   // (Horde: more often someone who needs it)
       case 'enhance': dmg += sh * P * (G && G.coop && G.players.length > 1 ? 2.6 : 1.6) * s.boost * (s.dur / 6); break;   // (a teammate's damage, really; your own, and less, alone)
       case 'mend': ehpMul *= 1 + 0.4 * sh * (0.7 + 0.6 * s.side); break;
@@ -9569,7 +9683,7 @@ const bossAware = e => !e.goAltar;   // (for the test hooks)
 function altarField(k = 'big') {   // the way to the altar round (and through) the walls: for bosses and big ones, breakers, and the rest
   const H = houseCells(); if (H.altV !== G.blkVer || !H.altFs) {
     H.altFs = H.altFs || { big: new Float32Array(REG_N), brk: new Float32Array(REG_N), snk: new Float32Array(REG_N) }; H.altV = G.blkVer; const src = [[regIdx(ALTAR.x, ALTAR.y), 0]];
-    dijkstra(H, H.altFs.big, src, (c, j) => COST_BIG[c] + (H.pen[j] ? 3 : 0)); dijkstra(H, H.altFs.brk, src, c => COST_BRK[c]); dijkstra(H, H.altFs.snk, src, c => COST_SNK[c]); }
+    dijkstra(H, H.altFs.big, src, (c, j) => bigCost(H, c, j)); dijkstra(H, H.altFs.brk, src, c => COST_BRK[c]); dijkstra(H, H.altFs.snk, src, c => COST_SNK[c]); }
   return H.altFs[k];
 }
 // an enemy that can't find any of you: to the altar, and once there, hitting it
@@ -10042,7 +10156,7 @@ function repairHouse(slow) {
     if (B) { const was = B.hp / B.max; B.max = blockHpOf(s); B.hp = slow ? B.max * was : B.max; continue; }
     if (specBusy(s)) { H.pend.push({ s, t: G.time }); n++; continue; }   // (someone's in the way: it goes up as soon as they've moved, see houseCatchUp)
     buildSpec(s); n++; }
-  for (const B of G.blocks) if (placeOfKind(B.kind)) { const was = B.hp / B.max; B.max = B.kind === 'pblock' ? WALL_HP(G.round) * BLOCK_HP_K : B.kind === 'pylon' ? PYLON_HP(G.round) : DOOR_HP(G.round); B.hp = slow ? B.max * was : B.max; }   // (placed Blocks and Sentries: mended too)
+  for (const B of G.blocks) if (B.max && placeOfKind(B.kind)) { const was = B.hp / B.max; B.max = B.kind === 'pblock' ? WALL_HP(G.round) * BLOCK_HP_K : B.kind === 'pylon' ? PYLON_HP(G.round) : DOOR_HP(G.round); B.hp = slow ? B.max * was : B.max; }   // (placed Blocks and Sentries: mended too)
   if (!slow) for (const q of G.players) { const g = gear0(q, 'dispenser'); if (g) g.left = g.cap; }
   if (G.traps) { for (const T of G.traps) if (T.kind === 'glue') { noteSpot(T.own, 'glue', T.x, T.y); if (inView(T.x, T.y, 0)) burst(T.x, T.y, 5, '#fff3c4', 70, 0.4, 2.5); } G.traps = G.traps.filter(T => T.kind !== 'glue'); }   // (the round's Glue comes up)
   for (const q of G.players) for (const id of PLACE_IDS) q[PLACE[id].lost] = 0;   // (broken Blocks, Sentries and Traps: back in hand, to put down again)
@@ -10059,8 +10173,9 @@ function repairHouse(slow) {
 // can be walked through, at a cost: Breakers (Tanks, Spikers, half the Walkers) count a door as a short detour, a crate
 // longer, a wall or board longer still; the rest count them all as long ones, so they take an open way in if there's
 // one. Bosses barely count any of them (and keep off the walls). Redone when one of you moves tile or something breaks
-const CELL_K = { wall: 1, door: 2, crate: 3, pblock: 4, sentry: 4, pylon: 4, dispenser: 4 };
-const COST_BRK = [0, 25, 5, 12, 22], COST_SNK = [0, 150, 50, 80, 140], COST_BIG = [0, 9, 3, 5, 8];
+const CELL_K = { wall: 1, door: 2, crate: 3, pblock: 4, sentry: 4, pylon: 4, dispenser: 4, purple: 5 };
+const COST_BRK = [0, 25, 5, 12, 22, -1], COST_SNK = [0, 150, 50, 80, 140, -1], COST_BIG = [0, 9, 3, 5, 8, -1];   // (-1, a Purple Block: never, for anyone)
+const bigCost = (H, c, j) => COST_BIG[c] < 0 ? -1 : COST_BIG[c] + (H.pen[j] ? 3 : 0);
 function houseCells() {
   const H = G.house; if (H.ver === G.blkVer) return H; H.ver = G.blkVer;
   H.cell.fill(0); H.cellB.fill(null); H.pen.fill(0);
@@ -10101,7 +10216,7 @@ function updateFields() {
   H.fKey = key; H.fTick = G.tick;
   dijkstra(H, H.F.brk, src, c => COST_BRK[c]);
   dijkstra(H, H.F.snk, src, c => COST_SNK[c]);
-  dijkstra(H, H.F.big, src, (c, j) => COST_BIG[c] + (H.pen[j] ? 3 : 0));
+  dijkstra(H, H.F.big, src, (c, j) => bigCost(H, c, j));
 }
 // one step along a field from where e stands: which way, and what's in the way (if the next tile has something in it)
 function flowStep(F, e) {
@@ -10147,7 +10262,7 @@ function siegeTarget(e) {   // (where a hole would let the others in: a wall, do
   for (const B of G.blocks) { if (B.dead || !SIEGE_KIND[B.kind]) continue;
     const tx = Math.floor(B.x / TILE) - HOUSE_TX, ty = Math.floor(B.y / TILE) - HOUSE_TY, sx = tx === 0 ? 1 : tx === HOUSE_COLS - 1 ? -1 : 0, sy = ty === 0 ? 1 : ty === HOUSE_ROWS - 1 ? -1 : 0;
     if (tx < 0 || ty < 0 || tx >= HOUSE_COLS || ty >= HOUSE_ROWS || !sx === !sy) continue;   // (the outside only, and not its corners)
-    const c = C[regIdx(B.x + sx * TILE, B.y + sy * TILE)]; if (c === CELL_K.wall || c === CELL_K.crate) continue;
+    const c = C[regIdx(B.x + sx * TILE, B.y + sy * TILE)]; if (c === CELL_K.wall || c === CELL_K.crate || c === CELL_K.purple) continue;
     const d = dist(B.x, B.y, e.x, e.y) || 1, k = Math.min(1, SIEGE_D / d), T = B.grp || B; let cost = d + 500 * T.hp / W + rand(0, 120); if (cost >= pc) continue;
     if (lineBlockT(lerp(B.x, e.x, k), lerp(B.y, e.y, k), B.x, B.y, 4) >= 0 && _lbHit !== B && !(B.grp && _lbHit.grp === B.grp)) cost += 400;
     if (cost < pc) { pc = cost; pickB = B; } }
@@ -10181,7 +10296,7 @@ function coopNav(e, p) {
 // stuck (a gap too narrow for it, a crate in a corner): after a second of getting nowhere it smashes what it's up against
 function stuckSmash(e) {
   if (e.navX === undefined || Math.hypot(e.x - e.navX, e.y - e.navY) > 12) { e.navX = e.x; e.navY = e.y; e.navT = 0; } else e.navT += DT;
-  if (e.navT > 1) { let bb = null, bd = Infinity; for (const B of G.blocks) { if (Math.abs(B.x - e.x) > e.r + 40 || Math.abs(B.y - e.y) > e.r + 40) continue; const d = Math.hypot(B.x - e.x, B.y - e.y); if (d < bd) { bd = d; bb = B; } } if (bb) tryBreak(e, bb); }
+  if (e.navT > 1) { let bb = null, bd = Infinity; for (const B of G.blocks) { if (B.kind === 'purple' || Math.abs(B.x - e.x) > e.r + 40 || Math.abs(B.y - e.y) > e.r + 40) continue; const d = Math.hypot(B.x - e.x, B.y - e.y); if (d < bd) { bd = d; bb = B; } } if (bb) tryBreak(e, bb); }
 }
 function assignGuard(e) {
   let best = null, bs = Infinity;
@@ -10499,7 +10614,7 @@ function reachMap() {   // every tile of the house's area you can walk to from t
   const R = H.reach || (H.reach = new Uint8Array(REG_N)); H.reachV = G.blkVer; H.reachN = reachFill(R, H.cell, -1); return R;
 }
 function reachFill(R, C, xs) {   // (xs: one more tile counted as solid, or -1). Returns how many tiles are reachable
-  const solid = k => k === 1 || k === 3, st = []; let n = 0;
+  const solid = k => k === 1 || k === 3 || k === 5, st = []; let n = 0;
   R.fill(0);
   const seed = i => { if (i !== xs && !solid(C[i]) && !R[i]) { R[i] = 1; n++; st.push(i); } };
   for (let x = 0; x < REG_W; x++) { seed(x); seed((REG_H - 1) * REG_W + x); }
@@ -10689,7 +10804,7 @@ function pathWaypoint(p, gx, gy) {
   if (gi < 0) { const tx = clamp(Math.floor(gx / TILE) - REG_X0, 0, REG_W - 1), ty = clamp(Math.floor(gy / TILE) - REG_Y0, 0, REG_H - 1); gi = ty * REG_W + tx; }   // (a goal out in the forest: the way out of the house's area toward it)
   houseCells();
   const key = gi; let F = H.walkCache && H.walkCache.get(key);
-  if (!F || F.tick < G.tick - 30 || F.ver !== G.blkVer) { const out = F ? F.d : new Float32Array(REG_N); dijkstra(H, out, [[gi, 0]], c => c === 1 || c === 3 ? -1 : 0); F = { d: out, tick: G.tick, ver: G.blkVer };
+  if (!F || F.tick < G.tick - 30 || F.ver !== G.blkVer) { const out = F ? F.d : new Float32Array(REG_N); dijkstra(H, out, [[gi, 0]], c => c === 1 || c === 3 || c === 5 ? -1 : 0); F = { d: out, tick: G.tick, ver: G.blkVer };
     if (!H.walkCache) H.walkCache = new Map(); if (H.walkCache.size > 12) H.walkCache.clear(); H.walkCache.set(key, F); }
   const D = F.d, C = H.cell; let i = si, pick = -1;
   for (let step = 0; step < 10; step++) {
@@ -11051,6 +11166,7 @@ function drawHouseBlock(c, B) {
   if (B.kind === 'sentry') { drawSentry(c, B); return; }
   if (B.kind === 'pylon') { drawPylon(c, B); return; }
   if (B.kind === 'dispenser') { drawDispenser(c, B); return; }
+  if (B.kind === 'purple') { drawPurple(c, B.x, B.y); return; }
   const x = B.x - BLOCK_H, y = B.y - BLOCK_H, w = TILE, hit = B.hitT > 0 ? 1 : 0;
   if (B.kind === 'wall') { c.fillStyle = '#1d1512'; c.fillRect(x, y, w, w); c.fillStyle = hit ? '#8d7b6f' : '#5a4a41'; c.fillRect(x + 1, y + 1, w - 2, w - 2); c.fillStyle = '#6f5d52'; c.fillRect(x + 1, y + 1, w - 2, 4);
     c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x + 1, y + 15, w - 2, 1.5); c.fillRect(x + 12, y + 1, 1.5, 14); c.fillRect(x + 22, y + 16, 1.5, 15); }
@@ -11241,7 +11357,7 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
   const rows = [['Level', p.level], ['Health', Math.ceil(p.hp) + ' / ' + Math.round(p.maxHp)]]; if (G.coop) rows.unshift(['Trait', TRAITS[p.trait || 'none'].name]);
   for (const k of STAT_ORDER) { if (k === 'health' || st[k] === undefined || !weaponUses(w, k)) continue; const S = STATS[k];
     rows.push([statLabel(w, k) + (S.hidden ? ' <small>(hidden)</small>' : weaponFixed(w, k) ? ' <small>(fixed)</small>' : ''), (st[k] === Infinity ? '∞' : fmt(st[k], S.dec)) + (S.unit || '')]); }
-  add(wkCard(iconCanvas('w_' + w, 40), WEAPONS[w].name, WEAPONS[w].desc, rows));
+  add(p.mech ? wkCard(iconCanvas('w_boss', 40), 'Boss', 'A big mech. Only its looks for now: it plays like the Gun.', rows) : wkCard(iconCanvas('w_' + w, 40), WEAPONS[w].name, WEAPONS[w].desc, rows));
   // spells (Staff)
   if (w === 'staff') {
     const x = spellCtx(p, st.range, p.target), ch = spellChances(p, x);
@@ -11402,27 +11518,33 @@ function showHouseSetup(creative) {
   if (!creative) s.appendChild(el('div', 'sub', 'You, alone or with up to six AI players, hold a house against hordes from the foggy forest. Enemies break through doors, crates and even walls. Fall and you\'re out till the round ends, then back at the altar. Linger in the forest and the Bush comes for you. The run ends when all of you fall.'));
   const best = el('div', 'best'), showBest = () => { const b = SAVE.rec[SAVE.imp && SAVE.hard ? 'houseImpossible' : SAVE.hard ? 'houseHard' : 'houseNormal']; best.innerHTML = `${svgI('trophy', 'gold')} Best on ${saveDiff()} · round <b>${b.round || 0}</b> · score <b>${b.score || 0}</b>`; };
   if (!creative) s.appendChild(best); showBest();
+  let mechPaint = () => {};   // (the Boss class's tab: open or locked, by who's on the team with what)
   const row = (label, color, get, set, fav, par = s) => {
     par.appendChild(el('div', 'slab', `<span style="color:${color}">${label}</span>`)); const tabs = el('div', 'wtabs');
     for (const w of WEAPON_ORDER) { const t = el('button', 'wtab' + (get() === w ? ' sel' : '')); t.appendChild(iconCanvas('w_' + w, 26)); t.appendChild(el('span', '', w === 'flamethrower' ? 'Flame' : WEAPONS[w].name));
       if (fav === w) { t.appendChild(el('em', 'fav', svgI('star'))); t.title = 'Favourite'; }
-      tap(t, () => { set(w); writeSave(); for (const x of tabs.children) x.classList.remove('sel'); t.classList.add('sel'); }); tabs.appendChild(t); }
-    par.appendChild(tabs); };
+      tap(t, () => { set(w); writeSave(); for (const x of tabs.children) x.classList.remove('sel'); t.classList.add('sel'); mechPaint(); }); tabs.appendChild(t); }
+    par.appendChild(tabs); return tabs; };
   const traitRow = (k, par = s) => {   // (its trait: None, Carpenter, Medic or Huntsman, with what it does and costs)
     const tabs = el('div', 'tgrid'), note = el('div', 'tnote', TRAITS[SAVE.traits[k]].short), lines = [el('div', 'toggles trow'), el('div', 'toggles trow')]; lines.forEach(l => tabs.appendChild(l));
     TRAIT_ORDER.forEach((id, i) => { const b = el('button', 'pill' + (SAVE.traits[k] === id ? ' on' : ''), TRAITS[id].name);
       if (k > 0 && BOT_FAV_T[k - 1] === id) { b.appendChild(el('em', 'fav', svgI('star'))); b.title = 'Favourite'; }
       tap(b, () => { SAVE.traits[k] = id; writeSave(); for (const x of tabs.querySelectorAll('.pill')) x.classList.remove('on'); b.classList.add('on'); note.textContent = TRAITS[id].short; }); lines[i < 4 ? 0 : 1].appendChild(b); });
     par.appendChild(tabs); par.appendChild(note); };
-  row('Your weapon', '#90caf9', () => UI.selWeapon, w => { UI.selWeapon = w; SAVE.weapon = w; }); traitRow(0);
+  const myTabs = row('Your weapon', '#90caf9', () => UI.selWeapon, w => { UI.selWeapon = w; SAVE.weapon = w; UI.selMech = false; });
+  { const t = el('button', 'wtab mechtab'), tx = el('span'); t.appendChild(iconCanvas('w_boss', 26)); t.appendChild(tx); myTabs.appendChild(t);
+    mechPaint = () => { const ok = mechOk(); if (!ok) UI.selMech = false; t.classList.toggle('locked', !ok); [...myTabs.children].forEach((x, i) => x.classList.toggle('sel', x === t ? !!UI.selMech : !UI.selMech && WEAPON_ORDER[i] === UI.selWeapon));
+      tx.innerHTML = ok ? '<b>Boss</b> a big mech <small>looks only for now, plays like the Gun</small>' : `<b>Boss</b> locked <small>add all six AI players, each with their ${svgI('star')} weapon (${mechN()}/6)</small>`; };
+    tap(t, () => { if (!mechOk()) return; UI.selMech = true; mechPaint(); }); }
+  traitRow(0);
   const botRow = (k, par) => { row(BOT_NAMES[k] + ` · ${AI_SKILLS[BOT_SKILL[k]]} AI <small>${svgI('star')} loves the ${WEAPONS[BOT_FAV[k]].name} · ${TRAITS[BOT_FAV_T[k]].name}</small>`, BOT_TAG[k], () => SAVE.botW[k], w => { SAVE.botW[k] = w; }, BOT_FAV[k], par); traitRow(k + 1, par); };
   // the AI players: each switched on or off (none to play alone); on, its weapon and trait to pick
   s.appendChild(el('div', 'slab', 'AI players <small>tap to add, up to 6</small>')); const xt = el('div', 'toggles trow xtra'), xs = el('div');
   for (let k = 0; k < BOT_NAMES.length; k++) { const b = el('button', 'pill' + (SAVE.team[k] ? ' on' : ''), `<span style="color:${SAVE.team[k] ? 'inherit' : BOT_TAG[k]}">${BOT_NAMES[k]}</span>`), box = el('div', 'xbot');
     box.style.display = SAVE.team[k] ? '' : 'none'; botRow(k, box); xs.appendChild(box);
-    tap(b, () => { SAVE.team[k] = !SAVE.team[k]; writeSave(); b.classList.toggle('on', SAVE.team[k]); b.firstChild.style.color = SAVE.team[k] ? 'inherit' : BOT_TAG[k]; box.style.display = SAVE.team[k] ? '' : 'none'; teamNote(); }); xt.appendChild(b); }
+    tap(b, () => { SAVE.team[k] = !SAVE.team[k]; writeSave(); b.classList.toggle('on', SAVE.team[k]); b.firstChild.style.color = SAVE.team[k] ? 'inherit' : BOT_TAG[k]; box.style.display = SAVE.team[k] ? '' : 'none'; teamNote(); mechPaint(); }); xt.appendChild(b); }
   const tn = el('div', 'tnote'), teamNote = () => { const n = 1 + SAVE.team.filter(Boolean).length; tn.textContent = n === 1 ? 'Just you: tap a name to add an AI player' : n === 3 ? 'A team of 3' : `A team of ${n}: rounds, crowds and bosses grow to match`; };
-  s.appendChild(xt); s.appendChild(tn); teamNote(); s.appendChild(xs);
+  s.appendChild(xt); s.appendChild(tn); teamNote(); mechPaint(); s.appendChild(xs);
   s.appendChild(el('div', 'slab', 'Difficulty')); s.appendChild(modePicker(showBest));
   const go = tap(el('button', 'btn gold play', 'START'), () => startHouse(creative)); s.appendChild(go);
   s.appendChild(tap(el('button', 'btn small', 'Back'), () => creative ? showCreativePick() : showTitle()));
@@ -11437,7 +11559,7 @@ function showCreativePick() {   // (the creative lab: the usual game, or Horde)
   showScreen(s);
 }
 function startHouse(creative) {
-  AU.jb = null; audioInit(); newCoopRun(UI.selWeapon, SAVE.botW.map((w, k) => SAVE.team[k] ? w : null), undefined, SAVE.traits.slice()); clearScreen(); closeAiBar(); UI.freeCam = false; CAM.zoom = 1;
+  const mech = !!UI.selMech && mechOk(); AU.jb = null; audioInit(); newCoopRun(mech ? MECH_W : UI.selWeapon, SAVE.botW.map((w, k) => SAVE.team[k] ? w : null), undefined, SAVE.traits.slice()); G.me.mech = mech; clearScreen(); closeAiBar(); UI.freeCam = false; CAM.zoom = 1;
   if (creative) { G.mode = 'creative'; SET.spawning = false; SET.noScore = true; G.intro = 0; G.ctl = G.me; UI.labTab = 'Team'; UI.labOpen = false; toggleLab(); }   // (Horde creative: no rounds; the lab, on its Team tab)
   hudButtons();
 }
@@ -11639,7 +11761,7 @@ function showGameOver() {
   s.appendChild(el('div', 'title', G.ai ? 'AI RUN <span>OVER</span>' : G.coop ? 'HORDE <span>OVER</span>' : 'GAME <span>OVER</span>'));
   const st = el('div', 'col'); st.style.maxWidth = '300px'; st.style.gap = '0';
   const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60);
-  const rows = [G.coop ? ['Team', G.players.map(q => (q.bot ? q.name : 'You') + ': ' + WEAPONS[q.weapon].name).join(' · ')] : ['Weapon', WEAPONS[G.player.weapon].name], ['Difficulty', (G.coop ? 'Horde · ' : '') + diffName()], ['Round reached', G.round + (G.skipped ? ` (${G.skipped} skipped)` : '')], ['Total score', G.totalScore], ['Bosses defeated', G.bossesKilled], ['Kills', G.kills], ['Level', G.player.level], ['Damage dealt', Math.round(G.dmgDealt)], ['Time', `${mm}:${String(ss).padStart(2, '0')}`]];
+  const rows = [G.coop ? ['Team', G.players.map(q => (q.bot ? q.name : 'You') + ': ' + weaponName(q)).join(' · ')] : ['Weapon', WEAPONS[G.player.weapon].name], ['Difficulty', (G.coop ? 'Horde · ' : '') + diffName()], ['Round reached', G.round + (G.skipped ? ` (${G.skipped} skipped)` : '')], ['Total score', G.totalScore], ['Bosses defeated', G.bossesKilled], ['Kills', G.kills], ['Level', G.player.level], ['Damage dealt', Math.round(G.dmgDealt)], ['Time', `${mm}:${String(ss).padStart(2, '0')}`]];
   for (const [a, b] of rows) st.appendChild(el('div', 'stat', `<span>${a}</span><b>${b}</b>`));
   s.appendChild(st);
   { const b = SAVE.rec[recKey()]; s.appendChild(el('div', 'sub', G.ai ? '<br>AI runs don\'t count toward your records.' : (G.skipped ? '<br>Runs with skipped rounds don\'t count toward your records.' : '') + `<br>Best${G.coop ? ' Horde' : ''} on ${diffName()}: round ${b.round} · score ${b.score}`)); }
@@ -11652,6 +11774,31 @@ function showGameOver() {
   showScreen(s);
 }
 
+// ---- what a card says when you're picking: one short line or two, so three of them always fit. The full text (desc) is in Inspect, the lab and the wiki
+const CARD_GEAR = {
+  tickle: 'Turns damage into fire rate, then +20% to it.', bigshot: 'Turns fire rate into damage, then +20% to it.', mash: 'Turns move speed and steering into max health.',
+  stinky: 'You leave a trail of smoke that hurts enemies.', chain: 'Lightning hits the nearest enemy every 0.9s and jumps to 4 more.', frost: 'A frost ring every 6s that hurts and slows. Can evolve.',
+  secondWind: 'Below 30% health: +30% move speed and fire rate.', cactus: 'Every hit you take bursts out thorns.', soul: 'A small aura that hurts enemies and heals you a little.',
+  bomb: 'Throws a bomb at a nearby enemy every 2.5s.', boomerang: 'Throws a bouncing boomerang every 0.5s.', rejuv: 'Regenerate 1 health a second.', boxing: 'Range drops to 50. The range lost boosts damage and fire rate.',
+  revive: 'Come back from death at 25% health. 60s cooldown.', fromAfar: 'The further your attack flies, the harder it hits.', ctt: 'Builds up to +50% damage over 60s. A hit resets it.', crit: '30% chance to hit 30% harder.',
+  drones: 'An orbiting drone that shoots at 25% of your damage.', aim: 'Leads moving targets and sticks to one. See 25% further.', bulletHell: 'Every 10s, a chance at a big burst of fire rate for 6s.', obliterate: 'Pierce everything. Your Pierce becomes damage.',
+  primordial: 'Your burns never go out.', mirror: 'Every 6s, bounces one enemy shot back at 3× damage.', overkill: 'Extra damage from a kill flies on to another enemy.', excalibur: '25% chance: +50% damage, fire rate and range. Miss: −10%.',
+  arcane: 'Pick 1 of 3 Super Spells. Most have a 30s cooldown.', adrenaline: 'Taking damage boosts your damage, fire rate and speed for a moment.', painless: 'Damage you take is spread over 3s.', overload: 'Each hit makes that enemy take more damage from you.',
+  block: '3 steel blocks for the house. You walk through, enemies don\'t.', bushfavor: 'A young Bush follows you and bites enemies.', shield: 'A shield in front of you stops 75% of a hit. Can evolve.', shotgun: 'Up to double damage the closer an enemy is.',
+  split: 'Bullets burst into 3 shrapnel where they hit.', ricochet: 'Slugs that pierce bounce to another enemy.', hellfire: 'Keep your flames on an enemy and its burn keeps growing.', puddles: 'Splashes leave puddles that soak and weaken enemies.',
+  salt: 'Double water damage to ordinary enemies. Slows bosses more.', leviathan: 'Lose 90% of your Power. A giant eel fights for you.', trap: '3 spike traps for the floor.', sentry: 'A turret that shoots enemies it can see.',
+  pylon: 'A Tesla coil that shocks up to 6 enemies at once.', dispenser: 'Heals everyone near it, 20 a second. 300 a round.', glue: '4 patches of glue that slow enemies by 40%.', skateboard: 'Keep moving one way to ride: +75 speed. Can evolve.',
+  wine: 'Does nothing but age. Evolves into bonus stats.', twister: 'A tornado circles you, sweeping enemies along.', inHalf: 'Your first hit on each enemy also halves its health.', purple: 'Solid blocks nothing can break.' };
+const CARD_EVO = { skateboard: 'Drive at +100 speed, take half damage and ram enemies.', shield: 'Its middle stops 95% of a hit.', frost: 'Enemies near you are always slowed by 20% too.' };
+const CARD_HEAD = 'Your hits add Venom, which lasts longer with each head.';
+const CARD_SPELL = {
+  fireball: 'Bursts where it hits and burns. 220% Power.', strike: 'Lightning that chains to 3 more enemies. 300% Power.', icicle: 'Pierces and freezes for 3s. 120% Power.', missiles: '3 homing bolts. 60% Power each.', stars: '1 to 3 falling stars. Double damage to bosses.',
+  corruption: 'A curse that drains health forever. It stacks.', heal: 'Heals 15% of max health. 6s cooldown.', endure: 'Take 40% less damage for 5s.', teleport: 'Jumps you to safety when you\'re hurt and in danger.', vortex: 'Drags a crowd together and hurts it for 2.5s.',
+  gust: 'Wind that throws close enemies back.', decoy: 'A fake you that draws enemies away for 3s.', foresight: 'See where enemy shots will hit for 5s.', wisdom: 'Passive: +15% Power.', courage: 'Passive: +20% max health.', alacrity: 'Passive: +10% cast rate.',
+  agility: '+50% move speed for 5s.', spellblade: 'A magic sword that attacks 3 times. 100% Power a hit.', detonate: 'Blows up one enemy. 350% Power, double to bosses.', hex: '5 needles strike your target at once. 45% Power each.',
+  timezone: 'Slows enemies and shots near you for 5s. 10s cooldown.', enhance: 'Boosts a teammate\'s damage and speed for 6s.', mend: 'Repairs blocks near you, and puts broken doors back up.', barrier: 'A dome that keeps enemies and shots out for 6s. 10s cooldown.',
+  infinity: 'A thick beam along your aim. 500% Power a second.', shattered: 'Pours out homing missiles for 4s.', obliteration: 'A laser from the sky on the biggest crowd. 2000% Power.', sprite: 'Lightning that leaps from enemy to enemy, on and on.',
+  superheal: 'Heals 100% at once, then 100% more over 10s.', undead: 'Raises the undead to fight for you.', soul: 'Passive: every kill adds Power for good.', control: 'Strings turn a boss into your puppet.' };
 // ---------- level-up & gear pull modals ----------
 function cardNode(c) {
   const p = G.player; const n = el('button', 'card');
@@ -11674,7 +11821,7 @@ function cardNode(c) {
     const S = SPELLS[c.id]; n.classList.add('gold'); n.appendChild(iconCanvas('s_' + c.id, 38));
     const mid = el('div'); mid.style.flex = '1';
     mid.appendChild(el('div', 'nm', S.name + ` <span style="font-size:11px;color:#a99cc4">${SPELL_TYPE[S.type]}</span>`));
-    if (c.type === 'spellNew') { mid.appendChild(el('div', 'ds', S.desc)); n.appendChild(el('div', 'tag', 'NEW')); }
+    if (c.type === 'spellNew') { mid.appendChild(el('div', 'ds', CARD_SPELL[c.id] || S.desc)); n.appendChild(el('div', 'tag', 'NEW')); }
     else { const lv = (c.s.ulv || 0) + 1; mid.appendChild(el('div', 'ch', `<b>${c.opt.t}</b>`)); n.appendChild(el('div', 'tag up', `UPGRADE Lv ${lv} → ${lv + 1}`)); }
     n.appendChild(mid);
   } else if (c.type === 'relinquish') {
@@ -11698,8 +11845,8 @@ function cardNode(c) {
     const g = GEARS[c.id]; rarOutline(n, c.id); n.appendChild(iconCanvas(c.type === 'evolve' ? EVOS[c.id].icon : c.g ? gearIcon(c.g) : 'g_' + c.id, 38));
     const mid = el('div'); mid.style.flex = '1';
     mid.appendChild(el('div', 'nm', (c.type === 'evolve' ? EVOS[c.id].name : c.g ? gearName(c.g) : g.name) + ' ' + rarLabel(c.id)));
-    if (c.type === 'evolve') { mid.appendChild(el('div', 'ds', 'Evolve your ' + g.name + '. ' + (c.id === 'wine' ? `Aged ${wineAge(c.g)} round${wineAge(c.g) === 1 ? '' : 's'}: +${Math.round(WINE_PER * wineAge(c.g) * 100)}% to max health, damage, Power, fire rate, move speed, reach and steering. It stops aging.` : EVOS[c.id].card))); n.appendChild(el('div', 'tag evo', 'EVOLVE')); }
-    else if (c.type === 'new') { mid.appendChild(el('div', 'ds', g.head ? CERB_DESC : g.desc)); if (g.head) { n.classList.add('cerb'); mid.appendChild(cerbSetRow(G.player, c.id)); } n.appendChild(el('div', 'tag', g.head && cerbHeads(G.player) === 2 ? 'COMPLETES SET' : 'NEW')); }
+    if (c.type === 'evolve') { mid.appendChild(el('div', 'ds', 'Evolve your ' + g.name + '. ' + (c.id === 'wine' ? `Aged ${wineAge(c.g)} round${wineAge(c.g) === 1 ? '' : 's'}: +${Math.round(WINE_PER * wineAge(c.g) * 100)}% to most stats. It stops aging.` : CARD_EVO[c.id] || EVOS[c.id].card))); n.appendChild(el('div', 'tag evo', 'EVOLVE')); }
+    else if (c.type === 'new') { mid.appendChild(el('div', 'ds', g.head ? CARD_HEAD : CARD_GEAR[c.id] || g.desc)); if (g.head) { n.classList.add('cerb'); mid.appendChild(cerbSetRow(G.player, c.id)); } n.appendChild(el('div', 'tag', g.head && cerbHeads(G.player) === 2 ? 'COMPLETES SET' : 'NEW')); }
     else { const lv = (c.g.ulv || 0) + 1; mid.appendChild(el('div', 'ch', `<b>${c.opt.t}</b>`)); n.appendChild(el('div', 'tag up', `UPGRADE Lv ${lv} → ${lv + 1}`)); }
     n.appendChild(mid);
   }
@@ -11709,7 +11856,7 @@ function cardNode(c) {
 function cerbSetRow(p, on) {
   const has = CERB_HEADS.filter(h => p && p.gearIds && p.gearIds.has(h)), n = has.length + (on && !has.includes(on) ? 1 : 0), row = el('div', 'cerbset' + (n >= 3 ? ' full' : '')), hs = el('div', 'heads');
   for (const h of CERB_HEADS) { const w = el('span', (has.includes(h) ? 'has' : '') + (h === on ? ' this' : '')); w.appendChild(iconCanvas('g_' + h, 22)); hs.appendChild(w); }
-  row.appendChild(hs); row.appendChild(el('div', 'bon', `<b>Cerberus set ${n}/3</b>${CERB_SET}`)); return row;
+  row.appendChild(hs); row.appendChild(el('div', 'bon', `<b>Cerberus set ${n}/3</b>${on ? 'All three: Venom also eats at its health.' : CERB_SET}`)); return row;
 }
 function showChoice(title, sub, cards, onPick, aiIndex) {
   const s = el('div', 'screen'); s.appendChild(el('div', 'h2', title)); if (sub || aiIndex !== undefined) s.appendChild(el('div', 'sub', (sub || '') + (aiIndex !== undefined ? ' · AI is choosing…' : '')));
@@ -11868,7 +12015,7 @@ function labWeapon(b) {
   const rv = gear('revive'); if (rv) { const r4 = lrow(b, 'Revive'); r4.appendChild(el('span', 'hint', `cooldown ${Math.max(0, p.reviveCd).toFixed(1)}s / ${rv.cd}s · ${rv.pct}%`)); lbtn(r4, 'Ready now', () => { p.reviveCd = 0; renderLab(); }); }
 }
 function equipWeapon(w) {
-  const p = G.player; p.weapon = w; p.override = {}; p.target = null; p.swing = null; p.cd = 0;
+  const p = G.player; p.weapon = w; p.mech = false; p.override = {}; p.target = null; p.swing = null; p.cd = 0;
   for (const g of p.gears.slice()) if (!gearAllowed(g.id, w)) removeGear(g.id);
   refreshStats(p); p.hp = Math.min(p.hp, p.maxHp); renderLab();
 }
@@ -11878,7 +12025,8 @@ function labSpells(b) {
   if (p.weapon !== 'staff') { b.appendChild(el('div', 'hint', 'Spells are the Staff\'s.')); const r = lrow(b, ''); lbtn(r, 'Equip the Staff', () => { equipWeapon('staff'); renderLab(); }, 'gold'); return; }
   const r = lrow(b, ''); lbtn(r, 'Open book', () => { if (!G.modal) openSpellBook(); }, 'gold'); lbtn(r, 'Drop book', () => G.pickups.push({ x: p.x + 60, y: p.y, kind: 'book', t: 0 }));
   lbtn(r, 'Forget all', () => { p.spells = []; p.spellNext = p.spellLast = null; p.super = null; refreshStats(p); renderLab(); }, 'red');
-  b.appendChild(el('div', 'hint', `Known ${basicCount(p)}/${SPELL_MAX}${superOf(p) ? ' + a Super Spell' : ''} (the lab lets you go past ${SPELL_MAX}).`));
+  b.appendChild(el('div', 'hint', `Known ${basicCount(p)}/${SPELL_MAX}${superOf(p) ? ' + a Super Spell' : ''} ${G.coop ? `(${SPELL_MAX} at most, as in a real run; each copy of a passive counts)` : `(the lab lets you go past ${SPELL_MAX})`}.`));
+  const full = G.coop && basicCount(p) >= SPELL_MAX;   // (Horde's lab: no more than a real run lets you know)
   // the Staff's cast rate is fixed in a real run: here it can be set
   const base = WEAPONS.staff.stats.fireRate, rc = lrow(b, statLabel('staff', 'fireRate'));
   lnum(rc, +p.st.fireRate.toFixed(3), v => { p.override.fireRate = Math.max(0.05, v); refreshStats(p); renderLab(); }, 'any', '70px');
@@ -11893,8 +12041,10 @@ function labSpells(b) {
     if (k) { for (const u of (S.ups ? S.ups(k) : [])) lbtn(bs, u.t.length > 14 ? u.t.slice(0, 13) + '…' : u.t, () => { upgradeSpell(k, u); refreshStats(p); renderLab(); });
       if (isSuper) lbtn(bs, k.cdT > 0 ? 'Ready now' : 'Ready', () => { k.cdT = 0; renderLab(); });
       lbtn(bs, 'Forget', () => forget(id), 'red'); }
-    if (k && S.passive) lbtn(bs, '+1 (×' + p.spells.filter(q => q.id === id).length + ')', () => { learnSpell(id); refreshStats(p); renderLab(); }, 'gold');
-    if (!k && !lock) lbtn(bs, isSuper ? (superOf(p) ? 'Swap in' : 'Learn') : 'Learn', () => {
+    if (k && S.passive && full && !isSuper) lbtn(bs, '×' + p.spells.filter(q => q.id === id).length + ' · full', () => {});
+    else if (k && S.passive) lbtn(bs, '+1 (×' + p.spells.filter(q => q.id === id).length + ')', () => { learnSpell(id); refreshStats(p); renderLab(); }, 'gold');
+    if (!k && !lock && full && !isSuper) lbtn(bs, 'Full', () => {});
+    else if (!k && !lock) lbtn(bs, isSuper ? (superOf(p) ? 'Swap in' : 'Learn') : 'Learn', () => {
       if (isSuper) { p.spells = p.spells.filter(q => !SPELLS[q.id].super); if (p.super) p.super = null; const n = learnSpell(id); n.cdT = 0; if (!hasGear('arcane')) addGear('arcane'); G.pendingSuper = false; }
       else learnSpell(id);
       refreshStats(p); renderLab(); }, 'gold');
@@ -11910,7 +12060,7 @@ function labSpells(b) {
 function labGears(b) {
   const p = G.player;
   const r = lrow(b, ''); lbtn(r, 'Open gear pull', () => { if (!G.modal) openGearPull(); }, 'gold'); lbtn(r, 'Drop pickup', () => { G.pickups.push({ x: p.x + 60, y: p.y, kind: 'gear', t: 0 }); });
-  lbtn(r, 'Remove all', () => { for (const g of p.gears.slice()) removeGear(g.id); renderLab(); }, 'red');
+  lbtn(r, 'Remove all', () => { for (const g of p.gears.slice()) GEARS[g.id].lab ? dropGear(g) : removeGear(g.id); renderLab(); }, 'red');
   b.appendChild(el('div', 'hint', `Held ${p.gears.length}/3 in a real run (the lab lets you exceed it).`));
   let lastW;
   for (const id of GEAR_LAB_ORDER) {
@@ -11925,7 +12075,7 @@ function labGears(b) {
       for (const u of ups) lbtn(bs, u.t.length > 14 ? u.t.slice(0, 13) + '…' : u.t, () => { upgradeGear(held, u); renderLab(); });
       if (EVOS[id] && !evolved(held)) lbtn(bs, 'Evolve: ' + EVOS[id].name, () => { evolveGear(held); renderLab(); }, 'gold');
       if (id === 'wine' && !held.aged) { lbtn(bs, 'Age −1', () => { held.adj = (held.adj || 0) - 1; if (wineAge(held) < 0) held.adj++; renderLab(); }); lbtn(bs, 'Age +1', () => { held.adj = (held.adj || 0) + 1; renderLab(); }); }   /* (creative: age it up or down) */
-      lbtn(bs, 'Remove', () => { removeGear(id); renderLab(); }, 'red');
+      lbtn(bs, 'Remove', () => { if (GEARS[id].lab) dropGear(held); else removeGear(id); renderLab(); }, 'red');   // (the Purple Blocks go with it: nothing else could clear them)
     } else if (ok) {
       const conflict = (G0.conflicts || []).some(c => p.gearIds.has(c));
       lbtn(bs, conflict ? 'Conflict' : 'Give', () => { if (!conflict) { addGear(id); renderLab(); } }, conflict ? '' : 'gold');
@@ -12044,7 +12194,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, castMend, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -12127,7 +12277,7 @@ const WIKI_WEAPON = {
 };
 const ALLY_NOTE = '<b>Who it can reach</b>: a teammate you can see (nothing solid between; doors, Blocks, Sentries, Pylons and Dispensers don\'t count) within your <b>Attack range less your Reach</b>: 270 with a Staff as it starts. More Attack range takes it further; more Reach brings it in.';
 const WIKI_SPELL = {
-  infinity: [`<b>How long</b>: ${INF_FIRE}s, and while it's hitting anything its time runs down at half speed: <b>+${INF_EXT}s for every second of hitting</b>. Several enemies at once count the same as one. Hitting all the way it lasts ${INF_FIRE / (1 - INF_EXT)}s. The gold-ringed icon over your head and the gear's timer show what's left.`, '<b>When</b>: off cooldown and a target in range (weight 1.5). The beam is 640 long and 44 wide, from your staff\'s tip, and turns with your aim (at half your steering). Ordinary enemies are shoved along it at 170 px/s (less for heavy ones). The Titan\'s shield blocks it from the front like any hit.'],
+  infinity: [`<b>How long</b>: ${INF_FIRE}s, and while it's hitting anything its time runs down at half speed: <b>+${INF_EXT}s for every second of hitting</b>. Several enemies at once count the same as one. Hitting all the way it lasts ${INF_FIRE / (1 - INF_EXT)}s. The gold-ringed icon over your head and the spell list on the left show what's left.`, '<b>When</b>: off cooldown and a target in range (weight 1.5). The beam is 640 long and 44 wide, from your staff\'s tip, and turns with your aim (at half your steering). Ordinary enemies are shoved along it at 170 px/s (less for heavy ones). The Titan\'s shield blocks it from the front like any hit.'],
   shattered: ['<b>When</b>: off cooldown and a target in range (weight 1.5). 84 missiles over 4s: 28 volleys of 3, each volley fanning out up to 70° from your aim (its 3 missiles 16° apart), each missile homing on one of the 4 nearest enemies (turning 420°/s, up to 520 px/s).', '<b>Break</b>: every missile that hits an enemy leaves a Break stack on it, and each stack makes the rest of this use\'s missiles hit it <b>+' + SHAT_BREAK * 100 + '% harder</b> (they add up: the 10th hit on the same enemy deals ×' + (1 + SHAT_BREAK * 9).toFixed(1) + '). Kept up on one boss, the 84 missiles deal about 5 times what they would without it. The stacks are for that use only: the next one starts from none. Every 5th stack shows BREAK ×N over it.'],
   sprite: [`<b>When</b>: off cooldown and a target in range (weight 1.5). It doesn\'t hold the cast: your other spells go on while it leaps.`, `A bolt of red lightning from your staff onto your target: <b>${SPRITE_DMG * 100}% Power</b> + ${SPRITE_PCT * 100}% of its current health; it doesn\'t chain on at once. The sprite stays on that enemy, crackling (a ring shows the second filling); after <b>${SPRITE_T}s</b>, or the moment that enemy dies, it <b>leaps</b> to another enemy within ${SPRITE_HOP} (at random; never straight back to the one before if there\'s any other) and strikes again for the same. On and on, <b>for ever</b>, as long as there\'s an enemy in reach; with none, it fizzles out. Every strike also takes <b>${SPRITE_PCT * 100}% of the enemy\'s current health</b>. Bosses take it all. No limit on how many are going at once: each cast is its own.`, `Cooldown: the usual ${SUPER_CD}s.`],
   superheal: [`<b>When</b>: off cooldown and you're hurt (weight 1.2; 1.5 below half health; never at full health). <b>In Horde</b>: when any of you is hurt, by whoever's worst off; it heals every one of you still standing, each by 100% of <b>their own</b> max health at once and as much again over time. It doesn't hold the cast. The second 100% comes in smoothly over ${SHEAL_T}s (a green pip under you counts it down), on top of anything else healing you.`],
@@ -12150,7 +12300,7 @@ const WIKI_SPELL = {
   missiles: ['<b>When</b>: you have a target in range (weight 1). They go out one after another, ' + MISSILE_RATE + ' a second (3 take 0.2s), fanning out wide, speed up from 200 to 480 px/s and turn 330°/s; if their enemy dies they find the nearest other.', 'A burst always ends before your next cast could start: if your cast rate is so high that it would come sooner, they go out faster to fit.', '<b>Upgrades</b>: +25% damage (twice); +1 missile (once: 4).'],
   stars: ['<b>When</b>: you have a target in range (weight 0.8). Each lands 0.6s after the cast (a ring shows where), with a blast of radius 40 to 85.', '<b>Upgrades</b>: +25% damage (twice); +1 star at most (once: 4).'],
   corruption: ['<b>When</b>: you have a target in range (weight 0.12; 0.5 in boss fights). Books offer it less often too. Flies 150 px/s; the hit itself is 20% Power.', 'Every hit adds a stack; it never wears off.'],
-  heal: ['<b>When</b>: below full health (weight 0.8; 1 below half health).', '<b>When, in Horde</b>: you or a teammate it can reach is below full health. It goes to whoever\'s hurt worst, as a share of their health (weight 0.8; 1 if they\'re below half), and heals 15% of <b>their</b> max health. A straight green line from your staff shows who.', ALLY_NOTE, '<b>Upgrades</b>: +2.5% healing (three times: 22.5%).'],
+  heal: ['<b>When</b>: below full health (weight 0.8; 1 below half health).', '<b>When, in Horde</b>: you or a teammate it can reach is below full health. It goes to whoever\'s hurt worst, as a share of their health (weight 0.8; 1 if they\'re below half), and heals 15% of <b>their</b> max health. A straight green line from your staff shows who.', ALLY_NOTE, `It has its own <b>${HEAL_CD}s cooldown</b>, which no upgrade shortens, and it\'s only ever held over your head when it can go.`, '<b>Upgrades</b>: +2.5% healing (three times: 22.5%).'],
   endure: ['<b>When</b>: enemies within 110, enemy shots within 220 or a boss within 200, and Endure not already up (weight 0.2 + 0.1 per enemy + 0.12 per shot + 0.35 for a boss + 0.35 below half health, up to 2).', '<b>When, in Horde</b>: the same, for you and for every teammate it can reach, each by what\'s close to <b>them</b> and by their own health. It goes to whoever has the most to brace for and isn\'t braced already; you come first if it\'s close. To a teammate it flies as a magic shield (' + WARD_SPD + ' px/s, through anything) and takes hold when it gets there.', ALLY_NOTE, 'It works on <b>everything</b>: touches, shots, beams, blasts, thunder, burning, Corruption. It multiplies with whatever else protects you (the Shield, the Car). Amber plates turn round you while it lasts.', '<b>Upgrades</b>: 10% more off (twice: 60%); +1.25s (twice: 7.5s).'],
   enhance: [`<b>When</b>: a teammate it can reach is fighting and isn\'t Enhanced already (weight 0.55, + 0.45 in a boss fight, + 0.15 if they\'re below half health). One fighting a boss comes first, then the nearest. A straight line from your staff shows who.`, ALLY_NOTE, `<b>On yourself</b>: with no teammate to give it to (or playing alone), if you have a target and aren\'t Enhanced (weight 0.4, + 0.35 in a boss fight). It\'s two thirds as strong on you: +${wn(ENH.dmg * ENH_SELF * 100, 1)}% Power, +${wn(ENH.fr * ENH_SELF * 100, 1)}% cast rate, +${wn(ENH.spd * ENH_SELF * 100, 1)}% move speed.`, `<b>Boosts</b>, all for its 6s, easing off over the last 0.4s: +${ENH.dmg * 100}% damage (Power for a Staff, all of its spells), +${ENH.fr * 100}% fire rate (a Staff\'s cast rate too, which nothing else but Alacrity raises) and +${ENH.spd * 100}% move speed. Coral chevrons climb beside whoever has it.`, '<b>Upgrades</b>: 25% stronger (twice: +45% damage, +37.5% fire rate, +30% speed); +1.5s (twice: 9s).'],
   mend: [`<b>When</b>: a block within 260 of you has lost ${MEND_MIN * 100}% of its health or more, or is a door that\'s gone (weight 0.35 + 0.9 × how much it\'s missing). It takes the worst off, the nearer the better, sooner if it\'s being hit right now. Not in the breather between rounds, when the house mends by itself.`, `A <b>cube of green energy</b> flies from your staff to it (${CUBE_SPD} px/s, through anything), and the mending starts as it lands. The block gets <b>${MEND_HP(1)} health</b> over ${MEND_T}s, and ${MEND_HP(2) - MEND_HP(1)} more for every round after the first, the same whatever kind it is: all of a door, Sentry, Pylon or Dispenser, but only ${Math.round(MEND_HP(1) / CRATE_HP(1) * 100)}% of a crate, ${Math.round(MEND_HP(1) / WALL_HP(1) * 100)}% of a wall tile and ${Math.round(MEND_HP(1) / WALL_HP(1) / BLOCK_HP_K * 100)}% of a Block. Every block touching it (corners too) gets <b>50%</b> of that amount. It comes a little every tick, even while they\'re being hit. A doorway counts as one block.`, '<b>Broken doors</b> go back up, the one it\'s for and any beside it, unless an enemy is standing in the doorway. Nothing else that\'s broken does: walls, crates, Blocks, Sentries, Pylons and Dispensers come back between rounds.', '<b>Upgrades</b>: +12.5% to the blocks round it (twice: 75%); +65 reach (twice: 390).'],
@@ -12224,6 +12374,7 @@ const WIKI_GEAR = {
   trap: () => ['Gives you <b>3 traps</b>: spike plates for the house\'s floor, placed from your block bag.', `An enemy <b>stepping onto</b> one is stabbed for <b>${TRAP_DMG}</b> damage (growing with the rounds). Each stab wears it down; after ${TRAP_USES} stabs it\'s worn out and comes back to your hand at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% trap damage; +50% trap wear; +1 trap (up to 6).'],
   pylon: () => ['Gives you <b>1 pylon</b>, a Tesla coil placed from your block bag. Best where a crowd gathers.', `It shocks the nearest enemy it can see within ${PYLON_RANGE}, <b>${PYLON_FR} times a second</b>, and each shock leaps on to the nearest new enemy within ${PYLON_JUMP}: up to <b>${PYLON_CHAIN} enemies at once</b>, <b>${PYLON_DMG} damage</b> each (growing with the rounds). Walls and crates stop it; soaked enemies take 50% more.`, 'It has half again a Sentry\'s health. Tanks and Spikers shocked right beside it turn on it, and Bombers go for it. A broken one comes back at the end of the round.', WIKI_PLACE, 'Upgrades: +30% pylon damage; +25% pylon fire rate; +20% pylon range (up to +60%); +1 pylon (up to 3).'],
   dispenser: () => ['Gives you <b>1 dispenser</b>, a healing station placed from your block bag. You only ever have one.', `It heals everyone hurt within <b>${DISP_R}</b> of it, you and the AI players: <b>${DISP_HPS} health a second in all</b>, a little every tick, shared evenly between them (green links show who). Walls don't stop it.`, `It holds <b>${DISP_STORE} healing</b> a round; the green in its tanks shows how much is left. Only health it really gives back is used up. Taking it back and moving it doesn't fill it.`, `It fills up again in the ${BREATHER_T}s breather between rounds, and gives none out during it, or to anyone still getting health back from the boss fight.`, 'It has a Sentry\'s health, and Bombers go for it. A broken one comes back at the end of the round.', WIKI_PLACE, `Upgrade (no limit): +${DISP_UP} healing a round.`],
+  purple: () => ['<b>Horde\'s creative lab only</b>: it never comes up in a gear pull.', 'Gives you <b>10 purple blocks</b>, placed from your block bag. Nothing can break them: no enemy, boss, bomb or shot.', 'They\'re solid to everyone. Enemies, bosses and the AI players know it and find a way round, and they stop every shot, yours too. (The Ghost still passes through, as it does through everything.)', 'Take one back any time. Removing the gear takes them all away.', 'Upgrade (no limit): +10 blocks.'],
   glue: () => ['Gives you <b>4 patches of glue</b> for the floor, placed from your block bag.', `Enemies on one are slowed by <b>40%</b>, bosses by <b>20%</b>. Once they're off it, the slow fades to nothing over <b>${GLUE_T}s</b>. You and your team walk over it freely.`, `It lasts <b>${GLUE_USES}</b> uses: one for each enemy that steps on, and one more for each second it stays. Worn out, it's gone for the round.`, 'At the <b>end of every round</b> it all comes up and goes back to your hand. <b>Put back</b> in the block bag lays it where it was.', 'Enemies don\'t avoid it, so the ways in are the best spots, and slowed enemies stay longer near your Pylons, Traps and Sentries.', WIKI_PLACE, 'Upgrades: +50% glue wear; +2 glue (up to 8); +10% glue slow (up to 60%, bosses half).'],
   sentry: () => ['Gives you <b>1 sentry</b>, placed from your block bag.', `A turret with its own gun: it shoots the nearest enemy it can see within ${SENTRY_RANGE}, <b>${SENTRY_FR} shots a second</b> for <b>${SENTRY_DMG}</b> damage each (growing with the rounds). It keeps firing as it swings round to a new one. Enemies have to break it; a broken one comes back at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% sentry damage; +25% sentry fire rate; +20% sentry range (up to +60%); +1 sentry (up to 3).'],
   block: () => ['Gives you <b>3 blocks</b>, placed from your block bag.', 'Blocks are steel, with half again a wall\'s health. You and your shots go through them; enemies have to break them. Broken ones come back at the end of the round.', WIKI_PLACE, 'Upgrades: +2 blocks (up to 9).'],
@@ -12294,9 +12445,11 @@ function wikiBoss(k) {
       `Mid-dash it takes <b>${GHOST_DASH_DR * 100}% less damage</b>.`,
       `Clones: +1 for each time it has spawned this game, counting this one (1 the first time), at most 5, so 6 in all with itself${spawnLine('ghost', ghostClones)}. Each has ${GHOST_CLONE_HP * 100}% of its health and deals as much damage as it does, and otherwise looks exactly like it, down to the pointer at the edge of your screen when it's out of sight. When the Ghost dies, its clones go with it.`,
       hard('half its dashes are predicted, aiming where you\'re heading; and half of those are reversed, aiming where you aren\'t heading.'),
+      hard(`it and its clones dash <b>${Math.round((GHOST_DASH_HARD - 1) * 100)}% faster</b> (${Math.round(GHOST_DASH_SP * GHOST_DASH_HARD)} px/s).`),
       hard(`<b>Haunting</b> (team-up): killed while another boss still lives, it doesn\'t die. Its clones go, and it keeps circling and dashing at you alone, see-through and <b>untouchable</b>: nothing hits it, auto-aim and the AI pass it over. Its dashes deal half (${dm(d.dmg * GHOST_HAUNT_DMG)}). It dies for good, drops and all, the moment every other boss is dead.`)];
     case 'shade': return [
       `Your own shadow. It rises from under you (${SHADE_RISE + SHADE_SPLIT}s) and fights with your weapon: <b>100% of your max health</b>, Attack range and Spread, and <b>${SHADE_COPY * 100}%</b> of your Damage or Power, Fire rate, Projectiles, Pierce and Move speed (never faster than the weapon's base). It copies them the moment it's summoned: nothing you gain or change after that reaches it.`,
+      `It can't be taken down in one shot: it never loses more than <b>${SHADE_CAP * 100}% of its max health</b> at once, however hard you hit it.`,
       'Touching it doesn\'t hurt you, and your shots pass through it. It keeps to its range, circling and dodging; with a Sword it steps in to swing, then back out.',
       `<b>Dodging</b>: for its first ${SHADE_DODGE_T}s of fighting it dodges <b>every</b> attack, after that ${SHADE_DODGE * 100}%. Each dodge is a quick dash, then ${SHADE_DODGE_INV}s when nothing can hurt it (it flickers) at half speed. It can't dodge burning.`,
       `<b>Tiring</b>: leave it alone and it slows down over ${SHADE_TIRE_T}s (Hard ${SHADE_TIRE_T_HARD}s), greying as it does: its damage, move speed and fire rate drop to ${SHADE_SLUG * 100}%, and it dodges half as often. Any dodge or damage wakes it right up.`,
@@ -12503,6 +12656,7 @@ const WIKI_RULES = () => [
     `<b>The island</b>: the map is an island, beach all round its edge and the sea beyond. Deep in the forest, somewhere different each run, stand <b>three Wells</b>, a third of the way round the house from each other: stand within ${WELL_R} of one and it brings up XP, an orb every ${WELL_GAP}s (anyone of you nearby), till its reserve for the round is out (${WELL_XP} XP, +${WELL_XP_R} a round); every new round it\'s full again. It\'s out where the Bush wakes.`, `Out there too, well away from the Wells, stands one <b>Hut</b>. Stand within ${HUT_R} of it (any of you) and you tear it down: ${HUT_T}s of standing in all (leave and it keeps what\'s done). Down, it drops a heap of <b>XP</b> (${HUT_XP}, +${HUT_XP_R} a round), a random <b>Gift</b>, and now and then (${HUT_RARE * 100}%) one rare thing: a <b>spell book</b> (only if one of you has the Staff), a <b>gear</b> or a boss\'s <b>level-up orb</b>, shared by all of you like a boss\'s. There\'s nothing there till it\'s down, and the AI players never go out for its loot. Every new round it stands again.`,
     `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too, so you all level up together. While your level-up screen is up, Rex and Nova make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. You don't level together: each of you has your own XP bar and your own levels, and picks your own cards (the bots pick their AI's best). Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. Rex and Nova pick theirs straight away, without stopping the game.`,
+    `<b>The Boss class</b>: with all six AI players on the team, each with their favourite (starred) weapon, you can be the Boss, a big mech. Only its looks are in for now: it plays exactly like the Gun, and what can be hit is still your usual size.`,
     `<b>Your team</b>: on the Horde screen tap any AI player's name to add them (none: you play alone), up to six, each with a favourite weapon and trait: <b>Rex</b> (Low AI, the Sword, Huntsman), <b>Nova</b> (Best AI, the Railgun, Destroyer), <b>Gus</b> (Average AI, the Gun, Wheelsman), <b>Ash</b> (Low AI, the Flamethrower, Maniac), <b>Brook</b> (Average AI, the Hose, Carpenter) and <b>Sage</b> (Best AI, the Staff, Medic). Rex and Ash lean to hunting, Nova and Brook to guarding the altar, Gus sticks with you, Sage stays with the team. <b>Creative</b>: the Creative tile asks Normal or Horde; Horde's lab has no rounds (nothing comes unless you spawn it, though the Bush still wakes), and its <b>Team</b> tab lets you take over any teammate: the joystick and every lab change go to them while you stand still, till you switch back. It can add or remove AI players too, and the fallen are back at the altar in 2s. The game grows with the team: for each of you past the first, score targets +25%, enemies out at once +25% (up to twice as many), and bosses +60% health (You doesn't: there's one for every two of you standing instead). For three: score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of the three.`]],
   ['The block bag', ['<b>One button</b> (B on a keyboard) holds everything you can put down in Horde: Blocks, Sentries, Pylons, Dispensers, Traps and Glue. Its number is how many you have in hand.', `Tap it and the game stops. Pick a kind from the tray, tap a tile, then tap it again or press Place. It stays open so you can put down a whole set: you get ${BLOCK_PICK_T}s for each.`, '<b>Put back</b> sets everything you\'ve lost where it stood (dashed gold tiles): last round\'s Glue, and anything that was broken or worn out.', '<b>Tap one of yours</b> to take it back into your hand and move it. Between rounds that\'s any of them; during a round, only one that isn\'t damaged or worn.']],
   ['Rounds', ['<b>Skip round</b> (pause menu, Normal and Horde): ends the round as if you\'d won it, boss and all. You get the XP of every enemy still left in it and of the orbs lying about, the rest of its score, and the boss\'s drops: a level-up, a gear, a spell book for the Staff, and half your missing health. In Horde every one of you gets it, and the fallen are back. No gifts. Its bosses count as met, so the next Robot or Ghost comes with more drones or clones. A run with skipped rounds can\'t set a record.', `Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,

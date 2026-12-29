@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.60.0
+
+### New weapon class: Boss (Horde only, looks only for now)
+- You're a big mech. It unlocks on the Horde screen while all six AI players are on the team, each with their favourite (starred) weapon.
+- Only its looks are in so far: underneath it plays exactly like the Gun, and what can be hit is still your usual size.
+
+### Staff
+- New spell list down the left side: your Super Spell on top, on its own, then Offensive, Defensive and Utility. The held spell is lit, with its cast filling round it, and cooldowns count down on their icons.
+- The Super Spell's cooldown shows there now, not on Arcane Mastery's icon.
+- Heal has a 6s cooldown. No upgrade shortens it.
+
+### Bosses
+- You: it can't lose more than half its max health at once, so nothing takes it down in one shot.
+- Ghost: in Hard, it and its clones dash 10% faster.
+
+### Cards
+- Gears, Basic Spells and Super Spells have short descriptions when you're picking, so the cards stay on the screen. Inspect and the wiki still have the full ones.
+- The Power stat is POW in the panel at the top.
+
+### Horde creative
+- You can know 6 Basic Spells at most, as in a real run. Each Wisdom, Courage and Alacrity counts as one.
+- New gear, Purple Block: solid blocks that nothing can break. Everyone goes round them: enemies, bosses, AI players and you. +10 blocks an upgrade, with no limit. It never comes up in a real run.
+
+### Fixed
+- Barrier: the picture could skip for a moment as one started to rise.
+
+### Wiki
+- Updated to match.
+
 ## 1.59.0
 
 ### New gear: Dispenser (Horde only, Rare)
