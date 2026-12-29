@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.73.0
+
+### Wiki
+- Testing: three new headlight sprites for the Mech's tracks, each in the dark, then up close, turning on and off: D (Swept), E (Caged) and F (Slits).
+
+## 1.72.0
+
+### Mech (Horde only)
+- The Chainsaw's chain runs the other way on the left arm, so two Chainsaws mirror each other.
+- New headlights: a square lamp in its own housing on the front of each track, two lights in each.
+- The headlights only come on in the dark: out in the forest, with the Bush within 450, or with the altar broken. Otherwise they're off, and gray.
+
+### Wiki
+- Updated to match.
+
+## 1.71.0
+
+### Mech (Horde only)
+- The Drill is a Chainsaw: same damage and reach, a running chain with two kinds of teeth, and its own sound.
+- The Chainsaw cuts down trees: 45 damage each, a small XP orb (5 XP) every time. A stump stays that anyone can walk over. Every tree cut makes the Bush 1% faster for the rest of the match.
+- The Chainsaw on a Hut tears it down 4 times as fast.
+- The Chainsaw can hurt the Bush, the only thing that can. Cut it down and it's gone for 60s, or until the next round starts.
+- Headlights: two slanted lamps in the corners of the front plate. They light the way the tracks point, further than you'd see through the fog, and stop at walls. The Bush only goes half as fast in their light.
+- Leaves turn see-through over the whole Mech, arms too, not just its middle.
+
+### Wiki
+- Testing tab: the Chainsaws are gone, the Drill has moved there, and headlights A too now that they're in the game.
+- Updated to match.
+
+## 1.70.0
+
+### Wiki
+- Testing tab: a fifth take on Chainsaw D, D5: D's square teeth and D1's chisel teeth, taking turns. It isn't in the game.
+
+## 1.69.0
+
+### Wiki
+- Testing tab: 4 sharper takes on Chainsaw D (D1 to D4), next to D itself and each with a close-up. E and F are gone. None of them is in the game.
+
+## 1.68.0
+
+### Mech (Horde only)
+- Armor is built in now: every Mech has the white shield, and Tank takes its place among the 3 passives.
+- New passive, Tank: 10% less damage on top, so 20% in all and 50% from the front. Nothing can push the Mech.
+- Takes 40% less damage, was 10%, from anything in front of its tracks (within 45° of where they point). The front plate lights up when it does. Everything else is still 10% less.
+- Pushes bosses out of its way, slowed down by it, and one that walks into it stops. Only a boss at speed, like a Titan mid-trample, pushes it back a little, and a Titan landing on it still shoves it out from under. Bosses used to shove it like anyone else.
+- Its body turns 20% faster than its tracks, was 25%: Footwork starts at 83%. With nobody to shoot, it looks where you point the joystick right away, and the tracks follow.
+- 20% slower backwards, was 10%.
+- No more sound when it starts to move, and no more whirr as its body turns. The engine and tracks fade in and out.
+- Tracks, skirts, front and rear plates redrawn like the body: the same outline, panels and light bolts.
+
+### Wiki
+- Testing tab: 3 new Chainsaw arms (D, E and F) in place of the old ones, drawn in the Mech's own style. None of them is in the game.
+- Updated to match.
+
 ## 1.67.0
 
 ### Mech (Horde only)
