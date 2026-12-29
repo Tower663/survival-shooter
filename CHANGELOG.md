@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.67.0
+
+### Mech (Horde only)
+- Takes 10% less damage from everything, burning and other damage over time too, whichever passive you picked. It comes off before Ward and Armor.
+
+### Wiki
+- Testing tab: 3 Chainsaw arms and 3 sets of headlights for the Mech to pick from. None of them is in the game.
+
+## 1.66.0
+
+### Mech (Horde only)
+- The Chainsaw is now a Drill: same damage and reach, a spinning bit and its own sound.
+- It drives 10% slower backwards.
+- A rear plate with two exhausts, so you can tell its back from its front.
+- Its tracks, skirts and plates are drawn under blocks, so it no longer looks like it drives over them. Its body is still over everything. Doors go under it, as you can drive through them.
+- No more sound when it stops. The tracks fade out as it slows, instead of ending in single clacks.
+- Fortress: blocks your team places (Block, Sentry, Pylon, Dispenser) take 25% less damage, was 50% for every block. Close to the Mech it's 75%, and Sentries and Pylons there fire 10% faster. Nothing is unbreakable any more. Traps and Glue wear 25% less, 75% close by. The house's own walls, doors and crates get nothing.
+- Cannonball: goes through everything it kills and stops at the first enemy it can't, whatever your Pierce. Each hit sets off a blast for 200% of your Damage around it, and so does hitting a wall. It only leads its target with Aim Assist now.
+
+### Gears for the Mech
+- Aim Assist: only comes up with the Assault, Torch or Cannonball on an arm. The Assault and Cannonball lead their targets, the Cannonball goes for bosses first and then the enemy with the most health, and the Torch sweeps across the crowd. Each arm still follows its own target. The main gun gets nothing from it.
+- From Afar: only comes up with the Missiles, Assault or Cannonball on an arm, and only counts for those.
+
+### Creative
+- A Dummy's Cannonball sets off its blast too.
+
+### Wiki
+- Updated to match.
+
+## 1.65.0
+
+### Mech (Horde only)
+- At the start of a match you pick 1 of 3 passives. In Horde creative you pick when you choose the Mech, and can switch in the lab's Weapon tab. Ward is one of the three now, no longer always on.
+- New passive, Armor: a white shield worth 10% of your max health. Damage goes to it first, and what's left over to your health. It recovers 10% of itself a second, even while you're being hit.
+- New passive, Fortress: every block takes 50% less damage, and blocks close to the Mech can't be broken. Enemies still attack them. Steel corners mark the ones that can't be broken.
+- Aiming: the body turns to the nearest enemy wherever you drive, like the Gun. Only the tracks follow the joystick. With nobody in range, it faces the way it's going.
+- Tracks: armored skirts along the sides, a sloped glacis plate at the front, and track marks on the ground that fade after 8s.
+- New Chainsaw: motor, bar and chain are one thickness, the same as the shoulder it's on.
+- No more headlights.
+- The Mech is drawn over other players and their names, and over bosses. Hit flashes, burning and other effects show on you in the cockpit or on the hull, no longer as a disc over the whole Mech.
+- Sounds: engine and tracks while it moves, faster the quicker it goes, plus setting off, braking and turning its body.
+
+### Creative
+- A Dummy can shoot: switch it on in the lab's Dummy tab. Pick any of 17 projectiles, its fire rate, damage, speed and size, and whether it shoots at you or in a set direction. It gets a gun that shows where it's aiming.
+
+### Wiki
+- Updated to match.
+
 ## 1.64.0
 
 ### Mech (Horde only)
