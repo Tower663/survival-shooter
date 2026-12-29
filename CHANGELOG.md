@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.62.0
+
+### The Mech is a weapon of its own (Horde only)
+- New look: an open-top machine with you sitting in the middle of it. New icon too.
+- 200 health, and it fires like the Gun, slower but harder: 15 damage, 1.75 shots a second.
+- Ward: a shield round it that stops the first hit completely. Then it fades, cutting hits by 100% down to 0% over 1s, and takes 1s to come back. You see it as a dome fading and coming back.
+- Bigger and much heavier: it's easier to hit, but it shoves enemies aside, blocks shots and can hold a doorway.
+- When it falls it explodes, for 1000% of your Damage plus all of your max health.
+- The Ward, and both arms with their cooldowns, show down the left side. Tap to hide them.
+
+### Mech arms
+- After your card for level 15 you pick a weapon for the left arm, and after level 30 one for the right: 1 of 3 each time. They use your stats.
+- Missiles: 6 tiny homing missiles over 1s that explode. 3s cooldown.
+- Assault: a second gun like the one in the middle, at 60% damage.
+- Torch: fire all round your front for 2s. 4s cooldown.
+- Cannonball: a heavy ball for 700% damage that throws back what it doesn't kill. 6s cooldown.
+- Sweep: a sword for an arm. The side it's on decides which way it sweeps. 1s cooldown.
+- Plasma: a bomb that slows by 15% and shocks for 3s. Shocked enemies hurt each other every 0.25s. 5s cooldown.
+
+### Horde creative
+- The lab's Weapon tab has the Mech, and lets you put any weapon on either arm.
+
+### Wiki
+- The Mech and its arms are in the Weapons tab. The Mech test looks are gone from Testing.
+
+## 1.61.0
+
+### New gear: White Belt (Rare, all weapons)
+- 5% chance to dodge an attack completely. After a dodge, nothing can hurt you for 1s.
+- It evolves up to 5 times, a new color each time: White 5%, Yellow 10%, Green 15%, Blue 20%, Brown 25%, Black 30%.
+- Burning and other damage over time can't be dodged, but the 1s after a dodge stops it too.
+- You wear it: your belt shows on you in its color.
+
+### Staff
+- Tap the spell list to hide it, and tap its tab to bring it back, like the panel at the top.
+- Every Wisdom, Courage and Alacrity has its own slot in the list, instead of one slot with a ×2.
+
+### Ghost (Hard)
+- Its wind-ups take 0.4s (Normal: 0.45s), its clones' too.
+- The one that just dashed can be the next to dash.
+- A dash goes exactly as far as it does in Normal. It just gets there 10% sooner. Before, one that aimed ahead of or behind you could end about 115 px too far or too short.
+
+### Horde
+- The Boss weapon type is now called Mech.
+
+### Wiki and Inspect
+- Reworded descriptions that read like update notes (Icicle, Salt Water, Heal, Mend and others), so they only say what a thing does.
+- Horde's rules no longer say both that you level up together and that you don't: XP is shared, levels are each your own.
+- Testing: 2 new looks for the Mech that show more of you.
+- Updated to match.
+
 ## 1.60.0
 
 ### New weapon class: Boss (Horde only, looks only for now)
