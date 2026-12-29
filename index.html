@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.76.0">
+<meta name="application-version" content="1.77.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -283,6 +283,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.77.0
+
+### Mech (Horde only)
+- Tank makes the Mech 10% heavier, not immovable: bosses push it a little less, and slow it down a little less when it pushes them.
+- Fortress: the house's walls, doors and crates take 40% less damage, 60% close to the Mech, was 50% and unbreakable. Placed blocks take 20% less, 40% close to it, was 25% and 75%. Traps and Glue follow placed blocks.
+
+### Wiki
+- Updated to match.
 
 ## 1.76.0
 
@@ -1726,7 +1735,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.76.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.77.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -6116,7 +6125,7 @@ function updateTitan(e, targ) {
         undeadBlast(e.x, e.y, TITAN_LEAP_R, bdmg(e, BOSS.titan.leap));
         eachHurt(q => dist(e.x, e.y, q.x, q.y) < TITAN_LEAP_R + q.r, q => { if ((G.coop || playerTargetable()) && hurtPlayer(bdmg(e, BOSS.titan.leap), e)) { q.slowAmt = TITAN_LEAP_SLOW; q.slowT = q.slowDur = TITAN_LEAP_SLOW_T; } });
         for (const pp of G.coop ? G.players.filter(o => !o.dead) : [p]) { const dx = pp.x - e.x, dy = pp.y - e.y, d = Math.hypot(dx, dy), need = e.r + pp.r + 6;   // landing on you shoves you out (Horde: any of you) from under it
-          if (d < need && !(pp.mech && pp.passive === 'tank')) { const u = d > 1 ? Math.atan2(dy, dx) : rand(0, TAU); const q = inMap(e.x + Math.cos(u) * need, e.y + Math.sin(u) * need, PR); pp.x = q.x; pp.y = q.y; } }
+          if (d < need) { const u = d > 1 ? Math.atan2(dy, dx) : rand(0, TAU); const q = inMap(e.x + Math.cos(u) * need, e.y + Math.sin(u) * need, PR); pp.x = q.x; pp.y = q.y; } }
         bs.state = 'walk'; bs.actT = Math.max(rand(2, 3) * (e.hard ? 0.5 : 1), TITAN_LAND_T + 0.4); if (!bs.guardLeap) bs.trampleCd = titanTrampleCd(e); bs.guardLeap = false; bs.rush = false; bs.landT = TITAN_LAND_T;   // (a moment to recover: no touch damage)
       }
       break;
@@ -7990,7 +7999,7 @@ function drawTelegraphs(c) {
 // Footwork its tracks), runs over what it drives into and can stand in enemies' way. You pick one of its PASSIVES at the start, it goes up in a
 // blast when you fall, and at levels ARM_LV it gets a weapon on each arm, sharing its stats
 const MECH_R = 34, MECH_HIT = BLOCK_H * 1.8, MECH_WALL = 15, MECH_MASS = 60, MECH_SHOVE = 0.3, MECH_W = 'mech';   // (MECH_R: how big it's drawn; MECH_HIT: half its width, for hits and walls; MECH_WALL: its size against tree trunks only, it crashes through the brush; MECH_SHOVE: how much of the way it gives, driving into a boss or run into by one at speed)
-const MECH_HP = 200, MECH_DR = 0.1, MECH_FRONT = 0.4, FRONT_ARC = 45 * DEG, TANK_DR = 0.1, MECH_STATS = WEAPONS.mech.stats;   // (how much less damage it always takes; how much less from in front of its tracks, and how far to either side that is; Tank: this much less on top of both)
+const MECH_HP = 200, MECH_DR = 0.1, MECH_FRONT = 0.4, FRONT_ARC = 45 * DEG, TANK_DR = 0.1, TANK_MASS = 1.1, MECH_STATS = WEAPONS.mech.stats;   // (how much less damage it always takes; how much less from in front of its tracks, and how far to either side that is; Tank: this much less on top of both, and this much heavier)
 const MECH_BOOM = 10, MECH_BOOM_R = 190, WARD_FADE = 1, WARD_BACK = 1;   // (its death blast: this × your Damage + your max health, to everything this near)
 const MECH_LEAD = 1.2;   // (its body turns this much faster than its tracks, however good its Footwork gets)
 const mechTurn = st => st.steering * Math.max(1, MECH_LEAD * st.footwork / 100);
@@ -8000,13 +8009,13 @@ const MECH_DESC = `${MECH_HP} health, a white shield worth ${MECH_ARMOR * 100}% 
 const WARD_DESC = `A shield round you, in the cockpit. It stops the first hit completely, then fades: the next hits are cut by 100% at first, down to 0% over ${WARD_FADE}s. Then it takes ${WARD_BACK}s to come back. Burning and other damage over time go through it.`;
 const ARMOR_DESC = `A second, white health bar worth ${MECH_ARMOR * 100}% of your max health. All damage goes to it first, burning too, and what's left over goes to your health. It recovers ${ARMOR_REGEN * 100}% of itself a second, even while you're being hit.`;
 // ---- its passives: you pick one of them at the start (openPassivePick)
-const FORT_CUT = 0.25, FORT_NEAR = 0.75, FORT_HOUSE = 0.5, FORT_FR = 0.1, FORT_R = 80;   // (Fortress: how much less damage what you've placed takes, how much less close to the Mech, how much less the house takes (nothing at all close to the Mech), how much faster a Sentry or Pylon fires there, and how near its middle that is)
+const FORT_CUT = 0.2, FORT_NEAR = 0.4, FORT_HOUSE = 0.4, FORT_HOUSE_NEAR = 0.6, FORT_FR = 0.1, FORT_R = 80;   // (Fortress: how much less damage what you've placed takes, how much less close to the Mech, how much less the house takes, and close to the Mech, how much faster a Sentry or Pylon fires there, and how near its middle that is)
 const PASSIVES = {
   ward: { name: 'Ward', ai: 1, card: `Stops the first hit, then fades over ${WARD_FADE}s. Back ${WARD_BACK}s later.`, desc: WARD_DESC },
-  tank: { name: 'Tank', ai: 0.95, card: `${TANK_DR * 100}% less damage on top: ${Math.round((MECH_DR + TANK_DR) * 100)}% in all, ${Math.round((MECH_FRONT + TANK_DR) * 100)}% from the front. Nothing can push you.`,
-    desc: `You take ${TANK_DR * 100}% less damage on top of what the Mech already stops: ${Math.round((MECH_DR + TANK_DR) * 100)}% less from everything, and ${Math.round((MECH_FRONT + TANK_DR) * 100)}% less from in front of your tracks. You're heavier too: nothing can push you, not even a trampling Titan, and pushing a boss doesn't slow you down.` },
-  fortress: { name: 'Fortress', ai: 0.8, card: `The house takes ${FORT_HOUSE * 100}% less damage, and nothing breaks it close to you. Placed blocks take ${FORT_CUT * 100}% less, ${FORT_NEAR * 100}% close to you.`,
-    desc: `The house's walls, doors and crates take ${FORT_HOUSE * 100}% less damage, and close to you nothing can break them. Everything your team places (Blocks, Sentries, Pylons, Dispensers) takes ${FORT_CUT * 100}% less damage, or ${FORT_NEAR * 100}% less close to you. Sentries and Pylons close to you also fire ${FORT_FR * 100}% faster. Traps and Glue wear that much less too. What's close enough has steel corners.` },
+  tank: { name: 'Tank', ai: 0.95, card: `${TANK_DR * 100}% less damage on top: ${Math.round((MECH_DR + TANK_DR) * 100)}% in all, ${Math.round((MECH_FRONT + TANK_DR) * 100)}% from the front. ${Math.round((TANK_MASS - 1) * 100)}% heavier.`,
+    desc: `You take ${TANK_DR * 100}% less damage on top of what the Mech already stops: ${Math.round((MECH_DR + TANK_DR) * 100)}% less from everything, and ${Math.round((MECH_FRONT + TANK_DR) * 100)}% less from in front of your tracks. You're also ${Math.round((TANK_MASS - 1) * 100)}% heavier: bosses push you a little less, and slow you down a little less when you push them.` },
+  fortress: { name: 'Fortress', ai: 0.8, card: `The house takes ${FORT_HOUSE * 100}% less damage, ${FORT_HOUSE_NEAR * 100}% close to you. Placed blocks take ${FORT_CUT * 100}% less, ${FORT_NEAR * 100}% close to you.`,
+    desc: `The house's walls, doors and crates take ${FORT_HOUSE * 100}% less damage, or ${FORT_HOUSE_NEAR * 100}% less close to you. Everything your team places (Blocks, Sentries, Pylons, Dispensers) takes ${FORT_CUT * 100}% less damage, or ${FORT_NEAR * 100}% less close to you. Sentries and Pylons close to you also fire ${FORT_FR * 100}% faster. Traps and Glue wear that much less too. What's close enough has steel corners.` },
 };
 const PASSIVE_IDS = Object.keys(PASSIVES);
 function setPassive(p, id) { p.passive = id; p.ward = { st: 'up', t: 0, hit: 0 }; if (id && (p === G.view || !G.coop)) addFx({ kind: 'ring', x: p.x, y: p.y, r: 60, color: id === 'ward' ? '#80d8ff' : id === 'tank' ? '#ffb300' : '#cfd8dc', dur: 0.5 }); }
@@ -8023,8 +8032,9 @@ function passiveTick(p) {
 const armorMax = p => p.maxHp * MECH_ARMOR;
 const mechFront = (p, src) => !!src && typeof src.x === 'number' && d2(src.x, src.y, p.x, p.y) > 1 && Math.abs(angDiff(p.drv.a, Math.atan2(src.y - p.y, src.x - p.x))) <= FRONT_ARC;   // (from in front of its tracks: the enemy, the shot or the blast. Things with no place of their own never are)
 function mechCut(p, amt, src) { const f = mechFront(p, src); if (f && amt > 0) { p.frontT = 0.15; if (inView(p.x, p.y, 0)) sfx('clank', 0.25); } return amt * (1 - (f ? MECH_FRONT : MECH_DR) - (p.passive === 'tank' ? TANK_DR : 0)); }
-// what pushes it: a boss it's driving into slows it down, and one at speed (a Titan mid-trample, a dash) shoves it a little. Anything else just stops against it. With Tank, nothing moves it
-const mechGive = (p, e, nx, ny) => p.passive === 'tank' ? 0 : !e.isBoss ? e.mass / (e.mass + MECH_MASS) : p.vx * nx + p.vy * ny > 20 || titanRushing(e) || Math.hypot(e.vx || 0, e.vy || 0) > 150 ? MECH_SHOVE : 0;
+// what pushes it: a boss it's driving into slows it down, and one at speed (a Titan mid-trample, a dash) shoves it a little. Anything else just stops against it. With Tank it weighs a little more (mechWt)
+const mechWt = p => p.passive === 'tank' ? TANK_MASS : 1;
+const mechGive = (p, e, nx, ny) => !e.isBoss ? e.mass / (e.mass + MECH_MASS * mechWt(p)) : p.vx * nx + p.vy * ny > 20 || titanRushing(e) || Math.hypot(e.vx || 0, e.vy || 0) > 150 ? MECH_SHOVE / mechWt(p) : 0;
 function armorTake(p, amt, dot) {   // (what gets through its Armor)
   if (!(p.plate.hp > 0) || !(amt > 0)) return amt; const A = p.plate, got = Math.min(A.hp, amt); A.hp -= got; A.hit = 0.15; if (dot) { A.acc += got; return amt - got; }
   addText(p.x + rand(-6, 6), p.y - 20, fmtDmg(got), '#ffffff', 9, 0.6); sfx('clank', 0.3); if (A.hp <= 0) { burst(p.x, p.y, 10, '#ffffff', 170, 0.35, 2.4); addFx({ kind: 'ring', x: p.x, y: p.y, r: 44, color: '#ffffff', dur: 0.3 }); } return amt - got;
@@ -8034,7 +8044,7 @@ const fortOf = q => q.mech && q.passive === 'fortress' && !q.dead && q.hp > 0;
 const fortTouch = (q, B) => Math.hypot(q.x - clamp(q.x, B.x - BLOCK_H, B.x + BLOCK_H), q.y - clamp(q.y, B.y - BLOCK_H, B.y + BLOCK_H)) <= FORT_R;
 const fortHouse = B => B.kind === 'wall' || B.kind === 'door' || B.kind === 'crate', fortKind = B => fortHouse(B) || B.kind !== 'purple' && !!(PLACE[B.kind] || placeOfKind(B.kind));
 const fortNear = B => G.coop && fortKind(B) && G.players.some(q => fortOf(q) && (B.grp ? G.blocks.some(b => b.grp === B.grp && fortTouch(q, b)) : fortTouch(q, B)));   // (a doorway's tiles count as one)
-const fortK = B => !G.coop || !fortKind(B) || !G.players.some(fortOf) ? 1 : fortHouse(B) ? (fortNear(B) ? 0 : 1 - FORT_HOUSE) : 1 - (fortNear(B) ? FORT_NEAR : FORT_CUT);   // (the share of the damage or wear it takes)
+const fortK = B => !G.coop || !fortKind(B) || !G.players.some(fortOf) ? 1 : fortHouse(B) ? 1 - (fortNear(B) ? FORT_HOUSE_NEAR : FORT_HOUSE) : 1 - (fortNear(B) ? FORT_NEAR : FORT_CUT);   // (the share of the damage or wear it takes)
 const fortFr = B => fortNear(B) ? 1 + FORT_FR : 1;   // (a Sentry's or Pylon's fire rate)
 function drawFortress(c) {   // (steel corners on what's close enough, brighter as it's hit)
   if (!G.coop || !G.players.some(fortOf)) return;
@@ -10999,8 +11009,7 @@ function tryBreak(e, B) {
 // damage to a house block or a board (a doorway's tiles share one health and break all at once). The Block gear's
 // metal blocks in Play have no health: nothing breaks them
 function damageBlock(B, dmg) {
-  if (!B || B.dead) return; const fk = fortK(B); dmg *= fk;   // (the Mech's Fortress)
-  if (fk === 0) { const T = B.grp || B; for (const b of B.grp ? G.blocks : [B]) if (b === B || b.grp === B.grp) b.hitT = 0.15; if (!(T.clankT > G.time)) { T.clankT = G.time + 0.3; if (inView(B.x, B.y, 0)) sfx('clank', 0.25); } return; }   // (close to it, the house just rings)
+  if (!B || B.dead) return; dmg *= fortK(B);   // (the Mech's Fortress)
   if (B.grp) { const g = B.grp; g.hp -= dmg; g.lastHitT = G.time; for (const b of G.blocks) if (b.grp === g) b.hitT = 0.15; if (g.hp <= 0) for (const b of G.blocks.filter(b => b.grp === g)) breakBlock(b); return; }
   if (B.hp === undefined) return;
   B.hp -= dmg; B.hitT = 0.15; B.lastHitT = G.time; if (B.hp <= 0) breakBlock(B);
@@ -11674,7 +11683,7 @@ function updateNature() {
   // its bite: whoever's in reach of its mouth (not just the one it's after)
   N.atkCd -= DT;
   if (N.atkCd <= 0) for (const q of G.players) { if (q.dead || bushFriend(q) || bushSkip(q) || dist(q.x, q.y, N.x, N.y) > BUSH_R + q.r) continue;
-    const keep = G.player; useP(q); if (hurtPlayer(BUSH_DMG(G.round), { kind: 'nature', x: N.x, y: N.y })) { const a = Math.atan2(q.y - N.y, q.x - N.x), k = !q.mech ? 26 : q.passive === 'tank' ? 0 : 26 * MECH_SHOVE; q.x += Math.cos(a) * k; q.y += Math.sin(a) * k; G.shake = Math.max(G.shake, 0.3); sfx('thud', 0.8); N.bite = 0.25; } useP(keep); N.atkCd = BUSH_BITE_CD; }
+    const keep = G.player; useP(q); if (hurtPlayer(BUSH_DMG(G.round), { kind: 'nature', x: N.x, y: N.y })) { const a = Math.atan2(q.y - N.y, q.x - N.x), k = !q.mech ? 26 : 26 * MECH_SHOVE / mechWt(q); q.x += Math.cos(a) * k; q.y += Math.sin(a) * k; G.shake = Math.max(G.shake, 0.3); sfx('thud', 0.8); N.bite = 0.25; } useP(keep); N.atkCd = BUSH_BITE_CD; }
 }
 // the light out: what the Bush is up against, on the side it faces, it bites through (a big share of a wall's health, about three bites a second)
 const _bushq = [];

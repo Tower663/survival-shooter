@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.77.0
+
+### Mech (Horde only)
+- Tank makes the Mech 10% heavier, not immovable: bosses push it a little less, and slow it down a little less when it pushes them.
+- Fortress: the house's walls, doors and crates take 40% less damage, 60% close to the Mech, was 50% and unbreakable. Placed blocks take 20% less, 40% close to it, was 25% and 75%. Traps and Glue follow placed blocks.
+
+### Wiki
+- Updated to match.
+
 ## 1.76.0
 
 ### Mech (Horde only)
