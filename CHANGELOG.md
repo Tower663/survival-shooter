@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.82.0
+
+### Mech (Horde only)
+- The Assault's fire rate changes with every shot, 25% slower to 25% faster than the main gun's. It was the time between shots that changed by up to 25%.
+
+### Gears (Horde only)
+- Robots fire at a random rate too: every shot is 25% slower to 25% faster than usual.
+- Robots have new tracks, in the Mech's style, and drive on them: they turn to where they're going, or back up, and no longer slide sideways.
+- Robots have no aerial with a red light any more, on their icon either.
+
+### Wiki
+- Updated to match.
+
 ## 1.81.0
 
 ### Gears (Horde only)
