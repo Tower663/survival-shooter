@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.86.0
+
+### Gears (Horde only)
+- Steel Plating shows in both of the gear slots it takes: a plate in each, joined by a bolted bar, much like Cerberus's heads. The gear after it moves over.
+- Its card, Inspect and the Dice show its two slots too.
+
+## 1.85.0
+
+### Mech (Horde only)
+- Unlocking an arm lets you pick from every arm weapon, except the one you already have. It was 3 at random.
+- "Your team" isn't shown on that screen any more.
+
+### The Bush (Horde only)
+- Every tree cut gives it 2% more health, was 1%.
+
+### Dice and Relinquish
+- With all your gear slots taken, the Dice comes up in 21% of gear pulls instead of 16%. With all your spell slots taken, so does Relinquish in spell books.
+
+### Wiki
+- Updated to match.
+
 ## 1.84.0
 
 ### Mech (Horde only)
