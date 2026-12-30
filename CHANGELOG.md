@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.81.0
+
+### Gears (Horde only)
+- Robots: every new round starts with all of them rebuilt and at full health.
+- Robots: one that's destroyed explodes, for 200% of your Damage to every enemy within 60.
+- Steel Plating takes 2 of your 3 gear slots, so it only comes up with 1 gear at most. Not in creative, where you can have any number of gears.
+- The gear count on gear pulls and in Inspect goes by slots.
+
+### Wiki
+- Updated to match.
+
+## 1.80.0
+
+### Gears (Horde only)
+- Robots: the gun is in the middle of the robot, and so are its shots.
+
+## 1.79.0
+
+### Gears (Horde only)
+- New Mech-only gear, Steel Plating (Legendary): no hit can deal you more than 10% of your max health. No upgrades.
+- New Mech-only gear, Robots (Epic): a small robot fights beside you. It finds its own way, circles enemies, dodges and fires for 40% of your Damage at 50% of your Fire rate. It has 40% of your max health, repairs itself when it's left alone, and is rebuilt 12s after it's destroyed. Upgrade: +1 robot, up to 8.
+
+### Wiki
+- Updated to match.
+
+## 1.78.0
+
+### Mech (Horde only)
+- Headlights: the light comes from the whole length of each strip and spreads much wider to the sides, 32° instead of 19°. It slows the Bush that much further out too.
+- Its Armor recovers 50% of itself a second, was 10%.
+
+### The Bush (Horde only)
+- Every tree cut also gives it 1% more health.
+
+### Wiki
+- The Chainsaw's texts say that its length is fixed: Attack range and Boxing don't change it.
+- Updated to match.
+
 ## 1.77.0
 
 ### Mech (Horde only)

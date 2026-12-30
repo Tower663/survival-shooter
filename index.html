@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.77.0">
+<meta name="application-version" content="1.81.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -283,6 +283,44 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.81.0
+
+### Gears (Horde only)
+- Robots: every new round starts with all of them rebuilt and at full health.
+- Robots: one that's destroyed explodes, for 200% of your Damage to every enemy within 60.
+- Steel Plating takes 2 of your 3 gear slots, so it only comes up with 1 gear at most. Not in creative, where you can have any number of gears.
+- The gear count on gear pulls and in Inspect goes by slots.
+
+### Wiki
+- Updated to match.
+
+## 1.80.0
+
+### Gears (Horde only)
+- Robots: the gun is in the middle of the robot, and so are its shots.
+
+## 1.79.0
+
+### Gears (Horde only)
+- New Mech-only gear, Steel Plating (Legendary): no hit can deal you more than 10% of your max health. No upgrades.
+- New Mech-only gear, Robots (Epic): a small robot fights beside you. It finds its own way, circles enemies, dodges and fires for 40% of your Damage at 50% of your Fire rate. It has 40% of your max health, repairs itself when it's left alone, and is rebuilt 12s after it's destroyed. Upgrade: +1 robot, up to 8.
+
+### Wiki
+- Updated to match.
+
+## 1.78.0
+
+### Mech (Horde only)
+- Headlights: the light comes from the whole length of each strip and spreads much wider to the sides, 32° instead of 19°. It slows the Bush that much further out too.
+- Its Armor recovers 50% of itself a second, was 10%.
+
+### The Bush (Horde only)
+- Every tree cut also gives it 1% more health.
+
+### Wiki
+- The Chainsaw's texts say that its length is fixed: Attack range and Boxing don't change it.
+- Updated to match.
 
 ## 1.77.0
 
@@ -1735,7 +1773,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.77.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.81.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -2155,6 +2193,12 @@ GEARS.dispenser = { name: 'Dispenser', horde: true, desc: 'Gives you a healing s
 GEARS.purple = { name: 'Purple Block', horde: true, lab: true, noPull: true, desc: 'Gives you 10 solid purple blocks to place. Nothing can break them, and nothing gets through: you, the AI players, enemies and bosses all go round. Horde creative only.',
   init: g => { g.count = 10; },
   ups: g => [{ t: '+10 blocks', f: g => g.count += 10 }] };   // (lab: Horde's creative lab only, never in a gear pull)
+// the Mech's own: no hit does more than STEEL_CAP of your max health. And ROBO: a robot's share of your Damage, Fire rate and max health; its size, speed, how far it shoots, how far off it
+// keeps, how far from you it goes after anyone; s to rebuild it; what it repairs a second, once left alone for mendT s; its bullets' speed; the blast as it's destroyed, × your Damage, and how far that goes
+const STEEL_CAP = 0.1, ROBO = { max: 8, dmg: 0.4, fr: 0.5, hp: 0.4, r: 8, spd: 145, range: 290, keep: 115, leash: 400, lost: 650, back: 12, mend: 0.05, mendT: 4, v: 560, boom: 2, boomR: 60 };
+GEARS.steel = { name: 'Steel Plating', horde: true, weapons: ['mech'], slots: 2, desc: `No hit can deal you more than ${STEEL_CAP * 100}% of your max health.` };
+GEARS.robots = { name: 'Robots', horde: true, weapons: ['mech'], desc: `A small robot fights beside you: it circles enemies, dodges and shoots for ${ROBO.dmg * 100}% of your Damage at ${ROBO.fr * 100}% of your Fire rate. It has ${ROBO.hp * 100}% of your max health, and explodes when it's destroyed. It's rebuilt after ${ROBO.back}s, or when the next round starts.`,
+  init: g => { g.count = 1; }, ups: g => g.count < ROBO.max ? [{ t: '+1 robot', f: g => g.count++ }] : [] };
 GEARS.glue = { name: 'Glue', horde: true, desc: 'Gives you 4 patches of glue for the floor. Enemies on one are slowed by 40% (bosses 20%), wearing off over 2s. It wears down as it\'s walked on, and is back in your hand every round.',
   init: g => { g.count = 4; g.slow = 0.4; g.useK = 1; },
   ups: g => { const o = [{ t: '+50% glue wear', f: g => g.useK = (g.useK || 1) + 0.5 }]; if (g.count < 8) o.push({ t: '+2 glue', f: g => g.count += 2 }); if ((g.slow || 0.4) < 0.595) o.push({ t: '+10% glue slow', f: g => g.slow = (g.slow || 0.4) + 0.1 }); return o; } };
@@ -2197,6 +2241,7 @@ function beltDodge(p) {   // (an attack's about to land: do you dodge it?)
 const evolved = g => !!(g && EVOS[g.id] && g[EVOS[g.id].flag]);
 const gearIcon = g => g.id === 'belt' ? beltIcon(g.belt) : evolved(g) ? EVOS[g.id].icon : 'g_' + g.id, gearName = g => g.id === 'belt' ? beltName(g.belt) : evolved(g) ? EVOS[g.id].name : GEARS[g.id].name;
 const gearLv = g => g.id === 'belt' ? 0 : g.ulv || 0;   // (its upgrades, for a +n: a belt's name says it already)
+const GEAR_MAX = 3, slotsOf = id => G && G.mode === 'creative' ? 1 : GEARS[id].slots || 1, gearSlots = p => p.gears.reduce((n, g) => n + slotsOf(g.id), 0), slotTxt = id => slotsOf(id) > 1 ? ` Takes ${slotsOf(id)} gear slots.` : '';   // (how many of your GEAR_MAX slots it takes: more than one only in a real run, creative has no limit)
 const gearDesc = g => g.id === 'belt' ? beltDesc(g.belt) : evolved(g) ? EVOS[g.id].desc(g) : g.id === 'wine' ? GEARS.wine.desc + ` Age: ${wineAge(g)} round${wineAge(g) === 1 ? '' : 's'}.` : GEARS[g.id].desc;
 const carOn = p => p.skOn && p.gears.some(g => g.id === 'skateboard' && g.car);
 function evolveGear(g) {   // (a gear into its evolution: the same gear, its upgrades kept; see EVOS)
@@ -2283,7 +2328,7 @@ GEARS.salt = { name: 'Salt Water', desc: 'Your water does double damage to ordin
 for (const id of ['tickle', 'bigshot', 'drones', 'fromAfar']) GEARS[id].no = (GEARS[id].no || []).concat('staff');
 GEARS.fromAfar.no.push('hose');
 for (const id of CERB_HEADS) GEARS[id].no = ['flamethrower'];   // (Venom goes on with a hit, and flames only burn: it would never do anything)
-const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister', 'inHalf', 'pylon', 'glue', 'dispenser', 'purple', 'belt'];   /* (the newest gears, in the order they came: listed last) */
+const GEAR_NEW = ['mash', 'cerbL', 'cerbM', 'cerbR', 'wine', 'twister', 'inHalf', 'pylon', 'glue', 'dispenser', 'purple', 'belt', 'steel', 'robots'];   /* (the newest gears, in the order they came: listed last) */
 // Rarity: gears only. It colours them (cards, the slots by your health, Inspect, the wiki) and tilts what a gear pull offers a little:
 // w is how likely a new one is to come up next to a Common. An evolution keeps its gear's
 const RARITY = { common: { name: 'Common', col: '#b0bec5', w: 1 }, rare: { name: 'Rare', col: '#42a5f5', w: 0.9 }, epic: { name: 'Epic', col: '#ba68c8', w: 0.8 }, legendary: { name: 'Legendary', col: '#ffa726', w: 0.7 }, secret: { name: 'Secret', col: '#66bb6a', w: 0 } };
@@ -2291,8 +2336,8 @@ const GEAR_RARITY = {};
 for (const [k, ids] of Object.entries({
   common: 'crit rejuv secondWind mash tickle bigshot drones aim mirror painless puddles trap glue',
   rare: 'chain bomb boomerang frost cactus soul ctt fromAfar adrenaline skateboard wine split bulletHell primordial block sentry pylon dispenser belt',
-  epic: 'stinky shotgun overload twister overkill revive ricochet obliterate salt shield cerbL cerbM cerbR',
-  legendary: 'arcane leviathan excalibur hellfire boxing inHalf',
+  epic: 'stinky shotgun overload twister overkill revive ricochet obliterate salt shield cerbL cerbM cerbR robots',
+  legendary: 'arcane leviathan excalibur hellfire boxing inHalf steel',
   secret: 'bushfavor',
 })) for (const id of ids.split(' ')) GEAR_RARITY[id] = k;
 const rarOf = id => RARITY[GEAR_RARITY[id]] || RARITY.common;
@@ -2301,7 +2346,7 @@ const rarOutline = (n, id) => { const R = rarOf(id); n.classList.add('rar'); if 
 const GEAR_ORDER = Object.keys(GEARS).filter(k => !GEAR_NEW.includes(k)).concat(GEAR_NEW);
 let COOP_RUN = false;   // (a Horde run on: set when one starts)
 const gearCreativeOnly = id => !!GEARS[id].creative && !COOP_RUN;   // (never rolled in a real run: the creative lab only)
-const gearHordeOnly = id => !!GEARS[id].horde;
+const gearHordeOnly = id => !!GEARS[id].horde, gearMechOnly = id => !!GEARS[id].weapons && GEARS[id].weapons[0] === 'mech';
 const gearSecret = id => !!GEARS[id].secret;   // (never in an ordinary gear pull: see Nature's Favor)   // (Horde only: never in Play, not even the creative lab)
 const gearAllowed = (id, w) => { const g = GEARS[id]; if (g.weapons && !g.weapons.includes(w)) return false; if (g.no && g.no.includes(w)) return false; return true; };
 // lab listing: gears for every weapon first, then weapon-only gears in title-screen weapon order, creative-only ones last
@@ -2316,7 +2361,7 @@ const gearFits = (p, id) => gearAllowed(id, p.weapon) && !(p.mech && ARM_GEAR[id
 const gearWeapons = id => WEAPON_ORDER.filter(w => gearAllowed(id, w));
 // the wiki's and lab's order: all weapons, then gears for some weapons (most first), then one weapon's own (in title-screen
 // weapon order), then Horde-only, then creative-lab-only; within each, oldest first (so the newest come last)
-const gearRank = id => gearCreativeOnly(id) || GEARS[id].lab ? 4 : gearHordeOnly(id) ? 3 : gearWeapons(id).length === WEAPON_ORDER.length ? 0 : gearWeapons(id).length > 1 ? 1 : 2;
+const gearRank = id => gearCreativeOnly(id) || GEARS[id].lab ? 4 : gearMechOnly(id) ? 3.5 : gearHordeOnly(id) ? 3 : gearWeapons(id).length === WEAPON_ORDER.length ? 0 : gearWeapons(id).length > 1 ? 1 : 2;
 const GEAR_LAB_ORDER = GEAR_ORDER.slice().sort((a, b) => {
   const ra = gearRank(a), rb = gearRank(b); if (ra !== rb) return ra - rb;
   const A = gearWeapons(a), B = gearWeapons(b);
@@ -2324,7 +2369,7 @@ const GEAR_LAB_ORDER = GEAR_ORDER.slice().sort((a, b) => {
   if (ra === 1 || ra === 2) { const d = WEAPON_ORDER.indexOf(A[0]) - WEAPON_ORDER.indexOf(B[0]); if (d) return d; }
   return GEAR_ORDER.indexOf(a) - GEAR_ORDER.indexOf(b);
 });
-const gearGroupName = id => { const ws = gearWeapons(id), miss = WEAPON_ORDER.filter(w => !ws.includes(w)); return GEARS[id].lab ? 'Horde creative only' : gearHordeOnly(id) ? 'Horde only' : gearCreativeOnly(id) ? 'Creative lab only' : !miss.length ? 'All weapons' : ws.length > 2 && miss.length <= 2 ? 'All but the ' + miss.map(w => WEAPONS[w].name).join(' and ') : ws.map(w => WEAPONS[w].name).join(', ') + ' only'; };
+const gearGroupName = id => { const ws = gearWeapons(id), miss = WEAPON_ORDER.filter(w => !ws.includes(w)); return GEARS[id].lab ? 'Horde creative only' : gearMechOnly(id) ? 'Mech only (Horde)' : gearHordeOnly(id) ? 'Horde only' : gearCreativeOnly(id) ? 'Creative lab only' : !miss.length ? 'All weapons' : ws.length > 2 && miss.length <= 2 ? 'All but the ' + miss.map(w => WEAPONS[w].name).join(' and ') : ws.map(w => WEAPONS[w].name).join(', ') + ' only'; };
 
 const AI_SKILLS = ['Low', 'Average', 'Best'];   // AI player brains
 const AI_EVERY = [15, 6, 2];                       // think every N ticks
@@ -4448,6 +4493,59 @@ function updateMinions(p) {
   }
   M.length = keep; if (G.undead) for (const m of M) G.undead.push(m);
 }
+// ===================== ROBOTS =====================
+// The Mech's gear: small robots that fight beside it, much like AI players. Each picks the nearest enemy (leaning to those near you), keeps ROBO.keep off it, circles and
+// sidesteps shots, and finds its way round walls. They're in G.undead with the undead, so whatever hurts those hurts them. Kept in p.robos
+const _qR = [];
+function roboPlace(p, m, i) { const q = undeadSpot(p, ROBO.r, p.aim + Math.PI + (i % 2 ? 1 : -1) * (0.5 + 0.45 * (i >> 1)), p.r + 26); Object.assign(m, { x: q.x, y: q.y, vx: 0, vy: 0, wp: null, tgt: null, pop: 0.3 }); }
+function updateRobos(p) {
+  const g = gear0(p, 'robots'), n = g ? g.count : 0, L = p.robos || (p.robos = []); if (!n && !L.length) return;
+  while (L.length < n) { const m = { robo: true, r: ROBO.r, mass: 1, max: p.maxHp * ROBO.hp, age: 99, n: L.length, look: p.aim, cd: rand(0.2, 0.8), side: L.length % 2 ? 1 : -1, sideT: rand(1, 3), down: 0, hurtT: -99, flash: 0, muz: 0 }; m.hp = m.was = m.max; roboPlace(p, m, L.length); L.push(m); addFx({ kind: 'ring', x: m.x, y: m.y, r: 24, color: '#80d8ff', dur: 0.35 }); }
+  L.length = n; if (p.hp <= 0) return; const st = p.st, blk = G.blocks.length > 0, bad = e => !e || e.dead || e.air || e.untouchable || e.haunt;
+  for (let i = 0; i < n; i++) { const m = L[i], M = p.maxHp * ROBO.hp;
+    if (m.down > 0) { if ((m.down -= DT) <= 0) { m.down = 0; m.max = M; m.hp = m.was = M; roboPlace(p, m, i); addFx({ kind: 'ring', x: m.x, y: m.y, r: 24, color: '#80d8ff', dur: 0.35 }); if (inView(m.x, m.y, 0)) sfx('clank', 0.3); } continue; }   // (being rebuilt)
+    if (M !== m.max) { m.hp += Math.max(0, M - m.max); m.max = M; m.hp = Math.min(m.hp, M); m.was = Math.max(m.was, m.hp); }   // (as tough as you)
+    if (m.hp < m.was - 1e-6) m.hurtT = G.time; else if (m.hp < m.max && G.time - m.hurtT > ROBO.mendT) m.hp = Math.min(m.max, m.hp + m.max * ROBO.mend * DT); m.was = m.hp;
+    if (m.hp <= 0) { m.down = ROBO.back; armBlast(m.x, m.y, ROBO.boomR, st.damage * ROBO.boom, '#ffab40', 140, { gear: true }); addFx({ kind: 'ring', x: m.x, y: m.y, r: ROBO.boomR, color: '#fff3e0', dur: 0.3 }); burst(m.x, m.y, 12, '#90a4ae', 190, 0.5, 2.6); burst(m.x, m.y, 8, '#ff7043', 150, 0.35, 2.4); if (inView(m.x, m.y, 0)) sfx('boom', 0.4); continue; }   // (destroyed: it goes up with a blast)
+    if (m.cd > 0) m.cd -= DT; if (m.flash > 0) m.flash -= DT; if (m.muz > 0) m.muz -= DT; if (m.pop > 0) m.pop -= DT;
+    const dp = dist(m.x, m.y, p.x, p.y); if (dp > ROBO.lost) { roboPlace(p, m, i); continue; }   // (left far behind: back beside you)
+    if (bad(m.tgt) || (G.tick + m.n * 2) % 12 === 0) { let best = null, bd = Infinity;
+      for (const e of gridQuery(p.x, p.y, ROBO.leash, _qR)) { if (bad(e)) continue; const a = dist(e.x, e.y, p.x, p.y) - e.r; if (a > ROBO.leash) continue; const d = dist(e.x, e.y, m.x, m.y) - e.r + a * 0.3 + (e.type === 'dummy' ? 200 : 0) - (e === m.tgt ? 40 : 0); if (d < bd) { bd = d; best = e; } }
+      if (best !== m.tgt) m.wp = null; m.tgt = best; }
+    // where to: (ux, uy), up to 1 long
+    const T = m.tgt, far = dp > ROBO.leash * 0.8; let ux = 0, uy = 0, gx, gy, see = false; if ((m.sideT -= DT) <= 0) { m.side *= -1; m.sideT = rand(1.5, 3.5); }
+    if (T && !far) { gx = T.x; gy = T.y; } else { const a = G.time * 0.15 + m.n * TAU / n, R = p.r + 34; gx = p.x + Math.cos(a) * R; gy = p.y + Math.sin(a) * R; if (blk && lineBlockT(p.x, p.y, gx, gy, 2, true) >= 0) { gx = p.x; gy = p.y; } }
+    if (blk && lineBlockT(m.x, m.y, gx, gy, ROBO.r - 2, true) >= 0) { if (!m.wp || (G.tick + m.n * 2) % 15 === 0 || dist(m.x, m.y, m.wp.x, m.wp.y) < 7) m.wp = pathWaypoint(m, gx, gy); const dx = m.wp.x - m.x, dy = m.wp.y - m.y, d = Math.hypot(dx, dy) || 1; ux = dx / d; uy = dy / d; }
+    else { m.wp = null; const dx = gx - m.x, dy = gy - m.y, d = Math.hypot(dx, dy) || 1;
+      if (T && !far) { see = true; const k = clamp((d - T.r - ROBO.keep) / 40, -1, 1); ux = dx / d * k - dy / d * m.side * 0.75; uy = dy / d * k + dx / d * m.side * 0.75; } else { const k = clamp((d - 6) / 30, 0, 1); ux = dx / d * k; uy = dy / d * k; } }
+    for (const e of gridQuery(m.x, m.y, 150, _qR)) { if (e.dead || e.air || e.haunt || e.type === 'dummy') continue; const dx = m.x - e.x, dy = m.y - e.y, d = Math.hypot(dx, dy) || 1, k = 1 - (d - e.r - m.r) / (e.isBoss ? 110 : 60); if (k > 0) { ux += dx / d * k * 1.6; uy += dy / d * k * 1.6; } }   // (away from whoever's too close)
+    if ((G.tick + m.n) % 3 === 0) { m.dx = m.dy = 0; for (const b of G.eb) { if (b.refl) continue; const rx = m.x - b.x, ry = m.y - b.y; if (rx * rx + ry * ry > 90 * 90) continue; if (b.rb === undefined) b.rb = Math.floor(Math.random() * 256); if (b.rb >> m.n & 1) continue;   /* (each sees about half of them coming) */ const v = Math.hypot(b.vx, b.vy); if (v < 1) continue; const bx = b.vx / v, by = b.vy / v, f = rx * bx + ry * by, o = rx * by - ry * bx; if (f < 0 || Math.abs(o) > m.r + b.r + 5) continue; const s = o >= 0 ? 1 : -1; m.dx += by * s; m.dy -= bx * s; } }   // (a shot coming at it: out of its line)
+    if (m.dx || m.dy) { const d = Math.hypot(m.dx, m.dy); ux += m.dx / d * 1.3; uy += m.dy / d * 1.3; }
+    for (let j = 0; j < n; j++) { const o = L[j]; if (o === m || o.down > 0) continue; const dx = m.x - o.x, dy = m.y - o.y, d = Math.hypot(dx, dy) || 0.01; if (d < 34) { ux += (d > 0.02 ? dx / d : Math.cos(m.n)) * (1 - d / 34) * 1.4; uy += (d > 0.02 ? dy / d : Math.sin(m.n)) * (1 - d / 34) * 1.4; } }
+    { const l = Math.hypot(ux, uy); if (l > 1) { ux /= l; uy /= l; } const s = ROBO.spd * (T || dp > 130 ? 1 : 0.7), q = 1 - Math.exp(-DT * 9); m.vx = lerp(m.vx, ux * s, q); m.vy = lerp(m.vy, uy * s, q); }
+    const ox = m.x, oy = m.y; m.x += m.vx * DT; m.y += m.vy * DT;
+    { const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 0.01, mn = p.r + m.r + 7; if (d < mn) { m.x = p.x + dx / d * mn; m.y = p.y + dy / d * mn; } }   // (never under your tracks)
+    for (const e of gridQuery(m.x, m.y, m.r + 72, _qR)) { if (bad(e) || (e.type === 'phantom' || e.ghost) && !e.gdash) continue; const ax = m.x - e.x, ay = m.y - e.y, l = Math.hypot(ax, ay) || 0.01, mn = m.r + e.r; if (l > mn + 2 || leapingTitan(e)) continue;
+      if ((e.isBoss || e.type === 'phantom') && !timeHeld(e) && !(e.bs && e.bs.landT > 0) && e.boss !== 'shade' && G.time > (m.bossT || 0)) { m.bossT = G.time + 0.8; undeadHurt(m, bossUndeadDmg(e.type === 'phantom' && e.master ? e.master : e)); }   // (a boss running into it hurts)
+      if (l < mn) { const ov = mn - l; m.x += ax / l * ov; m.y += ay / l * ov; } }
+    if (blk) pushOutBlocks(m, m.r, true); pushOutTrees(m, m.r); m.x = clamp(m.x, m.r, MAP - m.r); m.y = clamp(m.y, m.r, MAP - m.r);
+    { const v = Math.hypot(m.vx, m.vy), got = Math.hypot(m.x - ox, m.y - oy); m.roll = (m.roll || 0) + got; m.stuck = v > 40 && got < v * DT * 0.3 ? (m.stuck || 0) + DT : 0; if (m.stuck > 0.35) { m.stuck = 0; m.side *= -1; m.wp = null; const a = Math.atan2(m.vy, m.vx) + m.side * 1.4; m.vx = Math.cos(a) * ROBO.spd; m.vy = Math.sin(a) * ROBO.spd; } if (v > 12) m.head = Math.atan2(m.vy, m.vx); }   // (caught on something: off to one side)
+    const want = T ? Math.atan2(T.y - m.y, T.x - m.x) : m.head === undefined ? m.look : m.head; m.look = turnTo(m.look, want, 400 * DEG * DT);
+    if (T && see && m.cd <= 0 && !SET.noAttack && dist(T.x, T.y, m.x, m.y) - T.r < ROBO.range && Math.abs(angDiff(m.look, want)) < 8 * DEG) { m.cd = Math.max(m.cd, -DT) + 1 / Math.max(0.05, st.fireRate * ROBO.fr); m.muz = 0.06; const ca = Math.cos(want), sa = Math.sin(want), x = m.x + ca * (m.r + 6), y = m.y + sa * (m.r + 6), a = Math.atan2(T.y - y, T.x - x);
+      G.bullets.push({ x, y, vx: Math.cos(a) * ROBO.v, vy: Math.sin(a) * ROBO.v, r: 2.6, dmg: st.damage * ROBO.dmg, pierce: 1, range: ROBO.range + 40, trav: 0, kind: 'drone', robo: true, hit: [], color: '#b3e5fc' }); if (inView(m.x, m.y, 0)) sfx('shoot', 0.18); }
+    if (G.undead) G.undead.push(m);
+  }
+}
+function restoreRobos() { for (const q of G.players || []) for (const m of q.robos || []) if (m.down > 0) m.down = 1e-6; else m.hp = m.was = m.max; }   // (a new round: all of them whole again, the destroyed ones back beside their Mech)
+function drawRobo(c, m, off) {   // (a little machine in the Mech's colors: two treads, a square body, a visor that looks where it aims, a gun in the middle of its front, an aerial. off: its Mech has fallen)
+  const r = m.r, D = MC.D; c.save(); c.translate(m.x, m.y); if (m.pop > 0) { const k = 1 - m.pop / 0.3; c.scale(k, k); }
+  c.save(); c.rotate(m.head === undefined ? m.look : m.head); for (const s of [-1, 1]) { c.fillStyle = D; rrect(c, -r, s * (r - 0.6) - 2.6, r * 2, 5.2, 2); c.fill(); c.fillStyle = '#455a64'; const o = (m.roll || 0) % 4; for (let x = -r + 1 + (4 - o) % 4; x < r - 1.5; x += 4) c.fillRect(x, s * (r - 0.6) - 1.5, 1.8, 3); } c.restore();
+  c.rotate(m.look); c.fillStyle = D; rrect(c, 2, -2.7, r + 5.4, 5.4, 1.3); c.fill(); c.fillStyle = '#78909c'; c.fillRect(4, -1.4, r + 2, 2.8); if (m.muz > 0) circle(c, r + 8.4, 0, 3.2, '#e1f5fe');
+  c.fillStyle = D; rrect(c, -r + 0.4, -r + 0.4, r * 2 - 0.8, r * 2 - 0.8, 3.4); c.fill(); c.fillStyle = m.flash > 0 ? '#eceff1' : MC.H; rrect(c, -r + 1.8, -r + 1.8, r * 2 - 3.6, r * 2 - 3.6, 2.2); c.fill(); c.fillStyle = m.flash > 0 ? '#ffffff' : MC.M; rrect(c, -r + 3, -r + 3.2, r * 1.05, r * 2 - 6.4, 1.6); c.fill(); c.fillStyle = MC.Y; c.fillRect(-r + 3, -1, r * 0.5, 2);
+  c.fillStyle = D; rrect(c, 1.4, -5.2, 4.6, 10.4, 1.6); c.fill(); c.fillStyle = off ? '#546e7a' : '#80d8ff'; rrect(c, 2.5, -4.1, 2.4, 8.2, 1); c.fill(); if (!off) { c.fillStyle = '#ffffff'; for (const y of [-2.4, 2.4]) c.fillRect(3, y - 0.9, 1.4, 1.8); }
+  line(c, -r + 2, -r + 2.4, -r - 2.4, -r - 1.6, D, 1.4); circle(c, -r - 2.4, -r - 1.6, 1.5, off ? '#546e7a' : Math.sin((G ? G.time : 0) * 6 + m.n) > 0 ? '#ff5252' : '#8d3b2f'); c.restore();
+  if (m.hp < m.max && !off) { const w = r * 2.2; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(m.x - w / 2, m.y - r - 8, w, 2.5); c.fillStyle = '#80d8ff'; c.fillRect(m.x - w / 2, m.y - r - 8, w * clamp(m.hp / m.max, 0, 1), 2.5); }
+}
 // what the living make of them. Runners, Walkers and Spikers can be drawn off by one close by that they can see (each enemy is
 // either the sort that is or isn't); Tanks, Shooters, Bombers and bosses take no notice and keep after you. Any of them hits one it bumps into
 const UNDEAD_LURE = { runner: 0.75, walker: 0.6, spiker: 0.5 }, UNDEAD_SEE = 140;
@@ -4949,6 +5047,7 @@ case 'endure': { const sh = (k, f) => { c.beginPath(); c.moveTo(0, -9.4 * k); c.
 }
 function drawMinions(c) {
   for (const m of G.minions) if (inView(m.x, m.y, m.r + 40)) drawUndead(c, m, m.x, m.y);
+  for (const m of G.player.robos || []) if (!(m.down > 0) && inView(m.x, m.y, m.r + 20)) drawRobo(c, m, G.player.dead || G.player.hp <= 0);
   for (const b of G.player.udShots || []) if (inView(b.x, b.y, 12)) { line(c, b.x - b.vx * 0.035, b.y - b.vy * 0.035, b.x, b.y, 'rgba(158,157,36,0.55)', 3.4); circle(c, b.x, b.y, 3.6, '#7c9a1e'); circle(c, b.x, b.y, 1.9, '#e6ff8a'); }   // (undead Shooters' bolts)
   const D = G.decoy;
   if (D) { const a = Math.min(1, D.t / 0.5) * (0.55 + 0.15 * Math.sin(G.time * 18)); c.globalAlpha = a; circle(c, D.x, D.y, PR + 3, 'rgba(214,236,255,0.25)'); circle(c, D.x, D.y, PR, '#d6ecff'); drawEyes(c, D.x, D.y, PR, G.time * 2); c.globalAlpha = 1; ring(c, D.x, D.y, PR + 6 + Math.sin(G.time * 6) * 2, 'rgba(214,236,255,0.4)', 1); }
@@ -6735,9 +6834,9 @@ function applyStatCard(c) {
 }
 // ---------- gear pull ----------
 function makeGearPull() {
-  const p = G.player; const full = p.gears.length >= 3;
+  const p = G.player, used = gearSlots(p), full = used >= GEAR_MAX;
   const conflicts = new Set(); for (const g of p.gears) (GEARS[g.id].conflicts || []).forEach(c => conflicts.add(c));
-  let newPool = GEAR_ORDER.filter(id => !p.gearIds.has(id) && gearFits(p, id) && !conflicts.has(id) && (G.mode === 'creative' || !gearCreativeOnly(id)) && (COOP_RUN || !gearHordeOnly(id)) && !gearSecret(id) && !GEARS[id].noPull);   // (creative-only gears never come up in a run)
+  let newPool = GEAR_ORDER.filter(id => !p.gearIds.has(id) && gearFits(p, id) && !conflicts.has(id) && (G.mode === 'creative' || !gearCreativeOnly(id)) && (COOP_RUN || !gearHordeOnly(id)) && !gearSecret(id) && !GEARS[id].noPull && used + slotsOf(id) <= Math.max(GEAR_MAX, used + 1));   // (it has to fit in the slots left; creative-only gears never come up in a run)
   let upPool = p.gears.filter(g => GEARS[g.id].ups && GEARS[g.id].ups(g).length || EVOS[g.id] && !evolved(g));   // (a gear with nothing left to upgrade can still evolve)
   const out = []; let statPool = cardStats(p);
   for (let i = 0; i < 3; i++) {
@@ -6791,7 +6890,7 @@ function dropGear(g) {
 }
 function diceCards(p) {
   let L = p.gears.slice(); if (L.length > 3) L = shuffle(L).slice(0, 3);
-  const out = L.map(g => ({ type: 'drop', id: g.id, g })); while (out.length < 3) out.push({ type: 'drop', id: 'empty', g: null, off: true });   // (an empty slot: shown, but not a choice; the Dice is a swap)
+  const out = L.map(g => ({ type: 'drop', id: g.id, g })); for (const g of L) if (slotsOf(g.id) > 1 && out.length < 3) out.push({ type: 'drop', id: 'empty', g: null, off: true, taken: GEARS[g.id].name });   /* (a gear's second slot) */ while (out.length < 3) out.push({ type: 'drop', id: 'empty', g: null, off: true });   // (an empty slot: shown, but not a choice; the Dice is a swap)
   return out;
 }
 function openDice(q) {   // (yours: a screen of your gears to give one up; then a new pull)
@@ -7087,6 +7186,7 @@ function hurtPlayer(amt, src) {
   if (carOn(p)) amt *= 1 - CAR_ARMOR;   // (driving the Car: half damage)
   amt = endureCut(p, amt, true);   // (Endure)
   const shb = shieldBlocks(p, src); if (shb) { amt *= 1 - (shb === 2 ? GOLD_DR : SHIELD_DR); p.shHit = 0.15; if (shb === 2) p.shGold = 0.2; if (!G.coop || inView(p.x, p.y, 0)) sfx('clank', 0.3); }   // (the Shield: 75% off what comes from in front of it)
+  if (p.mech && src !== null && amt > p.maxHp * STEEL_CAP && hasGear('steel')) { amt = p.maxHp * STEEL_CAP; if (inView(p.x, p.y, 0)) { sfx('clank', 0.4); burst(p.x, p.y, 5, '#cfd8dc', 150, 0.25, 2); } }   // (Steel Plating)
   if (p.mech && src !== null) { const a0 = amt; amt = armorTake(p, amt); if (a0 > 0 && !(amt > 1e-6)) { p.ctt = 0; return true; } }   // (the Mech's Armor takes it first)
   if (p.ctlDmg !== undefined) p.ctlDmg += amt;   // (holding a boss's strings: see updateControl)
   if (hasGear('painless')) {   // Painless: it lands as a hit, but the health drains away over the next few seconds
@@ -7169,7 +7269,7 @@ function startBossPhase(forceTypes) {
 }
 function endBossPhase() {
   G.phase = 'normal'; G.round++; G.score = 0; G.target = scoreTarget(G.round); G.bossEntity = null; G.phaseBosses = []; G.roundStart = G.time;
-  setRoster(buildRoster(G.round)); G.rainSlow = false; for (const q of G.players || [G.player]) { q.corrupt = 0; q.corruptBy = null; } G.warns.length = 0; if (G.coop) { G.breatherT = BREATHER_T; repairHouse(true); restoreWild(); }   // (Horde: a breather first; the wells full again, the hut standing again)
+  setRoster(buildRoster(G.round)); G.rainSlow = false; for (const q of G.players || [G.player]) { q.corrupt = 0; q.corruptBy = null; } G.warns.length = 0; if (G.coop) { G.breatherT = BREATHER_T; repairHouse(true); restoreWild(); restoreRobos(); }   // (Horde: a breather first; the wells full again, the hut standing again)
   for (const e of G.enemies) if (e.xpless && !e.dead) e.decay = true;
   banner('Round ' + G.round + (G.theme ? ' · ' + THEME_NAME[G.theme] + '!' : ''), G.coop ? 'A breather: ' + BREATHER_T + 's' : null, G.theme ? 2.6 : 2);
 }
@@ -7319,7 +7419,7 @@ function tickCoop() {
     if (q.dead) continue; useP(q);
     if (q.bot && q !== G.ctl && (G.tick + q.idx * 3) % AI_EVERY[aiSkill()] === 0) botThink(q);
     updatePlayer(q); updateWeapons(q); updatePlayerStatus(q);
-    updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(q); updateDecoy(); updateVortex(); updateDets(); updateHexes(); updateZones(); updateChaos(); updateSoulFx(); updateBlades(); setTime(0);
+    updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(q); updateRobos(q); updateDecoy(); updateVortex(); updateDets(); updateHexes(); updateZones(); updateChaos(); updateSoulFx(); updateBlades(); setTime(0);
     updateGearsActive(q); updateSmoke(); updatePlayerBurn(); updateLeaps();
     if (G.over) { useP(me); return; }
   }
@@ -8004,7 +8104,7 @@ const MECH_BOOM = 10, MECH_BOOM_R = 190, WARD_FADE = 1, WARD_BACK = 1;   // (its
 const MECH_LEAD = 1.2;   // (its body turns this much faster than its tracks, however good its Footwork gets)
 const mechTurn = st => st.steering * Math.max(1, MECH_LEAD * st.footwork / 100);
 const MECH_ACC = 1, MECH_BRAKE = 0.45, MECH_BACK = 0.8, STOMP = 0.3, STOMP_GAP = 0.5, MECH_TOL = 15;   // (s from standing to full speed, and from full speed to standing; its speed backwards, as a share of forwards; running enemies over: this × your Damage at its base speed, to each this often; how far off its target it still fires, in degrees)
-const MECH_ARMOR = 0.1, ARMOR_REGEN = 0.1;   // (its Armor: its size, as a share of its max health, and how much of itself it recovers a second)
+const MECH_ARMOR = 0.1, ARMOR_REGEN = 0.5;   // (its Armor: its size, as a share of its max health, and how much of itself it recovers a second)
 const MECH_DESC = `${MECH_HP} health, a white shield worth ${MECH_ARMOR * 100}% more, and it always takes ${MECH_DR * 100}% less damage, ${MECH_FRONT * 100}% less from the front. Fires like the Gun, slower but harder. A heavy tank: its tracks go with your joystick while its body aims at the nearest enemy, or where you point it with nobody near. It pushes bosses out of its way. It's slow to get going, bad at turning and too wide for a one-block gap, but it runs enemies over and can block their way. When it falls, it explodes.`;
 const WARD_DESC = `A shield round you, in the cockpit. It stops the first hit completely, then fades: the next hits are cut by 100% at first, down to 0% over ${WARD_FADE}s. Then it takes ${WARD_BACK}s to come back. Burning and other damage over time go through it.`;
 const ARMOR_DESC = `A second, white health bar worth ${MECH_ARMOR * 100}% of your max health. All damage goes to it first, burning too, and what's left over goes to your health. It recovers ${ARMOR_REGEN * 100}% of itself a second, even while you're being hit.`;
@@ -8055,28 +8155,29 @@ const mechOk = () => BOT_NAMES.every((_, k) => SAVE.team[k] && SAVE.botW[k] === 
 const mechN = () => BOT_NAMES.filter((_, k) => SAVE.team[k] && SAVE.botW[k] === BOT_FAV[k]).length;
 const weaponName = q => q.mech ? 'Mech' : WEAPONS[q.weapon].name;
 function setMech(p, on) {
-  p.mech = !!on; p.weapon = on ? 'mech' : p.weapon === 'mech' ? 'gun' : p.weapon; p.r = on ? MECH_HIT : PR; if (on) p.arms = null; if (on) for (const q of p.gears.slice()) if (!gearFits(p, q.id)) { p.gears = p.gears.filter(x => x !== q); p.gearIds.delete(q.id); } if (p.trait) { for (const k in p.traitCost) p.bonus[k] -= p.traitCost[k]; p.traitCost = {}; const c = TRAITS[p.trait].cost(p.weapon); for (const k in c) { p.bonus[k] += c[k]; p.traitCost[k] = c[k]; } }   /* (a trait's cost is a share of its own base stats) */ if (on) { p.arms = { L: null, R: null }; p.passive = null; mechReset(p); } const full = p.hp >= p.maxHp; refreshStats(p); if (full) p.hp = p.maxHp; else p.hp = Math.min(p.hp, p.maxHp); if (on) p.plate.hp = armorMax(p);
+  p.mech = !!on; p.weapon = on ? 'mech' : p.weapon === 'mech' ? 'gun' : p.weapon; p.r = on ? MECH_HIT : PR; if (on) p.arms = null; else p.robos = []; for (const q of p.gears.slice()) if (!gearFits(p, q.id)) { p.gears = p.gears.filter(x => x !== q); p.gearIds.delete(q.id); } if (p.trait) { for (const k in p.traitCost) p.bonus[k] -= p.traitCost[k]; p.traitCost = {}; const c = TRAITS[p.trait].cost(p.weapon); for (const k in c) { p.bonus[k] += c[k]; p.traitCost[k] = c[k]; } }   /* (a trait's cost is a share of its own base stats) */ if (on) { p.arms = { L: null, R: null }; p.passive = null; mechReset(p); } const full = p.hp >= p.maxHp; refreshStats(p); if (full) p.hp = p.maxHp; else p.hp = Math.min(p.hp, p.maxHp); if (on) p.plate.hp = armorMax(p);
 }
 function mechReset(p) { p.ward = { st: 'up', t: 0, hit: 0 }; p.plate = { hp: armorMax(p), hit: 0, acc: 0, t: 0 }; p.drv = { a: p.drv ? p.drv.a : p.aim, s: 1, k: 0 }; for (const k of ['L', 'R']) { const a = p.arms[k]; if (a) { a.cd = a.on = 0; a.len = 0; } } }
-// ---- its headlights: a strip along the edge of each track's armor, lighting LIGHT_L ahead of where they point, LIGHT_A to either side. Only in the dark (lampTick). Blocks stop the
+// ---- its headlights: a strip along the edge of each track's armor, lighting LIGHT_L ahead of where they point, spreading LIGHT_A to either side. Only in the dark (lampTick). Blocks stop the
 // light. It shows through the forest's fog, and the Bush only goes at LIGHT_SLOW of its speed in it (bushLit)
-const LIGHT_L = 330, LIGHT_A = 17 * DEG, LIGHT_SLOW = 0.5, LIGHT_BUSH = 450, LAMP_X = 41, LAMP_Y = 19.4, LAMP_N = 8;
+const LIGHT_L = 330, LIGHT_A = 32 * DEG, LIGHT_IN = 13 * DEG, LIGHT_SLOW = 0.5, LIGHT_BUSH = 450, LAMP_X = 41.8, LAMP_Y = 36.2, LAMP_K = 0.35, LAMP_N = 11;   // (LAMP_X, LAMP_Y: how far forward and how far out the strips go; LAMP_K: the share of a strip that's straight across the front, before it bends back)
 function lampTick(p) {   // (on in the forest, with the Bush within LIGHT_BUSH, or with the altar broken: then it's dark everywhere. p.lampOn; p.lamp: how bright, coming on and going out over a moment)
   const N = G.nature, d = Math.hypot(p.x - HOUSE_CX, p.y - HOUSE_CY); p.lampOn = lightOut() || d > CLEAR_R - (p.lampOn ? 40 : 0) || !!(N && N.st !== 'sink' && dist(N.x, N.y, p.x, p.y) < LIGHT_BUSH);
   p.lamp = clamp((p.lamp || 0) + (p.lampOn ? DT : -DT) / 0.25, 0, 1);
 }
-function lampRays(p) {   // (each lamp's light: where it starts, and how far it gets in each direction. Worked out once a tick)
+function lampRays(p) {   // (each strip's light: S, spots along the strip, and P, how far it gets from each; x, y its middle. It fans out from LIGHT_IN inward at the strip's inner end to LIGHT_A outward at the corner. Worked out once a tick)
   const D = p.drv; if (p.lq && p.lq.tick === G.tick && p.lq.x === p.x && p.lq.y === p.y && p.lq.a === D.a) return p.lq.L;
-  const ca = Math.cos(D.a), sa = Math.sin(D.a), L = [-1, 1].map(s => { const x = p.x + ca * LAMP_X - sa * LAMP_Y * s, y = p.y + sa * LAMP_X + ca * LAMP_Y * s, P = []; if (G.blocks.length && lineBlockT(p.x, p.y, x, y) >= 0) return { x, y, P };   // (the lamp itself is under a block)
-    for (let i = 0; i <= LAMP_N; i++) { const a = D.a + s * 2 * DEG + LIGHT_A * (i / LAMP_N * 2 - 1), ex = x + Math.cos(a) * LIGHT_L, ey = y + Math.sin(a) * LIGHT_L, t = G.blocks.length ? lineBlockT(x, y, ex, ey) : -1, k = t < 0 ? 1 : Math.min(1, t + 6 / LIGHT_L); P.push([x + (ex - x) * k, y + (ey - y) * k]); } return { x, y, P }; });
+  const ca = Math.cos(D.a), sa = Math.sin(D.a), at = (f, o) => [p.x + ca * f - sa * o, p.y + sa * f + ca * o], L = [-1, 1].map(s => { const S = [], P = [], [x, y] = at(LAMP_X, s * 24);
+    for (let i = 0; i <= LAMP_N; i++) { const t = i / LAMP_N, u = Math.max(0, t - LAMP_K) / (1 - LAMP_K), [bx, by] = at(LAMP_X - 7.2 * u, s * (15.6 + 7.8 * Math.min(1, t / LAMP_K) + 12.8 * u)); S.push([bx, by]); if (G.blocks.length && lineBlockT(p.x, p.y, bx, by) >= 0) { P.push([bx, by]); continue; }   // (that part of the strip is under a block)
+      const a = D.a + s * lerp(-LIGHT_IN, LIGHT_A, t), ex = bx + Math.cos(a) * LIGHT_L, ey = by + Math.sin(a) * LIGHT_L, h = G.blocks.length ? lineBlockT(bx, by, ex, ey) : -1, k = h < 0 ? 1 : Math.min(1, h + 6 / LIGHT_L); P.push([bx + (ex - bx) * k, by + (ey - by) * k]); } return { x, y, S, P }; });
   p.lq = { tick: G.tick, x: p.x, y: p.y, a: D.a, L }; return L;
 }
 function drawLights(c) {   // (on the ground, under everything that stands in it)
   for (const q of G.players) { if (!q.mech || q.dead || !(q.hp > 0) || !(q.lamp > 0) || !inView(q.x, q.y, LIGHT_L + 60)) continue; c.globalAlpha = q.lamp;
-    for (const { x, y, P } of lampRays(q)) { if (!P.length) continue; const g = c.createRadialGradient(x, y, 2, x, y, LIGHT_L); g.addColorStop(0, 'rgba(255,241,190,0.34)'); g.addColorStop(0.35, 'rgba(255,238,180,0.17)'); g.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x, y); for (const [a, b] of P) c.lineTo(a, b); c.closePath(); c.fill(); } c.globalAlpha = 1; }
+    for (const { x, y, S, P } of lampRays(q)) { const g = c.createRadialGradient(x, y, 12, x, y, LIGHT_L); g.addColorStop(0, 'rgba(255,241,190,0.34)'); g.addColorStop(0.35, 'rgba(255,238,180,0.17)'); g.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = g; c.beginPath(); for (const [a, b] of S) c.lineTo(a, b); for (let i = P.length - 1; i >= 0; i--) c.lineTo(P[i][0], P[i][1]); c.closePath(); c.fill(); } c.globalAlpha = 1; }
 }
 function bushLit(N) {   // (the Bush in the light of any Mech)
-  return G.players.some(q => { if (!q.mech || q.dead || !(q.hp > 0) || !q.lampOn) return false; const d = Math.hypot(N.x - q.x, N.y - q.y); if (d > LAMP_X + LIGHT_L) return false; return (d < 1 || Math.abs(angDiff(q.drv.a, Math.atan2(N.y - q.y, N.x - q.x))) <= LIGHT_A + Math.asin(Math.min(1, (BUSH_R * 0.7 + LAMP_Y) / d))) && (!G.blocks.length || lineBlockT(q.x, q.y, N.x, N.y) < 0); });
+  return G.players.some(q => { if (!q.mech || q.dead || !(q.hp > 0) || !q.lampOn) return false; const d = Math.hypot(N.x - q.x, N.y - q.y); if (d > LAMP_X + LIGHT_L) return false; const ca = Math.cos(q.drv.a), sa = Math.sin(q.drv.a), f = (N.x - q.x) * ca + (N.y - q.y) * sa, o = Math.abs((N.y - q.y) * ca - (N.x - q.x) * sa); return f > 20 && o <= LAMP_Y + Math.max(0, f - 34.6) * Math.tan(LIGHT_A) + BUSH_R * 0.7 / Math.cos(LIGHT_A) && (!G.blocks.length || lineBlockT(q.x, q.y, N.x, N.y) < 0); });
 }
 function mechHeadlights(c, on) {   // (a strip along the outer edge of each track's armor, round its corner and across the track's front. on: 0 to 1, gray when off)
   c.save(); c.lineJoin = 'round';
@@ -8167,7 +8268,7 @@ const ARMS = {
   cannon: { name: 'Cannonball', cd: 6, ai: 0.9, card: `A heavy ball: ${pc(ARM.ball)} damage, through whatever it kills, and a blast where it hits. 3 to 6s cooldown.`,
     desc: `Fires a heavy cannonball for ${pc(ARM.ball)} of your Damage. It goes through everything it kills, and stops at the first enemy it can't, throwing it far back. Each hit, on an enemy or a wall, sets off a blast for ${pc(ARM.ballBlast)} of your Damage to everything else close. Cooldown: 3 to 6s, at random, shorter with more Fire rate.` },
   saw: { name: 'Chainsaw', cd: 0, ai: 1, card: `Tears through whatever it touches: ${pc(ARM.saw)} damage a second. Cuts down trees, Huts and even the Bush.`,
-    desc: `A chainsaw that never stops. Everything touching it takes ${pc(ARM.saw)} of your Damage a second. It reaches for the closest enemy in front of it. No cooldown. It cuts down trees for a little XP, tears a Hut down ${1 + HUT_SAW} times as fast, and it's the only thing that can hurt the Bush.` },
+    desc: `A chainsaw that never stops. Everything touching it takes ${pc(ARM.saw)} of your Damage a second. It reaches for the closest enemy in front of it. Attack range doesn't change its length. No cooldown. It cuts down trees for a little XP, tears a Hut down ${1 + HUT_SAW} times as fast, and it's the only thing that can hurt the Bush.` },
   plasma: { name: 'Plasma', cd: 5, ai: 1, card: 'A bomb that shocks: shocked enemies hurt and stun each other. 2.5 to 5s cooldown.',
     desc: `Shoots a plasma bomb that explodes on impact for ${pc(ARM.plasma)} of your Damage and shocks everything it catches for ${SHOCK_T}s: ${pc(SHOCK_SLOW)} slower, and every ${SHOCK_GAP}s each one passes a jolt on to another shocked enemy, for ${pc(ARM.jolt)} of the bomb's damage. The blast and every jolt stun for ${SHOCK_STUN}s, bosses aside. Cooldown: 2.5 to 5s, at random, shorter with more Fire rate.` },
 };
@@ -8535,6 +8636,7 @@ function drawBullets(c, list = G.bullets) {
   for (const b of list) {
     if (!inView(b.x, b.y, 20)) continue;
     const sp = Math.hypot(b.vx, b.vy); const ux = b.vx / sp, uy = b.vy / sp;
+    if (b.robo) { line(c, b.x - ux * 9, b.y - uy * 9, b.x, b.y, 'rgba(128,216,255,0.55)', 3); circle(c, b.x, b.y, b.r, '#e1f5fe'); continue; }
     if (b.kind === 'drone') { line(c, b.x, b.y, b.x - ux * 8, b.y - uy * 8, '#00e5ff', 1.5); continue; }
     if (b.kind === 'fireball') { for (let k = 1; k <= 3; k++) circle(c, b.x - ux * k * 5, b.y - uy * k * 5, b.r * (1 - k * 0.22), rgba('#ff7043', 0.5 - k * 0.12)); circle(c, b.x, b.y, b.r + 2, rgba('#ff3d00', 0.45)); circle(c, b.x, b.y, b.r, '#ff7043'); circle(c, b.x - ux, b.y - uy, b.r * 0.5, '#ffe0b2'); continue; }
     if (b.kind === 'icicle') { c.beginPath(); c.moveTo(b.x + ux * 8, b.y + uy * 8); c.lineTo(b.x - ux * 7 - uy * 3, b.y - uy * 7 + ux * 3); c.lineTo(b.x - ux * 7 + uy * 3, b.y - uy * 7 - ux * 3); c.closePath(); c.fillStyle = '#b3e5fc'; c.fill(); line(c, b.x - ux * 5, b.y - uy * 5, b.x + ux * 6, b.y + uy * 6, '#ffffff', 1); continue; }
@@ -9413,12 +9515,12 @@ function mechScene(L, R) {
 function wikiMech(add, card) {
   const q = { st: MECH_STATS }, cap = t => el('div', 'wkscl now', t);
   const n = card(iconCanvas('w_mech', 40), 'Mech', 'Horde only: with all six AI players on the team, each with their starred weapon', Object.keys(MECH_STATS).map(k => [statLabel('gun', k), MECH_STATS[k] + (STATS[k].unit || '')]).concat([['Health', MECH_HP]]), [
-    'It aims and fires <b>like the Gun</b>, from the gun in its middle, but it isn\'t one: Gun-only gears aren\'t for it. It takes the gears every weapon can. Two are for its arms only: <b>Aim Assist</b> comes up with the Assault, Torch or Cannonball, and <b>From Afar</b> with the Missiles, Assault or Cannonball. <b>You</b> never copies it: it copies someone else on your team, or, with nobody else there, it\'s a Gun with the Mech\'s stats.',
+    'It aims and fires <b>like the Gun</b>, from the gun in its middle, but it isn\'t one: Gun-only gears aren\'t for it. It takes the gears every weapon can, and two are only for it: <b>Steel Plating</b> and <b>Robots</b>. Two more are for its arms: <b>Aim Assist</b> comes up with the Assault, Torch or Cannonball, and <b>From Afar</b> with the Missiles, Assault or Cannonball. <b>You</b> never copies it: it copies someone else on your team, or, with nobody else there, it\'s a Gun with the Mech\'s stats.',
     `<b>Passive</b>: when the match starts you pick one of three: <b>Ward</b>, <b>Tank</b> or <b>Fortress</b>. It's yours for the whole match. In Horde creative you pick when you choose the Mech, and the lab's Weapon tab switches it. They're below.`,
     `<b>Size</b>: ${wn(MECH_HIT * 2 / TILE, 1)} blocks wide, where you'd be ${wn(PR * 2 / TILE, 2)}. It's easier to hit, and shots meant for someone behind it hit it instead. It can't go through a gap one block wide, but every doorway and opening of the house is wide enough. In the forest it crashes through the brush.`,
     `<b>Driving</b>: it takes ${MECH_ACC}s to reach full speed, and has to start again when something stops it. Its tracks turn at its <b>Steering × Footwork</b> (${MECH_STATS.steering * MECH_STATS.footwork / 100}°/s to start with), slowing down for a turn, and it backs up rather than turning right round, at ${MECH_BACK * 100}% of its speed. The sloped plate is its front, the one with the exhausts its back.`,
     `<b>Aiming</b>: its body turns to the nearest enemy in range at its <b>Steering</b> (${MECH_STATS.steering}°/s to start with), whichever way you drive. That's always ${Math.round((MECH_LEAD - 1) * 100)}% faster than its tracks: when Footwork upgrades speed those up, the body keeps ahead. With nobody to shoot, it looks where you point the joystick, before the tracks get there. The gun fires once its target's within ${MECH_TOL}°, or at anyone right in front of it.`,
-    `<b>Headlights</b>: a strip of light along the outer edge of each track's armor, round to the front, lighting the way the tracks point, not the gun. They only come on in the <b>dark</b>: out in the forest, with the Bush within ${LIGHT_BUSH}, or once the altar's broken. They reach ${LIGHT_L} ahead through the forest's fog, where you'd otherwise see ${SIGHT_R}, and stop at walls. <b>The Bush</b> only goes ${LIGHT_SLOW * 100}% as fast in their light: back away with your front to it.`,
+    `<b>Headlights</b>: a strip of light along the outer edge of each track's armor, round to the front, lighting the way the tracks point, not the gun. They only come on in the <b>dark</b>: out in the forest, with the Bush within ${LIGHT_BUSH}, or once the altar's broken. They reach ${LIGHT_L} ahead and spread ${Math.round(LIGHT_A / DEG)}° to either side, through the forest's fog, where you'd otherwise see ${SIGHT_R}, and stop at walls. <b>The Bush</b> only goes ${LIGHT_SLOW * 100}% as fast in their light: back away with your front to it.`,
     `<b>Running over</b>: while it's moving, everything it touches takes <b>${pc(STOMP)} of your Damage</b> every ${STOMP_GAP}s at its base speed, more if it's faster.`,
     `<b>Plating</b>: it always takes <b>${MECH_DR * 100}% less damage</b>, from everything, burning too, and <b>${MECH_FRONT * 100}% less</b> from in front of its tracks: within ${Math.round(FRONT_ARC / DEG)}° to either side of where they point, whichever way its body faces. That comes off before its passive and your gears.`,
     `<b>Armor</b>: ${ARMOR_DESC.replace('A second', 'a second')} That's ${fmtDmg(MECH_HP * MECH_ARMOR)} to start with, growing with your max health. It's the white rim round the cockpit. Healing doesn't fill it, getting back up does.`,
@@ -9437,7 +9539,7 @@ const WIKI_ARM = {
   torch: ['It starts once there\'s an enemy on its line, and goes on aiming while it burns. Walls and crates stop it. Fire on the ground lasts 2s. It doesn\'t superheat.', '<b>Aim Assist</b>: while it burns it sweeps to and fro across everyone it can lean to.'],
   assault: ['It fires whenever it has a target of its own, whatever the main gun\'s doing.', '<b>Aim Assist</b>: it leads its target.'],
   cannon: ['It waits until there\'s an enemy on its line. Bosses take the damage but aren\'t thrown. Pierce does nothing for it.', `Blast radius ${ARM.ballR}. The one it hits takes the ball, everyone else close the blast. At the end of its range it just stops, with no blast.`, '<b>Aim Assist</b>: it leads its target and waits for the right one, a boss first, then the enemy with the most health it can lean to.'],
-  saw: [`It cuts ${ARM.sawHz} times a second, faster with more Fire rate. Its bar reaches ${ARM.sawL} from the shoulder, and leans in or out to the closest enemy it can touch, then the Bush, then a tree or Hut.`, `<b>Trees</b>: one falls after ${TREE_HP} damage and drops ${TREE_XP} XP. Its stump stays, and anyone can walk over it. Every tree cut makes the Bush ${BUSH_TREE * 100}% faster for the rest of the match.`, `<b>The Hut</b>: ${1 + HUT_SAW} times as fast as standing by it.`, `<b>The Bush</b>: it takes ${BUSH_HP(1)} damage in round 1, +${BUSH_HP(2) - BUSH_HP(1)} a round, and only the Chainsaw can deal it. Then it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts. It bites back while you're at it.`],
+  saw: [`It cuts ${ARM.sawHz} times a second, faster with more Fire rate. Its bar always reaches ${ARM.sawL} from the shoulder: more Attack range doesn't make it longer, and Boxing doesn't make it shorter. It leans in or out to the closest enemy it can touch, then the Bush, then a tree or Hut.`, `<b>Trees</b>: one falls after ${TREE_HP} damage and drops ${TREE_XP} XP. Its stump stays, and anyone can walk over it. Every tree cut makes the Bush ${BUSH_TREE * 100}% faster and gives it ${BUSH_TREE * 100}% more health, for the rest of the match.`, `<b>The Hut</b>: ${1 + HUT_SAW} times as fast as standing by it.`, `<b>The Bush</b>: it takes ${BUSH_HP(1)} damage in round 1, +${BUSH_HP(2) - BUSH_HP(1)} a round, and only the Chainsaw can deal it. Then it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts. It bites back while you're at it.`],
   plasma: [`It waits until there's an enemy close to its line. Blast radius ${ARM.plasmaR}. An enemy shocked on its own has nobody to jolt, so it's at its best in a crowd. Each takes one jolt at a time at most, from one within ${SHOCK_REACH}. Soaked enemies take 50% more from the jolts. It goes off at the end of its range and on walls and crates too.`],
 };
 // ---------- three takes on the app's icon, in a 100 × 100 box (safe: how much of it the drawing keeps to, for Android's round masks) ----------
@@ -9607,6 +9709,11 @@ function drawIcon(c, id, x, y, s) {
       c.save(); c.translate(1.5, -1.8); c.rotate(0.5); c.fillStyle = '#eceff1'; rrect(c, -4.6, -8, 9.2, 11.4, 2.4); c.fill(); c.fillStyle = '#42a5f5'; c.fillRect(-4.6, -5.4, 9.2, 5.4); c.fillStyle = '#fff'; c.fillRect(-2.8, -3.9, 5.6, 1); c.fillRect(-2.8, -2.2, 3.6, 1);
       c.fillStyle = '#ff7043'; c.beginPath(); c.moveTo(-3, 3.4); c.lineTo(3, 3.4); c.lineTo(1, 7.6); c.lineTo(-1, 7.6); c.closePath(); c.fill(); c.restore();
       c.fillStyle = '#ffecb3'; rrect(c, -3, 4.6, 1.9, 3.2, 0.9); c.fill(); break; }
+    case 'g_steel': {   // two bolted steel plates, one over the other
+      for (const [x, y, k] of [[-2.2, -2.2, 0.75], [2, 2, 1]]) { c.fillStyle = '#1b2529'; rrect(c, x - 7.4, y - 7.4, 14.8, 14.8, 2.6); c.fill(); const q = c.createLinearGradient(x - 6, y - 6, x + 6, y + 6); q.addColorStop(0, k < 1 ? '#90a4ae' : '#eceff1'); q.addColorStop(0.5, k < 1 ? '#607d8b' : '#a9bac2'); q.addColorStop(1, k < 1 ? '#455a64' : '#60757f'); c.fillStyle = q; rrect(c, x - 6, y - 6, 12, 12, 1.6); c.fill(); for (const a of [-1, 1]) for (const b of [-1, 1]) circle(c, x + a * 4, y + b * 4, 1.1, '#37474f'); } line(c, -1.2, 3.6, 3.6, -1.2, 'rgba(255,255,255,0.75)', 1.4); break; }
+    case 'g_robots': {   // a robot's face: a square head, a lit visor, an aerial
+      line(c, 0, -6, 0, -9.4, '#90a4ae', 1.5); circle(c, 0, -9.4, 1.7, '#ff5252'); for (const s of [-1, 1]) { c.fillStyle = '#455a64'; rrect(c, s * 8.4 - 1.5, -2.6, 3, 6, 1); c.fill(); }
+      c.fillStyle = '#1c262b'; rrect(c, -8.2, -6.6, 16.4, 14.6, 3.6); c.fill(); c.fillStyle = '#607d8b'; rrect(c, -6.8, -5.2, 13.6, 11.8, 2.4); c.fill(); c.fillStyle = '#1c262b'; rrect(c, -5.6, -3.2, 11.2, 5, 2); c.fill(); for (const s of [-1, 1]) { c.fillStyle = '#80d8ff'; rrect(c, s * 2.8 - 1.6, -2.1, 3.2, 2.8, 1); c.fill(); } c.fillStyle = '#ffb300'; c.fillRect(-3.4, 3.4, 6.8, 1.6); break; }
     case 'g_sentry': {   // a turret: a plate, a round head, a barrel
       c.fillStyle = '#455a64'; rrect(c, -8, -8, 16, 16, 3); c.fill(); c.fillStyle = '#9e9e9e'; c.fillRect(0, -2, 10, 4); circle(c, 0, 0, 5, '#37474f'); ring(c, 0, 0, 5, '#90caf9', 1.6); break; }
     case 'g_block': {   // a riveted steel crate
@@ -10241,13 +10348,14 @@ function aiUtility(p, bonus, gears, spells) {
   const fz = g('frost'); if (fz) dps += (fz.dmg + 0.2 * dmg) * 3 / fz.cd;
   const ca = g('cactus'); if (ca) dps += (ca.base + 3) * thornDmg(ca, st.health) * (0.4 + 0.2 * ca.pierce) * 0.35;   // (about one hit a second when it matters; a few thorns of each burst land)
   const dg = g('drones'); if (dg) dps += dg.count * 0.25 * dmg * 0.25 * fr;
+  const rbg = g('robots'); if (rbg) dps += rbg.count * ROBO.dmg * dmg * ROBO.fr * fr * 0.85;
   const bg = g('boomerang'); if (bg) dps += bg.count * bg.dmg * (1 + bg.bounces * 0.7) / 1.4;
   const twg = g('twister'); if (twg) dps += twg.count * twg.dmg * (0.5 + 0.35 * twg.r / TW_R) * (shortW(w) ? 1.5 : 1.1);   // (a hit or two a lap on each of the few it passes; more for those who fight up close)
   if (has('inHalf')) dps *= 1.55;   // (half of every enemy, for one hit: more on bosses, less on what dies in a hit or two)
   if (has('leviathan')) dps += LEV_AI_DPS * levSegs(st.levLost || 0);   // (its leviathan: about this much a second per segment)
   const sgn = g('shotgun'); if (sgn) dps *= 1 + sgn.max / 100 * (w === 'sword' ? 0.75 : shortW(w) ? 0.45 : 0.12) * Math.min(1.5, (st.reach + SHOTGUN_BASE + sgn.ext) / 120);   // (most of a close-range weapon's hits are up close)
   const sg = g('stinky'); if (sg) dps += stinkyDps(sg, st.health) * (sg.lv ? 2.2 : 1.6) * (shortW(w) ? 1.6 : 1);
-  let ehp = st.health; if (twg) ehp *= 1 + 0.04 * twg.count;
+  let ehp = st.health; if (has('steel')) ehp *= 1.35; if (rbg) ehp *= 1 + 0.03 * rbg.count; if (twg) ehp *= 1 + 0.04 * twg.count;
   const mg = g('mirror'); if (mg) { ehp *= 1 + 0.1 * (6 / mg.cd); dps *= 1 + 0.015 * mg.mult; }   // a blocked shot every few seconds, plus a little return fire
   const rv = g('revive'); if (rv) ehp *= 1 + 0.6 * rv.pct / 100 * (60 / rv.cd);
   const rj = g('rejuv'); if (rj) ehp += (1 + 0.25 * rj.lv) * 60;
@@ -10280,7 +10388,7 @@ function aiCardValue(c) {
     if (c.stat === 'health') v += 0.25 * c.gain / Math.max(10, p.hp);
     return v;
   }
-  if (c.type === 'dice') return p.gears.length >= 3 ? 0.03 : 0.005;   // (the Dice: a gamble, worth a little more with no room left)
+  if (c.type === 'dice') return gearSlots(p) >= GEAR_MAX ? 0.03 : 0.005;   // (the Dice: a gamble, worth a little more with no room left)
   if (c.type === 'drop') { if (!c.g) return -1e9; const rest = p.gears.filter(g => g !== c.g).map(g => Object.assign({}, g)), sp = c.g.id === 'arcane' && p.spells ? p.spells.filter(s => !SPELLS[s.id].super) : undefined; /* (its Super Spell goes with it) */ return aiUtility(p, p.bonus, rest, sp) - u0 + (c.g.id === 'bushfavor' || c.g.id === 'leviathan' ? -0.5 : 0) - (evolved(c.g) ? 0 : aiGearSense(p, c.g.id, c.g)); }   // (what it'd lose without that gear; the empty slot, nothing)
   const gears = p.gears.map(g => Object.assign({}, g));
   const EXC = 0.25 * 1.5 + 0.75 * 0.9;   // Excalibur: judged on what a pull is worth on average, not on a roll
@@ -11112,7 +11220,7 @@ function pushOutTrees(o, r) {
     for (const t of a) { if (t.stump) continue; const dx = o.x - t.x, dy = o.y - t.y, m = r + t.tr, d2_ = dx * dx + dy * dy; if (d2_ >= m * m) continue; const d = Math.sqrt(d2_) || 0.01; o.x = t.x + dx / d * m; o.y = t.y + dy / d * m; } }
 }
 // ---- cutting them down (the Mech's Chainsaw): TREE_HP damage fells one. It drops an orb and leaves a stump, for good, that anyone walks over. Each makes
-// the Bush BUSH_TREE faster (G.treesCut)
+// the Bush BUSH_TREE faster, with BUSH_TREE more health (G.treesCut)
 function treesBy(x, y, R) {   // (standing ones whose trunk is this near)
   const g = G.treeGrid, out = []; if (!g) return out;
   for (let cx = Math.floor((x - R - 12) / 128); cx <= Math.floor((x + R + 12) / 128); cx++) for (let cy = Math.floor((y - R - 12) / 128); cy <= Math.floor((y + R + 12) / 128); cy++) for (const t of g.get(cx * 4096 + cy) || []) if (!t.stump && Math.hypot(t.x - x, t.y - y) - t.tr < R) out.push(t);
@@ -11122,7 +11230,7 @@ function fellTree(t, p) {
   t.stump = true; t.fellAt = G.time; t.fallA = Math.atan2(t.y - p.y, t.x - p.x); G.treesCut = (G.treesCut || 0) + 1;
   burst(t.x, t.y, 10, '#d7a86e', 130, 0.4, 2.4); burst(t.x + Math.cos(t.fallA) * t.r, t.y + Math.sin(t.fallA) * t.r, 14, t.dark ? '#24502f' : '#2b5a36', 120, 0.7, 3); if (inView(t.x, t.y, 0)) { sfx('thud', 0.8); sfx('crackle', 0.4); }
   if (!SET.noXp) { const o = freeDrop({ x: t.x, y: t.y }); G.orbs.push({ x: o.x, y: o.y, tier: 1, v: TREE_XP, lvl: false, mag: false, bob: Math.random() * 6, hut: true }); }   // (hut: the AI never goes out for it)
-  if (G.treesCut === 1 && p === G.view) banner('Tree down', `Each one makes the Bush ${BUSH_TREE * 100}% faster`, 2.2);
+  if (G.treesCut === 1 && p === G.view) banner('Tree down', `Each one makes the Bush ${BUSH_TREE * 100}% faster and tougher`, 2.2);
 }
 // ---- the roof: over the whole house but its outside walls, so from outside you always see how those stand (and any gap in them); what's further in
 // you can't see where it's whole. From inside, you see it all. The outermost ring of tiles never has any (roofTile)
@@ -11626,7 +11734,7 @@ const BUSH_HARD_K = 1.5, BUSH_WARN = 5, BUSH_WAKE = 9, BUSH_BACK = 3, BUSH_R = 2
 const BUSH_OUT_K = 0.75, BUSH_BLOCK_K = 0.3, BUSH_DMG = r => 40 + 6 * r, BUSH_BITE_CD = 0.8, BUSH_EDGE = CLEAR_R + BUSH_R * 0.6;   // (its middle never comes closer to the house than this)
 // the Mech's Chainsaw cuts it down: BUSH_HP damage, and it's gone for BUSH_GONE s (BUSH_GONE_HARD in Hard and Impossible), or till the next round (G.bushGone, restoreWild)
 function hurtBush(N, dmg) {
-  if (N.hp === undefined) N.hp = N.maxHp = BUSH_HP(G.round || 1); N.hp -= dmg; N.hurt = 0.12; N.acc = (N.acc || 0) + dmg; if (G.time - (N.accT || 0) > 0.25 || N.hp <= 0) { N.accT = G.time; addText(N.x + rand(-8, 8), N.y - BUSH_R - 4, fmtDmg(N.acc), '#a5d6a7', 9, 0.6); N.acc = 0; }
+  const M = BUSH_HP(G.round || 1) * (1 + BUSH_TREE * (G.treesCut || 0)); if (N.hp === undefined) N.hp = N.maxHp = M; else if (M > N.maxHp) { N.hp += M - N.maxHp; N.maxHp = M; } N.hp -= dmg; N.hurt = 0.12; N.acc = (N.acc || 0) + dmg; if (G.time - (N.accT || 0) > 0.25 || N.hp <= 0) { N.accT = G.time; addText(N.x + rand(-8, 8), N.y - BUSH_R - 4, fmtDmg(N.acc), '#a5d6a7', 9, 0.6); N.acc = 0; }
   if (N.hp > 0) return; N.st = 'sink'; N.t = BUSH_SINK; N.spd = 0; const T = G.hard ? BUSH_GONE_HARD : BUSH_GONE; G.bushGone = T + BUSH_SINK; for (const q of G.players) q.warned = false; banner('The Bush is cut down', `Gone for ${T}s`, 2.2); sfx('roar', 0.6); G.shake = Math.max(G.shake, 0.35); burst(N.x, N.y, 34, '#2e7d32', 230, 0.8, 3.6); burst(N.x, N.y, 14, '#5d4037', 170, 0.6, 3);
 }
 const inForest = (x, y) => lightOut() || Math.hypot(x - HOUSE_CX, y - HOUSE_CY) > CLEAR_R;   // (with the altar broken there's no light: it's all forest)
@@ -11998,8 +12106,8 @@ function drawFog(c) {
   if (!lightOut()) hole(HOUSE_CX, HOUSE_CY, CLEAR_R, 0.2);   // (the yard's light: out once the altar's broken)
   for (const q of G.players) if (!q.dead) hole(q.x, q.y, SIGHT_R, 0.5);
   if (G.spec && G.spec.free) hole(CAM.x, CAM.y, 160, 0.6);
-  for (const q of G.players) if (q.mech && !q.dead && q.hp > 0 && q.lamp > 0) for (const { x, y, P } of lampRays(q)) {   // (a Mech's headlights reach further)
-    if (!P.length) continue; const s = worldToScreen(x, y), g = f.createRadialGradient(s.x * k, s.y * k, 0, s.x * k, s.y * k, LIGHT_L * z * k); g.addColorStop(0, `rgba(0,0,0,${0.9 * q.lamp})`); g.addColorStop(0.6, `rgba(0,0,0,${0.7 * q.lamp})`); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.moveTo(s.x * k, s.y * k); for (const [a, b] of P) { const e = worldToScreen(a, b); f.lineTo(e.x * k, e.y * k); } f.closePath(); f.fill(); }
+  for (const q of G.players) if (q.mech && !q.dead && q.hp > 0 && q.lamp > 0) for (const { x, y, S, P } of lampRays(q)) {   // (a Mech's headlights reach further)
+    const s = worldToScreen(x, y), g = f.createRadialGradient(s.x * k, s.y * k, 0, s.x * k, s.y * k, LIGHT_L * z * k); g.addColorStop(0, `rgba(0,0,0,${0.9 * q.lamp})`); g.addColorStop(0.6, `rgba(0,0,0,${0.7 * q.lamp})`); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); for (const [a, b] of S.concat(P.slice().reverse())) { const e = worldToScreen(a, b); f.lineTo(e.x * k, e.y * k); } f.closePath(); f.fill(); }
   c.save(); c.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(fogC, 0, 0, VW, VH);
   // the bushes rustling for whoever you're watching: green at the edges
   const v = G.view, o = v && !v.dead ? clamp(((v.outT || 0) - BUSH_WARN) / (BUSH_WAKE - BUSH_WARN), 0, 1) * clamp(1 - (G.bushGone || 0) / BUSH_BACK, 0, 1) : 0;   // (cut down: only as it's about to be back)
@@ -12183,8 +12291,8 @@ function showInspect(who) {   // (Horde: any of the three, picked at the top)
       add(wkCard(iconCanvas('s_' + sp.id, 34), `${S.name} <small style="display:inline">Lv ${(sp.ulv || 0) + 1}</small>`, SPELL_TYPE[S.type] + ' · ' + stat, spellRows(sp), [S.desc])); }
   }
   // gears
-  add(el('div', 'slab', `Gears ${p.gears.length}/3`)); if (!p.gears.length) add(el('div', 'sub', 'No gears yet.'));
-  for (const g of p.gears) { const hd = GEARS[g.id].head, w = wkCard(iconCanvas(gearIcon(g), 34), `${gearName(g)} <small style="display:inline">${g.id === 'belt' ? `Belt ${g.belt + 1} of ${BELTS.length}` : 'Lv ' + ((g.ulv || 0) + 1)}</small>`, rarLabel(g.id) + ' · ' + gearGroupName(g.id), null, [hd ? CERB_DESC + ` Yours lasts ${venomOf(p).dur}s.` : p.mech && MECH_GEAR[g.id] ? MECH_GEAR[g.id][1] : gearDesc(g)]); if (hd) w.appendChild(cerbSetRow(p, g.id)); add(rarOutline(w, g.id)); }
+  add(el('div', 'slab', `Gears ${gearSlots(p)}/${GEAR_MAX}`)); if (!p.gears.length) add(el('div', 'sub', 'No gears yet.'));
+  for (const g of p.gears) { const hd = GEARS[g.id].head, w = wkCard(iconCanvas(gearIcon(g), 34), `${gearName(g)} <small style="display:inline">${g.id === 'belt' ? `Belt ${g.belt + 1} of ${BELTS.length}` : 'Lv ' + ((g.ulv || 0) + 1)}</small>`, rarLabel(g.id) + ' · ' + gearGroupName(g.id), null, [hd ? CERB_DESC + ` Yours lasts ${venomOf(p).dur}s.` : (p.mech && MECH_GEAR[g.id] ? MECH_GEAR[g.id][1] : gearDesc(g)) + slotTxt(g.id)]); if (hd) w.appendChild(cerbSetRow(p, g.id)); add(rarOutline(w, g.id)); }
   // bosses
   const met = bossesMet(), next = bossFight(G.seq, G.round);
   add(el('div', 'slab', 'Bosses'));
@@ -12600,7 +12708,8 @@ const CARD_GEAR = {
   split: 'Bullets burst into 3 shrapnel where they hit.', ricochet: 'Slugs that pierce bounce to another enemy.', hellfire: 'Keep your flames on an enemy and its burn keeps growing.', puddles: 'Splashes leave puddles that soak and weaken enemies.',
   salt: 'Double water damage to ordinary enemies. Slows bosses more.', leviathan: 'Lose 90% of your Power. A giant eel fights for you.', trap: '3 spike traps for the floor.', sentry: 'A turret that shoots enemies it can see.',
   pylon: 'A Tesla coil that shocks up to 6 enemies at once.', dispenser: 'Heals everyone near it, 20 a second. 300 a round.', glue: '4 patches of glue that slow enemies by 40%.', skateboard: 'Keep moving one way to ride: +75 speed. Can evolve.',
-  wine: 'Does nothing but age. Evolves into bonus stats.', twister: 'A tornado circles you, sweeping enemies along.', inHalf: 'Your first hit on each enemy also halves its health.', purple: 'Solid blocks nothing can break.', belt: '5% chance to dodge a hit, then 1s untouchable. Evolves 5 times.' };
+  wine: 'Does nothing but age. Evolves into bonus stats.', twister: 'A tornado circles you, sweeping enemies along.', inHalf: 'Your first hit on each enemy also halves its health.', purple: 'Solid blocks nothing can break.', belt: '5% chance to dodge a hit, then 1s untouchable. Evolves 5 times.',
+  steel: 'No hit takes more than 10% of your max health.', robots: 'A small robot that moves, dodges and shoots beside you.' };
 const CARD_EVO = { skateboard: 'Drive at +100 speed, take half damage and ram enemies.', shield: 'Its middle stops 95% of a hit.', frost: 'Enemies near you are always slowed by 20% too.' };
 const CARD_HEAD = 'Your hits add Venom, which lasts longer with each head.';
 const CARD_SPELL = {
@@ -12656,7 +12765,7 @@ function cardNode(c) {
     mid.appendChild(el('div', 'nm', 'Dice')); mid.appendChild(el('div', 'ds', 'Give up one of your gears for a new gear pull.'));
     n.appendChild(mid); n.appendChild(el('div', 'tag evo', 'SWAP'));
   } else if (c.type === 'drop') {
-    if (!c.g) { n.classList.add('off'); n.appendChild(el('div', 'emptyslot', '')); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', 'Empty slot')); mid.appendChild(el('div', 'ds', 'Nothing to give up here: the Dice swaps a gear you have.')); n.appendChild(mid); }
+    if (!c.g) { n.classList.add('off'); n.appendChild(el('div', 'emptyslot', '')); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', c.taken ? 'Slot taken' : 'Empty slot')); mid.appendChild(el('div', 'ds', c.taken ? `${c.taken} fills this one too.` : 'Nothing to give up here: the Dice swaps a gear you have.')); n.appendChild(mid); }
     else { rarOutline(n, c.g.id); n.appendChild(iconCanvas(gearIcon(c.g), 38)); const mid = el('div'); mid.style.flex = '1'; mid.appendChild(el('div', 'nm', gearName(c.g) + (gearLv(c.g) ? ` <span style="font-size:11px;color:#a99cc4">Lv ${c.g.ulv + 1}</span>` : '')));
       mid.appendChild(el('div', 'ds', PLACE[c.g.id] ? 'Give this up (and everything of it you\'ve put down).' : 'Give this up.')); n.appendChild(mid); n.appendChild(el('div', 'tag red', 'DROP')); }
   } else {
@@ -12666,7 +12775,7 @@ function cardNode(c) {
     mid.appendChild(el('div', 'nm', (nb ? beltName(nb) : c.type === 'evolve' ? EVOS[c.id].name : c.g ? gearName(c.g) : g.name) + ' ' + rarLabel(c.id)));
     if (nb) { mid.appendChild(el('div', 'ds', `Evolve your ${gearName(c.g)}. Dodge chance goes up to <b>${beltPct(nb)}%</b>.`)); n.appendChild(el('div', 'tag evo', 'EVOLVE')); }
     else if (c.type === 'evolve') { mid.appendChild(el('div', 'ds', 'Evolve your ' + g.name + '. ' + (c.id === 'wine' ? `Aged ${wineAge(c.g)} round${wineAge(c.g) === 1 ? '' : 's'}: +${Math.round(WINE_PER * wineAge(c.g) * 100)}% to most stats. It stops aging.` : CARD_EVO[c.id] || EVOS[c.id].card))); n.appendChild(el('div', 'tag evo', 'EVOLVE')); }
-    else if (c.type === 'new') { mid.appendChild(el('div', 'ds', g.head ? CARD_HEAD : G.player.mech && MECH_GEAR[c.id] ? MECH_GEAR[c.id][0] : CARD_GEAR[c.id] || g.desc)); if (g.head) { n.classList.add('cerb'); mid.appendChild(cerbSetRow(G.player, c.id)); } n.appendChild(el('div', 'tag', g.head && cerbHeads(G.player) === 2 ? 'COMPLETES SET' : 'NEW')); }
+    else if (c.type === 'new') { mid.appendChild(el('div', 'ds', g.head ? CARD_HEAD : (G.player.mech && MECH_GEAR[c.id] ? MECH_GEAR[c.id][0] : CARD_GEAR[c.id] || g.desc) + slotTxt(c.id))); if (g.head) { n.classList.add('cerb'); mid.appendChild(cerbSetRow(G.player, c.id)); } n.appendChild(el('div', 'tag', g.head && cerbHeads(G.player) === 2 ? 'COMPLETES SET' : 'NEW')); }
     else { const lv = (c.g.ulv || 0) + 1; mid.appendChild(el('div', 'ch', `<b>${c.opt.t}</b>`)); n.appendChild(el('div', 'tag up', `UPGRADE Lv ${lv} → ${lv + 1}`)); }
     n.appendChild(mid);
   }
@@ -12720,7 +12829,7 @@ function openGearPull() {
   G.modal = 'gear'; J.active = false; J.dx = J.dy = 0; sfx('gift');
   const cards = makeGearPull(), q = G.player, who = G.coop && q.bot ? q.name + ': ' : '';
   const ai = G.ai && G.ai.gears === 'ai' ? aiPick(cards) : undefined;
-  showChoice(who + 'Gear pull', `Gears ${q.gears.length}/3`, cards, c => choiceApply(q, c, applyGearChoice), ai);
+  showChoice(who + 'Gear pull', `Gears ${gearSlots(q)}/${GEAR_MAX}`, cards, c => choiceApply(q, c, applyGearChoice), ai);
 }
 
 // ---------- creative lab ----------
@@ -13028,7 +13137,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, drawPlayer, setMech, armSeek, setPassive, treesBy, fellTree, hurtBush, bushLit, lampRays, lampTick, CLEAR_R, updateNature, LIGHT_L, BUSH_HP, TREE_HP, HUT_T, mechCut, mechGive, openPassivePick, PASSIVES, armorTake, armorMax, fortK, damageBlock, FORT_R, fortFr, fortNear, fortHouse, plasmaGo, gearFits, makeGearPull, updateBullets, DSHOT, newDummyGun, mechLoops, mechSoundSet, MECH_SND, AU, sfx, spawnDummy, gearAllowed, setArm, armDue, ARMS, ARM_IDS, wideFill, houseCells, MECH_HIT, MECH_STATS, MECH_HP, mechBoom, wardTake, armPt, openArmPick, updateShock, pushOutBlocks, BELTS, beltName, beltPct, gearLv, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, diceCards, makeGearPull, removeGear, upgradeGear, ROBO, lineBlockT, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, drawPlayer, setMech, armSeek, setPassive, treesBy, fellTree, hurtBush, bushLit, lampRays, lampTick, CLEAR_R, updateNature, LIGHT_L, BUSH_HP, TREE_HP, HUT_T, mechCut, mechGive, openPassivePick, PASSIVES, armorTake, armorMax, fortK, damageBlock, FORT_R, fortFr, fortNear, fortHouse, plasmaGo, gearFits, makeGearPull, updateBullets, DSHOT, newDummyGun, mechLoops, mechSoundSet, MECH_SND, AU, sfx, spawnDummy, gearAllowed, setArm, armDue, ARMS, ARM_IDS, wideFill, houseCells, MECH_HIT, MECH_STATS, MECH_HP, mechBoom, wardTake, armPt, openArmPick, updateShock, pushOutBlocks, BELTS, beltName, beltPct, gearLv, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -13221,6 +13330,9 @@ const WIKI_GEAR = {
   fromAfar: () => ['+0.25% damage for every 1 px a shot has travelled when it hits (Gun bullets, Railgun along its line).', 'Never offered with the Flamethrower, Sword, Hose or Staff.', 'On the <b>Mech</b> it only comes up with the Missiles, Assault or Cannonball on an arm, and only counts for those, the blasts too. Not for the main gun.'],
   ctt: () => ['Builds up to +50% Damage or Power over 60s. Taking any damage (even burning) resets it to 0.', 'Upgrade (no limit): +12.5% to the maximum.'],
   crit: () => ['Each hit or spell (not damage over time) has a 30% chance to deal 30% more of your Damage or Power.', 'Upgrades: +15% crit damage; +15% crit chance (up to 100%).'],
+  steel: () => [`Anything that would deal you more than <b>${STEEL_CAP * 100}% of your max health</b> in one hit deals exactly that. Smaller hits aren't changed.`, 'It comes after the Mech\'s own plating, Tank and Ward, and before its Armor: with your Armor full, no single hit gets through to your health.', 'Burning and other damage over time aren\'t hits, so it does nothing for those. It has no upgrades.', `It takes <b>${GEARS.steel.slots} of your ${GEAR_MAX} gear slots</b>, so it only comes up in a gear pull while you have ${GEAR_MAX - GEARS.steel.slots} gear at most. Not in creative, where you can have any number of gears.`],
+  robots: () => [`Each robot shoots for <b>${ROBO.dmg * 100}% of your Damage</b> at <b>${ROBO.fr * 100}% of your Fire rate</b>, up to ${ROBO.range} away: single bullets, pierce 1.`, `They move by themselves: each goes for the nearest enemy within ${ROBO.leash} of you, keeps about ${ROBO.keep} away, circles it, sidesteps about half the shots coming at it, and finds its way round walls. Like you, they go through doors and placed blocks. With nobody about they stay round you.`,
+    `<b>They can be hurt</b>, by whatever could hurt you, and Runners, Walkers and Spikers close by may go after them. Each has <b>${ROBO.hp * 100}% of your max health</b>, and repairs ${ROBO.mend * 100}% of it a second after ${ROBO.mendT}s without being hit. One that's destroyed <b>explodes</b>, for ${ROBO.boom * 100}% of your Damage to every enemy within ${ROBO.boomR}, and is rebuilt beside you after <b>${ROBO.back}s</b>. Every new round starts with all of them whole again. When you fall they stop, and go on once you're back up.`, `Upgrade: +1 robot (up to ${ROBO.max}).`],
   drones: () => ['A drone orbits you (radius 30) and fires at the nearest enemy within 320: bullets at 600 px/s that deal 25% of your Damage, at 25% of your Fire rate, pierce 1, 340 range.', 'With more than one, they take turns round the ring: one evenly spaced stream, each drone still firing at 25% of your Fire rate (3 drones: a shot every third of a drone\'s gap).', 'Upgrade: +1 drone (up to 8).'],
   aim: () => ['Leads moving targets and sticks to one target, only switching to an enemy much closer.', 'With the Flamethrower or Hose it <b>sweeps</b> across the crowd round its target instead, spreading your flames or water over all of them.', 'You also <b>see 25% further</b>.', 'On the <b>Mech</b> it only comes up with the Assault, Torch or Cannonball on an arm, and only works for those: the Assault and Cannonball lead their targets, the Cannonball goes for bosses and then the enemy with the most health, and the Torch sweeps. Each arm keeps its own target. The main gun doesn\'t use it.'],
   bulletHell: () => ['Every 10s it rolls: 15% chance (25% in boss fights), +1% for every enemy within 250 (up to +25%). On success: +5 fire rate (multiplied by your fire-rate bonuses) for 6s, then a 10s cooldown before rolling again.'],
@@ -13335,6 +13447,7 @@ function wikiProjectiles() {
       ['Sticky', 'Bomb gear', `20 ×${BOMBS.sticky.mult}`, '420 px/s, flat', `${BOMBS.sticky.blast} blast`, 'Within 240', `${BOMBS.sticky.fuse}s fuse; sticks to enemies.`],
       ['Dynamite', 'Bomb gear', `20 ×${BOMBS.dynamite.mult}`, 'Lobbed, 0.5s', `${BOMBS.dynamite.blast} blast`, 'Within 240', `${BOMBS.dynamite.fuse}s fuse.`],
       ['Drone bullet', 'Drone Support gear', '25% of your Damage', '600 px/s', '2', '340', 'Pierce 1.'],
+      ['Robot bullet', 'Mech: Robots gear', `${ROBO.dmg * 100}% of your Damage`, ROBO.v + ' px/s', '2.6', String(ROBO.range + 40), 'Pierce 1.'],
       ['Pylon shock', 'Pylon gear', `${PYLON_DMG} (+30% per upgrade), growing with the rounds`, 'Instant', '—', `${PYLON_RANGE}, then ${PYLON_JUMP} per jump`, `Up to ${PYLON_CHAIN} enemies, ${PYLON_FR} times a second.`],
       ['Chain lightning', 'Chain Lightning gear', '12 (+6 per upgrade), ×0.85 per jump', 'Instant', '—', '280, then 130 per jump', '4 jumps (+2 per upgrade), every 0.9s.'],
       ['Twister', 'Twister gear', '12 (+6 per upgrade)', `A lap every ${(TAU / TW_SPIN).toFixed(1)}s`, `${TW_R} (up to ${TW_R_MAX})`, `Your Reach, up to ${TW_FAR}`, `Hits again every ${TW_GAP}s on contact, sweeps enemies along.`],
@@ -13411,6 +13524,7 @@ const SHOT_ICON = {
   'Sword blade': c => drawSwordShape(c, -16, 0, 0, 0, 30, 1),
   'Grenade': c => drawBombShape(c, 'grenade', 0, 2, 1.8, 0), 'Sticky': c => drawBombShape(c, 'sticky', 0, 0, 1.8, 0), 'Dynamite': c => drawBombShape(c, 'dynamite', 0, 3, 1.5, 0.05),
   'Drone bullet': c => drawBullets(c, [{ x: 6, y: 0, vx: 600, vy: 0, r: 2, kind: 'drone', color: '#00e5ff', trav: 0 }]),
+  'Robot bullet': c => drawBullets(c, [{ x: 6, y: 0, vx: 560, vy: 0, r: 2.6, kind: 'drone', robo: true, trav: 0 }]),
   'Pylon shock': c => drawFx(c, { kind: 'chain', pts: [{ x: -16, y: -7 }, { x: -5, y: 5 }, { x: 5, y: -4 }, { x: 15, y: 7 }], t: 0.02, dur: 0.12 }),
   'Chain lightning': c => drawFx(c, { kind: 'chain', pts: [{ x: -15, y: 8 }, { x: -2, y: -8 }, { x: 14, y: 6 }], t: 0.02, dur: 0.15 }),
   'Twister': c => drawTwister(c, 0, 3, 11, 0.4),
@@ -13467,7 +13581,7 @@ const SHOT_ICON = {
   'Rain': c => { circle(c, 0, 0, 17, 'rgba(120,160,230,0.25)'); for (let i = 0; i < 7; i++) { const x = -11 + i * 3.7, y = -9 + (i * 7) % 14; line(c, x, y, x - 2, y + 7, 'rgba(200,225,255,0.8)', 1.2); } },
   'Contact': c => { circle(c, 0, 0, 10, '#8e2bb5'); drawEyes(c, 0, 0, 10, 0); },
 };
-const SHOT_BIG = ['Bullet', 'Drone bullet', 'Shooter bullet', 'Shadow bullet', 'Drone bolt', 'Spiker spike', 'Storm spike', 'Flame'];   // (tiny in the arena: shown bigger)
+const SHOT_BIG = ['Bullet', 'Drone bullet', 'Robot bullet', 'Shooter bullet', 'Shadow bullet', 'Drone bolt', 'Spiker spike', 'Storm spike', 'Flame'];   // (tiny in the arena: shown bigger)
 function wikiShotIcon(name, size = 40) {
   const fn = SHOT_ICON[name]; if (!fn) return null;
   const cv2 = document.createElement('canvas'), d = Math.min(3, window.devicePixelRatio || 1) * SCALE; cv2.width = size * d; cv2.height = size * d; cv2.style.width = size + 'px'; cv2.style.height = size + 'px';
@@ -13498,7 +13612,7 @@ const WIKI_RULES = () => [
     `<b>Falling</b>: at 0 health you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow any teammate or a free camera (move it with the joystick), zoom in and out (the circle button resets it), and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All of you fallen: the run's over.`,
     `<b>Getting up before the round\'s over</b>: with <b>Back From The Dead</b> you rise at the altar as soon as your spirit reaches it, or once its cooldown runs out if it was still going (it ticks on while you\'re down). The run only ends if nobody\'s standing and nobody\'s about to get up.`,
     `<b>Horde\'s own spells</b> (Staff): <b>Enhance</b> boosts a teammate or you, <b>Mend</b> repairs the house (broken doors too, but not broken walls), <b>Barrier</b> raises a dome over your team; and a Super Spell, <b>All Control</b> (a boss on strings). <b>Heal</b> and <b>Endure</b> can go to a teammate, and <b>Super Heal</b> goes to all of you, each by their own max health. See Spells.`,
-    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it but the Mech's Chainsaw, which can cut it down: then it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts, and it's back right after that for anyone who stayed in the forest. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light, and it comes anywhere, the house too, biting through walls, crates, doors and boards to get at you, though out of the forest it only manages ${BUSH_OUT_K * 100}% of your speed and never speeds up: run and it can't catch you). Spend ${BUSH_WAKE}s in the forest (${BUSH_WAKE / BUSH_HARD_K}s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. While one of you is untouchable (just after a pick, or just risen or revived) it can\'t find them, and waits or goes for someone else. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush. Every tree the Chainsaw cuts makes it ${BUSH_TREE * 100}% faster for the rest of the match, and in the light of the Mech's headlights it only goes ${LIGHT_SLOW * 100}% as fast.`,
+    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it but the Mech's Chainsaw, which can cut it down: then it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts, and it's back right after that for anyone who stayed in the forest. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light, and it comes anywhere, the house too, biting through walls, crates, doors and boards to get at you, though out of the forest it only manages ${BUSH_OUT_K * 100}% of your speed and never speeds up: run and it can't catch you). Spend ${BUSH_WAKE}s in the forest (${BUSH_WAKE / BUSH_HARD_K}s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. While one of you is untouchable (just after a pick, or just risen or revived) it can\'t find them, and waits or goes for someone else. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush. Every tree the Chainsaw cuts makes it ${BUSH_TREE * 100}% faster and gives it ${BUSH_TREE * 100}% more health, for the rest of the match, and in the light of the Mech's headlights it only goes ${LIGHT_SLOW * 100}% as fast.`,
     `<b>The island</b>: the map is an island, beach all round its edge and the sea beyond. Deep in the forest, somewhere different each run, stand <b>three Wells</b>, a third of the way round the house from each other: stand within ${WELL_R} of one and it brings up XP, an orb every ${WELL_GAP}s (anyone of you nearby), till its reserve for the round is out (${WELL_XP} XP, +${WELL_XP_R} a round); every new round it\'s full again. It\'s out where the Bush wakes.`, `Out there too, well away from the Wells, stands one <b>Hut</b>. Stand within ${HUT_R} of it (any of you) and you tear it down: ${HUT_T}s of standing in all (leave and it keeps what\'s done), or ${1 + HUT_SAW} times as fast with the Mech\'s Chainsaw in it. Down, it drops a heap of <b>XP</b> (${HUT_XP}, +${HUT_XP_R} a round), a random <b>Gift</b>, and now and then (${HUT_RARE * 100}%) one rare thing: a <b>spell book</b> (only if one of you has the Staff), a <b>gear</b> or a boss\'s <b>level-up orb</b>, shared by all of you like a boss\'s. There\'s nothing there till it\'s down, and the AI players never go out for its loot. Every new round it stands again.`,
     `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too. Each of you has your own XP bar and levels, and picks your own cards (the bots pick their AI's best). While your level-up screen is up, the AI players make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. The AI players pick theirs straight away, without stopping the game.`,
@@ -13526,7 +13640,7 @@ const WIKI_RULES = () => [
   ['XP and levels', [`Killing an enemy drops an XP orb by its tier: ${XP_TIER.map((t, i) => ['small', 'medium', 'large'][i] + ' ' + t.v + ' XP').join(', ')}. Level n needs 140 + 12 × (n − 1) XP.`,
     'A level-up shows 3 different stat cards from your weapon\'s stats (Health and Steering always count; Spread never does). Projectile and Pierce cards are rare (weight 0.15), Life steal uncommon (0.4), the rest 1.',
     'Card gains: Damage, Power and Fire rate +5 to 25% of base; Projectile and Pierce +1; Life steal +1 to 3%; Attack range +10 to 30; Move speed +5 to 15; Reach +10 to 30; Steering +10 to 25; Health +5, 10, 15 or 20.', `After any pick (a level-up card, an upgrade, a gear, a spell and the like) you\'re <b>untouchable for ${LVL_INV}s</b> (a fading gold ring).`]],
-  ['Gears', ['A gear pickup opens a gear pull: 3 cards, each a new gear or an upgrade of one you have (about even odds when both are possible). You can carry 3 gears.', '<b>Rarity</b>: gears are Common, Rare, Epic or Legendary, shown by their colour. Each step is about 10% less likely to come up as a new gear than the one before. Spells have none.',
+  ['Gears', ['A gear pickup opens a gear pull: 3 cards, each a new gear or an upgrade of one you have (about even odds when both are possible). You can carry 3 gears; the Mech\'s Steel Plating takes up 2 of those slots.', '<b>Rarity</b>: gears are Common, Rare, Epic or Legendary, shown by their colour. Each step is about 10% less likely to come up as a new gear than the one before. Spells have none.',
     'When there\'s nothing left to give (3 gears, none upgradable), the cards are stat cards at their best value.', '<b>Evolutions</b>: some gears can evolve (the Skateboard into the Car, the Shield into the Golden Shield, Frost Nova into Winter Storm, Wine into Aged Wine): now and then an upgrade card for one is its EVOLVE card. The White Belt evolves with every upgrade, up to the Black Belt. It stays the same gear, upgrades and all. Once you have an evolution, the gear it came from never comes up again.',
     'With the Staff, every boss fight also drops a <b>spell book</b>: 3 cards, each a new spell (up to 6) or an upgrade of one you know.']],
   ['Gifts', [`Any kill can drop a gift (Tanks 3× as often): Magnet ${GIFTS.magnet.chance * 100}%, Medkit ${GIFTS.medkit.chance * 100}%, Hourglass ${GIFTS.hourglass.chance * 100}%, Nuke ${GIFTS.nuke.chance * 100}%. Gifts vanish after 20s.`,
