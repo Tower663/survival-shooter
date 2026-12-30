@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.83.0
+
+### Gears
+- Painless on the Mech (Horde only): the whole hit is spread over its time, and the Armor takes each bit as it lands, recovering in between. Before, the Armor took the hit all at once, and only what was left got spread, straight off your health.
+- Painless on the Mech (Horde only): the amber on your health bar is what will really get through the Armor. The Armor's bar shows in amber how far it will drop.
+
+### Wiki
+- Updated to match.
+
 ## 1.82.0
 
 ### Mech (Horde only)

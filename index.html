@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.82.0">
+<meta name="application-version" content="1.83.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -283,6 +283,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.83.0
+
+### Gears
+- Painless on the Mech (Horde only): the whole hit is spread over its time, and the Armor takes each bit as it lands, recovering in between. Before, the Armor took the hit all at once, and only what was left got spread, straight off your health.
+- Painless on the Mech (Horde only): the amber on your health bar is what will really get through the Armor. The Armor's bar shows in amber how far it will drop.
+
+### Wiki
+- Updated to match.
 
 ## 1.82.0
 
@@ -1786,7 +1795,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.82.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.83.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -2367,6 +2376,7 @@ const gearAllowed = (id, w) => { const g = GEARS[id]; if (g.weapons && !g.weapon
 const ARM_GEAR = { aim: ['assault', 'torch', 'cannon'], fromAfar: ['missiles', 'assault', 'cannon'] };
 const MECH_GEAR = {   // (what they say on it: on a card, and in full)
   aim: ['For your arms: Assault and Cannonball lead their targets, Torch sweeps. See 25% further.', 'For your arms, not the main gun. The Assault and Cannonball lead moving targets. The Cannonball goes for bosses first, then the enemy with the most health. The Torch sweeps across the crowd. You see 25% further.'],
+  painless: ['Damage you take is spread over 3s. Your Armor takes it as it lands, and recovers meanwhile.', 'Damage you take is dealt to you over 3s instead of all at once. Your Armor takes each bit as it lands, before your health, and keeps recovering meanwhile.'],
   fromAfar: ['For your arms: the further Missiles, Assault shots and Cannonballs fly, the harder they hit.', '+0.25% damage for every 1 range your Missiles, Assault shots and Cannonballs travel. Not for the main gun.'],
 };
 const hasArm = (p, id) => !!(p.arms && (p.arms.L && p.arms.L.id === id || p.arms.R && p.arms.R.id === id));
@@ -7176,17 +7186,25 @@ function adrenGain(amt) { const g = gear('adrenaline'), p = G.player; if (!g || 
 function adrenPct(p) { let s = 0; if (p.adren) for (const a of p.adren) s += a.v * Math.max(0, 1 - a.t / a.dur); return s; }
 const adrenK = p => p.adren && p.adren.length ? 1 + adrenPct(p) / 100 : 1;
 // Painless: a hit (or a tick of burning) doesn't take your health at once: it's queued, and drained evenly over T s
-// (less the part that fades). The hit still counts as a hit (its number, Cactus...); the health goes as it drains
-function painTake(amt) {
+// (less the part that fades). The hit still counts as a hit (its number, Cactus...); the health goes as it drains.
+// On a Mech its Armor comes after this, not before: it takes each bit as it lands (o.plate), and recovers meanwhile
+function painTake(amt, plate = false) {
   const g = gear('painless'), p = G.player, left = amt * (1 - g.fade); if (!(left > 0)) return;
   const q = p.pain || (p.pain = []), last = q[q.length - 1];
-  if (last && last.tick === G.tick) { last.left += left; last.rate += left / g.T; } else q.push({ left, rate: left / g.T, tick: G.tick });
+  if (last && last.tick === G.tick && last.plate === plate) { last.left += left; last.rate += left / g.T; } else q.push({ left, rate: left / g.T, tick: G.tick, plate });
 }
-const painLeft = p => p.pain ? p.pain.reduce((a, o) => a + o.left, 0) : 0;
+const painLeft = p => !p.pain || !p.pain.length ? 0 : p.mech ? painAhead(p).hp : p.pain.reduce((a, o) => a + o.left, 0);
+function painAhead(p) {   // (a Mech's: what's queued, run through its Armor ahead of time, 0.1s at a time. hp: what will reach its health, low: the lowest its Armor gets)
+  const M = armorMax(p); if (!p.pain || !p.pain.length) return { hp: 0, low: p.plate.hp }; const S = 0.1, N = 80, on = new Float64Array(N + 1), end = new Float64Array(N + 1); let hp = 0;
+  for (const o of p.pain) { if (!o.plate) { hp += o.left; continue; } const t = o.left / o.rate, n = Math.min(N - 1, Math.floor(t / S)); on[0] += o.rate * S; on[n] -= o.rate * S; end[n] += Math.max(0, o.left - n * S * o.rate); }
+  let A = p.plate.hp, low = A, r = 0; for (let i = 0; i < N; i++) { r += on[i]; const d = Math.max(0, r) + end[i]; A = Math.min(M, A + M * ARMOR_REGEN * S); const got = Math.min(A, d); A -= got; if (d - got > 1e-6) hp += d - got; low = Math.min(low, A); }
+  return { hp, low };
+}
 function updateAdrenPainless(p) {
   if (p.adren && p.adren.length) { for (const a of p.adren) a.t += DT; p.adren = p.adren.filter(a => a.t < a.dur); }
   if (p.pain && p.pain.length) {
-    let tot = 0; for (const o of p.pain) { const d = Math.min(o.left, o.rate * DT); o.left -= d; tot += d; } p.pain = p.pain.filter(o => o.left > 1e-6);
+    let tot = 0, pl = 0; for (const o of p.pain) { const d = Math.min(o.left, o.rate * DT); o.left -= d; if (o.plate && p.mech) pl += d; else tot += d; } p.pain = p.pain.filter(o => o.left > 1e-6);
+    if (pl > 0 && p.hp > 0 && !SET.invincible) { const got = armorTake(p, pl, 'pain'); if (got > 0) { tot += got; cactusHurt(got, true); if (p.ctlDmg !== undefined) p.ctlDmg += got; } }   // (the Mech's Armor first)
     if (tot > 0 && p.hp > 0 && !SET.invincible) { p.hp -= tot; G.dmgTaken += tot; adrenGain(tot); if (p.hp <= 0) { p.pain = []; playerDeath(); } }
   }
 }
@@ -7202,6 +7220,12 @@ function hurtPlayer(amt, src) {
   amt = endureCut(p, amt, true);   // (Endure)
   const shb = shieldBlocks(p, src); if (shb) { amt *= 1 - (shb === 2 ? GOLD_DR : SHIELD_DR); p.shHit = 0.15; if (shb === 2) p.shGold = 0.2; if (!G.coop || inView(p.x, p.y, 0)) sfx('clank', 0.3); }   // (the Shield: 75% off what comes from in front of it)
   if (p.mech && src !== null && amt > p.maxHp * STEEL_CAP && hasGear('steel')) { amt = p.maxHp * STEEL_CAP; if (inView(p.x, p.y, 0)) { sfx('clank', 0.4); burst(p.x, p.y, 5, '#cfd8dc', 150, 0.25, 2); } }   // (Steel Plating)
+  if (p.mech && src !== null && hasGear('painless')) {   // (a Mech's Painless: spread out first, and its Armor takes it as it lands. Only a hit that will get through to its health shows as one)
+    const h0 = painAhead(p).hp; painTake(amt, true); p.plate.hit = 0.15; if (hasGear('ctt') && p.ctt > 2) addFx({ kind: 'shatter', x: p.x, y: p.y, dur: 0.5 }); p.ctt = 0;
+    if (painAhead(p).hp > h0 + 0.05) { p.flash = 0.12; if (!G.coop || p === G.view) G.hurtT = 0.25; sfx('hurt', 0.4); } else if (inView(p.x, p.y, 0)) sfx('clank', 0.3);
+    { const k = src ? (src.kind || (src.isBoss ? src.boss : src.type) || '?') : '?'; G.dmgBy = G.dmgBy || {}; G.dmgBy[k] = (G.dmgBy[k] || 0) + amt; }
+    addText(p.x + rand(-6, 6), p.y - 20, fmtDmg(amt), '#ffb74d', 9, 0.6); return true;
+  }
   if (p.mech && src !== null) { const a0 = amt; amt = armorTake(p, amt); if (a0 > 0 && !(amt > 1e-6)) { p.ctt = 0; return true; } }   // (the Mech's Armor takes it first)
   if (p.ctlDmg !== undefined) p.ctlDmg += amt;   // (holding a boss's strings: see updateControl)
   if (hasGear('painless')) {   // Painless: it lands as a hit, but the health drains away over the next few seconds
@@ -7222,7 +7246,7 @@ function hurtPlayer(amt, src) {
 }
 function hurtPlayerDot(amt, src) {   // damage over time (burning): no flash, sound or number per frame; numbers are batched
   const p = G.player; if (p.invuln > 0 || p.lvlInv > 0 || p.beltT > 0 || SET.invincible || p.hp <= 0 || playerPhased(p)) return;
-  if (p.mech) amt = mechCut(p, amt); if (carOn(p)) amt *= 1 - CAR_ARMOR; amt = endureCut(p, amt); if (p.mech) { amt = armorTake(p, amt, true); if (!(amt > 0)) return; } if (p.ctlDmg !== undefined) p.ctlDmg += amt;
+  if (p.mech) amt = mechCut(p, amt); if (carOn(p)) amt *= 1 - CAR_ARMOR; amt = endureCut(p, amt); if (p.mech && hasGear('painless')) { painTake(amt, true); return; } if (p.mech) { amt = armorTake(p, amt, true); if (!(amt > 0)) return; } if (p.ctlDmg !== undefined) p.ctlDmg += amt;
   if (hasGear('painless')) { painTake(amt); cactusHurt(amt, true); return; }   // (Painless: burning drains through it too)
   p.hp -= amt; G.dmgTaken += amt; adrenGain(amt); { const k = (src && src.kind) || '?'; G.dmgBy = G.dmgBy || {}; G.dmgBy[k] = (G.dmgBy[k] || 0) + amt; }
   if (hasGear('ctt') && p.ctt > 2) addFx({ kind: 'shatter', x: p.x, y: p.y, dur: 0.5 }); p.ctt = 0;
@@ -8150,8 +8174,8 @@ function mechCut(p, amt, src) { const f = mechFront(p, src); if (f && amt > 0) {
 // what pushes it: a boss it's driving into slows it down, and one at speed (a Titan mid-trample, a dash) shoves it a little. Anything else just stops against it. With Tank it weighs a little more (mechWt)
 const mechWt = p => p.passive === 'tank' ? TANK_MASS : 1;
 const mechGive = (p, e, nx, ny) => !e.isBoss ? e.mass / (e.mass + MECH_MASS * mechWt(p)) : p.vx * nx + p.vy * ny > 20 || titanRushing(e) || Math.hypot(e.vx || 0, e.vy || 0) > 150 ? MECH_SHOVE / mechWt(p) : 0;
-function armorTake(p, amt, dot) {   // (what gets through its Armor)
-  if (!(p.plate.hp > 0) || !(amt > 0)) return amt; const A = p.plate, got = Math.min(A.hp, amt); A.hp -= got; A.hit = 0.15; if (dot) { A.acc += got; return amt - got; }
+function armorTake(p, amt, dot) {   // (what gets through its Armor. dot: burning, its numbers added up; 'pain': Painless draining, which showed its number as it hit)
+  if (!(p.plate.hp > 0) || !(amt > 0)) return amt; const A = p.plate, got = Math.min(A.hp, amt); A.hp -= got; if (dot === 'pain') return amt - got; A.hit = 0.15; if (dot) { A.acc += got; return amt - got; }
   addText(p.x + rand(-6, 6), p.y - 20, fmtDmg(got), '#ffffff', 9, 0.6); sfx('clank', 0.3); if (A.hp <= 0) { burst(p.x, p.y, 10, '#ffffff', 170, 0.35, 2.4); addFx({ kind: 'ring', x: p.x, y: p.y, r: 44, color: '#ffffff', dur: 0.3 }); } return amt - got;
 }
 // Fortress: a Mech with it standing, and what's close enough to one (B: a block of the house, a placed one, or a Trap or Glue)
@@ -8926,7 +8950,7 @@ function drawHUD(c) {
   if (p.healAnim) { p.healAnim.t += RDT; if (p.healAnim.t > 0.6) p.healAnim = null; else { c.fillStyle = `rgba(105,240,174,${0.5 * (1 - p.healAnim.t / 0.6)})`; rrect(c, bx, y, bw, 9, 4.5); c.fill(); } }
   if (p.regenPulse > 0) { const k = p.regenPulse / 0.35; c.strokeStyle = `rgba(105,240,174,${0.85 * k})`; c.lineWidth = 2; rrect(c, bx - 1, y - 1, bw + 2, 11, 5.5); c.stroke(); c.fillStyle = `rgba(105,240,174,${0.18 * k})`; rrect(c, bx, y, bw, 9, 4.5); c.fill(); }
   txt(c, Math.ceil(p.hp) + ' / ' + Math.round(p.maxHp), bx + bw / 2, y + 5, 7.5, '#fff', 'center', '700');
-  if (plate) { const ax = bx + bw + 3, aw = full - bw - 3, k = clamp(p.plate.hp / armorMax(p), 0, 1); c.fillStyle = 'rgba(0,0,0,0.5)'; rrect(c, ax, y, aw, 9, 4.5); c.fill(); if (k > 0.02) { c.save(); rrect(c, ax, y, aw, 9, 4.5); c.clip(); c.fillStyle = '#ffffff'; c.fillRect(ax, y, aw * k, 9); c.restore(); } c.strokeStyle = p.plate.hit > 0 ? '#ffffff' : 'rgba(255,255,255,0.6)'; c.lineWidth = p.plate.hit > 0 ? 2 : 1; rrect(c, ax, y, aw, 9, 4.5); c.stroke(); textOut(c, Math.ceil(p.plate.hp), ax + aw / 2, y + 5, 7.5, '#fff', 'center', '800'); }
+  if (plate) { const ax = bx + bw + 3, aw = full - bw - 3, k = clamp(p.plate.hp / armorMax(p), 0, 1); c.fillStyle = 'rgba(0,0,0,0.5)'; rrect(c, ax, y, aw, 9, 4.5); c.fill(); if (k > 0.02) { c.save(); rrect(c, ax, y, aw, 9, 4.5); c.clip(); c.fillStyle = '#ffffff'; c.fillRect(ax, y, aw * k, 9); if (p.pain && p.pain.length) { const k0 = clamp(painAhead(p).low / armorMax(p), 0, k); c.fillStyle = '#ffb74d'; c.fillRect(ax + aw * k0, y, aw * (k - k0), 9); } c.restore(); }   /* (in amber: how far Painless will take it down) */ c.strokeStyle = p.plate.hit > 0 ? '#ffffff' : 'rgba(255,255,255,0.6)'; c.lineWidth = p.plate.hit > 0 ? 2 : 1; rrect(c, ax, y, aw, 9, 4.5); c.stroke(); textOut(c, Math.ceil(p.plate.hp), ax + aw / 2, y + 5, 7.5, '#fff', 'center', '800'); }
   y += 12;
   c.fillStyle = 'rgba(0,0,0,0.5)'; rrect(c, bx, y, full, 6, 3); c.fill(); c.strokeStyle = 'rgba(169,156,196,0.45)'; c.lineWidth = 1; c.stroke();
   c.fillStyle = COL.xp; rrect(c, bx, y, Math.max(0.01, full * clamp(p.xp / xpNeed(p.level), 0, 1)), 6, 3); c.fill();
@@ -10378,7 +10402,7 @@ function aiUtility(p, bonus, gears, spells) {
   const dp = g('dispenser'); if (dp) ehp *= 1 + 0.05 * dp.cap / DISP_STORE;
   const ad = g('adrenaline'); if (ad) dps *= 1 + 0.025 * ad.k * ad.dur;   // (a boost each time it's hit)
   const be = g('belt'); if (be) ehp *= 1 + 1.6 * beltP(be.belt);   // (a dodge, and the second after it)
-  const pl = g('painless'); if (pl) ehp *= 1.06 + 0.04 * (pl.T - 3) + pl.fade;
+  const pl = g('painless'); if (pl) ehp *= (p.mech ? 1.2 : 1.06) + 0.04 * (pl.T - 3) + pl.fade;
   { const vn = venomOf(fake); if (vn) dps *= 1 + vn.k * vn.dur * 0.8 + (vn.pct ? (G && G.round >= 3 ? 0.6 : 0.3) : 0); }   // (Cerberus: its Venom on top of every hit)
   const ol = g('overload'); if (ol) { const pps = Math.min(12, ol.per * dmg * ol.rate * fr * proj); dps *= 1 + 0.18 * pps * (G && G.round >= 2 ? 0.35 : 0.2); }   // (the % a second it builds on one target, valued as the Gun's base 0.5%/s was before; it pays off on what lives a while: bosses, Tanks)
   if (st.lifeSteal) ehp += st.lifeSteal / 100 * dmg * fr * 40;
@@ -13152,7 +13176,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, diceCards, drawRobo, makeGearPull, removeGear, upgradeGear, ROBO, lineBlockT, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, drawPlayer, setMech, armSeek, setPassive, treesBy, fellTree, hurtBush, bushLit, lampRays, lampTick, CLEAR_R, updateNature, LIGHT_L, BUSH_HP, TREE_HP, HUT_T, mechCut, mechGive, openPassivePick, PASSIVES, armorTake, armorMax, fortK, damageBlock, FORT_R, fortFr, fortNear, fortHouse, plasmaGo, gearFits, makeGearPull, updateBullets, DSHOT, newDummyGun, mechLoops, mechSoundSet, MECH_SND, AU, sfx, spawnDummy, gearAllowed, setArm, armDue, ARMS, ARM_IDS, wideFill, houseCells, MECH_HIT, MECH_STATS, MECH_HP, mechBoom, wardTake, armPt, openArmPick, updateShock, pushOutBlocks, BELTS, beltName, beltPct, gearLv, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, diceCards, drawRobo, makeGearPull, removeGear, upgradeGear, ROBO, lineBlockT, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { painLeft, painAhead, SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, drawPlayer, setMech, armSeek, setPassive, treesBy, fellTree, hurtBush, bushLit, lampRays, lampTick, CLEAR_R, updateNature, LIGHT_L, BUSH_HP, TREE_HP, HUT_T, mechCut, mechGive, openPassivePick, PASSIVES, armorTake, armorMax, fortK, damageBlock, FORT_R, fortFr, fortNear, fortHouse, plasmaGo, gearFits, makeGearPull, updateBullets, DSHOT, newDummyGun, mechLoops, mechSoundSet, MECH_SND, AU, sfx, spawnDummy, gearAllowed, setArm, armDue, ARMS, ARM_IDS, wideFill, houseCells, MECH_HIT, MECH_STATS, MECH_HP, mechBoom, wardTake, armPt, openArmPick, updateShock, pushOutBlocks, BELTS, beltName, beltPct, gearLv, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -13328,7 +13352,7 @@ const WIKI_GEAR = {
   boomerang: () => ['When ready, throws a boomerang at an enemy within 260 (curving in from the side). It deals 15 damage, then bounces to the nearest new enemy within 150, 3 more times, then flies back to you; 0.5s after it\'s back, it can be thrown again. It gives up and returns after 6s.', 'Each hit knocks the enemy back (light enemies much further).', 'Upgrades: +15 damage, +3 bounces, +1 boomerang.'],
   adrenaline: () => ['Every bit of health you lose gives a burst of <b>+Damage or Power, +Fire rate and +Move speed</b>: <b>+3%</b> for each 1% of your max health lost, fading to nothing over <b>1s</b>. Bursts stack, so hits close together add up.', 'Upgrades: +1% per 1% health lost (up to 6%); +0.5s before it fades (up to 2.5s).'],
   overload: () => ['Each hit you land adds <b>1 Overpower stack</b> to what it hits, so the faster you fire, the faster they build. Each stack makes that enemy take <b>+0.03% more damage</b> from you for every point of your weapon\'s Damage (the Staff: Power): ' + WEAPON_ORDER.map(w => { const d = WEAPONS[w].stats.damage !== undefined ? WEAPONS[w].stats.damage : WEAPONS[w].stats.power; return `${WEAPONS[w].name} +${wn(0.03 * d, 3)}%`; }).join(', ') + ' a stack at base. Stacks last until it dies.', 'Upgrades: +50% damage per stack (up to 0.09%); +0.5 stacks per hit (up to 2.5).'],
-  painless: () => ['All damage you take is dealt to you <b>evenly over 3s</b> instead of all at once. What\'s still to come shows in amber on your health bar, and healing in that time still counts. It can still kill you.', 'Upgrades: +1s to spread it over (up to 6s); 10% of it never lands (up to 30%).'],
+  painless: () => ['All damage you take is dealt to you <b>evenly over 3s</b> instead of all at once. What\'s still to come shows in amber on your health bar, and healing in that time still counts. It can still kill you.', 'Upgrades: +1s to spread it over (up to 6s); 10% of it never lands (up to 30%).', `On the <b>Mech</b> (Horde only), its Armor takes each bit as it lands, before its health, and keeps recovering ${ARMOR_REGEN * 100}% of itself a second meanwhile. So it soaks far more of a big hit. The amber shows what will get through it.`],
   skateboard: () => [`Keep moving one way for <b>${SKATE_T}s</b> and you ride a skateboard: <b>+${SKATE_SPD} move speed</b>. You can steer on it gently (at ${SKATE_STEER_K * 100}% of your Steering); a sharp turn, stopping or crashing into something knocks you off.`, 'Upgrades: +25 skate speed (up to 3 times); 0.25s quicker onto the board (down to 0.75s).', `Evolution: each upgrade card has a ${CAR_EVO_P * 100}% chance to be an EVOLVE card instead, turning it into the <b>Car</b>.`],
   bushfavor: () => ['Found only through <b>Nature\'s Favor</b>, built up by time spent in the forest.', `A young Bush follows you and <b>bites</b> the nearest enemy near you: <b>${BPET_FR} bites a second</b>, each <b>${BPET_DMG} damage plus ${BPET_DMG_HP * 100}% of its max health</b>, ${BPET_FR_BOSS * 100}% faster against bosses.`, 'The Bush never wakes for you, chases you or bites you.'],
   trap: () => ['Gives you <b>3 traps</b>: spike plates for the house\'s floor, placed from your block bag.', `An enemy <b>stepping onto</b> one is stabbed for <b>${TRAP_DMG}</b> damage (growing with the rounds). Each stab wears it down; after ${TRAP_USES} stabs it\'s worn out and comes back to your hand at the end of the round.`, WIKI_PLACE, 'Upgrades: +30% trap damage; +50% trap wear; +1 trap (up to 6).'],
