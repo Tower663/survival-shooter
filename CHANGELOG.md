@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.84.0
+
+### Mech (Horde only)
+- With a Chainsaw, its body turns to the Bush when that's within 200 and closer than any enemy it could shoot, and the Chainsaw goes for the Bush first. Before, the body never turned to it, so the Chainsaw only reached it if it was in front already.
+
+### The Bush (Horde only)
+- Cut trees make it at most 50% faster. Its health still goes up by 1% for every tree, with no limit.
+
+### Ghost (Hard)
+- Two can dash at once: the next to dash is never the one that dashed last, but that one has a 50% chance to dash along with it. Before, any one of them was picked, the last one too, and always one at a time.
+
+### Wiki
+- Updated to match.
+
 ## 1.83.0
 
 ### Gears
