@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.92.0
+
+### Wiki
+- Testing: the House is now the Horde house itself, not a creature that looks like one. It's drawn from the house's own plan: eyes open in its wall blocks, its doorways are jaws, and it pulls blocks out of the hall's walls to punch the altar. Pictures: the whole house with you in it, the hall at the size it is in play, and a close-up from outside, then from inside with a third of its blocks broken.
+
+## 1.91.0
+
+### Wiki
+- Testing: a sixth Horde boss idea, the House. It gets up on its beams and goes for the altar with its front doors, and you take it down block by block: whole, then with blocks and roof broken and its heart showing. It's in the pictures of all of them too.
+
+### Music room
+- Test themes: one for the House, "Knock Knock": a wheezing house organ, a clock, and three knocks at the door.
+
+## 1.90.0
+
+### Wiki
+- Testing: the five Horde boss ideas have a third look, between the first two. The Eclipse is back to its first design, and the others are drawn to match it: round like the current bosses, with an edge that moves, layered colors and more detailed eyes.
+
+## 1.89.0
+
+### Music room
+- Five test themes under the real ones, one for each of the Horde boss ideas. They play on the same beat and chords, so they mix with everything else. They aren't in the game.
+
+### Wiki
+- Testing: the five Horde boss ideas are redrawn, much plainer, the way the current bosses are: a round body, a thick rim, one thing inside, dots for eyes. A new picture shows them together with the current bosses.
+
+## 1.88.0
+
+### Wiki
+- Testing: sprites for five possible Horde bosses: the Elder, the Eclipse, the Juggernaut, the Hive and the Puppeteer. Each has a scene and two close-ups, and there's one picture of all of them next to the Mech for size.
+
+## 1.87.0
+
+### Mech (Horde only)
+- The right arm can take the same weapon as the left, for two of the same.
+- An enemy touched by both of two Torches burns twice as hard.
+
+### Wiki
+- Updated to match.
+
 ## 1.86.0
 
 ### Gears (Horde only)

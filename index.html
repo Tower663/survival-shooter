@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.86.0">
+<meta name="application-version" content="1.92.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -285,6 +285,46 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.92.0
+
+### Wiki
+- Testing: the House is now the Horde house itself, not a creature that looks like one. It's drawn from the house's own plan: eyes open in its wall blocks, its doorways are jaws, and it pulls blocks out of the hall's walls to punch the altar. Pictures: the whole house with you in it, the hall at the size it is in play, and a close-up from outside, then from inside with a third of its blocks broken.
+
+## 1.91.0
+
+### Wiki
+- Testing: a sixth Horde boss idea, the House. It gets up on its beams and goes for the altar with its front doors, and you take it down block by block: whole, then with blocks and roof broken and its heart showing. It's in the pictures of all of them too.
+
+### Music room
+- Test themes: one for the House, "Knock Knock": a wheezing house organ, a clock, and three knocks at the door.
+
+## 1.90.0
+
+### Wiki
+- Testing: the five Horde boss ideas have a third look, between the first two. The Eclipse is back to its first design, and the others are drawn to match it: round like the current bosses, with an edge that moves, layered colors and more detailed eyes.
+
+## 1.89.0
+
+### Music room
+- Five test themes under the real ones, one for each of the Horde boss ideas. They play on the same beat and chords, so they mix with everything else. They aren't in the game.
+
+### Wiki
+- Testing: the five Horde boss ideas are redrawn, much plainer, the way the current bosses are: a round body, a thick rim, one thing inside, dots for eyes. A new picture shows them together with the current bosses.
+
+## 1.88.0
+
+### Wiki
+- Testing: sprites for five possible Horde bosses: the Elder, the Eclipse, the Juggernaut, the Hive and the Puppeteer. Each has a scene and two close-ups, and there's one picture of all of them next to the Mech for size.
+
+## 1.87.0
+
+### Mech (Horde only)
+- The right arm can take the same weapon as the left, for two of the same.
+- An enemy touched by both of two Torches burns twice as hard.
+
+### Wiki
+- Updated to match.
 
 ## 1.86.0
 
@@ -1832,7 +1872,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.86.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.92.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -2687,7 +2727,7 @@ function musicSetup() {
   AU.pulse = {}; for (const duty of [0.25, 0.125]) { const N = 40, re = new Float32Array(N), im = new Float32Array(N);
     for (let k = 1; k < N; k++) { re[k] = 2 / (k * Math.PI) * Math.sin(2 * Math.PI * k * duty); im[k] = 2 / (k * Math.PI) * (1 - Math.cos(2 * Math.PI * k * duty)); }
     AU.pulse[duty] = ctx.createPeriodicWave(re, im); }
-  AU.layers = {}; for (const k of BOSS_ALL) { const g = ctx.createGain(); g.gain.value = 0; g.connect(AU.musicGain); AU.layers[k] = { g, on: false, tail: 0 }; }
+  AU.layers = {}; for (const k of MUS_LAYERS) { const g = ctx.createGain(); g.gain.value = 0; g.connect(AU.musicGain); AU.layers[k] = { g, on: false, tail: 0 }; }
 }
 function mNote(dest, m, when, dur, type, vol, o = {}) {
   const ctx = AU.ctx, os = ctx.createOscillator(), g = ctx.createGain();
@@ -2833,6 +2873,52 @@ const MUS_THEME = {
   },
 };
 const MUS_MAIN = { base: m8Base, themes: MUS_THEME };
+// ---- test themes, for the boss ideas in the wiki's Testing tab: only the music room plays them. Same grid, same chords, one instrument each ----
+const MUS_TEST = {
+  // The Elder, "Old Wood": a marimba walking slowly round the low notes of each chord, a hollow log for its other foot, a creak every four bars
+  elder(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], lo = ch.map(m => m - 12), m = [lo[0], null, lo[2], lo[0] + 12, null, lo[2], lo[1], null][pos];
+    if (m !== null) mMarimba(d, m, t + mHum(), (pos === 0 ? 0.25 : 0.18) * mVel()); if (pos === 0) mMarimba(d, lo[0] - 12, t, 0.2);
+    if (pos === 4) mWood(d, t + mHum(), 0.24, 58); if (pos === 7) mWood(d, t + mHum(), 0.13, 65);
+    if (pos === 4 && bar % 4 === 3) mNote(d, lo[0] - 12, t, MUS_STEP * 4, 'sawtooth', 0.1, { glide: lo[0] - 9, lp: 700, atk: 0.2, vib: [13, 40] });
+  },
+  // The Eclipse, "Totality": a great bell on every bar, a small one answering it, and a glow under them that never quite stops
+  eclipse(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar];
+    if (pos === 0) { tToll(d, bar % 2 ? ch[2] - 12 : ch[0] - 12, t, bar % 2 ? 0.1 : 0.15); mNote(d, ch[2] - 12, t, MUS_STEP * 9, 'sine', 0.036, { atk: 0.5, vib: [3.5, 8] }); mNote(d, ch[0], t, MUS_STEP * 9, 'sine', 0.024, { atk: 0.6, detune: 5 }); }
+    if (pos === 5) tToll(d, ch[bar % 2 ? 1 : 2] + 12, t, 0.035); if (bar === 7 && pos === 6) tToll(d, ch[0] + 12, t, 0.04);
+  },
+  // The Juggernaut, "Ironworks": a low engine galloping on each chord, and a hammer on an anvil
+  jugg(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), r = M8_ROOT[bar];
+    if (pos !== 1 && pos !== 5) { const v = pos === 0 ? 0.24 : pos === 4 ? 0.2 : 0.145, len = pos === 0 || pos === 4 ? 0.2 : 0.1; for (const m of [r, r + 7, r + 12]) mNote(d, m, t, len, 'sawtooth', v * (m === r ? 1 : 0.7), { lp: 2100, lpTo: 700, q: 2, detune: m === r + 7 ? 7 : 0 }); }
+    if (pos === 4 || pos === 1 && bar % 2 === 1 || bar === 7 && pos >= 5) tAnvil(d, t, pos === 4 ? 0.15 : 0.085);
+  },
+  // The Hive, "Swarm": one buzzing line, wriggling in half steps round a note of each chord and never landing for long
+  hive(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], h = MUS_STEP / 2, mid = bar % 2 ? ch[2] : ch[0] + 12, run = bar % 2 ? [0, 1, 2, 3, 4, 3, 2, 1, 0, -1, -2, -3, -4, -3, -2, -1] : [0, -1, -2, -1, 0, 1, 2, 1, 0, -1, -2, -1, 0, 1, 2, 1];
+    for (let j = 0; j < 2; j++) mNote(d, mid + run[pos * 2 + j], t + j * h, h * 1.25, 'sawtooth', 0.15 * mVel(), { lp: 2800, vib: [27, 55], atk: 0.012 });
+    if (pos === 0) mNote(d, ch[0] - 12, t, MUS_STEP * 8, 'sawtooth', 0.08, { lp: 650, vib: [23, 45], atk: 0.15 });
+  },
+  // The Puppeteer, "On a String": a little dance on a music box that's slightly out of tune, on tiptoeing plucked strings
+  puppet(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], n = M8_PUPPET[bar].find(q => q[0] === pos); if (n) mBox(d, n[1], t, 0.09);
+    const p = [ch[0] - 12, null, null, ch[2] - 12, null, null, ch[1] - 12, null][pos]; if (p !== null) mPluck(d, p, t, pos === 0 ? 0.22 : 0.17);
+  },
+  // The House, "Knock Knock": an old house organ wheezing along, low note, chord, low note, chord, a clock ticking, and three knocks at the door every other bar
+  house(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar];
+    if (pos === 0 || pos === 4) tOrgan(d, pos ? ch[2] - 24 : ch[0] - 12, t, MUS_STEP * 1.7, 0.135);
+    if (pos === 2 || pos === 6) for (const m of [ch[1] - 12, ch[2] - 12, ch[0]]) tOrgan(d, m, t, MUS_STEP * (pos === 6 && bar % 4 === 3 ? 2 : 1.1), 0.068);
+    if (pos % 4 === 0) mNote(d, pos ? 88 : 93, t, 0.03, 'triangle', 0.07);
+    if (bar % 2 === 1 && (pos === 3 || pos === 5 || pos === 7)) mWood(d, t, pos === 7 ? 0.4 : 0.3, ch[2] - 12);
+  },
+};
+const M8_PUPPET = [[[0, 88], [2, 84], [3, 86], [4, 81]], [[0, 84], [4, 88]], [[0, 91], [2, 88], [3, 89], [4, 84]], [[0, 83], [4, 86]], [[0, 81], [2, 77], [3, 79], [4, 72]], [[0, 81], [4, 84]], [[0, 83], [2, 80], [3, 81], [4, 76]], [[0, 80], [2, 83], [4, 86], [6, 88]]];
+const MUS_TESTS = Object.keys(MUS_TEST), MUS_LAYERS = BOSS_ALL.concat(MUS_TESTS);
+function tToll(d, m, t, vol) { for (const [dm, k, dur] of [[-12, 0.6, 2.6], [0, 1, 2.2], [7, 0.3, 1.4], [12, 0.5, 1.2], [19, 0.22, 0.7], [28.3, 0.12, 0.25]]) mNote(d, m + dm, t, dur, 'sine', vol * k); }   // (a big bell, without the minor third of a church bell's: it has to go with every chord)
+function tOrgan(d, m, t, dur, vol) { for (const [dm, k, det] of [[0, 1, -7], [0, 0.8, 8], [12, 0.5, 0], [19, 0.22, 4]]) mNote(d, m + dm, t, dur, 'square', vol * k * 0.5, { lp: 1900, atk: 0.03, detune: det }); }   // (reeds, two of them a little out with each other)
+function tAnvil(d, t, vol) { for (const [m, k, dur] of [[95.4, 1, 0.32], [101.7, 0.7, 0.2], [107.2, 0.45, 0.12]]) mNote(d, m, t, dur, 'triangle', vol * k); mNoise(d, t, 0.05, vol * 1.2, 'highpass', 4200); }
 // ---- instruments for the boss themes ----
 function tEnv(g, t, dur, vol, atk, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.setValueAtTime(vol, t + Math.max(atk, dur - rel)); g.gain.linearRampToValueAtTime(0.0001, t + dur); }
 // string section, bowed tremolo: two detuned saws a note, shimmering at 11 Hz
@@ -2856,14 +2942,14 @@ function musicStep(st, t) {
   if (!AU.layers) return;
   const switching = pos === 0 || jb;   // in the game themes switch on bar lines; in the music room on the next step (still on the grid)
   const wants = {}; let duck = 1;
-  if (switching) for (const k of BOSS_ALL) { wants[k] = jb ? jb.playing && jb.layers.has(k) : !!(typeof G !== 'undefined' && G && !G.over && (G.bosses || []).some(b => b.boss === k && !b.dead)); if (wants[k] && set.duck && set.duck[k]) duck = Math.min(duck, set.duck[k]); }
-  for (const k of BOSS_ALL) {
+  if (switching) for (const k of MUS_LAYERS) { wants[k] = jb ? jb.playing && jb.layers.has(k) : !!(typeof G !== 'undefined' && G && !G.over && (G.bosses || []).some(b => b.boss === k && !b.dead)); if (wants[k] && set.duck && set.duck[k]) duck = Math.min(duck, set.duck[k]); }
+  for (const k of MUS_LAYERS) {
     const L = AU.layers[k];
     if (switching) {   // (a theme that ducks the others stays at full itself)
       const want = wants[k], lvl = want ? (set.duck && set.duck[k] ? (set.boost && set.boost[k]) || 1 : duck) : 0;
       if (want !== L.on || lvl !== L.lvl) { const was = L.on; L.on = want; L.lvl = lvl; L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(lvl, t, want ? 0.06 : 0.45); if (!want && was) L.tail = t + 2; }
     }
-    if (L.on || t < L.tail) set.themes[k](L.g, st, t);
+    if (L.on || t < L.tail) (set.themes[k] || MUS_TEST[k])(L.g, st, t);
   }
 }
 function startMusic() {
@@ -6884,7 +6970,7 @@ function makeLevelCards() {
 const armDue = p => !p.mech ? null : !p.arms.L && p.level >= ARM_LV.L ? 'L' : p.arms.L && !p.arms.R && p.level >= ARM_LV.R ? 'R' : null;
 function openArmPick(q, side) {
   const keep = G.player; useP(q); G.modal = 'arm'; J.active = false; J.dx = J.dy = 0; sfx('gift');
-  const cards = ARM_IDS.filter(id => !(side === 'R' && q.arms.L && q.arms.L.id === id)).map(id => ({ type: 'arm', id, side }));   // (all of them, but the one it already has)
+  const cards = ARM_IDS.map(id => ({ type: 'arm', id, side }));   // (all of them, for either arm: two of the same are fine)
   let ai; if (G.ai && G.ai.levels === 'ai') { const some = shuffle(cards.slice()).slice(0, 3); ai = cards.indexOf(some[aiPick(some)]); }   // (an AI chooses among 3 at random, so it doesn't always end up with the same two)
   showChoice((side === 'L' ? 'Left' : 'Right') + ' arm unlocked!', `Level ${q.level} · Pick its weapon`, cards, c => choiceApply(q, c, c2 => { setArm(q, side, c2.id); armNext(q); }), ai); useP(keep);
 }
@@ -8026,7 +8112,7 @@ function drawBossMini(c, k, x, y, r) {
       circle(c, 0, 1.6, 6.4, '#b388ff'); circle(c, 0, 1.6, 5.4, '#140a23'); circle(c, -1.7, -0.1, 1.9, 'rgba(179,136,255,0.22)');
       P([[0, -9.4], [-3.3, -5.4], [0, -6.4], [3.3, -5.4]]); c.fillStyle = '#d1c4e9'; c.fill(); c.strokeStyle = '#311b92'; c.lineWidth = 0.5; c.stroke(); break;
     }
-    default: circle(c, 0, 0, 9, '#444');
+    default: if (HB_DRAW[k]) drawHordeBoss(c, k, 0, k === 'jugg' ? 0.8 : 0, k === 'hive' ? 7.6 : k === 'house' ? 8.4 : 6.9, -Math.PI / 2, 3, 0, true); else circle(c, 0, 0, 9, '#444');   // (the boss ideas)
   }
   c.restore();
 }
@@ -8440,7 +8526,8 @@ function torchTick(p, st, A) {   // (the Torch, burning: a line straight ahead, 
   const P = armPt(p, A.s, 40, A.sa), a = p.aim + A.sa, R = torchR(st), J = armLine(p, P, R, 7, a), dps = st.damage * ARM.torch * armMore(st), ca = Math.cos(a), sa = Math.sin(a); A.len = Math.min(J.L, (A.len || 0) + 620 * DT);
   const beat = (A.i = (A.i || 0) + 1) % 15 === 1;
   for (const h of J.hits) { const e = h.e; if (h.t * J.L - e.r > A.len) continue; let k = 1; if (titanBlocks(e, P.x, P.y)) { e.shieldHit = 0.15; if (e.hard) continue; k = 1 - TITAN_BLOCK; } if (e.boss === 'shade' && beat && shadeEvade(e, P.x, P.y)) continue;
-    ignite(e, dps * k * cttMult(p), 3); if (beat) overloadCharge(e); if (k === 1) { const x = takeHalf(e); if (x) hitEnemy(e, x, { raw: true, gear: true, sentry: true, fx: P.x, fy: P.y }); } }
+    e['tch' + A.s] = G.time; const both = G.time - e['tch' + -A.s] < 3 ? 2 : 1;   // (two Torches on the same enemy: both burns count)
+    ignite(e, dps * k * both * cttMult(p), 3); if (beat) overloadCharge(e); if (k === 1) { const x = takeHalf(e); if (x) hitEnemy(e, x, { raw: true, gear: true, sentry: true, fx: P.x, fy: P.y }); } }
   A.q += DT * 14; while (A.q >= 1) { A.q--; const d = rand(0.12, 1) * A.len; addPatch(P.x + ca * d + rand(-3, 3), P.y + sa * d + rand(-3, 3), dps); }
   if (Math.random() < 0.7) { const d = rand(0.2, 1) * A.len; G.parts.push({ x: P.x + ca * d, y: P.y + sa * d, vx: ca * 90 + rand(-50, 50), vy: sa * 90 + rand(-50, 50) - 20, life: 0.35, max: 0.35, r: rand(2, 4), c: Math.random() < 0.5 ? '#ffb300' : '#ff5722' }); }
   if (G.tick % 5 === 0) sfx('flame', 0.7); A.on -= DT; if (A.on <= 0) { A.on = 0; A.len = 0; A.cd = armCd('torch'); }
@@ -9540,7 +9627,7 @@ function hmRoof(c, k, x, y, w, h) {
 function hmHero(c, x, y, a = -Math.PI / 2) { hmShade(c, x + 2, y + 5, 12, 8, 0.28); c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#9e9e9e'; c.fillRect(PR - 4, -2.5, 12, 5); c.restore(); circle(c, x, y, PR, '#d6ecff'); }
 function hmCanvas(w, h, draw, live) {   // (live: it moves. t: seconds)
   const v = document.createElement('canvas'), d = Math.min(3, window.devicePixelRatio || 1); v.className = 'wkscene'; v.width = w * d; v.height = h * d; const go = () => { const c = v.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.save(); draw(c, performance.now() / 1000); c.restore(); }; go();
-  if (live) { const t = setInterval(() => { if (!v.isConnected) clearInterval(t); else go(); }, 50); } return v;
+  if (live) { const t = setInterval(() => { if (!v.isConnected) { clearInterval(t); return; } const b = v.getBoundingClientRect(); if (b.bottom > -40 && b.top < innerHeight + 40) go(); }, 50); } return v;   // (only while it's on screen)
 }
 // the walls' corner: a run with a tile gone and two cracked, and a side wall
 const HM_CELLS = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [6, 0], [7, 0], [8, 0], [9, 0], [0, 1], [0, 2], [9, 1], [9, 2]], HM_GONE = [[5, 0]], HM_WEAK = { '2,0': 0.55, '3,0': 0.25 };
@@ -9614,7 +9701,7 @@ function wikiMech(add, card) {
     `<b>Armor</b>: ${ARMOR_DESC.replace('A second', 'a second')} That's ${fmtDmg(MECH_HP * MECH_ARMOR)} to start with, growing with your max health. It's the white rim round the cockpit. Healing doesn't fill it, getting back up does.`,
     '<b>Weight</b>: ordinary enemies can\'t push it. It shoves them aside, and in a doorway it keeps them out. It <b>pushes bosses</b> too, though that slows it down, and one that walks into it stops. Only a boss at speed, like a Titan mid-trample, pushes it back a little, and a Titan landing on it shoves it out from under.',
     `<b>Falling</b>: it explodes for <b>${MECH_BOOM * 100}% of your Damage + all of your max health</b> (${fmtDmg(MECH_STATS.damage * MECH_BOOM + MECH_HP)} to start with) to everything within ${MECH_BOOM_R}, and throws enemies back. Bosses take it too.`,
-    `<b>Arms</b>: both are empty at first. After your card for <b>level ${ARM_LV.L}</b> you pick a weapon for the left arm, and after <b>level ${ARM_LV.R}</b> one for the right: any of them, but not the one you already have. They fire by themselves, and their cooldowns run as fast as your Fire rate: +50% makes them a third shorter, +100% halves them.`,
+    `<b>Arms</b>: both are empty at first. After your card for <b>level ${ARM_LV.L}</b> you pick a weapon for the left arm, and after <b>level ${ARM_LV.R}</b> one for the right: any of them, so you can have two of the same. They fire by themselves, and their cooldowns run as fast as your Fire rate: +50% makes them a third shorter, +100% halves them.`,
     `The arms <b>share your stats</b>: Damage, Attack range, Pierce and Steering count for them too, and more Fire rate shortens their cooldowns. Each <b>aims by itself</b>, but only up to ${ARM_LEAN}° off the body, and picks another enemy than the main gun's if it can. Each cooldown is random, from half its longest up to all of it. Each extra Projectile gives Missiles 3 more, the Assault, Cannonball and Plasma 1 more shot, and the Torch and Chainsaw +30% damage.`]);
   n.insertBefore(mechScene(null, null), n.children[1]); add(n);
   add(el('div', 'slab', 'Mech passives')); const PD = { ward: ['It covers the whole Mech. Being hit while it\'s down doesn\'t delay it.'], tank: ['The front is the sloped plate between its tracks, not where the gun points.'], fortress: [`Close is within ${FORT_R} of the Mech's middle, about a block and a half past its sides. It works for everything the team has placed, not just yours. A doorway counts as close when any part of it is. The altar gets nothing from it.`] };
@@ -9624,7 +9711,7 @@ function wikiMech(add, card) {
 }
 const WIKI_ARM = {
   missiles: [`Each picks one of the 5 nearest enemies in range, and finds another if that one dies. Blast radius ${ARM.rocketR}. They go off on walls and crates too.`],
-  torch: ['It starts once there\'s an enemy on its line, and goes on aiming while it burns. Walls and crates stop it. Fire on the ground lasts 2s. It doesn\'t superheat.', '<b>Aim Assist</b>: while it burns it sweeps to and fro across everyone it can lean to.'],
+  torch: ['It starts once there\'s an enemy on its line, and goes on aiming while it burns. Walls and crates stop it. Fire on the ground lasts 2s. It doesn\'t superheat.', 'With a Torch on each arm, an enemy both have touched burns twice as hard.', '<b>Aim Assist</b>: while it burns it sweeps to and fro across everyone it can lean to.'],
   assault: ['It fires whenever it has a target of its own, whatever the main gun\'s doing.', '<b>Aim Assist</b>: it leads its target.'],
   cannon: ['It waits until there\'s an enemy on its line. Bosses take the damage but aren\'t thrown. Pierce does nothing for it.', `Blast radius ${ARM.ballR}. The one it hits takes the ball, everyone else close the blast. At the end of its range it just stops, with no blast.`, '<b>Aim Assist</b>: it leads its target and waits for the right one, a boss first, then the enemy with the most health it can lean to.'],
   saw: [`It cuts ${ARM.sawHz} times a second, faster with more Fire rate. Its bar always reaches ${ARM.sawL} from the shoulder: more Attack range doesn't make it longer, and Boxing doesn't make it shorter. It leans in or out to the Bush if it can touch it, then to the closest enemy, then a tree or the Hut. The body turns to the Bush too, when that's within ${SAW_FACE} and closer than any enemy you could shoot.`, `<b>Trees</b>: one falls after ${TREE_HP} damage and drops ${TREE_XP} XP. Its stump stays, and anyone can walk over it. Every tree cut makes the Bush ${BUSH_TREE * 100}% faster (${BUSH_TREE_MAX * 100}% at most) and gives it ${BUSH_TREE_HP * 100}% more health (no limit), for the rest of the match.`, `<b>The Hut</b>: ${1 + HUT_SAW} times as fast as standing by it.`, `<b>The Bush</b>: it takes ${BUSH_HP(1)} damage in round 1, +${BUSH_HP(2) - BUSH_HP(1)} a round, and only the Chainsaw can deal it. Then it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts. It bites back while you're at it.`],
@@ -9662,6 +9749,153 @@ function wikiMechTests(add) {
     add(n); };
   const arm = (id, s) => ({ id, s, kick: 0, cd: 0, on: 0, sa: 0, len: 0 });
   show('Mech: Drill', 'An arm that isn\'t in the game: on the Mech, then up close.', [['Drill', 'A spinning bit, as thick as its shoulder']], () => ({ arms: { L: arm('drill', -1), R: arm('drill', 1) } }));
+}
+// ---------- ideas for bosses of Horde's late rounds: only here (and their themes, in the music room's test part) ----------
+// Made like the bosses there are, a round body with a bright rim and one idea each, but richer: an edge that moves, layered colors, eyes with a look in them. Facing +x,
+// on a 50-unit radius. o: 0 as it starts, 1 in its other state (HB says which)
+const HB = [
+  ['elder', 'The Elder', 44, 'A walking tree stump: rings on top, a crown of leaves round it, on seven roots', 'Calm, then after you\'ve cut too many trees'],
+  ['eclipse', 'The Eclipse', 40, 'A black sun: a ring of fire, one eye, three little moons', 'In the dark, then in the light: that\'s when it can be hurt'],
+  ['jugg', 'The Juggernaut', 44, 'A furnace inside six armor plates, with toothed wheels turning round it and a ram up front', 'All its plates, then most of them gone'],
+  ['hive', 'The Hive', 42, 'A flying wasps\' nest: a comb in layers of paper, its bugs circling it', 'Shut, then open'],
+  ['puppet', 'The Puppeteer', 34, 'A china mask in a swaying cloak, and two gloves that hold somebody\'s strings', 'Waiting, then pulling'],
+  ['house', 'The House', 66, 'The house you hold, awake: eyes in its walls, jaws for doors, and the altar inside it. It pulls blocks out of its walls to punch that. Break its blocks', 'From outside, then from inside with a third of its blocks broken'],
+];
+const hbPoly = (c, pts, fill, st, w) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (st) { c.lineJoin = 'round'; c.strokeStyle = st; c.lineWidth = w; c.stroke(); } };
+const hbGlow = (c, x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); circle(c, x, y, r, g); };
+const hbHex = (c, x, y, q, col) => hbPoly(c, Array.from({ length: 6 }, (_, n) => { const a = (n + 0.5) * TAU / 6; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }), col);
+function hbLimb(c, x0, y0, x1, y1, x2, y2, w0, w1, col, rim) {   // (a bent, tapering limb)
+  const P = Array.from({ length: 13 }, (_, i) => { const u = i / 12, v = 1 - u; return [v * v * x0 + 2 * u * v * x1 + u * u * x2, v * v * y0 + 2 * u * v * y1 + u * u * y2, lerp(w0, w1, u)]; }); c.lineCap = 'round';
+  for (const [k, e] of rim ? [[rim, 3.4], [col, 0]] : [[col, 0]]) for (let i = 1; i < P.length; i++) line(c, P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], k, P[i][2] + e); c.lineCap = 'butt';
+}
+function hbRoot(c, x, y, a, len, w, col) { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -w); c.quadraticCurveTo(len * 0.6, -w * 0.7, len, w * 0.9); c.quadraticCurveTo(len * 0.5, w * 0.9, 0, w); c.closePath(); c.fillStyle = col; c.fill(); c.restore(); }
+function drawHordeBoss(c, k, x, y, r, look, t, o = 0, bare) {   // (bare: without what's round it: the Puppeteer's strings, the Hive's bugs)
+  c.save(); c.translate(x, y); c.scale(r / 50, r / 50); if (k !== 'house') c.rotate(look); HB_DRAW[k](c, t, o, bare); c.restore();
+}
+const HB_DRAW = {
+  elder(c, t, o) {
+    const eye = mix('#c6ff5a', '#ff3d00', o); for (let i = 0; i < 7; i++) { const a = (i + 0.5) * TAU / 7, w = 0.16 * Math.sin(t * 2.2 + i * 2.1); hbRoot(c, Math.cos(a) * 42, Math.sin(a) * 42, a + w, 35, 8.5, '#5d4037'); hbRoot(c, Math.cos(a) * 42, Math.sin(a) * 42, a + w, 31, 4, '#8d6e63'); }
+    for (const [n, len, w, col, sp] of [[17, 23, 9.5, mix('#1b5e20', '#b71c1c', o), 0.6], [14, 17, 8, mix('#388e3c', '#f4511e', o), -0.8], [11, 10.5, 6.5, mix('#9ccc65', '#ffca28', o), 1]]) for (let i = 0; i < n; i++) hbLeaf(c, i * TAU / n + sp + 0.07 * Math.sin(t * 1.8 + i * 1.7), 42, len * (0.86 + 0.14 * Math.sin(t * 1.5 + i * 2.3)), w, col);   // (its leaves, stirring)
+    circle(c, 0, 0, 48, '#a1887f'); circle(c, 0, 0, 45.5, '#6d4c41'); circle(c, 0, 0, 42.5, '#3e2723'); circle(c, -10, 0, 31.5, '#8d6239'); circle(c, -10, 0, 29.5, '#d0a573');
+    for (const [q, w] of [[24.5, 2], [19, 1.6], [14, 2.2], [9, 1.6], [4, 2.6]]) ring(c, -12 + q * 0.08, 0, q, '#9c6f44', w);   // (its years)
+    for (const [a, b] of [[2.5, 0.25], [-2.1, -0.2], [1.3, 0.2]]) hbLimb(c, -10 + Math.cos(a) * 8, Math.sin(a) * 8, -10 + Math.cos(a + b) * 19, Math.sin(a + b) * 19, -10 + Math.cos(a) * 30, Math.sin(a) * 30, 1, 3.2, mix('#6d4526', '#ff6d00', o));
+    for (const s of [-1, 1]) { hbGlow(c, 31, s * 15, 17, eye, 0.6); hbEye(c, 31, s * 15, s * 0.5, 11, 6.5, eye, '#f9fbe7'); }
+    for (let i = 0; i < 3; i++) { const a = -t * 0.6 + i * TAU / 3, q = 73 + 3 * Math.sin(t * 2 + i); hbGlow(c, Math.cos(a) * q, Math.sin(a) * q, 9, eye, 0.6 + 0.3 * Math.sin(t * 4 + i * 2)); circle(c, Math.cos(a) * q, Math.sin(a) * q, 2.6, '#f9fbe7'); }   // (three fireflies)
+  },
+  eclipse(c, t, o) {
+    hbGlow(c, 0, 0, 92, '#ffb74d', 0.2 + 0.18 * o); c.globalAlpha = 0.95;
+    for (const [n, q, w, col, sp] of [[14, 24, 7, '#e65100', 0.25], [11, 17, 6, '#ffb300', -0.35], [9, 10, 5, '#fff3c4', 0.5]]) for (let i = 0; i < n; i++) { const a = i * TAU / n + t * sp, b = q * (0.55 + 0.45 * Math.sin(t * 2.1 + i * 2.3)), v = 0.12; hbPoly(c, [[Math.cos(a - v) * 44, Math.sin(a - v) * 44], [Math.cos(a + v * 0.8) * (48 + b), Math.sin(a + v * 0.8) * (48 + b)], [Math.cos(a + v) * 44, Math.sin(a + v) * 44]], col); }   // (its fire, streaming off the edge)
+    c.globalAlpha = 1; circle(c, 0, 0, 48.5, '#fff3c4'); circle(c, 0, 0, 46, '#ffb300'); circle(c, 0, 0, 44.5, '#07060a');
+    if (o > 0) { c.save(); c.globalAlpha = o; c.beginPath(); c.arc(0, 0, 44.5, 0, TAU); c.clip(); const g = c.createRadialGradient(24, 0, 6, 6, 0, 62); g.addColorStop(0, '#d7ccc8'); g.addColorStop(0.55, '#8d7f7a'); g.addColorStop(1, '#2b2430'); c.fillStyle = g; c.fillRect(-50, -50, 100, 100);   // (lit: a scarred moon)
+      for (const [mx, my, q] of [[-22, -20, 8], [-28, 9, 5.5], [-8, 30, 7], [-6, -34, 5], [14, -31, 4], [20, 30, 5], [-14, 6, 3.5]]) { circle(c, mx, my, q, 'rgba(45,36,48,0.55)'); circle(c, mx + 1.3, my + 1, q * 0.72, 'rgba(110,98,98,0.7)'); }
+      for (const [a, b] of [[2.2, 0.3], [-2.4, -0.25], [1.2, 0.2], [-1.1, -0.2]]) { hbLimb(c, 12, 0, Math.cos(a + b) * 28, Math.sin(a + b) * 28, Math.cos(a) * 44, Math.sin(a) * 44, 2.6, 1, '#ff7a1a'); } c.restore(); }
+    const open = o > 0.5 ? 0.62 + 0.06 * Math.sin(t * 17) : 0.86 + 0.14 * Math.sin(t * 0.9), blink = Math.sin(t * 0.8 + 1) > 0.985 ? 0.1 : 1, h = 19 * open * blink;   // (the eye: across, looking ahead. Squinting in the light)
+    c.save(); c.translate(15, 0); hbGlow(c, 0, 0, 34, o > 0.5 ? '#ff3d00' : '#ffb300', 0.28); c.beginPath(); c.moveTo(0, -27); c.quadraticCurveTo(h * 0.95, 0, 0, 27); c.quadraticCurveTo(-h * 0.95, 0, 0, -27); c.closePath(); c.fillStyle = '#fff8e1'; c.fill(); c.strokeStyle = '#ff8f00'; c.lineWidth = 2.6; c.stroke(); c.clip();
+    circle(c, 1.5, 0, 10.5, '#e65100'); circle(c, 1.5, 0, 8, '#ffb300'); c.beginPath(); c.ellipse(2.2, 0, 2.6, 7.2, 0, 0, TAU); c.fillStyle = '#07060a'; c.fill(); circle(c, 4.6, -3.6, 1.8, '#ffffff'); c.restore();
+    for (let i = 0; i < 3; i++) { const a = t * 0.8 + i * TAU / 3, mx = Math.cos(a) * 70, my = Math.sin(a) * 70; circle(c, mx, my, 7.5, '#ffb300'); circle(c, mx, my, 6, '#0d0b12'); circle(c, mx + Math.cos(a + Math.PI) * 2.5, my + Math.sin(a + Math.PI) * 2.5, 2, 'rgba(255,183,77,0.55)'); }   // (three little moons)
+    { const a = -2.2 + Math.sin(t * 0.5) * 0.15; hbGlow(c, Math.cos(a) * 46, Math.sin(a) * 46, 15, '#ffffff', 0.95); }   // (the diamond on the ring)
+  },
+  jugg(c, t, o) {
+    const heat = 0.8 + 0.2 * Math.sin(t * 7), gone = o > 0.5 ? [1, 2, 4, 5] : [];
+    for (const [n, q, w, col, sp] of [[12, 12, 0.13, '#455a64', -0.35], [12, 8, 0.1, '#90a4ae', 0.5]]) for (let i = 0; i < n; i++) { const a = i * TAU / n + t * sp; hbPoly(c, [[-w * 1.35, 45], [w * 1.35, 45], [w * 0.8, 47 + q], [-w * 0.8, 47 + q]].map(([u, r]) => [Math.cos(a + u) * r, Math.sin(a + u) * r]), col); }   // (two toothed wheels, turning against each other)
+    c.save(); c.translate(1.2 * Math.sin(t * 9), 0); hbPoly(c, [[50, -42], [61, -36], [69, -13], [70, 0], [69, 13], [61, 36], [50, 42], [55, 0]], '#607d8b'); hbPoly(c, [[57, -37], [61, -36], [69, -13], [70, 0], [69, 13], [61, 36], [57, 37], [64, 0]], '#cfd8dc'); for (const q of [-24, -8, 8, 24]) hbPoly(c, [[68 - Math.abs(q) * 0.16, q - 5.5], [82 - Math.abs(q) * 0.25, q], [68 - Math.abs(q) * 0.16, q + 5.5]], '#eceff1'); c.restore();   // (the ram)
+    circle(c, 0, 0, 48.5, '#ffcc80'); circle(c, 0, 0, 46, '#2b2024');
+    for (const i of gone) for (const [n, q, w, col] of [[4, 25, 0.13, '#e65100'], [3, 16, 0.1, '#ffb300'], [2, 9, 0.08, '#fff3c4']]) for (let j = 0; j < n; j++) { const a = i * TAU / 6 + (j - (n - 1) / 2) * 0.24, b = q * (0.5 + 0.5 * Math.sin(t * 9 + i * 3 + j * 2.4)); hbPoly(c, [[Math.cos(a - w) * 40, Math.sin(a - w) * 40], [Math.cos(a) * (47 + b), Math.sin(a) * (47 + b)], [Math.cos(a + w) * 40, Math.sin(a + w) * 40]], col); }   // (fire, where a plate's gone)
+    for (let i = 0; i < 6; i++) { if (gone.includes(i)) continue; const a = i * TAU / 6, arc = (r, v, col, w) => { c.beginPath(); c.arc(0, 0, r, a - v, a + v); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }; arc(39.5, 0.47, '#d84315', 13); arc(44, 0.46, '#ff8a65', 3.4); arc(34.4, 0.45, '#8f2a0b', 3); for (const s of [-1, 1]) circle(c, Math.cos(a + s * 0.33) * 39.5, Math.sin(a + s * 0.33) * 39.5, 2.3, '#ffe0b2'); }   // (its armor)
+    hbGlow(c, -5, 0, 34 + 12 * o, '#ff6d00', 0.8 * heat); circle(c, -5, 0, 20, '#160d0f'); for (const [n, q, w, col, sp] of [[9, 18, 0.34, '#e65100', 0.9], [8, 14, 0.32, '#ffb300', -1.2]]) for (let i = 0; i < n; i++) { const a = i * TAU / n + t * sp, b = q * (0.78 + 0.22 * Math.sin(t * 8 + i * 2)); hbPoly(c, [[-5 + Math.cos(a - w) * 7, Math.sin(a - w) * 7], [-5 + Math.cos(a) * b, Math.sin(a) * b], [-5 + Math.cos(a + w) * 7, Math.sin(a + w) * 7]], col); } circle(c, -5, 0, 8.5, '#ffb300'); circle(c, -5, 0, 5.5 * heat, '#fff8e1'); for (const q of [-9.5, 0, 9.5]) line(c, -5 - Math.sqrt(400 - q * q), q, -5 + Math.sqrt(400 - q * q), q, '#2b2024', 3); ring(c, -5, 0, 20.5, '#78909c', 2.6);   // (the furnace, behind bars)
+    for (const s of [-1, 1]) { hbGlow(c, 26, s * 10.5, 10, '#ff1744', 0.7); hbPoly(c, [[21.5, s * 6.5], [30.5, s * 5.5], [25.5, s * 16.5]], '#fff8e1'); }
+  },
+  hive(c, t, o, bare) {
+    for (const s of [-1, 1]) for (const [a, len, w, ph] of [[1.85, 41, 13, 0], [2.45, 33, 10.5, 1.3]]) { c.save(); c.rotate(s * (a + 0.13 * Math.sin(t * 34 + ph))); c.beginPath(); c.moveTo(40, 0); c.bezierCurveTo(40 + len * 0.35, -w * 1.2, 40 + len, -w, 40 + len, 0); c.bezierCurveTo(40 + len, w * 0.8, 40 + len * 0.4, w * 0.9, 40, 0); c.fillStyle = 'rgba(255,243,196,0.42)'; c.fill(); line(c, 42, 0, 40 + len * 0.85, -1.5, 'rgba(255,255,255,0.55)', 1.4); c.restore(); }   // (wings, buzzing)
+    for (const [q, n, am, col, ph] of [[46.5, 18, 5, '#8a4b08', 0], [44.5, 18, 4.5, '#ffca28', 0.5], [42, 18, 3.5, '#f57f17', 0]]) hbPoly(c, Array.from({ length: 144 }, (_, i) => { const a = i * TAU / 144, b = q + am * Math.abs(Math.sin(a * n / 2 + ph * Math.PI)); return [Math.cos(a) * b, Math.sin(a) * b]; }), col);   // (paper, layer on layer)
+    circle(c, 0, 0, 41, '#3e2207'); c.save(); c.beginPath(); c.arc(0, 0, 40, 0, TAU); c.clip(); for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const x = -4 + (i + (j & 1 ? 0.5 : 0)) * 14, y = j * 12.2, d = Math.hypot(x + 4, y), z = htRnd(i * 7 + j * 13 + 40), wave = 0.5 + 0.5 * Math.sin(t * 3 - d * 0.16), lit = o > 0.5 ? clamp(1.25 - d / 34, 0, 1) : 0.12 * wave; hbHex(c, x, y, 7.2, mix(z < 0.33 ? '#9c5a0c' : z < 0.66 ? '#b86e12' : '#7d450a', wave > 0.5 ? '#ffd95c' : '#ffb300', lit)); if (z > 0.8 && d < 32) { circle(c, x, y, 3.8, '#ffe0a3'); circle(c, x + 1.6, y, 1.1, '#3e2207'); } } c.restore();   // (the comb, and who's in it)
+    if (o > 0) hbGlow(c, -4, 0, 34, '#ffca28', 0.4 * o);
+    for (const s of [-1, 1]) { c.save(); c.translate(31, s * 16); c.rotate(s * 0.75); for (const [a, b, col] of [[11.5, 8.5, '#3e2207'], [9.5, 6.8, '#b71c1c'], [7.2, 4.8, '#ff5252']]) { c.beginPath(); c.ellipse(0, 0, a, b, 0, 0, TAU); c.fillStyle = col; c.fill(); } c.restore(); circle(c, 33.5, s * 14.2, 2.2, '#ffebee'); }
+    if (!bare) for (let i = 0, n = o > 0.5 ? 9 : 4; i < n; i++) { const a = t * 1.1 + i * TAU / n, q = 68 + 4 * Math.sin(t * 5 + i * 2); hbBug(c, Math.cos(a) * q, Math.sin(a) * q, a + Math.PI / 2, t + i, 1.25); }
+  },
+  puppet(c, t, o, bare) {
+    const on = o > 0.5, glow = on ? '#ff1744' : '#ce93d8', str = on ? '#ff5252' : '#f8bbd0', hem = (q, am, ph) => Array.from({ length: 120 }, (_, i) => { const a = i * TAU / 120, b = q + am * Math.sin(a * 11 + ph) + 1.2 * Math.sin(a * 4 - t); return [Math.cos(a) * b, Math.sin(a) * b]; });
+    hbPoly(c, hem(51, 5, t * 1.4 + 1.2), '#880e4f'); hbPoly(c, hem(49, 4, t * 1.4), '#ffd54f'); hbPoly(c, hem(45.5, 4, t * 1.4), '#c2185b'); hbPoly(c, hem(42.5, 3.6, t * 1.4), '#4a0f2c');   // (the cloak's hem, swaying)
+    for (let i = 0; i < 11; i++) { const a = (i * TAU + Math.PI / 2 - t * 1.4) / 11; hbPoly(c, [[Math.cos(a) * 22, Math.sin(a) * 22], [Math.cos(a - 0.09) * 43, Math.sin(a - 0.09) * 43], [Math.cos(a + 0.09) * 43, Math.sin(a + 0.09) * 43]], '#7b1a48'); }
+    circle(c, 3, 0, 29, '#ffd54f'); circle(c, 3, 0, 27, '#1c0611'); c.beginPath(); c.ellipse(8, 0, 18.5, 21.5, 0, 0, TAU); c.fillStyle = '#d7c6cf'; c.fill(); c.beginPath(); c.ellipse(10.5, 0, 16.5, 20, 0, 0, TAU); c.fillStyle = '#fffaf5'; c.fill();   // (a china mask)
+    for (const s of [-1, 1]) { hbGlow(c, 15, s * 8.5, 12, glow, 0.55); hbEye(c, 15, s * 8.5, s * (on ? 0.6 : -0.35), 7.5, 4.4, '#1c0611', glow, true); circle(c, 6.5, s * 13, 2.8, 'rgba(236,64,122,0.45)'); } hbPoly(c, [[18.5, 6.8], [25, 8.5], [18.5, 10.4]], '#ec407a'); hbLimb(c, 0, -11, 4, -7, 3, -2, 1.2, 0.6, '#b9a5ae');
+    c.beginPath(); c.arc(on ? 18 : 27, 0, 5.4, on ? -0.95 : 2.2, on ? 0.95 : 4.08); c.strokeStyle = '#ec407a'; c.lineWidth = 1.8; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt';
+    for (const s of [-1, 1]) { const pull = o * (0.5 + 0.5 * Math.sin(t * 5 + s)); c.save(); c.translate(62 - 8 * pull, s * 35 + 2.5 * Math.sin(t * 1.5 + s)); c.rotate(-s * 0.12 + s * 0.3 * pull); if (!bare) for (const q of [-13, 0, 13]) line(c, 8, q, 36, q * 0.8, str, 1.5); c.lineCap = 'round'; line(c, 8, -14, 8, 14, '#c98a45', 4.4); line(c, 0, 0, 15, 0, '#a86f33', 4.4); c.lineCap = 'butt'; for (const q of [-6, -2, 2, 6]) circle(c, 5.5, q * 1.05, 3.3, '#fffaf5'); circle(c, -2, 0, 8.6, '#fffaf5'); circle(c, -4, 1.5, 4.5, '#e6dadf'); c.fillStyle = '#ffd54f'; rrect(c, -13, -5.5, 4.5, 11, 1.8); c.fill(); c.restore(); }   // (two gloves, each on a wooden cross)
+  },
+  house(c, t, o, bare) { if (o > 0.5) hbHouse(c, t, 4, { red: 1, gone: 0.3 }); else hbHouseOut(c, t); },   // (from outside, with its roof on; or from inside, and a third of its blocks gone)
+};
+// The House: the very one you hold, from its own plan (houseLayout), awake. Its blocks are the walls' own, with stones that glow at the seams; some have an eye. Its doorways are jaws
+let hbPlanC = null;
+function hbPlan() {   // (walls, doorways as runs of door tiles, crates. ARMS: the wall blocks it pulls out, three at a time, and which way they go)
+  if (hbPlanC) return hbPlanC; const g = houseLayout().g, W = [], D = [], C = [];
+  g.forEach((r, y) => r.forEach((ch, x) => { if (ch === 'W') W.push({ x, y, z: htRnd(x * 7 + y * 13 + 5) }); if (ch === 'C') C.push([x, y]); if (ch !== 'D') return; if (g[y][x - 1] === 'D' || g[y - 1] && g[y - 1][x] === 'D') return; let n = 1, v = g[y + 1] && g[y + 1][x] === 'D'; while (v ? g[y + n] && g[y + n][x] === 'D' : g[y][x + n] === 'D') n++; D.push({ x, y, n, v }); }));
+  for (const w of W) w.eye = w.z > 0.8 || [[8, 8], [17, 11], [8, 17], [17, 1]].some(q => q[0] === w.x && q[1] === w.y);
+  return hbPlanC = { W, D, C };
+}
+const HB_ARMS = [{ c: [[8, 10], [8, 11], [8, 12]], a: 0, o: 0 }, { c: [[17, 9], [17, 8], [17, 7]], a: Math.PI, o: 0.5 }];
+function hbStone(c, z, t, o = {}) {   // (one block, 32 across, round 0,0. o: eye: 0-1 how open, lx, ly: where it looks, red)
+  const p = 0.5 + 0.5 * Math.sin(t * 3 + z * 20), hot = o.red ? '#ff3d00' : '#ff8f3c'; c.fillStyle = '#1d1512'; c.fillRect(-16, -16, 32, 32); c.fillStyle = mix('#7a2e14', hot, 0.35 + 0.65 * p); c.fillRect(-14.5, -14.5, 29, 29);
+  let i = 0; for (const [x, y, w, h] of [[-15, -15, 11.4, 14], [-2, -15, 17, 14], [-15, 1, 20.4, 14], [7.4, 1, 7.6, 14]]) { const k = htRnd(z * 90 + i++); c.fillStyle = mix('#6a5247', '#8b6c5c', k); rrect(c, x, y, w, h, 2.4); c.fill(); c.fillStyle = 'rgba(255,226,196,0.28)'; c.fillRect(x + 1.6, y + 1.2, w - 3.2, 2); c.fillStyle = 'rgba(20,10,8,0.28)'; c.fillRect(x + 1.6, y + h - 2.8, w - 3.2, 1.8); }
+  if (o.eye > 0) { const e = o.eye, col = o.red ? '#ff5252' : '#ffd54f', al = (w, h, f) => { c.beginPath(); c.moveTo(-w, 0); c.quadraticCurveTo(0, -h, w, 0); c.quadraticCurveTo(0, h, -w, 0); c.closePath(); c.fillStyle = f; c.fill(); }; al(15.5, 19 * e + 5, '#1d1512'); if (e > 0.15) { al(12.6, 16 * e, col); c.save(); al(12.6, 16 * e, '#fff3d6'); c.clip(); const x = (o.lx || 0) * 4, y = (o.ly || 0) * 2.6; circle(c, x, y, 6.6, o.red ? '#d50000' : '#ff8f00'); circle(c, x, y, 4.8, col); c.beginPath(); c.ellipse(x, y, 1.7, 4.6, 0, 0, TAU); c.fillStyle = '#1d0f0a'; c.fill(); circle(c, x + 2.2, y - 2.2, 1.2, '#ffffff'); c.restore(); } }
+}
+function hbJaw(c, n, open, red) {   // (a doorway of n door tiles, across, round 0,0: two halves of planks for lips)
+  const L = n * 32, h = 16 - open; c.fillStyle = '#1d0f0a'; c.fillRect(-L / 2, -16, L, 32); c.fillStyle = '#6d0f18'; c.fillRect(-L / 2 + 1, -14, L - 2, 28); c.fillStyle = '#b71c2c'; c.beginPath(); c.ellipse(0, 0, L * 0.3, open * 0.55, 0, 0, TAU); c.fill();
+  for (const s of [-1, 1]) { for (let i = 0; i < n * 2; i++) { const x = -L / 2 + 8 + i * 16; hbPoly(c, [[x - 6.4, s * (17 - open)], [x + 6.4, s * (17 - open)], [x, s * (17 - open - Math.min(9, open + 1))]], '#fff3e0'); }
+    c.fillStyle = '#4a2716'; c.fillRect(-L / 2, s > 0 ? open : -16, L, h); for (let i = 0; i < n * 4; i++) { c.fillStyle = i % 2 ? '#b57f4d' : '#a16d3f'; c.fillRect(-L / 2 + i * 8 + 0.8, s > 0 ? open + 1.4 : -14.8, 6.6, h - 2.6); } if (h > 5) for (let i = 0; i < n; i++) circle(c, -L / 2 + 16 + i * 32, s * (open + h / 2), 1.9, red ? '#ff8a80' : '#ffd54f'); }
+}
+function hbAltar(c, x, y, r, t, hit) {
+  circle(c, x, y, r + 6, 'rgba(0,0,0,0.3)'); circle(c, x, y, r, '#5d5875'); circle(c, x, y, r - 7, '#433f57'); ring(c, x, y, r - 3.5, 'rgba(179,136,255,0.7)', 1.8); for (let i = 0; i < 8; i++) { const a = t * 0.2 + i * TAU / 8; circle(c, x + Math.cos(a) * (r - 3.5), y + Math.sin(a) * (r - 3.5), 2.4, '#d1c4e9'); }
+  hbGlow(c, x, y, r * 0.8, '#b388ff', 0.45); c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillStyle = '#b388ff'; c.fillRect(-7.5, -7.5, 15, 15); c.fillStyle = '#e1d2ff'; c.fillRect(-7.5, -7.5, 15, 4); c.restore(); if (hit > 0) circle(c, x, y, r, `rgba(255,255,255,${0.45 * hit})`); ring(c, x, y, r + 3, `rgba(255,82,82,${0.4 + 0.3 * Math.sin(t * 8)})`, 2.4);
+}
+const hbArmAt = (A, t) => { const u = (t * 0.45 + A.o) % 1; return u < 0.18 ? 0.12 * Math.sin(u / 0.18 * Math.PI) * -1 : u < 0.42 ? ((u - 0.18) / 0.24) ** 3 : u < 0.52 ? 1 : u < 0.85 ? 1 - (u - 0.52) / 0.33 : 0; };   // (back a little, out, held, home)
+function hbHouse(c, t, T, o = {}) {   // (inside it, its middle on 0,0. T: a tile, in units. o: red, gone: how much of it is broken, arms, box: [x0, y0, x1, y1] in tiles, what's in sight)
+  const P = hbPlan(), k = T / 32, X = HOUSE_COLS / 2, Y = HOUSE_ROWS / 2, b = o.box || [-1, -1, 99, 99], see = (x, y, m = 0) => x >= b[0] - 1 - m && y >= b[1] - 1 - m && x <= b[2] + m && y <= b[3] + m, arms = o.arms ? HB_ARMS : []; c.save(); c.scale(k, k); c.translate(-X * 32, -Y * 32);
+  c.fillStyle = '#241713'; c.fillRect(0, 0, X * 64, Y * 64); for (let r = 0; r < HOUSE_ROWS * 2; r++) { if (!see(b[0], r / 2)) continue; for (let x = -((r * 37) % 70); x < X * 64; x += 70) { if (!see(x / 32, r / 2, 2)) continue; const x0 = Math.max(0, x + 1), x1 = Math.min(X * 64, x + 69); c.fillStyle = mix('#46342b', '#523d32', htRnd(r * 3 + x)); c.fillRect(x0, r * 16 + 0.8, x1 - x0, 14.4); } }
+  const out = new Map(); for (const A of arms) { const e = hbArmAt(A, t); A.e = e; A.c.forEach(([x, y], i) => { const hx = x * 32 + 16, hy = y * 32 + 16, s = Math.cos(A.a), q = [A.c[0][0] * 32 + 16 + s * (28 + i * 27), 320 + (A.c[0][1] * 32 + 16 - 320) * (1 - i * 0.4) + 7 * Math.sin(t * 5 + i * 1.6)]; const j = 2 - i, z = j === i ? e : clamp(e * 1.15 - 0, -0.2, 1); out.set(x + ',' + y, { x: lerp(hx, q[0], z), y: lerp(hy, q[1], z), e, i }); }); }
+  const hit = arms.reduce((m, A) => { const u = (t * 0.45 + A.o) % 1; return Math.max(m, u > 0.41 && u < 0.52 ? 1 - (u - 0.41) / 0.11 : 0); }, 0);
+  if (see(X, Y, 2)) hbAltar(c, X * 32 + (hit ? 2 * Math.sin(t * 90) * hit : 0), Y * 32, 40, t, hit);
+  for (const [x, y] of P.C) if (see(x, y)) { const q = x * 32, w = y * 32; c.fillStyle = '#4e342e'; c.fillRect(q + 1, w + 1, 30, 30); c.fillStyle = '#a1887f'; c.fillRect(q + 3.5, w + 3.5, 25, 25); line(c, q + 4, w + 4, q + 28, w + 28, '#5d4037', 2.2); line(c, q + 28, w + 4, q + 4, w + 28, '#5d4037', 2.2); }
+  const L = []; for (const w of P.W) { if (!see(w.x, w.y)) continue; const id = w.x + ',' + w.y; if (o.gone && htRnd(w.x * 3 + w.y * 17 + 1) < o.gone && !out.has(id)) { for (let i = 0; i < 5; i++) { const a = htRnd(i + w.z * 50) * TAU, q = 3 + 9 * htRnd(i * 3 + w.z * 70), r = 2.6 + 3 * htRnd(i * 5 + w.z * 30); c.save(); c.translate(w.x * 32 + 16 + Math.cos(a) * q, w.y * 32 + 16 + Math.sin(a) * q); c.rotate(a); c.fillStyle = i % 2 ? '#8b6c5c' : '#6a5247'; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); } continue; }
+    const m = out.get(id), dx = X * 32 - (w.x * 32 + 16), dy = Y * 32 - (w.y * 32 + 16), d = Math.hypot(dx, dy), v = 2.2 * Math.sin(t * 2.4 - d * 0.012), x = m ? m.x : w.x * 32 + 16 + dx / d * v, y = m ? m.y : w.y * 32 + 16 + dy / d * v; L.push({ x, y, w, m, lx: dx / d, ly: dy / d }); }
+  for (const A of arms) if (A.e > 0.03) { const p = A.c.map(([x, y]) => out.get(x + ',' + y)), hx = A.c[0][0] * 32 + 16, hy = A.c[0][1] * 32 + 16; c.lineCap = 'round'; for (const [w, col] of [[13, '#7a2e14'], [7, '#ff8f3c'], [3, '#ffe0a3']]) { line(c, hx, hy, p[0].x, p[0].y, col, w); for (let i = 1; i < 3; i++) line(c, p[i - 1].x, p[i - 1].y, p[i].x, p[i].y, col, w); } c.lineCap = 'butt'; }   // (what holds them together)
+  const D = P.D.filter(q => see(q.x, q.y, 4)), rim = o.red ? '#ff7a50' : '#ffb865'; for (const [e, col] of [[4.5, rim], [1.8, '#1d1512']]) { c.fillStyle = col; for (const q of L) c.fillRect(q.x - 16 - e, q.y - 16 - e, 32 + e * 2, 32 + e * 2); for (const q of D) c.fillRect(q.x * 32 - e, q.y * 32 - e, (q.v ? 1 : q.n) * 32 + e * 2, (q.v ? q.n : 1) * 32 + e * 2); }
+  for (const q of L.sort((a, b2) => !!a.m - !!b2.m)) { c.save(); c.translate(q.x, q.y); if (q.m) { c.rotate(0.12 * Math.sin(t * 4 + q.m.i * 2) * Math.max(0, q.m.e)); if (q.m.i === 2) c.scale(1 + 0.16 * Math.max(0, q.m.e), 1 + 0.16 * Math.max(0, q.m.e)); } const bl = Math.sin(t * 0.9 + q.w.z * 40); hbStone(c, q.w.z, t, { red: o.red, eye: q.w.eye ? bl > 0.97 ? 0.1 : 0.85 + 0.15 * bl : 0, lx: q.lx, ly: q.ly }); c.restore(); }
+  D.forEach((q, i) => { c.save(); c.translate((q.x + (q.v ? 0.5 : q.n / 2)) * 32, (q.y + (q.v ? q.n / 2 : 0.5)) * 32); if (q.v) c.rotate(Math.PI / 2); hbJaw(c, q.n, 7.5 + 3.5 * Math.sin(t * (o.red ? 6 : 3) + i * 1.7), o.red); c.restore(); });
+  c.restore();
+}
+function hbHouseOut(c, t) {   // (from the yard: 104 by 80 units, 4 a tile. The walls' tops all round, its roof, and a face torn in that)
+  const br = 0.6 * Math.sin(t * 1.8); hbGlow(c, 0, 0, 74, '#ff8f3c', 0.16); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(-51, -38, 106, 82); c.fillStyle = '#ffb865'; rrect(c, -54.6 - br, -42.6 - br, 109.2 + br * 2, 85.2 + br * 2, 2.5); c.fill(); c.fillStyle = '#1d1512'; c.fillRect(-52.8 - br, -40.8 - br, 105.6 + br * 2, 81.6 + br * 2);
+  for (let i = 0; i < 26; i++) for (let j = 0; j < 20; j++) { if (i % 25 && j % 19) continue; const gap = i === 25 && j > 2 && j < 6 || i === 0 && j > 12 && j < 16, x = -52 + i * 4 + (i === 0 ? -br : i === 25 ? br : 0), y = -40 + j * 4 + (j === 0 ? -br : j === 19 ? br : 0); c.fillStyle = gap ? '#ff8f3c' : (j % 19 === 0 && i > 10 && i < 15) ? '#b57f4d' : mix('#6a5247', '#947363', htRnd(i * 5 + j * 11)); c.fillRect(x + 0.3, y + 0.3, 3.4, 3.4); if (!gap) { c.fillStyle = 'rgba(255,226,196,0.25)'; c.fillRect(x + 0.3, y + 0.3, 3.4, 0.8); } }
+  c.fillStyle = '#2a1712'; c.fillRect(-49.6, -37.6, 99.2, 75.2); for (let r = 0; r < 18; r++) for (let i = 0; i < 13; i++) { const x = -48.6 + i * 8 - (r % 2) * 4, x0 = Math.max(-48.6, x), x1 = Math.min(48.6, x + 7.6); if (x1 <= x0) continue; const y = -36.4 + r * 4.05; c.fillStyle = r < 9 ? mix('#9c5442', '#b3654f', htRnd(r * 9 + i * 4)) : mix('#7e4032', '#92503e', htRnd(r * 9 + i * 4)); c.fillRect(x0, y, x1 - x0, 3.5); c.fillStyle = 'rgba(255,220,190,0.16)'; c.fillRect(x0, y, x1 - x0, 0.9); }
+  c.fillStyle = '#2a1712'; c.fillRect(-49, -2, 98, 4); for (let i = 0; i < 14; i++) { c.fillStyle = '#d98d6c'; c.fillRect(-48.6 + i * 7, -1.4, 6.3, 2.8); }   // (the ridge)
+  for (const s of [-1, 1]) { const H = [[7, -8], [11, -15], [20, -20], [29, -25], [39, -26], [41, -15], [37, -6], [29, 1], [18, 3], [9, 0]].map(([x, y]) => [s * x, y]); hbGlow(c, s * 24, -11, 26, '#ffb300', 0.5); hbPoly(c, H, '#1d0f0a', '#2a1712', 2.2); c.save(); hbPoly(c, H.map(([x, y]) => [s * 24 + (x - s * 24) * 0.84, -11 + (y + 11) * 0.84])); c.fillStyle = '#ffb300'; c.fill(); c.clip(); circle(c, s * 24, -11, 15, '#ffd54f'); const lx = 3 * Math.sin(t * 0.7), ly = 1.5 * Math.cos(t * 0.9); circle(c, s * 23 + lx, -10 + ly, 9, '#ff6d00'); circle(c, s * 23 + lx, -10 + ly, 6.6, '#ffca28'); c.beginPath(); c.ellipse(s * 23 + lx, -10 + ly, 2.3, 6.4, 0, 0, TAU); c.fillStyle = '#1d0f0a'; c.fill(); circle(c, s * 23 + lx + 2.6, -13.5 + ly, 1.7, '#ffffff'); c.restore(); }   // (two holes in the roof, and what looks out of them)
+  const j = 1.6 * Math.sin(t * 2.2), M = [[-30, 13 - j], [-21, 17 - j], [-11, 14 - j], [0, 17 - j], [11, 14 - j], [21, 17 - j], [30, 13 - j], [28, 27], [20, 36], [-20, 36], [-28, 27]]; hbPoly(c, M, '#5d0f16', '#1d0f0a', 2.6); c.save(); hbPoly(c, M); c.clip(); hbGlow(c, 0, 34, 26, '#ff6d00', 0.75); for (let i = 0; i < 7; i++) { const x = -25 + i * 8.4; hbPoly(c, [[x - 4.4, 11 - j], [x + 4.4, 11 - j], [x, 24 - j]], '#fff3e0'); } for (let i = 0; i < 5; i++) { const x = -16 + i * 8; hbPoly(c, [[x - 3.8, 37], [x + 3.8, 37], [x, 28 + j]], '#ffe0b2'); } c.restore();   // (its mouth: down to the front doors)
+}
+function hbLeaf(c, a, base, len, w, col) { c.save(); c.rotate(a); c.beginPath(); c.moveTo(base, -w * 0.5); c.quadraticCurveTo(base + len * 0.55, -w * 0.95, base + 5 + len, 0); c.quadraticCurveTo(base + len * 0.55, w * 0.95, base, w * 0.5); c.closePath(); c.fillStyle = col; c.fill(); c.restore(); }
+function hbEye(c, x, y, tilt, len, wid, col, core, dot) {   // (an almond, across: the pupil's a slit, or a dot of light)
+  c.save(); c.translate(x, y); c.rotate(tilt); c.beginPath(); c.moveTo(0, -len); c.quadraticCurveTo(wid * 1.7, 0, 0, len); c.quadraticCurveTo(-wid * 1.7, 0, 0, -len); c.closePath(); c.fillStyle = col; c.fill(); if (dot) circle(c, 0.8, 0, 2.5, core); else { c.beginPath(); c.moveTo(0, -len * 0.62); c.quadraticCurveTo(wid * 0.95, 0, 0, len * 0.62); c.quadraticCurveTo(-wid * 0.95, 0, 0, -len * 0.62); c.closePath(); c.fillStyle = core; c.fill(); c.beginPath(); c.ellipse(0.8, 0, 1.7, len * 0.42, 0, 0, TAU); c.fillStyle = '#1b0f0a'; c.fill(); } c.restore();
+}
+function hbBug(c, x, y, a = 0, t = 0, k = 1.15) { c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k); for (const s of [-1, 1]) { c.beginPath(); c.ellipse(-1, s * 3.6, 3.6, 1.8 + 0.8 * Math.sin(t * 40), s * 0.5, 0, TAU); c.fillStyle = 'rgba(255,243,196,0.65)'; c.fill(); } c.beginPath(); c.ellipse(-0.8, 0, 4.4, 2.9, 0, 0, TAU); c.fillStyle = '#ffca28'; c.fill(); for (const q of [-2.6, 0]) line(c, q, -2.3, q, 2.3, '#3e2207', 1.3); circle(c, 3.2, 0, 2, '#b71c1c'); c.restore(); }
+const hbMech = (c, x, y, a, o = {}) => { const p = Object.assign({ x: 0, y: 0, aim: 0, muzzle: 0, arms: {}, drv: { a: 0 }, lamp: 0 }, o); c.save(); c.translate(x, y); c.rotate(a); drawMech(c, p, '#d6ecff'); c.restore(); };
+const HB_SCENE = {   // (each with a hint of what it would do)
+  elder(c, t) { hmGrass(c, 0, 0, 320, 180, '#1a3022'); for (let i = 0; i < 5; i++) { const u = 0.5 + 0.5 * Math.sin(t * 1.5 + i * 1.7), x = 184 + i * 24, y = 100 + Math.sin(i * 2.1) * 30; c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x, y, 10, 5, 0, 0, TAU); c.fill(); hbRoot(c, x, y, -Math.PI / 2, 8 + 22 * u, 5.5, '#5d4037'); hbRoot(c, x, y, -Math.PI / 2, 7 + 19 * u, 2.6, '#8d6e63'); }   // (roots coming up)
+    drawHordeBoss(c, 'elder', 104, 90, 44, 0.08 * Math.sin(t * 0.7), t); hmHero(c, 294, 92); },
+  eclipse(c, t) { hmGrass(c, 0, 0, 320, 180, '#1a3022'); const sw = 0.3 * Math.sin(t * 0.8), lit = clamp(1.3 - Math.abs(sw) * 6, 0, 1); c.fillStyle = 'rgba(2,3,6,0.84)'; c.fillRect(0, 0, 320, 180); c.save(); c.translate(256, 90); c.rotate(Math.PI + sw); for (const s of [-1, 1]) { const g = c.createLinearGradient(20, 0, 210, 0); g.addColorStop(0, 'rgba(255,240,180,0.5)'); g.addColorStop(1, 'rgba(255,240,180,0)'); hbPoly(c, [[24, s * 12], [24, s * 22], [210, s * 62], [210, -s * 10]], g); } c.restore();
+    drawHordeBoss(c, 'eclipse', 92, 90, 42, 0, t, lit); hbMech(c, 256, 90, Math.PI, { drv: { a: sw }, aim: sw, lamp: 1 }); },
+  jugg(c, t) { hmGrass(c, 0, 0, 320, 180); const j = Math.sin(t * 14) * 0.8; hbMech(c, 220 + j, 90, Math.PI); drawHordeBoss(c, 'jugg', 118 + j, 90, 46, 0, t); for (let i = 0; i < 4; i++) { const k = i + (t * 9 | 0), a = (htRnd(k) - 0.5) * 2.6 + (i % 2 ? Math.PI : 0); line(c, 181 + j, 72 + i * 12, 181 + j + Math.cos(a) * 14 * htRnd(k * 3), 72 + i * 12 + Math.sin(a) * 14, '#ffe082', 2); } },   // (pushing against the Mech)
+  hive(c, t) { hmGrass(c, 0, 0, 320, 180); hbMech(c, 256, 90, 0.35); drawHordeBoss(c, 'hive', 88, 90, 44, 0, t, 1, true); for (let i = 0; i < 12; i++) { const u = (t * 0.33 + i / 12) % 1; hbBug(c, lerp(136, 226, u), 90 + Math.sin(u * 6 + i * 2.1) * 42 * Math.sin(u * Math.PI), Math.sin(u * 6 + i) * 0.8, t + i, 1.3); } },   // (its bugs, at the Mech's back)
+  puppet(c, t) { hmGrass(c, 0, 0, 320, 180); const b = 6 * Math.sin(t * 2.2), P = [[264, 44 + b], [258, 138 - b]]; [-1, 1].forEach((s, i) => { const x = 96 + (72 - 8 * (0.5 + 0.5 * Math.sin(t * 5 + s))) * 0.78, y = 90 + s * 27.3, [tx, ty] = P[i]; for (const n of [-7, 0, 7]) line(c, x, y + n * 1.3, tx, ty + n * 0.6, '#ff5252', 1.2); hbGlow(c, tx, ty, 26, '#ff1744', 0.4); }); drawHordeBoss(c, 'puppet', 96, 90, 39, 0, t, 1, true); hmHero(c, P[0][0], P[0][1]);
+    c.save(); c.translate(P[1][0], P[1][1]); c.scale(1.35, 1.35); drawRobo(c, { x: 0, y: 0, r: 8, hp: 1, max: 1, head: -0.2, look: 0.3 + 0.4 * Math.sin(t * 2), dir: 1, roll: t * 9, n: 1, flash: 0, muz: 0, pop: 0 }); c.restore(); },   // (one of you, and one of your Robots)
+  house(c, t, hall) {   // (the whole of it, the Mech and two of you inside; hall: the middle hall, at the size it is in play)
+    if (hall) { c.save(); c.translate(160, 144); hbHouse(c, t, 32, { arms: 1, box: [8, 5, 18, 15] }); c.restore(); const hx = 176, hy = 236, a = Math.atan2(150 - hy, 22 - hx), L = Math.hypot(150 - hy, 22 - hx) - 30; for (let i = 0; i < 3; i++) { const v = (t * 1.6 + i / 3) % 1; circle(c, hx + Math.cos(a) * (18 + v * (L - 18)), hy + Math.sin(a) * (18 + v * (L - 18)), 4, '#ffe082'); } for (let i = 0; i < 5; i++) { const v = (t * 2.4 + i * 0.21) % 1, b = a + Math.PI + (htRnd(i + 3) - 0.5) * 2.4; circle(c, hx + Math.cos(a) * L + Math.cos(b) * v * 24, hy + Math.sin(a) * L + Math.sin(b) * v * 24, 3 * (1 - v), i % 2 ? '#c9a78f' : '#ffe082'); } hmHero(c, hx, hy, a); return; }
+    hmGrass(c, 0, 0, 320, 250); c.save(); c.translate(160, 125); hbHouse(c, t, 11.4, { arms: 1, gone: 0.07 }); c.scale(11.4 / 32, 11.4 / 32); hbMech(c, 70, 190, -1.2, { aim: 0 }); for (const [x, y, a] of [[-80, 150, 2.7], [60, -170, -0.5]]) { hmHero(c, x, y, a); for (let i = 0; i < 3; i++) { const v = (t * 2 + i / 3) % 1; circle(c, x + Math.cos(a) * (18 + v * 50), y + Math.sin(a) * (18 + v * 50), 4.5, '#ffe082'); } } c.restore(); },
+};
+function wikiBossTests(add) {
+  add(el('div', 'wktesth', 'Horde bosses')); add(el('div', 'sub', 'Six ideas for after round 18, once all six bosses have fought together twice. None is in the game. Their themes are in the Music room, under the real ones.'));
+  { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'All together <span>the bosses there are, then the six ideas.</span>')); n.appendChild(hmCanvas(320, 330, (c, t) => { hmGrass(c, 0, 0, 320, 330); BOSS_ORDER.forEach((k, i) => { const x = 54 + (i % 3) * 106, y = 40 + (i / 3 | 0) * 76; drawBossMini(c, k, x, y, 24); txt(c, BOSS[k].name, x, y + 35, 9, '#cfd8dc', 'center', '700'); }); HB.forEach(([k, name], i) => { const x = 54 + (i % 3) * 106, y = 202 + (i / 3 | 0) * 82; drawHordeBoss(c, k, x, y, k === 'house' ? 23 : 19, -Math.PI / 2, t); txt(c, name, x, y + 39, 9, '#ffd54f', 'center', '700'); }); }, true)); add(n); }
+  for (const [k, name, , look, two] of HB) { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', `${name} <span>${look}.</span>`)); n.appendChild(hmCanvas(320, k === 'house' ? 250 : 180, (c, t) => HB_SCENE[k](c, t), true)); if (k === 'house') { n.appendChild(el('div', 'wkscl', 'The hall <span>at the size it is in play.</span>')); n.appendChild(hmCanvas(320, 288, (c, t) => HB_SCENE.house(c, t, true), true)); }
+    n.appendChild(el('div', 'wkscl', `Up close <span>${two}.</span>`)); n.appendChild(hmCanvas(320, 160, (c, t) => { hmGrass(c, 0, 0, 320, 160); if (k === 'eclipse') { c.fillStyle = 'rgba(2,3,6,0.72)'; c.fillRect(0, 0, 158, 160); } c.fillStyle = '#14101c'; c.fillRect(158, 0, 4, 160); for (const i of [0, 1]) { c.save(); c.beginPath(); c.rect(i ? 162 : 0, 0, 158, 160); c.clip(); drawHordeBoss(c, k, (i ? 241 : 79) - (k === 'jugg' ? 8 : k === 'puppet' ? 10 : 0), 80, k === 'puppet' ? 46 : k === 'house' ? 70 : 43, 0.12 * Math.sin(t * 0.8), t + i * 3, i); c.restore(); } }, true)); add(n); }
+  const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'How big <span>next to the Mech and you, at the size they would have. The House isn\'t here: it\'s 26 blocks by 20, as your house is.</span>')); n.appendChild(hmCanvas(320, 256, (c, t) => { hmGrass(c, 0, 0, 320, 256); c.scale(0.78, 0.78); [[76, 76], [205, 76], [334, 76], [76, 232], [205, 232]].forEach(([x, y], i) => { drawHordeBoss(c, HB[i][0], x, y, HB[i][2], -Math.PI / 2, t + i); txt(c, HB[i][1], x, y + 78, 12, '#ffffff', 'center', '800'); }); hbMech(c, 318, 234, -Math.PI / 2); hmHero(c, 384, 242); txt(c, 'Mech', 318, 310, 12, '#ffffff', 'center', '800'); txt(c, 'You', 384, 310, 12, '#ffffff', 'center', '800'); }, true)); add(n);
 }
 function wikiAppIcons(add) {
   add(el('div', 'wktesth', 'App icon')); add(el('div', 'sub', 'For the game saved to an iPhone\'s Home Screen. Below: at the size it has there, then up close.'));
@@ -12580,6 +12814,12 @@ const THEME_INFO = {
   storm: 'Squall: a whole string section shivering in tremolo on every chord',
   ghost: 'A long, lonely theremin tune over a soft hum, with celesta and breaths',
   shade: 'Your loop in the mirror: muffled plucks falling down each chord, backwards swells',
+  house: 'Knock Knock: a wheezing house organ, a clock, three knocks at the door',
+  elder: 'Old Wood: a marimba walking slowly round each chord, a hollow log, a creak now and then',
+  eclipse: 'Totality: a great bell on every bar, a small one answering, a glow underneath',
+  jugg: 'Ironworks: a low engine galloping along, and a hammer on an anvil',
+  hive: 'Swarm: one buzzing line, wriggling round each chord and never landing',
+  puppet: 'On a String: a dance on a music box that\'s a little out of tune, over plucked strings',
 };
 function showMusicRoom() {
   audioInit(); hudButtons();
@@ -12588,10 +12828,11 @@ function showMusicRoom() {
   s.appendChild(el('div', 'h2', 'Music room'));
   s.appendChild(el('div', 'sub', 'A marching snare holds the beat; every boss adds its own instrument on top, the same way they stack in a team-up fight. Tap a theme to add or remove it.'));
   const list = el('div', 'col'); list.style.maxWidth = '340px';
-  const cards = {};
-  for (const k of BOSS_ALL) {
+  const cards = {}, test = k => HB.find(b => b[0] === k);
+  for (const k of MUS_LAYERS) {
+    if (k === MUS_TESTS[0]) { list.appendChild(el('div', 'wktesth', 'Test themes')); list.appendChild(el('div', 'sub', 'For six boss ideas (see the wiki\'s Testing tab). Not in the game.')); }
     const c = el('button', 'mcard'); c.appendChild(iconCanvas('b_' + k, 38));
-    const tx = el('div', 'mtxt'), name = el('b', '', BOSS[k].name + ' theme'); tx.appendChild(name); const info = el('small', '', THEME_INFO[k]); tx.appendChild(info); c.appendChild(tx);
+    const tx = el('div', 'mtxt'), name = el('b', '', (test(k) ? test(k)[1] : BOSS[k].name) + ' theme'); tx.appendChild(name); const info = el('small', '', THEME_INFO[k]); tx.appendChild(info); c.appendChild(tx);
     const st = el('span', 'mstate', 'OFF'); c.appendChild(st);
     tap(c, () => { const L = AU.jb.layers; if (L.has(k)) L.delete(k); else L.add(k); paint(); });
     cards[k] = { c, st, info, name }; list.appendChild(c);
@@ -12615,7 +12856,7 @@ function showMusicRoom() {
   const back = tap(el('button', 'btn small', 'Back'), () => { jbStop(); AU.jb = null; cancelAnimationFrame(UI.mrRaf); showTitle(); }); back.style.marginTop = '12px'; back.style.minWidth = '140px';
   s.appendChild(back);
   function paint() {
-    for (const k of BOSS_ALL) { const on = AU.jb.layers.has(k); cards[k].c.classList.toggle('on', on); cards[k].st.textContent = on ? 'ON' : 'OFF'; }
+    for (const k of MUS_LAYERS) { const on = AU.jb.layers.has(k); cards[k].c.classList.toggle('on', on); cards[k].st.textContent = on ? 'ON' : 'OFF'; }
     // the lit button shows what's happening now
     bPlay.classList.toggle('gold', AU.jb.playing); bStop.classList.toggle('gold', !AU.jb.playing);
     bPlay.innerHTML = svgI('play') + (AU.jb.playing ? ' Playing' : ' Play'); bStop.innerHTML = svgI('stop') + (AU.jb.playing ? ' Stop' : ' Stopped');
@@ -13230,7 +13471,7 @@ function boot() {
   registerOffline();
   AU.sfxOn = SAVE.sfx; AU.musicOn = SAVE.music;
   resize(); showTitle(); requestAnimationFrame(frame);
-  window.__game = { get G() { return G; }, render, diceCards, drawRobo, makeGearPull, removeGear, upgradeGear, ROBO, lineBlockT, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { openArmPick, makeSpellBook, basicCount, painLeft, painAhead, SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, drawPlayer, setMech, armSeek, setPassive, treesBy, fellTree, hurtBush, bushLit, sawBush, updateGhost, lampRays, lampTick, CLEAR_R, updateNature, LIGHT_L, BUSH_HP, TREE_HP, HUT_T, mechCut, mechGive, openPassivePick, PASSIVES, armorTake, armorMax, fortK, damageBlock, FORT_R, fortFr, fortNear, fortHouse, plasmaGo, gearFits, makeGearPull, updateBullets, DSHOT, newDummyGun, mechLoops, mechSoundSet, MECH_SND, AU, sfx, spawnDummy, gearAllowed, setArm, armDue, ARMS, ARM_IDS, wideFill, houseCells, MECH_HIT, MECH_STATS, MECH_HP, mechBoom, wardTake, armPt, openArmPick, updateShock, pushOutBlocks, BELTS, beltName, beltPct, gearLv, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
+  window.__game = { get G() { return G; }, render, diceCards, drawRobo, makeGearPull, removeGear, upgradeGear, ROBO, lineBlockT, SET, GEARS, aiCardValue, SPELLS, SPELL_ORDER, learnSpell, openSpellBook, hurtPlayer, safeSpot, newRun, startGame, tick, spawnEnemy, spawnBoss, startBossPhase, addGear, hitEnemy, openGearPull, equipWeapon, J, AI, aiThink, UI, buildRoster, AU, musicStep, musicSetup, MUS_THEME, SAVE, BOSS, bossFight, HUD, _f: { MUS_TEST, musicSetup, m8Base, drawBossMini, openArmPick, makeSpellBook, basicCount, painLeft, painAhead, SHADE_TRACK, SHADE_AIM, shadeLead, shadeTrackSet, shadeSwitch, shadeRailLen, playerSpeedK, updateSuper, castSuper, shadeCopy, shadeCast, healTarget, enhanceTarget, endureTarget, agilityTarget, allyReach, allies, drawCube, puppetN, ctlFree, ctlBound, ctlPick, labSpells, setMuted, breakRoof, roofCovers, enhK, mendTarget, brokenSpecs, drawPlayer, setMech, armSeek, setPassive, treesBy, fellTree, hurtBush, bushLit, sawBush, updateGhost, lampRays, lampTick, CLEAR_R, updateNature, LIGHT_L, BUSH_HP, TREE_HP, HUT_T, mechCut, mechGive, openPassivePick, PASSIVES, armorTake, armorMax, fortK, damageBlock, FORT_R, fortFr, fortNear, fortHouse, plasmaGo, gearFits, makeGearPull, updateBullets, DSHOT, newDummyGun, mechLoops, mechSoundSet, MECH_SND, AU, sfx, spawnDummy, gearAllowed, setArm, armDue, ARMS, ARM_IDS, wideFill, houseCells, MECH_HIT, MECH_STATS, MECH_HP, mechBoom, wardTake, armPt, openArmPick, updateShock, pushOutBlocks, BELTS, beltName, beltPct, gearLv, castMend, placePurpleAt, drawMech, mechOk, spellHudGroups, drawSpellHud, CARD_GEAR, CARD_SPELL, cardNode, castHeal, ghostDashSp, purpleSpotOk, siegeTarget0: siegeTarget, updateMends, updateDispensers, dispenserFor, healOver, bossRecover, domeMates, castDome, updateDomes, ctlPick, updateControl, ownRise, updateFallen, superPool, spellHere, spellCtx, spellChances, superCd, drawSpellIcon, aiSpellModel, playerDeath, shadeStats, foeBlades, corruptPlayer, updateWarns, detonateDeath, shadeFireBlast, bladeStartPass, newBlade, readChangelog, get VW_STAFF() { return VW_STAFF; }, showSettings, showChangelog, showTitle, thornDmg, stinkyDps, xplessCount, get VW_SPEC() { return VW_SPEC; }, showAbility, offSpells, onlyOff, makeSpellBook, openRelinquish, updateStaff, drawAppIcon, houseScene, PLACE, heldOf, placedOf, placeAt, putBackList, takeBack, takeOk, updatePylons, pylonStats, repairHouse, botBoard, dropGear, flowStep, houseCells, startBlockPick, endBlockPick, screenToWorld, slowK, aiGearTier, get blockPick() { return blockPick; }, undeadVal, undeadMax, undeadHurt, undeadHit, skipRound, skipPlan, updateTime, zonesOn, timeK, endBossPhase, takeHalf, rarOf, GEAR_RARITY, GEAR_ORDER, makeGearPull, drawIcon, stormSpikes, venomOf, cerbHeads, ebGone, undeadDmg, UNDEAD_BOSS, UNDEAD_LOW, undeadScale, timeHeld, updateWarns, undeadRoll, raiseOne, updateMinions, updateDets, detBlast, castHex, updateHexes, castTimezone, updateZones, undeadLure, updateEnemyBullets, updateEnemies, resolveCollisions, gridBuild, updateWeapons, updatePlayer, updateRound, updateFX, updateOrbs, refreshStats, shadeStats, openSuperPick, hpScale, dmgScale, roundTheme, roundXpMul, mixFor, roundAlive, xplessCount, xplessAlive, gearTimer, endBossPhase, killEnemy, camZoom, spawnDist, spawnBoss, spriteCast, bossDrops, computeStats, useP, newCoopRun, coopNav, flowStep, updateFields, houseCells, pathWaypoint, regIdx, goFall, riseAtAltar, breakBlock, repairHouse, forestPoint, enemyTarget, lineBlockT, breakRoof, roofCovers, updateNature, placeBlockAt, blocksHeld, boardSpots, freeDrop, reachMap, unstickDrops, updateSpirits, huntTarget, huntList, damageBlock, shadeNav, roofHid, inForest, coopAiGoal, applyGift, dropOrb, spawnGift, bossDropsCoop, updateOrbsCoop, updateTraits, traitGoal, applyTrait, rebuildDoors, doorsGone, shareDrop, bomberBlast, bomberPick, updateBomber, bomberGo, makeGearPull, updateBushPets, placeTrapAt, trapsHeldOf, updateTraps, botTrap, applyGift, repairHouse, makeLevelCards, makeSpellBook, forgetSpell, openRelinquish, applySpellChoice, applyLevelCard, showChoice, choiceApply, skateSteer, carRam, dropGear, openDice, endBossPhase, updateLeviathans, levSegs, levReset, iconCanvas, drawLeviathans, updatePuddles, splitShot, updateChaos, spriteNext, shardHit, hutLoot, skateCrash, titanFocus, titanTryThrow, restoreWild, updateRegen, repairHouse, updateTraits, siegeTarget, venomOf, cerbHeads, wineAge, wineK, evolveGear, evolved, shieldBlocks, slowK, makeSpellBook, castables, makeGearPull, frostNova, choiceApply, openRelinquish, bladeStartPass, addGear, removeGear, hurtPlayer, endBossPhase, teamPanel, aimSweep, missileTick, applyLevelCard, castBlade: castSpellblade, houseCatchUp, rainAt, shieldBlocks, shieldTick, blocksHeldOf, bladeTarget, evolveGear, makeGearPull, carOn, sharedPicks, updateSentries, placeSentryAt, sentriesHeldOf, botTurret, botGlue, liveBotPicks, botRole, ownDrop, sentryStats, houseSpot, skateTick, botsBehind, applyGearChoice, altarNav, stormRingR, altarAttacker, hordeThink, bossAware, hitAltar, altarFalls, mendAltar, lightOut, scatterCrates, reachFill, bossContactBlocks, specHud } };
 }
 boot();
 
@@ -13777,7 +14018,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
     const add = n => body.appendChild(n);
     if (WK.tab === 'test') {
       add(el('div', 'sub', 'For unfinished things and tests. Nothing here is in the game.'));
-      wikiMechTests(add); wikiHordeTests(add); wikiHouseTests(add); wikiAppIcons(add);
+      wikiBossTests(add); wikiMechTests(add); wikiHordeTests(add); wikiHouseTests(add); wikiAppIcons(add);
       add(el('div', 'wktesth', 'Icons not picked')); add(el('div', 'sub', 'Other takes on icons, kept in case. Now is the one the game uses. The letters are the ones they were tried under.'));
       let lastK; for (const [kind, name, old, takes] of TEST_ICONS) {
         if (kind !== lastK) { add(el('div', 'slab', kind)); lastK = kind; }
