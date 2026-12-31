@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.93.0
+
+### Wiki
+- Testing: the six Horde boss ideas have attacks to watch, 25 in all, in the same viewer as the real bosses' abilities. They play in Horde: the real house, yard, altar and trees, your own aim, damage and Mech. Their test themes play with them.
+  - The Elder: Roots, Root cage, Drinking, Leaf storm.
+  - The Eclipse: Only in the light, Gaze, Moons, Flare.
+  - The Juggernaut: Ram, Head-on with the Mech, Armor, Vents.
+  - The Hive: Swarm, Nests, Honey, Shut and open.
+  - The Puppeteer: Strings on you, Stolen Robot, Dead dancers, Curtain call.
+  - The House: Fist, Eyes, Jaws, Falling roof, Block by block.
+  - None of them is in the game.
+- Ability viewer: something staged every few seconds could happen twice in a row. Fixed.
+
 ## 1.92.0
 
 ### Wiki

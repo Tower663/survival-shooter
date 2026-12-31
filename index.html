@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.92.0">
+<meta name="application-version" content="1.93.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -285,6 +285,19 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.93.0
+
+### Wiki
+- Testing: the six Horde boss ideas have attacks to watch, 25 in all, in the same viewer as the real bosses' abilities. They play in Horde: the real house, yard, altar and trees, your own aim, damage and Mech. Their test themes play with them.
+  - The Elder: Roots, Root cage, Drinking, Leaf storm.
+  - The Eclipse: Only in the light, Gaze, Moons, Flare.
+  - The Juggernaut: Ram, Head-on with the Mech, Armor, Vents.
+  - The Hive: Swarm, Nests, Honey, Shut and open.
+  - The Puppeteer: Strings on you, Stolen Robot, Dead dancers, Curtain call.
+  - The House: Fist, Eyes, Jaws, Falling roof, Block by block.
+  - None of them is in the game.
+- Ability viewer: something staged every few seconds could happen twice in a row. Fixed.
 
 ## 1.92.0
 
@@ -1872,7 +1885,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.92.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.93.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -2935,14 +2948,14 @@ function jbStop() { if (!AU.jb) return; AU.jb.playing = false; if (AU.layers && 
 function jbReset() { AU.step = 0; AU.sched = []; if (AU.ctx) AU.nextT = AU.ctx.currentTime + 0.08; }   // back to bar 1, beat 1
 function musicStep(st, t) {
   const pos = st % 8, jb = AU.jb, set = musicSet();
-  const boss = jb ? jb.layers.size > 0 : typeof G !== 'undefined' && G && G.phase === 'boss';
+  const boss = jb ? jb.layers.size > 0 : typeof G !== 'undefined' && G && (G.phase === 'boss' || !!hvOn());
   (AU.sched = AU.sched || []).push({ st, t }); if (AU.sched.length > 24) AU.sched.shift();
   set.base(st, t, boss);
   // boss layers: switch on/off only on bar lines so they always enter in time
   if (!AU.layers) return;
   const switching = pos === 0 || jb;   // in the game themes switch on bar lines; in the music room on the next step (still on the grid)
   const wants = {}; let duck = 1;
-  if (switching) for (const k of MUS_LAYERS) { wants[k] = jb ? jb.playing && jb.layers.has(k) : !!(typeof G !== 'undefined' && G && !G.over && (G.bosses || []).some(b => b.boss === k && !b.dead)); if (wants[k] && set.duck && set.duck[k]) duck = Math.min(duck, set.duck[k]); }
+  if (switching) for (const k of MUS_LAYERS) { wants[k] = jb ? jb.playing && jb.layers.has(k) : !!(typeof G !== 'undefined' && G && !G.over && ((G.bosses || []).some(b => b.boss === k && !b.dead) || hvOn() && HVB.k === k)); if (wants[k] && set.duck && set.duck[k]) duck = Math.min(duck, set.duck[k]); }
   for (const k of MUS_LAYERS) {
     const L = AU.layers[k];
     if (switching) {   // (a theme that ducks the others stays at full itself)
@@ -7182,7 +7195,7 @@ function hitEnemy(e, amt, o = {}) {
   if (e.dead || e.untouchable) return 0;   // (the Storm has no body to hit)
   if (G.coop && !o.dot) e.lastHitT = G.time;   // (Horde: hit, it knows where you are)
   if (e.boss === 'shade' && shadeEvade(e, o.fx, o.fy, o.dot)) return 0;   // You: dodged (its shots pass through it anyway)
-  const p = G.player; let dmg = amt, crit = false;
+  const p = G.player; let dmg = amt, crit = false; if (e.hbK !== undefined) dmg *= e.hbK;   // (the wiki's boss ideas: how much gets through)
   if (G.coop && p && p.trait === 'destroyer' && !o.sentry && !o.venom) dmg *= e.isBoss || e.type === 'phantom' ? 1 + DESTROY_K : 1 - DESTROY_K;
   else if (G.coop && p && p.trait === 'maniac' && !o.sentry && !o.venom) dmg *= e.isBoss || e.type === 'phantom' ? 1 - MANIAC_K : 1 + MANIAC_K;   // (Maniac: the other way round)   // (Horde, Destroyer: bosses (and the Ghost's clones) +30%, everything else −30%)
   if (!o.raw) {
@@ -7601,6 +7614,7 @@ function tickCoop() {
   if (G.pendingLevels > 0 && !G.modal && !G.over) openLevelUp();   // (yours, standing or fallen)
   if (!G.modal && !G.over && cp.gearQ > 0 && !SET.noGear) { cp.gearQ--; openGearPull(); }   // (a shared gear, then a shared book)
   if (!G.modal && !G.over && cp.bookQ > 0) { cp.bookQ--; openSpellBook(); }
+  if (UI.viewer) vwTick();   // (the wiki's boss ideas)
 }
 // ---------- game over ----------
 const recKey = () => G.coop ? (G.imp ? 'houseImpossible' : G.hard ? 'houseHard' : 'houseNormal') : MODE_KEY(G.hard, G.imp);
@@ -7675,7 +7689,7 @@ function render(dtReal) {
   if (storm) drawStormGround(c, storm);
   drawPuddles(c); own(() => drawPatches(c));
   drawTelegraphs(c); own(() => drawStarsWorld(c)); drawWarns(c);
-  if (G.coop) drawLights(c);
+  if (G.coop) drawLights(c); hvDraw(c, -1);
   drawOrbs(c); drawGiftsWorld(c); drawBlocks(c); drawFortress(c);
   // shadows for flying things
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss && inView(e.x, e.y, 30)) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(e.x, e.y, e.r, e.r * 0.45, 0, 0, TAU); c.fill(); }
@@ -7683,6 +7697,7 @@ function render(dtReal) {
   own(q => drawStinky(c, q || p));
   for (const e of G.enemies) if (!e.dead && !e.isBoss && !e.air && inView(e.x, e.y, e.r + 10)) drawEnemy(c, e);
   for (const e of G.enemies) if (!e.dead && e.isBoss && !roofHid(e)) drawBoss(c, e);
+  hvDraw(c, 0);   // (the wiki's boss ideas)
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && (e.wet > 0 || e.freezeT > 0 || e.corrupt > 0 || e.udRot) && inView(e.x, e.y, e.r + 20)) drawStatus(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && e.type !== 'dummy' && inView(e.x, e.y, e.r + 20)) drawStatusPips(c, e.x, e.y - (e.z || 0) + e.r + 7, statusList(e));
   drawOverpowerTags(c);
@@ -7697,13 +7712,13 @@ function render(dtReal) {
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss && !roofHid(e)) drawEnemy(c, e);
   own(() => drawLeaps(c)); drawSplashes(c);   // (Overkill: bodies in the air; all the Hose's splashes as one merged shape: once, not once for each of you, or they'd stack up solid)
   if (G.coop) { if (storm) drawStormSky(c, storm, 'ground'); drawTraits(c); drawNature(c); drawRoof(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
-  for (const f of G.fx) drawFx(c, f);
+  hvDraw(c, 2); for (const f of G.fx) drawFx(c, f);
   drawParticles(c);
   if (storm) drawStormSky(c, storm, G.coop ? 'sky' : undefined);
   if (SET.hitboxes) drawHitboxes(c);
   drawTexts(c);
   c.restore();
-  if (G.coop) drawFog(c);   // (Horde: the forest's fog; you see round each of you and the yard)
+  if (G.coop) drawFog(c); if (hvOn()) { c.save(); c.translate(VW / 2 + sx, VH / 2 + sy); c.scale(z, z); c.translate(-CAM.x, -CAM.y); hvDraw(c, 3); c.restore(); }   // (Horde: the forest's fog; you see round each of you and the yard)
   if (storm) drawStormScreen(c, storm);
   drawOverlays(c);
   drawHUD(c);
@@ -7908,7 +7923,7 @@ function drawEnemy(c, e) {
   const bk = e.bumpT > 0 ? Math.sin(e.bumpT / 0.18 * Math.PI) * 5 : 0;   // (lunging at a block or the altar)
   const r = e.r; const x = e.x + Math.cos(e.bumpA || 0) * bk, y = e.y - (e.z || 0) + Math.sin(e.bumpA || 0) * bk;
   let col = e.color;
-  if (e.type === 'dummy') { drawDummy(c, e); return; }
+  if (e.type === 'dummy') { if (!e.hb) drawDummy(c, e); return; }
   if (e.type === 'phantom') { drawGhostEnt(c, e); drawHeld(c, e); return; }   // a clone: drawn exactly like the Ghost (no health bar either)
   if (e.xpless) col = mix(e.color, '#8f8a99', 0.55);
   if (e.mode === 'roam') col = mix(col, '#000000', 0.3);
@@ -9033,7 +9048,7 @@ function hudArrow(c, i, x, y) {
 }
 function hudChevron(c, x, y, down) { c.beginPath(); c.moveTo(x - 4, y + (down ? -2 : 2)); c.lineTo(x, y + (down ? 2 : -2)); c.lineTo(x + 4, y + (down ? -2 : 2)); c.strokeStyle = '#a99cc4'; c.lineWidth = 1.6; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); }
 function drawHUD(c) {
-  if (UI.viewer) { HUD.bottom = UI.viewer.topH || 170; drawBossBars(c, (G.bosses || []).filter(b => !b.dead)); drawBannerTop(c); return; }   // the ability viewer: just the boss bars and banners
+  if (UI.viewer) { HUD.bottom = UI.viewer.topH || 170; drawBossBars(c, (G.bosses || []).filter(b => !b.dead)); hvBar(c); drawBannerTop(c); return; }   // the ability viewer: just the boss bars and banners
   const p = G.player; const items = hudStats(p);
   // stats panel (collapsible)
   const px = 6, py = 6, pw = 310;
@@ -9769,8 +9784,8 @@ function hbLimb(c, x0, y0, x1, y1, x2, y2, w0, w1, col, rim) {   // (a bent, tap
   for (const [k, e] of rim ? [[rim, 3.4], [col, 0]] : [[col, 0]]) for (let i = 1; i < P.length; i++) line(c, P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], k, P[i][2] + e); c.lineCap = 'butt';
 }
 function hbRoot(c, x, y, a, len, w, col) { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -w); c.quadraticCurveTo(len * 0.6, -w * 0.7, len, w * 0.9); c.quadraticCurveTo(len * 0.5, w * 0.9, 0, w); c.closePath(); c.fillStyle = col; c.fill(); c.restore(); }
-function drawHordeBoss(c, k, x, y, r, look, t, o = 0, bare) {   // (bare: without what's round it: the Puppeteer's strings, the Hive's bugs)
-  c.save(); c.translate(x, y); c.scale(r / 50, r / 50); if (k !== 'house') c.rotate(look); HB_DRAW[k](c, t, o, bare); c.restore();
+function drawHordeBoss(c, k, x, y, r, look, t, o = 0, bare, ex) {   // (bare: without what's round it: the Puppeteer's strings, the Hive's bugs)
+  c.save(); c.translate(x, y); c.scale(r / 50, r / 50); if (k !== 'house') c.rotate(look); HB_DRAW[k](c, t, o, bare, ex || {}); c.restore();
 }
 const HB_DRAW = {
   elder(c, t, o) {
@@ -9782,7 +9797,7 @@ const HB_DRAW = {
     for (const s of [-1, 1]) { hbGlow(c, 31, s * 15, 17, eye, 0.6); hbEye(c, 31, s * 15, s * 0.5, 11, 6.5, eye, '#f9fbe7'); }
     for (let i = 0; i < 3; i++) { const a = -t * 0.6 + i * TAU / 3, q = 73 + 3 * Math.sin(t * 2 + i); hbGlow(c, Math.cos(a) * q, Math.sin(a) * q, 9, eye, 0.6 + 0.3 * Math.sin(t * 4 + i * 2)); circle(c, Math.cos(a) * q, Math.sin(a) * q, 2.6, '#f9fbe7'); }   // (three fireflies)
   },
-  eclipse(c, t, o) {
+  eclipse(c, t, o, bare, ex) {
     hbGlow(c, 0, 0, 92, '#ffb74d', 0.2 + 0.18 * o); c.globalAlpha = 0.95;
     for (const [n, q, w, col, sp] of [[14, 24, 7, '#e65100', 0.25], [11, 17, 6, '#ffb300', -0.35], [9, 10, 5, '#fff3c4', 0.5]]) for (let i = 0; i < n; i++) { const a = i * TAU / n + t * sp, b = q * (0.55 + 0.45 * Math.sin(t * 2.1 + i * 2.3)), v = 0.12; hbPoly(c, [[Math.cos(a - v) * 44, Math.sin(a - v) * 44], [Math.cos(a + v * 0.8) * (48 + b), Math.sin(a + v * 0.8) * (48 + b)], [Math.cos(a + v) * 44, Math.sin(a + v) * 44]], col); }   // (its fire, streaming off the edge)
     c.globalAlpha = 1; circle(c, 0, 0, 48.5, '#fff3c4'); circle(c, 0, 0, 46, '#ffb300'); circle(c, 0, 0, 44.5, '#07060a');
@@ -9792,11 +9807,11 @@ const HB_DRAW = {
     const open = o > 0.5 ? 0.62 + 0.06 * Math.sin(t * 17) : 0.86 + 0.14 * Math.sin(t * 0.9), blink = Math.sin(t * 0.8 + 1) > 0.985 ? 0.1 : 1, h = 19 * open * blink;   // (the eye: across, looking ahead. Squinting in the light)
     c.save(); c.translate(15, 0); hbGlow(c, 0, 0, 34, o > 0.5 ? '#ff3d00' : '#ffb300', 0.28); c.beginPath(); c.moveTo(0, -27); c.quadraticCurveTo(h * 0.95, 0, 0, 27); c.quadraticCurveTo(-h * 0.95, 0, 0, -27); c.closePath(); c.fillStyle = '#fff8e1'; c.fill(); c.strokeStyle = '#ff8f00'; c.lineWidth = 2.6; c.stroke(); c.clip();
     circle(c, 1.5, 0, 10.5, '#e65100'); circle(c, 1.5, 0, 8, '#ffb300'); c.beginPath(); c.ellipse(2.2, 0, 2.6, 7.2, 0, 0, TAU); c.fillStyle = '#07060a'; c.fill(); circle(c, 4.6, -3.6, 1.8, '#ffffff'); c.restore();
-    for (let i = 0; i < 3; i++) { const a = t * 0.8 + i * TAU / 3, mx = Math.cos(a) * 70, my = Math.sin(a) * 70; circle(c, mx, my, 7.5, '#ffb300'); circle(c, mx, my, 6, '#0d0b12'); circle(c, mx + Math.cos(a + Math.PI) * 2.5, my + Math.sin(a + Math.PI) * 2.5, 2, 'rgba(255,183,77,0.55)'); }   // (three little moons)
-    { const a = -2.2 + Math.sin(t * 0.5) * 0.15; hbGlow(c, Math.cos(a) * 46, Math.sin(a) * 46, 15, '#ffffff', 0.95); }   // (the diamond on the ring)
+    if (!ex.noMoons) for (let i = 0; i < 3; i++) { const a = t * 0.8 + i * TAU / 3, mx = Math.cos(a) * 70, my = Math.sin(a) * 70; circle(c, mx, my, 7.5, '#ffb300'); circle(c, mx, my, 6, '#0d0b12'); circle(c, mx + Math.cos(a + Math.PI) * 2.5, my + Math.sin(a + Math.PI) * 2.5, 2, 'rgba(255,183,77,0.55)'); }   // (three little moons)
+    { const a = ex.dia !== undefined ? ex.dia : -2.2 + Math.sin(t * 0.5) * 0.15; hbGlow(c, Math.cos(a) * 46, Math.sin(a) * 46, 15, '#ffffff', 0.95); }   // (the diamond on the ring)
   },
-  jugg(c, t, o) {
-    const heat = 0.8 + 0.2 * Math.sin(t * 7), gone = o > 0.5 ? [1, 2, 4, 5] : [];
+  jugg(c, t, o, bare, ex) {
+    const heat = 0.8 + 0.2 * Math.sin(t * 7), gone = ex.gone || (o > 0.5 ? [1, 2, 4, 5] : []);
     for (const [n, q, w, col, sp] of [[12, 12, 0.13, '#455a64', -0.35], [12, 8, 0.1, '#90a4ae', 0.5]]) for (let i = 0; i < n; i++) { const a = i * TAU / n + t * sp; hbPoly(c, [[-w * 1.35, 45], [w * 1.35, 45], [w * 0.8, 47 + q], [-w * 0.8, 47 + q]].map(([u, r]) => [Math.cos(a + u) * r, Math.sin(a + u) * r]), col); }   // (two toothed wheels, turning against each other)
     c.save(); c.translate(1.2 * Math.sin(t * 9), 0); hbPoly(c, [[50, -42], [61, -36], [69, -13], [70, 0], [69, 13], [61, 36], [50, 42], [55, 0]], '#607d8b'); hbPoly(c, [[57, -37], [61, -36], [69, -13], [70, 0], [69, 13], [61, 36], [57, 37], [64, 0]], '#cfd8dc'); for (const q of [-24, -8, 8, 24]) hbPoly(c, [[68 - Math.abs(q) * 0.16, q - 5.5], [82 - Math.abs(q) * 0.25, q], [68 - Math.abs(q) * 0.16, q + 5.5]], '#eceff1'); c.restore();   // (the ram)
     circle(c, 0, 0, 48.5, '#ffcc80'); circle(c, 0, 0, 46, '#2b2024');
@@ -9813,14 +9828,14 @@ const HB_DRAW = {
     for (const s of [-1, 1]) { c.save(); c.translate(31, s * 16); c.rotate(s * 0.75); for (const [a, b, col] of [[11.5, 8.5, '#3e2207'], [9.5, 6.8, '#b71c1c'], [7.2, 4.8, '#ff5252']]) { c.beginPath(); c.ellipse(0, 0, a, b, 0, 0, TAU); c.fillStyle = col; c.fill(); } c.restore(); circle(c, 33.5, s * 14.2, 2.2, '#ffebee'); }
     if (!bare) for (let i = 0, n = o > 0.5 ? 9 : 4; i < n; i++) { const a = t * 1.1 + i * TAU / n, q = 68 + 4 * Math.sin(t * 5 + i * 2); hbBug(c, Math.cos(a) * q, Math.sin(a) * q, a + Math.PI / 2, t + i, 1.25); }
   },
-  puppet(c, t, o, bare) {
-    const on = o > 0.5, glow = on ? '#ff1744' : '#ce93d8', str = on ? '#ff5252' : '#f8bbd0', hem = (q, am, ph) => Array.from({ length: 120 }, (_, i) => { const a = i * TAU / 120, b = q + am * Math.sin(a * 11 + ph) + 1.2 * Math.sin(a * 4 - t); return [Math.cos(a) * b, Math.sin(a) * b]; });
+  puppet(c, t, o, bare, ex) {
+    const on = o > 0.5, glow = ex.fake ? '#5d4a58' : on ? '#ff1744' : '#ce93d8', str = on ? '#ff5252' : '#f8bbd0', hem = (q, am, ph) => Array.from({ length: 120 }, (_, i) => { const a = i * TAU / 120, b = q + am * Math.sin(a * 11 + ph) + 1.2 * Math.sin(a * 4 - t); return [Math.cos(a) * b, Math.sin(a) * b]; });
     hbPoly(c, hem(51, 5, t * 1.4 + 1.2), '#880e4f'); hbPoly(c, hem(49, 4, t * 1.4), '#ffd54f'); hbPoly(c, hem(45.5, 4, t * 1.4), '#c2185b'); hbPoly(c, hem(42.5, 3.6, t * 1.4), '#4a0f2c');   // (the cloak's hem, swaying)
     for (let i = 0; i < 11; i++) { const a = (i * TAU + Math.PI / 2 - t * 1.4) / 11; hbPoly(c, [[Math.cos(a) * 22, Math.sin(a) * 22], [Math.cos(a - 0.09) * 43, Math.sin(a - 0.09) * 43], [Math.cos(a + 0.09) * 43, Math.sin(a + 0.09) * 43]], '#7b1a48'); }
-    circle(c, 3, 0, 29, '#ffd54f'); circle(c, 3, 0, 27, '#1c0611'); c.beginPath(); c.ellipse(8, 0, 18.5, 21.5, 0, 0, TAU); c.fillStyle = '#d7c6cf'; c.fill(); c.beginPath(); c.ellipse(10.5, 0, 16.5, 20, 0, 0, TAU); c.fillStyle = '#fffaf5'; c.fill();   // (a china mask)
-    for (const s of [-1, 1]) { hbGlow(c, 15, s * 8.5, 12, glow, 0.55); hbEye(c, 15, s * 8.5, s * (on ? 0.6 : -0.35), 7.5, 4.4, '#1c0611', glow, true); circle(c, 6.5, s * 13, 2.8, 'rgba(236,64,122,0.45)'); } hbPoly(c, [[18.5, 6.8], [25, 8.5], [18.5, 10.4]], '#ec407a'); hbLimb(c, 0, -11, 4, -7, 3, -2, 1.2, 0.6, '#b9a5ae');
+    circle(c, 3, 0, 29, '#ffd54f'); circle(c, 3, 0, 27, '#1c0611'); c.beginPath(); c.ellipse(8, 0, 18.5, 21.5, 0, 0, TAU); c.fillStyle = ex.fake ? '#6f666c' : '#d7c6cf'; c.fill(); c.beginPath(); c.ellipse(10.5, 0, 16.5, 20, 0, 0, TAU); c.fillStyle = ex.fake ? '#9a9096' : '#fffaf5'; c.fill();   // (a china mask)
+    for (const s of [-1, 1]) { if (!ex.fake) hbGlow(c, 15, s * 8.5, 12, glow, 0.55); hbEye(c, 15, s * 8.5, s * (on ? 0.6 : -0.35), 7.5, 4.4, '#1c0611', ex.fake ? '#1c0611' : glow, true); if (!ex.fake) circle(c, 6.5, s * 13, 2.8, 'rgba(236,64,122,0.45)'); } hbPoly(c, [[18.5, 6.8], [25, 8.5], [18.5, 10.4]], '#ec407a'); hbLimb(c, 0, -11, 4, -7, 3, -2, 1.2, 0.6, '#b9a5ae');
     c.beginPath(); c.arc(on ? 18 : 27, 0, 5.4, on ? -0.95 : 2.2, on ? 0.95 : 4.08); c.strokeStyle = '#ec407a'; c.lineWidth = 1.8; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt';
-    for (const s of [-1, 1]) { const pull = o * (0.5 + 0.5 * Math.sin(t * 5 + s)); c.save(); c.translate(62 - 8 * pull, s * 35 + 2.5 * Math.sin(t * 1.5 + s)); c.rotate(-s * 0.12 + s * 0.3 * pull); if (!bare) for (const q of [-13, 0, 13]) line(c, 8, q, 36, q * 0.8, str, 1.5); c.lineCap = 'round'; line(c, 8, -14, 8, 14, '#c98a45', 4.4); line(c, 0, 0, 15, 0, '#a86f33', 4.4); c.lineCap = 'butt'; for (const q of [-6, -2, 2, 6]) circle(c, 5.5, q * 1.05, 3.3, '#fffaf5'); circle(c, -2, 0, 8.6, '#fffaf5'); circle(c, -4, 1.5, 4.5, '#e6dadf'); c.fillStyle = '#ffd54f'; rrect(c, -13, -5.5, 4.5, 11, 1.8); c.fill(); c.restore(); }   // (two gloves, each on a wooden cross)
+    for (const s of [-1, 1]) { if (ex.lost && ex.lost.includes(s)) continue; const pull = o * (0.5 + 0.5 * Math.sin(t * 5 + s)); c.save(); c.translate(62 - 8 * pull, s * 35 + 2.5 * Math.sin(t * 1.5 + s)); c.rotate(-s * 0.12 + s * 0.3 * pull); if (!bare) for (const q of [-13, 0, 13]) line(c, 8, q, 36, q * 0.8, str, 1.5); c.lineCap = 'round'; line(c, 8, -14, 8, 14, '#c98a45', 4.4); line(c, 0, 0, 15, 0, '#a86f33', 4.4); c.lineCap = 'butt'; for (const q of [-6, -2, 2, 6]) circle(c, 5.5, q * 1.05, 3.3, '#fffaf5'); circle(c, -2, 0, 8.6, '#fffaf5'); circle(c, -4, 1.5, 4.5, '#e6dadf'); c.fillStyle = '#ffd54f'; rrect(c, -13, -5.5, 4.5, 11, 1.8); c.fill(); c.restore(); }   // (two gloves, each on a wooden cross)
   },
   house(c, t, o, bare) { if (o > 0.5) hbHouse(c, t, 4, { red: 1, gone: 0.3 }); else hbHouseOut(c, t); },   // (from outside, with its roof on; or from inside, and a third of its blocks gone)
 };
@@ -9891,10 +9906,11 @@ const HB_SCENE = {   // (each with a hint of what it would do)
     hmGrass(c, 0, 0, 320, 250); c.save(); c.translate(160, 125); hbHouse(c, t, 11.4, { arms: 1, gone: 0.07 }); c.scale(11.4 / 32, 11.4 / 32); hbMech(c, 70, 190, -1.2, { aim: 0 }); for (const [x, y, a] of [[-80, 150, 2.7], [60, -170, -0.5]]) { hmHero(c, x, y, a); for (let i = 0; i < 3; i++) { const v = (t * 2 + i / 3) % 1; circle(c, x + Math.cos(a) * (18 + v * 50), y + Math.sin(a) * (18 + v * 50), 4.5, '#ffe082'); } } c.restore(); },
 };
 function wikiBossTests(add) {
-  add(el('div', 'wktesth', 'Horde bosses')); add(el('div', 'sub', 'Six ideas for after round 18, once all six bosses have fought together twice. None is in the game. Their themes are in the Music room, under the real ones.'));
+  add(el('div', 'wktesth', 'Horde bosses')); add(el('div', 'sub', 'Six ideas for after round 18, once all six bosses have fought together twice. None is in the game. Their themes are in the Music room, under the real ones. Tap an attack to watch it: it plays in Horde, with your aim and damage. Its numbers are a first guess, for the round set above.'));
   { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'All together <span>the bosses there are, then the six ideas.</span>')); n.appendChild(hmCanvas(320, 330, (c, t) => { hmGrass(c, 0, 0, 320, 330); BOSS_ORDER.forEach((k, i) => { const x = 54 + (i % 3) * 106, y = 40 + (i / 3 | 0) * 76; drawBossMini(c, k, x, y, 24); txt(c, BOSS[k].name, x, y + 35, 9, '#cfd8dc', 'center', '700'); }); HB.forEach(([k, name], i) => { const x = 54 + (i % 3) * 106, y = 202 + (i / 3 | 0) * 82; drawHordeBoss(c, k, x, y, k === 'house' ? 23 : 19, -Math.PI / 2, t); txt(c, name, x, y + 39, 9, '#ffd54f', 'center', '700'); }); }, true)); add(n); }
+  const watch = (n, k) => { n.appendChild(el('div', 'wkscl', 'Its attacks <span>tap to watch.</span>')); const row = el('div', 'wkabrow'); VW_SPEC[k].forEach((a, i) => row.appendChild(tap(el('button', 'pill', svgI('play') + ' ' + a.n), () => showAbility(k, i)))); n.appendChild(row); };
   for (const [k, name, , look, two] of HB) { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', `${name} <span>${look}.</span>`)); n.appendChild(hmCanvas(320, k === 'house' ? 250 : 180, (c, t) => HB_SCENE[k](c, t), true)); if (k === 'house') { n.appendChild(el('div', 'wkscl', 'The hall <span>at the size it is in play.</span>')); n.appendChild(hmCanvas(320, 288, (c, t) => HB_SCENE.house(c, t, true), true)); }
-    n.appendChild(el('div', 'wkscl', `Up close <span>${two}.</span>`)); n.appendChild(hmCanvas(320, 160, (c, t) => { hmGrass(c, 0, 0, 320, 160); if (k === 'eclipse') { c.fillStyle = 'rgba(2,3,6,0.72)'; c.fillRect(0, 0, 158, 160); } c.fillStyle = '#14101c'; c.fillRect(158, 0, 4, 160); for (const i of [0, 1]) { c.save(); c.beginPath(); c.rect(i ? 162 : 0, 0, 158, 160); c.clip(); drawHordeBoss(c, k, (i ? 241 : 79) - (k === 'jugg' ? 8 : k === 'puppet' ? 10 : 0), 80, k === 'puppet' ? 46 : k === 'house' ? 70 : 43, 0.12 * Math.sin(t * 0.8), t + i * 3, i); c.restore(); } }, true)); add(n); }
+    watch(n, k); n.appendChild(el('div', 'wkscl', `Up close <span>${two}.</span>`)); n.appendChild(hmCanvas(320, 160, (c, t) => { hmGrass(c, 0, 0, 320, 160); if (k === 'eclipse') { c.fillStyle = 'rgba(2,3,6,0.72)'; c.fillRect(0, 0, 158, 160); } c.fillStyle = '#14101c'; c.fillRect(158, 0, 4, 160); for (const i of [0, 1]) { c.save(); c.beginPath(); c.rect(i ? 162 : 0, 0, 158, 160); c.clip(); drawHordeBoss(c, k, (i ? 241 : 79) - (k === 'jugg' ? 8 : k === 'puppet' ? 10 : 0), 80, k === 'puppet' ? 46 : k === 'house' ? 70 : 43, 0.12 * Math.sin(t * 0.8), t + i * 3, i); c.restore(); } }, true)); add(n); }
   const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'How big <span>next to the Mech and you, at the size they would have. The House isn\'t here: it\'s 26 blocks by 20, as your house is.</span>')); n.appendChild(hmCanvas(320, 256, (c, t) => { hmGrass(c, 0, 0, 320, 256); c.scale(0.78, 0.78); [[76, 76], [205, 76], [334, 76], [76, 232], [205, 232]].forEach(([x, y], i) => { drawHordeBoss(c, HB[i][0], x, y, HB[i][2], -Math.PI / 2, t + i); txt(c, HB[i][1], x, y + 78, 12, '#ffffff', 'center', '800'); }); hbMech(c, 318, 234, -Math.PI / 2); hmHero(c, 384, 242); txt(c, 'Mech', 318, 310, 12, '#ffffff', 'center', '800'); txt(c, 'You', 384, 310, 12, '#ffffff', 'center', '800'); }, true)); add(n);
 }
 function wikiAppIcons(add) {
@@ -12427,7 +12443,7 @@ function drawFog(c) {
   const hole = (wx, wy, r, soft) => { const s = worldToScreen(wx, wy), x = s.x * k, y = s.y * k, R = r * z * k; if (x < -R || y < -R || x > fw + R || y > fh + R) return;
     const g = f.createRadialGradient(x, y, R * (1 - soft), x, y, R); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(x, y, R, 0, TAU); f.fill(); };
   if (!lightOut()) hole(HOUSE_CX, HOUSE_CY, CLEAR_R, 0.2);   // (the yard's light: out once the altar's broken)
-  for (const q of G.players) if (!q.dead) hole(q.x, q.y, SIGHT_R, 0.5);
+  for (const q of G.players) if (!q.dead) hole(q.x, q.y, SIGHT_R, 0.5); { const h = hvOn(); if (h && h.glow) hole(h.x, h.y, h.glow, 0.6); }
   if (G.spec && G.spec.free) hole(CAM.x, CAM.y, 160, 0.6);
   for (const q of G.players) if (q.mech && !q.dead && q.hp > 0 && q.lamp > 0) for (const { x, y, S, P } of lampRays(q)) {   // (a Mech's headlights reach further)
     const s = worldToScreen(x, y), g = f.createRadialGradient(s.x * k, s.y * k, 0, s.x * k, s.y * k, LIGHT_L * z * k); g.addColorStop(0, `rgba(0,0,0,${0.9 * q.lamp})`); g.addColorStop(0.6, `rgba(0,0,0,${0.7 * q.lamp})`); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); for (const [a, b] of S.concat(P.slice().reverse())) { const e = worldToScreen(a, b); f.lineTo(e.x * k, e.y * k); } f.closePath(); f.fill(); }
@@ -14103,7 +14119,7 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
 // round (the round it's shown at, if not the wiki's), setup() to stage it, step(t) for anything scripted while it plays
 const VW_SPEC = {};
 const vwDmg = v => wn(v * dmgScale(WK.round), 1);
-const vwEvery = (t, per, start = 0) => t >= start && Math.floor((t - start) / per) !== Math.floor((t - start - DT) / per);
+const vwEvery = (t, per, start = 0) => t >= start - 1e-6 && Math.floor((t - start) / per + 1e-6) !== Math.floor((t - start - DT) / per + 1e-6);
 const V = {
   boss(k, hard, dx, dy) {   // spawn a boss at an offset from you, in Normal or Hard
     const p = G.player; G.hard = !!hard;
@@ -14213,6 +14229,247 @@ VW_SPEC.shade = [
     setup() { V.boss('shade', false, 0, 0); V.shoot(true); V.focus(null, 0.9); } },
   ...Object.keys(VW_SHADE).map(w => vwShadeW(w, VW_SHADE[w], true)), vwShadeStaff(true),
 ];
+// ===================== WIKI: the boss ideas' attacks, to watch =====================
+// The same viewer, in Horde: the real house, yard, altar, trees and Mech, your own aim and damage. The bosses themselves are only here: each is a target (hvT)
+// that a little script moves, and its attacks are acts (hvAct): something with a clock that draws itself and does things to you. HVB: the one that's on
+let HVB = null;
+const hvOn = () => UI.viewer && UI.viewer.hb && G && G.coop ? UI.viewer.hb : null, hvD = v => wn(v * dmgScale(WK.round), 1);
+function hvT(x, y, r, o = {}) {   // (something your shots hit. o: hp, k: how much of the damage it takes, main: it's the boss itself, onDie)
+  const e = spawnEnemy('dummy', x, y, { dkind: 'stationary', xpless: true }); Object.assign(e, { hb: o, r, infinite: true, homeX: x, homeY: y, x, y, hbK: o.k, hbLast: 0 }); o.max = o.hp; HVB.subs.push(e); return e;
+}
+const hvMove = (e, x, y) => { e.homeX = e.x = x; e.homeY = e.y = y; };
+function hvAct(a) { a.t = 0; if (a.lay === undefined) a.lay = 1; HVB.acts.push(a); return a; }   // (lay: -1 on the ground, 0 under the boss, 1 over it, 2 over everything, 3 over the dark too)
+const hvIn = (s, fn) => hvAct({ dur: s, end: fn });
+function hvNew(k, dx, dy, r, o = {}) {
+  const p = G.player, x = p.x + dx, y = p.y + dy; HVB = UI.viewer.hb = Object.assign({ k, x, y, r, look: Math.atan2(p.y - y, p.x - x), t: 0, o: 0, ex: {}, acts: [], subs: [], max: 700, hp: 700, flash: 0, dead: false, glow: 190 }, o);
+  if (!o.noBody) HVB.T = hvT(x, y, r * 0.9, { main: true }); V.focus(HVB); return HVB;
+}
+function hvHurt(amt, x, y) { const p = G.me; useP(p); const d = amt * dmgScale(G.round); p.hp = Math.max(p.hp, Math.min(p.maxHp, d + 8)); return playerTargetable() && hurtPlayer(d, { kind: 'idea', x: x === undefined ? HVB.x : x, y: y === undefined ? HVB.y : y }); }
+const hvNear = (x, y, r) => { const p = G.me; return Math.hypot(p.x - x, p.y - y) < r + p.r; };
+const hvEvery = (a, key, s) => { if ((a[key] || -9) + s > a.t) return false; a[key] = a.t; return true; };   // (at most once every s)
+function hvShot(o) {   // (x, y, a, sp, r, dmg, dur, draw(c, s), walls: stopped by them, altar: hurts it, onEnd)
+  const s = hvAct(Object.assign({ dur: 3, r: 6, lay: 1 }, o, { vx: Math.cos(o.a) * o.sp, vy: Math.sin(o.a) * o.sp })); s.draw0 = o.draw; s.draw = c => { c.save(); c.translate(s.x, s.y); s.draw0(c, s); c.restore(); };
+  s.tick = () => { const x = s.x, y = s.y; s.x += s.vx * DT; s.y += s.vy * DT; if (hvNear(s.x, s.y, s.r)) { hvHurt(s.dmg, x, y); s.dead = true; s.hit = true; } if (s.walls && lineBlockT(x, y, s.x, s.y, s.r * 0.6) >= 0) { s.dead = true; blockSpark(s.x, s.y); }
+    if (s.altar && altarUp() && dist(s.x, s.y, ALTAR.x, ALTAR.y) < ALTAR.r + s.r) { hitAltar(null, G.altar.max * s.altar); s.dead = true; } }; s.end = () => s.onEnd && s.onEnd(s); return s;
+}
+function hvTick() {
+  const h = HVB; if (!h) return; h.t += DT; if (h.flash > 0) h.flash -= DT; const p = G.me;
+  for (const e of h.subs) { if (e.dead) continue; const d = e.dstat.total - e.hbLast; if (!(d > 0)) continue; e.hbLast = e.dstat.total; e.hb.flash = 0.08; e.hb.at = h.t; if (e.hb.main) { h.hp = Math.max(h.max * 0.03, h.hp - d); h.flash = 0.08; } else if (e.hb.hp !== undefined && (e.hb.hp -= d) <= 0) { e.dead = true; if (e.hb.onDie) e.hb.onDie(e); } }
+  for (const e of h.subs) if (e.hb.flash > 0) e.hb.flash -= DT; if (h.T) hvMove(h.T, h.x, h.y); if (h.subs.some(e => e.dead)) h.subs = h.subs.filter(e => !e.dead);
+  for (const a of h.acts.slice()) { a.t += DT; if (a.tick) a.tick(a); if (a.t >= a.dur || a.dead) { a.dead = true; if (a.end) a.end(a); } } h.acts = h.acts.filter(a => !a.dead);
+  G.bushGone = 99; p.outT = 0;
+}
+function hvDraw(c, lay) {
+  const h = hvOn(); if (!h) return; const acts = l => { for (const a of h.acts) if (a.lay === l && a.draw && !a.dead) { c.save(); a.draw(c, a); c.restore(); } };
+  if (lay !== 0) { acts(lay); return; } acts(0); const s = h.shake || 0, x = h.x + (s ? Math.sin(h.t * 71) * s : 0), y = h.y + (s ? Math.cos(h.t * 83) * s : 0);
+  if (h.draw) h.draw(c); else if (!h.hide) { hmShade(c, h.x + 5, h.y + 9, h.r * 1.05, h.r * 0.95, 0.3); drawHordeBoss(c, h.k, x, y, h.r, h.look, h.t, h.o, h.bare, h.ex); if (h.flash > 0) circle(c, x, y, h.r * 0.95, 'rgba(255,255,255,0.14)'); if (h.label) textOut(c, h.label, h.x, h.y - h.r - 28, 12, h.labelCol || '#ffe082', 'center', '900'); } acts(1);
+}
+function hvBar(c) {   // (as one boss's is)
+  const h = hvOn(); if (!h) return; const k = clamp(h.bar ? h.bar() : h.hp / h.max, 0, 1), w = VW * 0.7, x0 = (VW - w) / 2, y0 = VH - 42 - PADB - (UI.viewer.botH || 120); textOut(c, HB.find(b => b[0] === h.k)[1], VW / 2, y0 - 8, 10, '#fff');
+  c.fillStyle = 'rgba(0,0,0,0.65)'; rrect(c, x0 - 2, y0 - 2, w + 4, 14, 6); c.fill(); c.strokeStyle = '#c0334d'; c.lineWidth = 2; rrect(c, x0 - 2, y0 - 2, w + 4, 14, 6); c.stroke(); if (k > 0) { c.fillStyle = h.barCol || '#ff5252'; rrect(c, x0, y0, Math.max(10, w * k), 10, 5); c.fill(); } txt(c, h.note || Math.ceil(k * 100) + '%', VW / 2, y0 + 5.5, 7.5, '#fff', 'center', '700');
+}
+Object.assign(V, {
+  put(dx, dy) { const p = G.player; p.x = HOUSE_CX + dx; p.y = HOUSE_CY + dy; return p; },   // (from the house's middle)
+  to(x, y, stop = 6) { const p = G.player, d = Math.hypot(x - p.x, y - p.y); if (d < stop) { V.stop(); return true; } V.walk(x - p.x, y - p.y); return false; },
+  orbit(R, dir = 1, lead = 0.45) { const p = G.player, a = Math.atan2(p.y - HVB.y, p.x - HVB.x) + lead * dir; V.to(HVB.x + Math.cos(a) * R, HVB.y + Math.sin(a) * R); },
+  mech(passive, L, R) { const p = G.player; setMech(p, true); setPassive(p, passive); if (L) setArm(p, 'L', L); if (R) setArm(p, 'R', R); p.drv.a = p.aim; return p; },
+  clear(trees) { if (!trees && G.trees) { const out = q => q.y > HOUSE_CY && Math.abs(q.x - HOUSE_CX - 60) < 360 && q.y < HOUSE_CY + 960; G.trees = G.trees.filter(q => !out(q)); for (const [k, L] of G.treeGrid) G.treeGrid.set(k, L.filter(q => !out(q))); } if (G.hut) { G.hut.x = G.hut.y = 90; } for (const w of G.wells || []) w.x = w.y = 90; const n = G.blocks.length; G.blocks = G.blocks.filter(B => !(B.kind === 'crate' && !inHouse(B.x, B.y))); if (G.blocks.length !== n) G.blkVer = (G.blkVer || 0) + 1; },   // (nothing in the yard to be in the way)
+  drive(x, y, stop) {   // (the Mech: it turns on the spot to face there first, then goes)
+    const p = G.player, a = Math.atan2(y - p.y, x - p.x); if (Math.abs(angDiff(p.drv.a, a)) > 0.5 || p.drv.s < 0) { p.drv.s = 1; p.drv.k = 0; p.drv.a = turnTo(p.drv.a, a, 190 * DEG * DT); p.aim = turnTo(p.aim, a, 230 * DEG * DT); V.stop(); return false; } return V.to(x, y, stop); },
+  crate(x, y) { G.blocks.push({ x: tileSnap(x), y: tileSnap(y), t: 1, kind: 'crate', hp: 900, max: 900, hitT: 0 }); G.blkVer = (G.blkVer || 0) + 1; },
+  dark() { G.altar.dead = true; G.altar.hp = 0; },
+});
+const hvMark = (x, y, r, dur, end, col = '#ff5252') => hvAct({ lay: -1, dur, end, draw(c, a) { const k = a.t / dur; circle(c, x, y, r, rgba(col, 0.12)); circle(c, x, y, r * k, rgba(col, 0.26)); ring(c, x, y, r, rgba(col, 0.55 + 0.35 * Math.sin(a.t * 18)), 2); } });   // (where something's about to land)
+const hvTurn = (to, dps) => { HVB.look = turnTo(HVB.look, to, dps * DEG * DT); }, hvFace = dps => hvTurn(Math.atan2(G.me.y - HVB.y, G.me.x - HVB.x), dps);
+const hvText = (s, x, y, col = '#ffe082') => addText(x, y, s, col, 10, 1);
+
+// ---------- the Elder ----------
+function elRoot(x, y, o = {}) {   // (one root, up out of the ground: it stabs whoever's on it and stands there till it's shot or sinks)
+  burst(x, y, 7, '#6d4c41', 110, 0.45, 2.6); if (hvNear(x, y, 13)) hvHurt(o.dmg || 14, x, y); const e = hvT(x, y, 11, { hp: o.hp || 25, onDie() { burst(x, y, 9, '#8d6e63', 130, 0.4, 2.6); sfx('crackle', 0.3); } });
+  const a = hvAct({ lay: 1, dur: o.stay || 3, x, y, e, tick() { if (e.dead) a.dead = true; else hvMove(e, a.x, a.y); }, end() { e.dead = true; }, draw(c) { const u = Math.min(1, a.t / 0.13, (a.dur - a.t) / 0.25); hmShade(c, a.x, a.y + 3, 13, 6, 0.4); hbRoot(c, a.x, a.y + 4, -Math.PI / 2 + 0.12 * Math.sin(x), 44 * u, 9, '#5d4037'); hbRoot(c, a.x, a.y + 4, -Math.PI / 2 + 0.12 * Math.sin(x), 38 * u, 4.4, e.hb.flash > 0 ? '#ffffff' : '#a1887f'); } }); return a;
+}
+function elLine(tx, ty) {   // (a crack runs out at you, then the roots come up along it)
+  const a = Math.atan2(ty - HVB.y, tx - HVB.x), n = 10, x0 = HVB.x, y0 = HVB.y, at = i => [x0 + Math.cos(a) * (HVB.r + 14 + i * 27), y0 + Math.sin(a) * (HVB.r + 14 + i * 27)]; sfx('crackle', 0.5);
+  hvAct({ lay: -1, dur: 0.8 + n * 0.055, draw(c, q) { const u = Math.min(1, q.t / 0.6) * n; c.lineJoin = 'round'; for (const [w, col] of [[7, 'rgba(20,12,8,0.75)'], [2.4, `rgba(198,255,90,${0.5 + 0.4 * Math.sin(q.t * 20)})`]]) { c.beginPath(); for (let i = 0; i <= u; i++) { const [x, y] = at(i), s = (htRnd(i * 7 + a) - 0.5) * 16; i ? c.lineTo(x - Math.sin(a) * s, y + Math.cos(a) * s) : c.moveTo(x, y); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); } } });
+  for (let i = 0; i < n; i++) hvIn(0.8 + i * 0.055, () => { const [x, y] = at(i); elRoot(x, y, { stay: 2.6 }); if (i === 0) { sfx('thud', 0.7); G.shake = Math.max(G.shake, 0.15); } });
+}
+function elCage(first) {   // (a ring of them round you, a gap on the far side, closing in)
+  const p = G.me, x = p.x, y = p.y, n = 16, away = Math.atan2(y - HVB.y, x - HVB.x), R0 = 86; hvAct({ lay: -1, dur: 0.75, draw(c, a) { ring(c, x, y, R0, `rgba(198,255,90,${0.35 + 0.3 * Math.sin(a.t * 20)})`, 3); ring(c, x, y, R0, 'rgba(20,12,8,0.6)', 8 * a.t); }, end() {
+    sfx('thud', 0.8); G.shake = Math.max(G.shake, 0.2); const L = []; for (let i = 0; i < n; i++) { const a = away + (i + 0.5) * TAU / n; if (Math.abs(angDiff(a, away)) < TAU / n * 1.6) continue; const q = elRoot(x + Math.cos(a) * R0, y + Math.sin(a) * R0, { stay: 3.2, hp: first ? 25 : 10 }); q.a = a; q.e.hb.onDie2 = q.e.hb.onDie; q.e.hb.onDie = e => { q.e.hb.onDie2(e); if (!HVB.hole) HVB.hole = [x + Math.cos(a) * 150, y + Math.sin(a) * 150]; }; L.push(q); }
+    hvAct({ dur: 2.9, tick(a) { const R = lerp(R0, 30, clamp((a.t - 0.5) / 2.3, 0, 1)); for (const q of L) if (!q.dead) { q.x = x + Math.cos(q.a) * R; q.y = y + Math.sin(q.a) * R; } }, end() { if (hvNear(x, y, 26)) hvHurt(26, x, y); burst(x, y, 16, '#6d4c41', 160, 0.5, 3); sfx('thud', 0.8); for (const q of L) q.dur = Math.min(q.dur, q.t + 0.25); } }); } });
+}
+const elStage = (dx, dy, bx, by) => { V.clear(true); V.put(dx, dy); hvNew('elder', bx - dx, by - dy, 44); };
+VW_SPEC.elder = [
+  { n: 'Roots', horde: 1, dur: 8.4, z: 0.8, d: () => `A crack runs out toward you, then roots shoot up along it, one after another: ${hvD(14)} each. They stay up for a few seconds as a fence you can't walk through, until you shoot them. Step off the crack.`,
+    setup() { elStage(0, 470, 0, 690); }, step(t) { hvFace(60); if (vwEvery(t, 2.4, 0.5)) elLine(G.me.x, G.me.y); V.strafe(t, 1.8); } },
+  { n: 'Root cage', horde: 1, dur: 9, z: 0.85, d: () => `Roots come up in a ring round you and close in. After 3s they crush whatever's inside for ${hvD(26)}. There's a gap on the side away from it: walk out, or shoot your own way out.`,
+    setup() { elStage(0, 470, 0, 690); }, step(t) { hvFace(60); const y0 = HOUSE_CY + 470; if (vwEvery(t, 99, 0.4)) elCage(true); if (vwEvery(t, 99, 4.7)) { HVB.hole = null; elCage(false); V.shoot(true); }
+      if (t < 1.7) V.stop(); else if (t < 2.7) V.walk(0, -1); else if (t < 4) V.stop(); else if (t < 4.7) V.to(HOUSE_CX, y0); else if (HVB.hole && t > 5.8) V.to(...HVB.hole); else V.stop(); } },
+  { n: 'Drinking', horde: 1, dur: 10, z: 0.72, d: () => `Hurt, it digs in and drinks from up to 5 trees around it: +1% of its health a second from each. Cut a tree down and that root goes dry. The Mech's Chainsaw is made for this. But every tree cut also makes it angrier.`,
+    setup() { elStage(-110, 570, 30, 625); HVB.hp = HVB.max * 0.45; V.mech('ward', 'saw', 'saw'); HVB.T.untouchable = true; V.shoot(true); HVB.trees = (G.trees || []).filter(q => !q.stump).sort((a, b) => d2(a.x, a.y, HVB.x, HVB.y) - d2(b.x, b.y, HVB.x, HVB.y)).slice(0, 5); const p = G.me; HVB.trees.sort((a, b) => d2(a.x, a.y, p.x, p.y) - d2(b.x, b.y, p.x, p.y));
+      HVB.trees.forEach((q, i) => hvAct({ lay: -1, dur: 99, k: 0, draw(c, a) { if (q.stump) a.k = Math.max(0, a.k - 0.03); else a.k = Math.min(1, a.t * 1.2); if (a.k <= 0) return; const mx = (HVB.x + q.x) / 2 + Math.sin(i * 2) * 26, my = (HVB.y + q.y) / 2 + Math.cos(i * 3) * 26, at = u => [(1 - u) * (1 - u) * HVB.x + 2 * u * (1 - u) * mx + u * u * q.x, (1 - u) * (1 - u) * HVB.y + 2 * u * (1 - u) * my + u * u * q.y];
+        c.lineCap = 'round'; for (const [w, col] of [[9, '#3e2723'], [4.5, '#8d6e63']]) { c.beginPath(); for (let j = 0; j <= 14; j++) { const [x, y] = at(j / 14 * a.k); j ? c.lineTo(x, y) : c.moveTo(x, y); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); } if (!q.stump) for (let j = 0; j < 3; j++) { const [x, y] = at(1 - (a.t * 0.55 + j / 3) % 1); hbGlow(c, x, y, 12, '#b2ff59', 0.75); circle(c, x, y, 3.2, '#f1ffd8'); } } })); },
+    step(t) { HVB.look = Math.sin(t) * 0.3 - 1.2; const up = HVB.trees.filter(q => !q.stump), n = up.length; HVB.hp = Math.min(HVB.max, HVB.hp + HVB.max * 0.01 * n * DT); if (vwEvery(t, 0.6)) addText(HVB.x + rand(-14, 14), HVB.y - 50, '+' + n + '%', '#b2ff59', 10, 0.8); HVB.o = lerp(HVB.o, (5 - n) >= 2 ? 1 : 0, 0.05); up.sort((a, b) => d2(a.x, a.y, G.me.x, G.me.y) - d2(b.x, b.y, G.me.x, G.me.y)); const go = HVB.go && !HVB.go.stump ? HVB.go : HVB.go = up[0]; if (go) V.drive(go.x, go.y, 62); else V.stop(); } },
+  { n: 'Leaf storm', horde: 1, dur: 8, z: 0.72, d: () => `Angry (3 trees cut, or under half its health), its crown catches fire and it spins, throwing off a ring of burning leaves every 1.2s: ${hvD(9)} each. Every ring has two gaps. Where the leaves land, the grass burns for a while.`,
+    setup() { elStage(0, 440, 0, 660); HVB.o = 1; HVB.hp = HVB.max * 0.48; }, step(t) { HVB.look += 2.6 * DT; V.strafe(t, 1.5);
+      if (vwEvery(t, 1.2, 0.6)) { const n = 28, g = rand(0, TAU); sfx('zap', 0.4); for (let i = 0; i < n; i++) { const a = g + i * TAU / n; if (i % 14 < 4) continue; hvShot({ x: HVB.x + Math.cos(a) * 52, y: HVB.y + Math.sin(a) * 52, a, sp: 125, r: 6, dmg: 9, dur: 2.1 + htRnd(i) * 0.5, draw(c, s) { c.rotate(a + s.t * 5); hbGlow(c, 0, 0, 13, '#ff6d00', 0.6); c.beginPath(); c.ellipse(0, 0, 9, 4.6, 0, 0, TAU); c.fillStyle = '#f4511e'; c.fill(); c.beginPath(); c.ellipse(0, 0, 5.4, 2.4, 0, 0, TAU); c.fillStyle = '#ffca28'; c.fill(); },
+        onEnd(s) { if (s.hit || i % 2) return; hvAct({ lay: -1, dur: 1.7, tick(q) { if (hvNear(s.x, s.y, 9) && hvEvery(q, 'h', 0.3)) hvHurt(3, s.x, s.y); }, draw(c, q) { const k = Math.min(1, (q.dur - q.t) / 0.5); hbGlow(c, s.x, s.y, 18 * k, '#ff6d00', 0.5); for (let j = 0; j < 3; j++) { const b = j * 2.1; hbPoly(c, [[s.x + Math.cos(b) * 5 - 3.4, s.y + 3], [s.x + Math.cos(b) * 5, s.y - (9 + 5 * Math.sin(q.t * 13 + j * 2)) * k], [s.x + Math.cos(b) * 5 + 3.4, s.y + 3]], j % 2 ? '#ffca28' : '#ff7043'); } } }); } }); } } } },
+];
+
+// ---------- the Eclipse ----------
+const ecStage = (dy, gap, r = 42) => { V.clear(); V.put(0, dy); V.dark(); hvNew('eclipse', 0, gap, r, { glow: 105 }); };
+VW_SPEC.eclipse = [
+  { n: 'Only in the light', horde: 1, dur: 10, z: 0.72, d: () => `While it lives the light is out. In the dark nothing hurts it. Shine the Mech's headlights on it and it turns into a scarred moon that takes full damage. Anything that burns lights it up too: the Torch, the Flamethrower, a Fireball.`,
+    setup() { ecStage(400, 235); V.mech('ward', 'assault', 'assault'); G.me.drv.a = G.me.aim = 0; HVB.max = HVB.hp = 900; V.shoot(true); },
+    step(t) { const p = G.me, lit = bushLit({ x: HVB.x, y: HVB.y }); HVB.lit = clamp((HVB.lit || 0) + (lit ? DT : -DT) / 0.3, 0, 1); HVB.o = HVB.lit; HVB.T.untouchable = HVB.lit < 0.5; HVB.label = HVB.lit < 0.5 ? 'In the dark: no damage' : 'Lit'; HVB.labelCol = HVB.lit < 0.5 ? '#90a4ae' : '#ffe082'; hvFace(80); const a = t * 0.42 + Math.PI / 2; HVB.x = HOUSE_CX + Math.cos(a) * 110; HVB.y = HOUSE_CY + 640 + Math.sin(a) * 26;
+      if (t < 1.5) V.walk(1, 0.05); else if (t < 5.4) V.drive(HVB.x, HVB.y, 165); else if (t < 7) V.drive(HOUSE_CX - 400, HOUSE_CY + 440, 10); else V.drive(HVB.x, HVB.y, 165); } },
+  { n: 'Gaze', horde: 1, dur: 6.6, z: 0.72, d: () => `Its eye opens wide and a beam of white light sweeps slowly across the yard: ${hvD(4)} about seven times a second, and it blinds AI players in it. Walls and crates stop it. Get something solid between you.`,
+    setup() { ecStage(450, 215); G.me.x -= 120; for (const i of [0, 1, 2]) V.crate(HOUSE_CX + 28 + i * 32, HOUSE_CY + 510); HVB.a0 = Math.atan2(-1, 0);
+      hvAct({ lay: 3, dur: 99, draw(c, q) { const t = q.t - 1.1; if (t > 4.6) return; const on = t > 0, a = HVB.look, w = on ? 0.13 : 0.02 + 0.02 * Math.sin(q.t * 30), P = [[HVB.x + Math.cos(a) * 14, HVB.y + Math.sin(a) * 14]]; for (let i = 0; i <= 18; i++) { const b = a + (i / 18 - 0.5) * 2 * w, x = HVB.x + Math.cos(b) * 520, y = HVB.y + Math.sin(b) * 520, h = lineBlockT(HVB.x, HVB.y, x, y), k = h < 0 ? 1 : h; P.push([lerp(HVB.x, x, k), lerp(HVB.y, y, k)]); } const g = c.createRadialGradient(HVB.x, HVB.y, 10, HVB.x, HVB.y, 520); g.addColorStop(0, `rgba(255,248,225,${on ? 0.95 : 0.5})`); g.addColorStop(0.5, `rgba(255,213,79,${on ? 0.55 : 0.25})`); g.addColorStop(1, 'rgba(255,143,0,0.08)'); hbPoly(c, P, g); },
+        tick(q) { const t = q.t - 1.1; HVB.look = -Math.PI / 2 + (t < 0 ? -0.95 : lerp(-0.95, 0.95, clamp(t / 4.4, 0, 1))); if (t > 0 && t < 4.6) { const p = G.me, d = Math.hypot(p.x - HVB.x, p.y - HVB.y), b = Math.abs(angDiff(HVB.look, Math.atan2(p.y - HVB.y, p.x - HVB.x))); if (b < 0.13 + p.r / d && lineBlockT(HVB.x, HVB.y, p.x, p.y) < 0 && hvEvery(q, 'h', 0.15)) { hvHurt(4); burst(p.x, p.y, 3, '#fff3c4', 90, 0.3, 2); } if (hvEvery(q, 's', 0.4)) sfx('zap', 0.25); } } }); },
+    step(t) { if (t < 0.9) V.stop(); else V.to(HOUSE_CX + 62, HOUSE_CY + 468); } },
+  { n: 'Moons', horde: 1, dur: 8, z: 0.75, d: () => `It throws its three moons, one after another. Each swings out past you and comes back round the other side like a boomerang: ${hvD(14)} a hit, going or coming. While they're out it has nothing round it.`,
+    setup() { ecStage(410, 245); HVB.ex.noMoons = true; for (let i = 0; i < 3; i++) hvAct({ lay: 3, dur: 99, i, st: 0, next: 1 + i * 0.8, x: 0, y: 0, tick(m) { const a = m.t * 1.3 + i * TAU / 3; if (m.t >= m.next && !m.fly) { m.fly = m.t; m.a = Math.atan2(G.me.y - HVB.y, G.me.x - HVB.x); m.s = i % 2 ? 1 : -1; m.L = dist(HVB.x, HVB.y, G.me.x, G.me.y) + 70; sfx('zap', 0.4); }
+        if (m.fly) { const u = (m.t - m.fly) / 1.9; if (u >= 1) { m.fly = 0; m.next = m.t + 1.1; } else { const f = Math.sin(u * Math.PI) * m.L, o = Math.sin(u * TAU) * 80 * m.s; m.x = HVB.x + Math.cos(m.a) * f - Math.sin(m.a) * o; m.y = HVB.y + Math.sin(m.a) * f + Math.cos(m.a) * o; } } if (!m.fly) { m.x = HVB.x + Math.cos(a) * 62; m.y = HVB.y + Math.sin(a) * 62; } if (hvNear(m.x, m.y, 12) && hvEvery(m, 'h', 0.6)) hvHurt(14, m.x, m.y); },
+      draw(c, m) { if (m.fly) for (let j = 5; j > 0; j--) { const u = Math.max(0, (m.t - j * 0.035 - m.fly) / 1.9), f = Math.sin(u * Math.PI) * m.L, o = Math.sin(u * TAU) * 80 * m.s; circle(c, HVB.x + Math.cos(m.a) * f - Math.sin(m.a) * o, HVB.y + Math.sin(m.a) * f + Math.cos(m.a) * o, 12 - j * 1.6, `rgba(255,152,0,${0.3 - j * 0.045})`); } hbGlow(c, m.x, m.y, 30, '#ffb300', 0.5); circle(c, m.x, m.y, 13, '#ffb300'); circle(c, m.x, m.y, 10.6, '#0d0b12'); circle(c, m.x - 3, m.y - 2, 3.4, 'rgba(255,183,77,0.5)'); circle(c, m.x + 4, m.y + 4, 2, 'rgba(255,183,77,0.35)'); } }); }, step(t) { hvFace(90); V.strafe(t, 1.7); } },
+  { n: 'Flare', horde: 1, dur: 8.6, z: 0.66, d: () => `Its fire swells for 1.3s, then bursts out in a ring: ${hvD(20)}, too fast to outrun. The ring has one gap, exactly where the diamond on its rim is shining. Get in line with the diamond.`,
+    setup() { ecStage(430, 230); HVB.n = 0; }, step(t) { HVB.look = lerp(HVB.look, -Math.PI / 2, 0.05); if (vwEvery(t, 4, 0.5)) { const p = G.me, to = Math.atan2(p.y - HVB.y, p.x - HVB.x), g = to + (HVB.n++ % 2 ? -1 : 1) * 0.95; HVB.gap = g;
+        hvAct({ lay: 3, dur: 1.3, tick(q) { HVB.r = 42 * (1 + 0.16 * q.t); HVB.ex.dia = HVB.gap - HVB.look; HVB.shake = q.t * 1.6; }, draw(c, q) { const x = HVB.x + Math.cos(g) * HVB.r * 0.95, y = HVB.y + Math.sin(g) * HVB.r * 0.95; hbGlow(c, HVB.x, HVB.y, 110 + 50 * q.t, '#ff6d00', 0.35 * q.t); hbGlow(c, x, y, 34 + 8 * Math.sin(q.t * 20), '#ffffff', 0.95); for (let i = 0; i < 4; i++) { const b = i * Math.PI / 2 + q.t; line(c, x, y, x + Math.cos(b) * 34, y + Math.sin(b) * 34, 'rgba(255,255,255,0.8)', 1.8); } },
+          end() { HVB.r = 42; HVB.shake = 0; sfx('boom', 0.8); G.shake = Math.max(G.shake, 0.35); hvAct({ lay: 3, dur: 1.5, tick(q) { const R = 46 + 320 * q.t, d = Math.hypot(p.x - HVB.x, p.y - HVB.y), b = Math.abs(angDiff(g, Math.atan2(p.y - HVB.y, p.x - HVB.x))); q.R = R; if (!q.done && Math.abs(d - R) < 16 + p.r && b > 0.3) { q.done = true; hvHurt(20); } },
+            draw(c, q) { const R = q.R || 46, k = 1 - q.t / 1.5; for (const [w, col, dr] of [[26, '255,109,0', 0], [14, '255,179,0', 3], [5, '255,248,225', 6]]) { c.beginPath(); c.arc(HVB.x, HVB.y, R + dr, g + 0.34, g + TAU - 0.34); c.strokeStyle = `rgba(${col},${0.35 + 0.6 * k})`; c.lineWidth = w * (0.5 + 0.5 * k); c.stroke(); } for (let i = 0; i < 36; i++) { const b = g + 0.4 + (i / 35) * (TAU - 0.8), f = 14 + 12 * Math.sin(q.t * 22 + i * 2.4); hbPoly(c, [[HVB.x + Math.cos(b - 0.05) * R, HVB.y + Math.sin(b - 0.05) * R], [HVB.x + Math.cos(b) * (R + f), HVB.y + Math.sin(b) * (R + f)], [HVB.x + Math.cos(b + 0.05) * R, HVB.y + Math.sin(b + 0.05) * R]], `rgba(255,${i % 2 ? 143 : 193},0,${k})`); } } }); } }); }
+      if (HVB.gap !== undefined && (t - 0.5) % 4 < 2.6 && t > 0.8) V.to(HVB.x + Math.cos(HVB.gap) * 175, HVB.y + Math.sin(HVB.gap) * 175); else V.stop(); } },
+];
+
+// ---------- the Juggernaut ----------
+function jgSparks(x, y, n = 8) { burst(x, y, n, '#ffe082', 260, 0.3, 2.2); burst(x, y, 3, '#ff7043', 160, 0.4, 2.6); }
+function jgCharge(T = 1.05, sp = 560) {   // (revs up along a line, then goes: it can't turn, and it goes through walls)
+  const p = G.me, a = Math.atan2(p.y - HVB.y, p.x - HVB.x), ca = Math.cos(a), sa = Math.sin(a), x0 = HVB.x, y0 = HVB.y; HVB.look = a; sfx('roar', 0.6);
+  hvAct({ lay: -1, dur: 0.95, tick(q) { HVB.look = a; HVB.shake = 1 + q.t * 2.4; if (hvEvery(q, 'e', 0.05)) G.parts.push({ x: HVB.x - ca * 46 + rand(-14, 14), y: HVB.y - sa * 46 + rand(-14, 14), vx: -ca * rand(60, 160), vy: -sa * rand(60, 160), life: 0.6, max: 0.6, r: rand(3, 6), c: pick(['#90a4ae', '#cfd8dc', '#6d4c41']) }); },
+    draw(c, q) { const k = q.t / 0.95, L = 520; c.translate(x0, y0); c.rotate(a); c.fillStyle = `rgba(255,82,82,${0.1 + 0.08 * Math.sin(q.t * 24)})`; c.fillRect(40, -44, L, 88); c.fillStyle = 'rgba(255,82,82,0.2)'; c.fillRect(40, -44, L * k, 88); for (let i = 0; i < 6; i++) hbPoly(c, [[70 + i * 80 + (q.t * 90) % 80, -16], [92 + i * 80 + (q.t * 90) % 80, 0], [70 + i * 80 + (q.t * 90) % 80, 16]], 'rgba(255,138,128,0.5)'); },
+    end() { HVB.shake = 0.8; sfx('boom', 0.5); hvAct({ dur: T, tick(q) { const v = sp * Math.min(1, 0.4 + q.t * 2.4) * (q.t > T - 0.25 ? 0.5 : 1); HVB.x += ca * v * DT; HVB.y += sa * v * DT; if (hvEvery(q, 'd', 0.03)) burst(HVB.x - ca * 40, HVB.y - sa * 40, 2, '#8d6e63', 80, 0.5, 4);
+        for (const B of G.blocks.slice()) if (Math.abs(B.x - HVB.x) < 58 && Math.abs(B.y - HVB.y) < 58 && Math.hypot(B.x - HVB.x, B.y - HVB.y) < 62) { damageBlock(B, 1e6); jgSparks(B.x, B.y, 5); G.shake = Math.max(G.shake, 0.3); breakRoof(B.x, B.y, 6); } if (inHouse(HVB.x, HVB.y)) { const i = roofIdx(HVB.x, HVB.y); for (const j of [i, i - 1, i + 1]) if (G.house.roof[j]) G.house.roof[j] = 0; }
+        if (hvNear(HVB.x, HVB.y, 44) && hvEvery(q, 'h', 2)) { hvHurt(30); p.pullT = 0.25; p.pullVx = ca * 320 - sa * 160; p.pullVy = sa * 320 + ca * 160; } },
+      end() { HVB.shake = 0; HVB.label = 'Overheated: takes 50% more'; HVB.labelCol = '#ff8a65'; HVB.T.hbK = 1.5; HVB.hot = 1; hvIn(1.7, () => { HVB.label = ''; HVB.T.hbK = 1; HVB.hot = 0; }); } }); } });
+}
+function jgSmoke() { if (HVB.hot && Math.random() < 0.5) G.parts.push({ x: HVB.x + rand(-22, 22), y: HVB.y + rand(-22, 22), vx: rand(-20, 20), vy: rand(-90, -40), life: 0.8, max: 0.8, r: rand(4, 8), c: pick(['#b0bec5', '#eceff1', '#ff8a65']) }); }
+const jgPlateXY = i => { const a = HVB.look + i * TAU / 6; return [HVB.x + Math.cos(a) * HVB.r * 0.84, HVB.y + Math.sin(a) * HVB.r * 0.84]; };
+function jgFly(i) {   // (a plate comes off)
+  const [x, y] = jgPlateXY(i), a = HVB.look + i * TAU / 6; jgSparks(x, y, 14); sfx('clank', 0.8); sfx('boom', 0.3); G.shake = Math.max(G.shake, 0.15); HVB.ex.gone = (HVB.ex.gone || []).concat(i);
+  hvAct({ lay: 1, dur: 1.4, draw(c, q) { const u = 1 - (1 - Math.min(1, q.t / 0.6)) ** 2, z = Math.sin(Math.min(1, q.t / 0.6) * Math.PI) * 26; c.globalAlpha = Math.min(1, (1.4 - q.t) / 0.4); c.translate(x + Math.cos(a) * u * 80, y + Math.sin(a) * u * 80 - z); c.rotate(a + q.t * (q.t < 0.6 ? 9 : 0) + (q.t < 0.6 ? 0 : 5.4)); rrect(c, -6, -19, 13, 38, 5); c.fillStyle = '#8f2a0b'; c.fill(); rrect(c, -5, -18, 9, 36, 4); c.fillStyle = '#d84315'; c.fill(); c.fillStyle = '#ff8a65'; c.fillRect(1, -16, 2.6, 32); } });
+}
+VW_SPEC.jugg = [
+  { n: 'Ram', horde: 1, dur: 8.4, z: 0.64, d: () => `It revs up for a second along a red line, then charges down it: ${hvD(30)}, and it throws you aside. It can't turn, and walls don't stop it: it goes straight through your house. Then it overheats for 1.7s and takes 50% more damage.`,
+    setup() { V.clear(); V.put(196, 420); hvNew('jugg', 0, 275, 46); HVB.look = -Math.PI / 2; }, step(t) { jgSmoke(); if (vwEvery(t, 4.2, 0.4)) jgCharge(); const u = t % 4.2; V.shoot(HVB.hot === 1); if (u > 0.95 && u < 1.75) V.walk(1, t > 4 ? 0.3 : -0.1); else V.stop(); } },
+  { n: 'Head-on with the Mech', horde: 1, dur: 8.6, z: 0.74, d: () => `Meet its charge with the front of your Mech and you lock together instead of being thrown. Whoever pushes harder wins: your Move speed and max health against its size. Win and it's shoved back, stunned for 2s, and loses two plates.`,
+    setup() { V.clear(); V.put(0, 430); V.mech('tank', 'assault', 'cannon'); G.me.drv.a = G.me.aim = Math.PI / 2; hvNew('jugg', 0, 300, 46); HVB.look = -Math.PI / 2; HVB.st = 'wait'; },
+    step(t) { const p = G.me, F = 104; jgSmoke(); if (vwEvery(t, 99, 0.3)) { sfx('roar', 0.7); hvAct({ lay: -1, dur: 1, tick(q) { HVB.shake = 1 + 2 * q.t; }, draw(c, q) { c.fillStyle = `rgba(255,82,82,${0.12 + 0.08 * Math.sin(q.t * 24)})`; c.fillRect(HOUSE_CX - 44, HVB.y - 300, 88, 260); }, end() { HVB.st = 'go'; HVB.shake = 0.8; } }); }
+      if (HVB.st === 'wait' || HVB.st === 'go') { V.walk(0, 1); if (HVB.st === 'go') { HVB.y -= 430 * DT; if (HVB.y - p.y < F) { HVB.st = 'lock'; HVB.lt = t; sfx('boom', 0.9); G.shake = 0.5; jgSparks(p.x, p.y + 52, 24); } } }
+      else if (HVB.st === 'lock') { const u = t - HVB.lt; V.stop(); const v = u < 1.1 ? -46 : u < 1.9 ? 8 * Math.sin(u * 30) : lerp(0, 105, Math.min(1, (u - 1.9) / 0.8)); p.y += v * DT; p.x = HOUSE_CX; p.drv.a = Math.PI / 2; p.drv.k = v > 0 ? 0.5 : 0; HVB.x = HOUSE_CX; HVB.y = p.y + F + Math.sin(t * 60) * 0.8; if (vwEvery(t, 0.07)) jgSparks(p.x + rand(-36, 36), p.y + 54, 4); if (vwEvery(t, 0.35)) sfx('clank', 0.5); G.shake = Math.max(G.shake, 0.1); HVB.label = u < 1.9 ? '' : 'Losing ground';
+        if (u > 3.4) { HVB.st = 'lost'; HVB.v = 430; HVB.label = 'Stunned'; for (const i of [1, 5]) jgFly(i); HVB.o = 0; HVB.hot = 1; HVB.ex.gone = [1, 5]; V.shoot(true); G.shake = 0.5; addFx({ kind: 'blast', x: p.x, y: p.y + 55, r: 70, color: '#ffe082', dur: 0.35 }); } }
+      else { HVB.y += HVB.v * DT; HVB.v *= Math.exp(-4 * DT); HVB.look = -Math.PI / 2 + 0.25 * Math.sin(t * 9) * Math.exp(-(t - HVB.lt - 3.4)); V.stop(); } } },
+  { n: 'Armor', horde: 1, dur: 11, z: 0.86, d: () => `Six plates, each with its own health. Its body takes only 20% of your damage. Break a plate and that side is open: hits there go straight into the furnace, at 200%. It turns slowly to keep its good side toward you, so keep circling.`,
+    setup() { V.clear(); V.put(0, 430); hvNew('jugg', 0, 170, 46, { max: 420, hp: 420 }); HVB.T.hbK = 0.2; HVB.T.r = 26; HVB.T.hbK = 0.2; HVB.P = [0, 1, 2, 3, 4, 5].map(i => { const [x, y] = jgPlateXY(i); return hvT(x, y, 14, { hp: 30, i, onDie() { jgFly(i); } }); }); V.shoot(true); },
+    step(t) { hvFace(22); V.orbit(135, 1); HVB.P.forEach((e, i) => { if (!e.dead) hvMove(e, ...jgPlateXY(i)); }); const p = G.me, b = angDiff(HVB.look, Math.atan2(p.y - HVB.y, p.x - HVB.x)), i = (Math.round(b / (TAU / 6)) + 6) % 6, open = (HVB.ex.gone || []).includes(i); HVB.T.hbK = open ? 2 : 0.2; HVB.label = open ? 'Open: 200%' : ''; HVB.labelCol = '#ff8a65'; } },
+  { n: 'Vents', horde: 1, dur: 9, z: 0.72, d: () => `Where a plate is gone, its fire comes out: jets ${'190'} long, ${hvD(5)} five times a second, while it slowly spins. Fewer plates means more jets. Stay behind the plates it still has.`,
+    setup() { V.clear(); V.put(130, 560); hvNew('jugg', -130, 0, 46, { max: 420, hp: 230 }); HVB.ex.gone = [1, 4]; HVB.look = 0; V.shoot(true); HVB.T.hbK = 0.2;
+      hvAct({ lay: 1, dur: 99, tick(q) { const u = q.t % 3.6; q.on = u > 0.9 && u < 3.3; q.k = clamp(q.on ? (u - 0.9) / 0.2 : 0, 0, 1) * clamp((3.3 - u) / 0.2, 0, 1); if (!q.on) return; if (hvEvery(q, 's', 0.25)) sfx('crackle', 0.3); const p = G.me, d = Math.hypot(p.x - HVB.x, p.y - HVB.y), a = Math.atan2(p.y - HVB.y, p.x - HVB.x); for (const i of HVB.ex.gone) if (d < 46 + 190 * q.k && Math.abs(angDiff(a, HVB.look + i * TAU / 6)) < 0.24 + p.r / d * 0.6 && hvEvery(q, 'h', 0.2)) hvHurt(5); },
+        draw(c, q) { const u = q.t % 3.6; for (const i of HVB.ex.gone) { const a = HVB.look + i * TAU / 6; c.save(); c.translate(HVB.x, HVB.y); c.rotate(a); if (u < 0.9) { c.fillStyle = `rgba(255,82,82,${0.12 + 0.1 * Math.sin(q.t * 24)})`; hbPoly(c, [[44, -9], [232, -46], [232, 46], [44, 9]], c.fillStyle); } else if (q.k > 0) for (const [w, col, L] of [[1, '#e65100', 1], [0.72, '#ff9800', 0.88], [0.42, '#ffe082', 0.7]]) { const P = [[40, -8 * w]]; for (let j = 1; j <= 9; j++) P.push([40 + 21 * j * L * q.k, -(8 + j * 4.6) * w - 5 * Math.sin(q.t * 26 + j * 1.9)]); for (let j = 9; j >= 1; j--) P.push([40 + (21 * j + (j === 9 ? 8 : 0)) * L * q.k, (8 + j * 4.6) * w + 5 * Math.sin(q.t * 23 + j * 2.3)]); P.push([40, 8 * w]); c.globalAlpha = 0.78; hbPoly(c, P, col); c.globalAlpha = 1; } c.restore(); } } }); },
+    step(t) { HVB.look += 0.72 * DT; const a = HVB.look - 0.1; V.to(HVB.x + Math.cos(a) * 125, HVB.y + Math.sin(a) * 125, 3); } },
+];
+
+// ---------- the Hive ----------
+function hvBug(x, y, a) {   // (flies at you, weaving, stings once and dies of it)
+  const e = hvT(x, y, 9, { hp: 1, onDie() { burst(e.x, e.y, 6, '#ffca28', 120, 0.3, 2); } }), s = rand(0, 9); hvAct({ lay: 1, dur: 9, a, tick(q) { if (e.dead) { q.dead = true; return; } const p = G.me; q.a = turnTo(q.a, Math.atan2(p.y - e.y, p.x - e.x), (q.t < 0.35 ? 60 : 230) * DEG * DT); const w = q.a + 0.7 * Math.sin(q.t * 7 + s), v = 128; hvMove(e, e.x + Math.cos(w) * v * DT, e.y + Math.sin(w) * v * DT); q.w = w; if (hvNear(e.x, e.y, 5)) { hvHurt(4, e.x, e.y); e.dead = true; burst(e.x, e.y, 5, '#b71c1c', 90, 0.3, 2); } }, end() { e.dead = true; }, draw(c, q) { hmShade(c, e.x + 2, e.y + 12, 6, 3, 0.25); hbBug(c, e.x, e.y, q.w || q.a, q.t + s, 1.75); } });
+}
+const hvLob = (x0, y0, x, y, T, r, draw, end) => hvAct({ lay: 2, dur: T, draw(c, q) { const u = q.t / T, z = Math.sin(u * Math.PI) * 90; hmShade(c, lerp(x0, x, u), lerp(y0, y, u) + 4, r, r * 0.5, 0.3); c.translate(lerp(x0, x, u), lerp(y0, y, u) - z); draw(c, q); }, end });
+const hiveStage = (dx, dy, bx, by) => { V.clear(); V.put(dx, dy); hvNew('hive', bx, by, 43); HVB.bare = true; };
+VW_SPEC.hive = [
+  { n: 'Swarm', horde: 1, dur: 9, z: 0.76, d: () => `Every few seconds it opens and lets out 9 bugs. They weave after you and sting once, for ${hvD(4)}, then die. One hit kills one. Against a Mech they go round to its back, where it has the least plating.`,
+    setup() { hiveStage(0, 440, 0, 260); V.shoot(true); }, step(t) { hvFace(90); const u = (t - 0.4) % 3.4; HVB.o = lerp(HVB.o, t > 0.4 && u < 1.3 ? 1 : 0, 0.15); if (t > 0.9 && u < 1.3 && vwEvery(t, 0.09) && (HVB.n = (HVB.n || 0)) < 9) { HVB.n++; const a = HVB.look + rand(-1.1, 1.1); hvBug(HVB.x + Math.cos(a) * 46, HVB.y + Math.sin(a) * 46, a); if (HVB.n % 3 === 1) sfx('zap', 0.2); } if (u > 2) HVB.n = 0; V.strafe(t, 1.6); } },
+  { n: 'Nests', horde: 1, dur: 10, z: 0.74, d: () => `It throws cells that stick to your house's walls. Each one hatches a bug every 2s until you shoot it down, so clear the walls before you go for the Hive itself. In a long fight the house fills up with them.`,
+    setup() { hiveStage(200, 440, 0, 230); HVB.T.untouchable = true; HVB.w = [90, 170, 250, 330]; }, step(t) { hvFace(90); if (t > 1.6) V.shoot(true);
+      if (vwEvery(t, 0.45, 0.4) && HVB.w.length) { const x = HOUSE_CX + HVB.w.shift(), y = HOUSE_CY + 330; HVB.o = 1; hvIn(0.3, () => { HVB.o = 0; }); const cell = (c, k) => { hbHex(c, 0, 0, 17 * k, '#5a3206'); hbHex(c, 0, 0, 14.5 * k, '#ffca28'); hbHex(c, 0, 0, 11 * k, '#b86e12'); hbHex(c, 0, 0, 7 * k, '#3e2207'); };
+        hvLob(HVB.x, HVB.y, x, y, 0.8, 10, c => cell(c, 0.8), () => { sfx('thud', 0.4); burst(x, y, 8, '#ffca28', 110, 0.4, 2.4); const e = hvT(x, y, 14, { hp: 28, onDie() { burst(x, y, 18, '#ffca28', 180, 0.5, 3); burst(x, y, 10, '#8a4b08', 140, 0.6, 3); sfx('boom', 0.35); } });
+          hvAct({ lay: 1, dur: 99, next: 1.1, tick(q) { if (e.dead) { q.dead = true; return; } if (q.t > q.next) { q.next += 2; q.pop = q.t; hvBug(x, y + 14, Math.PI / 2 + rand(-0.6, 0.6)); } }, draw(c, q) { const s = 1 + 0.25 * Math.max(0, 1 - (q.t - (q.pop || -9)) * 4) + 0.04 * Math.sin(q.t * 6); hmShade(c, x, y + 14, 15, 5, 0.35); c.translate(x, y); cell(c, s); const u = clamp((q.t - q.next + 2) / 2, 0, 1); hbGlow(c, 0, 0, 12, '#ffca28', 0.8 * u); circle(c, 0, 0, 4.2 * u, '#ffe0a3'); if (e.hb.flash > 0) hbHex(c, 0, 0, 15, 'rgba(255,255,255,0.6)'); } }); }); }
+      V.to(HOUSE_CX + 210 + 90 * Math.sin(t * 0.8), HOUSE_CY + 440); } },
+  { n: 'Honey', horde: 1, dur: 9.5, z: 0.76, d: () => `It lobs three globs of honey: one at you, two where you might go. ${hvD(8)} if one lands on you, and it leaves a puddle for 6s that slows anyone in it by 50%. The bugs don't mind honey. It fills up the ground you need.`,
+    setup() { hiveStage(0, 440, 0, 260); }, step(t) { hvFace(90); if (vwEvery(t, 2, 0.5)) { const p = G.me; HVB.o = 1; hvIn(0.35, () => { HVB.o = 0; }); const s = [[0, 0], [rand(60, 120), rand(-40, 50)], [rand(-120, -60), rand(-40, 50)]]; sfx('thud', 0.3); for (const [dx, dy] of s) { const x = p.x + dx, y = p.y + dy; hvMark(x, y, 42, 0.95, null, '#ffca28');
+          hvLob(HVB.x, HVB.y, x, y, 0.95, 11, (c, q) => { circle(c, 0, 0, 13, '#8a4b08'); circle(c, 0, 0, 11, '#ffb300'); circle(c, -3, -4, 4, '#ffe082'); }, () => { burst(x, y, 12, '#ffca28', 150, 0.5, 3.4); sfx('thud', 0.4); if (hvNear(x, y, 38)) hvHurt(8, x, y); const S = Array.from({ length: 40 }, (_, i) => 38 + 4 * Math.sin(i * TAU / 40 * 3 + x) + 2.5 * Math.sin(i * TAU / 40 * 5 + y)); hvAct({ lay: -1, dur: 6, tick(q) { if (hvNear(x, y, 30)) { p.slowAmt = 0.5; p.slowT = p.slowDur = 0.15; if (HVB.t - (HVB.slowAt || -9) > 1.6 && (HVB.slowAt = HVB.t)) hvText('-50% speed', p.x, p.y - 26, '#ffca28'); } }, draw(c, q) { const k = Math.min(1, q.t / 0.15, (6 - q.t) / 0.8), P = m => S.map((r, i) => [x + Math.cos(i * TAU / 40) * r * m * k, y + Math.sin(i * TAU / 40) * r * m * k * 0.86]); hbPoly(c, P(1), '#8a4b08'); hbPoly(c, P(0.92), '#f59f00'); hbPoly(c, P(0.7), '#ffc933'); c.beginPath(); c.ellipse(x - 12 * k, y - 11 * k, 10 * k, 5 * k, -0.4, 0, TAU); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fill(); } }); }); } }
+      V.strafe(t, 2.6); } },
+  { n: 'Shut and open', horde: 1, dur: 11, z: 0.86, d: () => `Shut, its paper takes most of it: only 30% of your damage gets through. To send its bugs out it has to open for 2.5s, and then its comb glows and it takes 150%. Save your big hits for when it's open.`,
+    setup() { hiveStage(0, 440, 0, 190); V.shoot(true); }, step(t) { hvFace(90); const u = t % 5.2, on = u > 2.7; HVB.o = lerp(HVB.o, on ? 1 : 0, 0.14); HVB.T.hbK = on ? 1.5 : 0.3; HVB.label = on ? 'Open: 150%' : 'Shut: 30%'; HVB.labelCol = on ? '#ffe082' : '#a1887f'; if (on && vwEvery(t, 0.5)) hvBug(HVB.x + rand(-30, 30), HVB.y + rand(-40, 40), rand(0, TAU)); V.strafe(t, 1.7); } },
+];
+
+// ---------- the Puppeteer ----------
+const ppHand = s => { const k = HVB.r / 50, x = 62 * k, y = s * 35 * k; return [HVB.x + Math.cos(HVB.look) * x - Math.sin(HVB.look) * y, HVB.y + Math.sin(HVB.look) * x + Math.cos(HVB.look) * y]; };
+function ppStage(dx, dy, bx, by) { V.clear(); V.put(dx, dy); hvNew('puppet', bx, by, 38); HVB.bare = true; HVB.ex.lost = []; HVB.G = [null, null]; }
+function ppGlove(i, hp = 30, onDie) { const s = i ? 1 : -1, e = HVB.G[i] = hvT(...ppHand(s), 13, { hp, onDie() { HVB.ex.lost = HVB.ex.lost.concat(s); burst(e.x, e.y, 12, '#fffaf5', 160, 0.5, 3); burst(e.x, e.y, 6, '#c98a45', 130, 0.5, 2.6); sfx('clank', 0.6); if (onDie) onDie(); } }); hvAct({ dur: 99, tick(q) { if (e.dead) q.dead = true; else hvMove(e, ...ppHand(s)); } }); return e; }
+const ppString = (c, x0, y0, x1, y1, col, n = 3, sag = 0) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 7; c.beginPath(); c.moveTo(x0, y0 + o); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag, x1, y1 + o * 0.5); c.strokeStyle = col; c.lineWidth = 1.6; c.stroke(); } };
+function ppDoll(x, y) {   // (someone you killed: lies there, then dances)
+  const D = { x, y, up: 0, st: 'down' }, i = HVB.dolls.push(D) - 1; hvAct({ lay: 1, dur: 99, tick(q) { const p = G.me; if (D.st === 'down') { D.up = Math.max(0, D.up - DT * 3); if (D.lift !== undefined && q.t > D.lift) { D.st = 'up'; D.b0 = q.t; D.e = hvT(D.x, D.y, 12, { hp: 14, onDie() { D.st = 'down'; D.lift = q.t + 2.4; burst(D.x, D.y, 8, '#8f8a99', 130, 0.4, 2.6); sfx('thud', 0.4); } }); sfx('zap', 0.2); } } else { D.up = Math.min(1, D.up + DT * 2.5); const beat = 0.64, u = ((q.t - D.b0) % beat) / beat, a = Math.atan2(p.y - D.y, p.x - D.x); D.hop = Math.sin(u * Math.PI); if (D.up >= 1) { const v = u < 0.6 ? 135 : 0; D.x += Math.cos(a + (i % 2 ? 0.35 : -0.35)) * v * DT; D.y += Math.sin(a + (i % 2 ? 0.35 : -0.35)) * v * DT; for (const o of HVB.dolls) if (o !== D) { const d = Math.hypot(o.x - D.x, o.y - D.y) || 1; if (d < 28) { D.x += (D.x - o.x) / d * 60 * DT; D.y += (D.y - o.y) / d * 60 * DT; } } } hvMove(D.e, D.x, D.y); if (hvNear(D.x, D.y, 13) && hvEvery(q, 'h', 0.9)) hvHurt(8, D.x, D.y); } },
+    draw(c, q) { const z = D.up * (8 + 9 * (D.hop || 0)), y = D.y - z, col = D.st === 'up' ? '#b0708a' : '#6f6a78'; hmShade(c, D.x + 2, D.y + 8, 12 - z * 0.15, 6, 0.32); if (D.up > 0) { const [hx, hy] = ppHand(i % 2 ? 1 : -1); ppString(c, hx, hy, D.x, y - 8, `rgba(255,82,82,${0.75 * D.up})`, 3, -26); } c.save(); c.translate(D.x, y); c.rotate(D.up * 0.3 * Math.sin(q.t * 6 + i)); if (D.up < 0.4) c.scale(1.1, 0.8); circle(c, 0, 0, 13, '#2a1420'); circle(c, 0, 0, 11.2, D.st === 'up' && D.e.hb.flash > 0 ? '#ffffff' : col); circle(c, -3, -4, 3.4, 'rgba(255,255,255,0.22)'); for (const s of [-1, 1]) { line(c, s * 4.4 - 2, -2.4, s * 4.4 + 2, 1.6, '#2a1420', 1.7); line(c, s * 4.4 + 2, -2.4, s * 4.4 - 2, 1.6, '#2a1420', 1.7); } line(c, -3, 6, 3, 6, '#2a1420', 1.6); c.restore(); } }); return D;
+}
+VW_SPEC.puppet = [
+  { n: 'Strings on you', horde: 1, dur: 9, z: 0.86, d: () => `It throws its strings at one of you. For as long as they hold, every beat of its tune yanks you toward it, for ${hvD(4)} each time, whatever way you're steering. Shoot the hand that holds them and they snap. A new hand grows back after 6s.`,
+    setup() { ppStage(0, 440, 0, 210); }, step(t) { hvFace(120); const p = G.me; if (vwEvery(t, 99, 0.7)) { sfx('zap', 0.6); ppGlove(0, 30); ppGlove(1, 30); for (const i of [0, 1]) hvAct({ lay: 1, dur: 99, tick(q) { if (HVB.G[i].dead) { q.off = (q.off || 0) + DT; if (q.off > 0.4) q.dead = true; if (!HVB.G.some(e => !e.dead) && !HVB.free) { HVB.free = t; hvText('Free!', p.x, p.y - 26, '#b9f6ca'); HVB.o = 0; } } }, draw(c, q) { const [hx, hy] = ppHand(i ? 1 : -1), u = Math.min(1, q.t / 0.35), k = q.off ? 1 - q.off / 0.4 : u; ppString(c, q.off ? lerp(p.x, hx, 1 - k) : hx, q.off ? lerp(p.y, hy, 1 - k) : hy, lerp(hx, p.x, u), lerp(hy, p.y - 4, u), `rgba(255,82,82,${0.9 * (q.off ? k : 1)})`, 3, q.off ? 40 : 0); if (u >= 1 && !q.off) hbGlow(c, p.x, p.y, 26, '#ff1744', 0.3); } }); hvIn(0.35, () => { HVB.o = 1; hvText('Caught', p.x, p.y - 26, '#ff8a80'); }); }
+      if (t > 1.2 && !HVB.free && vwEvery(t, 0.64)) { const a = Math.atan2(HVB.y - p.y, HVB.x - p.x); p.pullT = 0.2; p.pullVx = Math.cos(a) * 400; p.pullVy = Math.sin(a) * 400; hvHurt(4); sfx('clank', 0.35); HVB.shake = 2; hvIn(0.12, () => { HVB.shake = 0; }); } if (t > 3.4) V.shoot(true); if (HVB.free) V.to(HOUSE_CX + 70 * Math.sin(t), HOUSE_CY + 450); else if (t > 1.1) V.walk(Math.sin(t * 1.5) * 0.6, -1); } },
+  { n: 'Stolen Robot', horde: 1, dur: 11, z: 0.8, d: () => `It takes something of yours: one of the Mech's Robots, a Sentry, or a Spellblade. On its strings it fires at you, for ${hvD(4)} a shot. Don't shoot your Robot. Cut the string by shooting the hand, and it comes back to you unhurt.`,
+    setup() { ppStage(-30, 430, 40, 235); V.mech('ward', null, null); const R = HVB.R = { x: G.me.x + 78, y: G.me.y + 40, r: 8, hp: 1, max: 1, head: 1.4, look: 1.4, dir: 1, roll: 0, n: 1, flash: 0, muz: 0, pop: 0, cd: 0, side: 1 };
+      hvAct({ lay: 1, dur: 99, tick(q) { const p = G.me, foe = R.on, tx = foe ? p : HVB, ox = foe ? HVB.x + 85 * R.side : p.x + 78, oy = foe ? HVB.y - 85 : p.y + 45, gx = ox + 34 * Math.sin(q.t * 1.7), gy = oy + 20 * Math.cos(q.t * 1.3), d = Math.hypot(gx - R.x, gy - R.y); if (R.pull > 0) { R.pull -= DT; R.x += (gx - R.x) * 4 * DT; R.y += (gy - R.y) * 4 * DT; } else if (d > 6) { const a = Math.atan2(gy - R.y, gx - R.x); R.head = turnTo(R.head, a, 300 * DEG * DT); const v = Math.min(95, d * 4); R.x += Math.cos(a) * v * DT; R.y += Math.sin(a) * v * DT; R.roll += v * DT; } R.look = turnTo(R.look, Math.atan2(tx.y - R.y, tx.x - R.x), 400 * DEG * DT); if (R.muz > 0) R.muz -= DT; R.cd -= DT; if (R.cd <= 0 && !(R.pull > 0) && !R.wait) { R.cd = foe ? 0.45 : 0.5; R.muz = 0.06; const a = R.look, x = R.x + Math.cos(a) * 20, y = R.y + Math.sin(a) * 20; sfx('ui', 0.3); if (foe) hvShot({ x, y, a, sp: 240, r: 5, dmg: 4, dur: 1.6, draw(c) { hbGlow(c, 0, 0, 12, '#ff1744', 0.6); circle(c, 0, 0, 5, '#ff5252'); circle(c, 0, 0, 2.4, '#ffebee'); } }); else hvAct({ lay: 1, dur: 0.45, draw(c, s) { const u = s.t / 0.45; circle(c, lerp(x, HVB.x, u), lerp(y, HVB.y, u), 4, '#ffe082'); }, end() { HVB.hp -= 9; HVB.flash = 0.08; addText(HVB.x + rand(-12, 12), HVB.y - 30, '9', '#fff', 9, 0.6); } }); } },
+        draw(c, q) { if (R.on) { const [hx, hy] = ppHand(-1); hbGlow(c, R.x, R.y, 34, '#ff1744', 0.55); ppString(c, hx, hy, R.x, R.y - 10, 'rgba(255,82,82,0.9)', 3, -18); } c.translate(R.x, R.y); c.scale(1.35, 1.35); const x = R.x, y = R.y; R.x = R.y = 0; drawRobo(c, R); R.x = x; R.y = y; } }); },
+    step(t) { const R = HVB.R; hvFace(120); HVB.o = R.on ? 1 : 0; if (vwEvery(t, 99, 1.8)) { sfx('zap', 0.7); R.wait = true; hvText('Taken', R.x, R.y - 24, '#ff8a80'); R.on = true; R.pull = 0.8; ppGlove(0, 40, () => { R.on = false; R.wait = true; R.pull = 0.9; hvText('Yours again', R.x, R.y - 24, '#b9f6ca'); hvIn(0.9, () => { R.wait = false; }); }); hvIn(1, () => { R.wait = false; }); } if (vwEvery(t, 99, 4.6)) V.shoot(true); if (HVB.G[0] && !HVB.G[0].dead) HVB.T.untouchable = true; else HVB.T.untouchable = false; V.walk(Math.sin(t * 1.1) * 0.7, 0.1 * Math.cos(t * 1.4)); } },
+  { n: 'Dead dancers', horde: 1, dur: 10, z: 0.78, d: () => `What you kill near it doesn't stay down. It hangs up to 6 of the dead on its strings, and they hop at you in time with its tune: ${hvD(8)} a touch. Shoot one and it drops, but 2.4s later it's hung up again. It ends when the Puppeteer does.`,
+    setup() { ppStage(0, 430, 0, 255); HVB.dolls = []; for (const [x, y] of [[-95, 150], [95, 150], [-50, 190], [50, 190], [0, 140]]) ppDoll(G.me.x + x, G.me.y + y); }, step(t) { hvFace(90); if (vwEvery(t, 99, 0.6)) { HVB.o = 1; HVB.dolls.forEach((D, i) => { D.lift = 0.6 + i * 0.22; }); } if (t > 1.6) V.shoot(true); if (t > 1.6) V.strafe(t, 1.6); else V.stop(); } },
+  { n: 'Curtain call', horde: 1, dur: 11, z: 0.8, d: () => `It draws its curtain across, and when that opens there are four of it, all moving. Only one is real: the others are gray, with empty eyes. Shoot a fake and it bursts into 10 needles, ${hvD(8)} each.`,
+    setup() { ppStage(0, 430, 0, 225); HVB.glow = 250; HVB.C = []; HVB.cur = 0;
+      hvAct({ lay: 2, dur: 99, tick() { HVB.cur = clamp(HVB.cur + (HVB.shut ? DT : -DT) / 0.45, 0, 1); }, draw(c) { const u = HVB.cur; if (u <= 0) return; const x = HOUSE_CX, y0 = HVB.cy - 100, w = 175 * u, h = 175; c.fillStyle = '#5b3a1e'; rrect(c, x - 185, y0 - 9, 370, 9, 4); c.fill(); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const ww = w / 9, xx = s < 0 ? x - 178 + i * ww : x + 178 - (i + 1) * ww; const sw = 4 * Math.sin(HVB.t * 4 + i); c.fillStyle = i % 2 ? '#7b1030' : '#a31642'; hbPoly(c, [[xx, y0], [xx + ww + 0.6, y0], [xx + ww + 0.6 + sw, y0 + h], [xx + sw, y0 + h]], c.fillStyle); c.fillStyle = '#ffd54f'; c.fillRect(xx + sw, y0 + h - 6, ww + 0.6, 5); } } }); HVB.cy = HVB.y;
+      hvAct({ lay: 0, dur: 99, draw(c) { for (const f of HVB.C) if (!f.e.dead) { hmShade(c, f.x + 5, f.y + 8, HVB.r, HVB.r * 0.9, 0.28); drawHordeBoss(c, 'puppet', f.x, f.y, HVB.r, HVB.look, HVB.t + f.i, 0, true, { fake: true }); if (f.e.hb.flash > 0) circle(c, f.x, f.y, HVB.r * 0.9, 'rgba(255,255,255,0.3)'); } } }); },
+    step(t) { const p = G.me, u = t % 5.5; hvFace(200); if (vwEvery(t, 5.5, 0.3)) { HVB.shut = true; sfx('thud', 0.5); HVB.T.untouchable = true; hvIn(0.8, () => { for (const f of HVB.C) f.e.dead = true; const real = (HVB.rn = (HVB.rn || 0) + 1) % 2 ? 2 : 0; HVB.C = []; HVB.slot = real; for (let i = 0; i < 4; i++) if (i !== real) { const f = { i, x: 0, y: HVB.cy }; f.e = hvT(HOUSE_CX, HVB.cy, 34, { hp: 14, onDie() { burst(f.x, f.y, 24, '#f8bbd0', 200, 0.7, 3); burst(f.x, f.y, 14, '#ffd54f', 170, 0.7, 3); sfx('boom', 0.4); for (let j = 0; j < 10; j++) { const a = j * TAU / 10 + 0.3; hvShot({ x: f.x, y: f.y, a, sp: 190, r: 4, dmg: 8, dur: 1.7, draw(c) { c.rotate(a); hbPoly(c, [[11, 0], [-7, -2.6], [-7, 2.6]], '#f8bbd0', '#880e4f', 1); } }); } } }); HVB.C.push(f); } }); hvIn(1.15, () => { HVB.shut = false; HVB.T.untouchable = false; }); }
+      const at = i => HOUSE_CX + (i - 1.5) * 88 + 14 * Math.sin(t * 1.6 + i * 2); if (HVB.slot !== undefined) { HVB.x = at(HVB.slot); HVB.y = HVB.cy + 10 * Math.cos(t * 2); } for (const f of HVB.C) { f.x = at(f.i); f.y = HVB.cy + 10 * Math.cos(t * 2 + f.i * 1.7); if (!f.e.dead) hvMove(f.e, f.x, f.y); } V.shoot(HVB.slot !== undefined && !HVB.shut && u > 2.1); V.to(HOUSE_CX + (t < 5.5 ? (u > 4 ? 45 : -120) : (u > 4 ? -130 : 60)), HOUSE_CY + 430); } },
+];
+
+// ---------- the House: its walls and doors are taken out of the house's own blocks and put back as things you can shoot ----------
+function hsStage(dx, dy, o = {}) {
+  V.put(dx, dy); G.altar.hp = G.altar.max * 0.7; G.altar.bar = 1; HVB = null; hvNew('house', 0, 0, 40, { noBody: true, hide: true, max: 1, hp: 1 }); HVB.x = HOUSE_CX; HVB.y = HOUSE_CY; HVB.W = []; HVB.D = []; HVB.life = 1; const P = hbPlan();
+  G.blocks = G.blocks.filter(B => !(inHouse(B.x, B.y) && (B.kind === 'wall' || B.kind === 'door'))); G.blkVer = (G.blkVer || 0) + 1;
+  for (const w of P.W) { if (o.gone && o.gone(w)) { HVB.W.push({ w, dead: true, max: 60 }); continue; } const hx = HOUSE_X0 + w.x * TILE + BLOCK_H, hy = HOUSE_Y0 + w.y * TILE + BLOCK_H, b = { w, hx, hy, x: hx, y: hy, eye: w.eye, max: 60, look: 1, red: 0 }; b.e = hvT(hx, hy, 15.5, { hp: 60, onDie() { b.dead = true; burst(b.x, b.y, 14, '#a98672', 190, 0.6, 3.4); burst(b.x, b.y, 6, '#ff8f3c', 150, 0.4, 2.6); sfx('boom', 0.35); shakeAt(b.x, b.y, 0.14); if (b.arm) b.arm.broke = true; } }); b.e.hbK = w.eye ? 2 : 1; HVB.W.push(b); }
+  for (const q of P.D) HVB.D.push(Object.assign({ open: 7, i: HVB.D.length }, q)); const tot = HVB.W.length * 60, sum = () => HVB.W.reduce((a, b) => a + (b.dead ? 0 : Math.max(0, b.e.hb.hp)), 0); HVB.bar = () => clamp((sum() / tot - 0.5) / 0.5, 0, 1); HVB.draw = hsDraw; V.focus(null);
+}
+const hsAt = (x, y) => HVB.W.find(b => b.w.x === x && b.w.y === y && !b.dead);
+function hsDraw(c) {
+  const t = HVB.t, L = []; for (const b of HVB.W) { if (b.dead) { const x = HOUSE_X0 + b.w.x * TILE + BLOCK_H, y = HOUSE_Y0 + b.w.y * TILE + BLOCK_H; if (inView(x, y, 30)) for (let i = 0; i < 5; i++) { const a = htRnd(i + b.w.z * 50) * TAU, q = 3 + 9 * htRnd(i * 3 + b.w.z * 70), r = 2.6 + 3 * htRnd(i * 5 + b.w.z * 30); c.save(); c.translate(x + Math.cos(a) * q, y + Math.sin(a) * q); c.rotate(a); c.fillStyle = i % 2 ? '#8b6c5c' : '#6a5247'; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); } continue; }
+    if (!b.arm) { const dx = HOUSE_CX - b.hx, dy = HOUSE_CY - b.hy, d = Math.hypot(dx, dy) || 1, v = 2 * Math.sin(t * 2.4 - d * 0.012) * HVB.life + (b.sh || 0) * Math.sin(t * 60 + b.w.z * 9); b.x = b.hx + dx / d * v; b.y = b.hy + dy / d * v; } if (inView(b.x, b.y, 30)) L.push(b); }
+  for (const A of HVB.arms || []) { c.lineCap = 'round'; for (const [w, col] of [[13, '#7a2e14'], [7, '#ff8f3c'], [3, '#ffe0a3']]) { let px = A.b[0].hx, py = A.b[0].hy; for (const b of A.b) { if (b.dead) break; line(c, px, py, b.x, b.y, col, w); px = b.x; py = b.y; } } c.lineCap = 'butt'; }
+  const D = HVB.D.filter(q => inView(HOUSE_X0 + q.x * TILE, HOUSE_Y0 + q.y * TILE, 160)), k = HVB.life, rim = mix('#4a3a33', '#ffb865', k); for (const [e, col] of [[4.5 * (0.4 + 0.6 * k), rim], [1.8, '#1d1512']]) { c.fillStyle = col; for (const b of L) c.fillRect(b.x - 16 - e, b.y - 16 - e, 32 + e * 2, 32 + e * 2); for (const q of D) c.fillRect(HOUSE_X0 + q.x * TILE - e, HOUSE_Y0 + q.y * TILE - e, (q.v ? 1 : q.n) * TILE + e * 2, (q.v ? q.n : 1) * TILE + e * 2); }
+  for (const b of L.sort((a, q) => !!a.arm - !!q.arm)) { c.save(); c.translate(b.x, b.y); if (b.rot) c.rotate(b.rot); if (b.big) c.scale(b.big, b.big); const bl = Math.sin(t * 0.9 + b.w.z * 40), tx = b.tx === undefined ? HOUSE_CX : b.tx, ty = b.ty === undefined ? HOUSE_CY : b.ty, d = Math.hypot(tx - b.x, ty - b.y) || 1; hbStone(c, b.w.z, k > 0.02 ? t : 0, { red: b.red > 0.5, eye: b.eye ? Math.min(k * 1.2, bl > 0.97 && !b.red ? 0.1 : 0.85 + 0.15 * bl) : 0, lx: (tx - b.x) / d, ly: (ty - b.y) / d }); const h = b.e.hb.hp / b.max; if (k < 0.5) { c.fillStyle = `rgba(29,21,18,${0.35 * (1 - k)})`; c.fillRect(-16, -16, 32, 32); } if (h < 0.7) { c.strokeStyle = '#1d1512'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-9, -15); c.lineTo(-2, -4); c.lineTo(-7, 5); c.lineTo(1, 15); if (h < 0.4) { c.moveTo(15, -6); c.lineTo(5, -1); c.lineTo(9, 9); } c.stroke(); } if (b.e.hb.flash > 0) { c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(-16, -16, 32, 32); } c.restore(); }
+  for (const q of D) { c.save(); c.translate(HOUSE_X0 + (q.x + (q.v ? 0.5 : q.n / 2)) * TILE, HOUSE_Y0 + (q.y + (q.v ? q.n / 2 : 0.5)) * TILE); if (q.v) c.rotate(Math.PI / 2); if (q.sh) c.translate(Math.sin(t * 70) * q.sh, 0); hbJaw(c, q.n, q.fix !== undefined ? q.fix : (7.5 + 3.5 * Math.sin(t * 3 + q.i * 1.7)) * k + 1, q.red); c.restore(); }
+}
+function hsFist(cells, side) {   // (three blocks out of a hall wall: they shake, fly out in a row, hit the altar and go home. Break any one of them and it falls apart)
+  const b = cells.map(q => hsAt(...q)); if (b.some(q => !q)) return; const A = { b, broke: false }; HVB.arms = (HVB.arms || []).concat(A); for (const q of b) q.arm = A; const s = side; sfx('roar', 0.4);
+  hvAct({ lay: -1, dur: 2.7, tick(a) { const t = a.t, u = t < 0.75 ? -0.1 * Math.sin(t / 0.75 * Math.PI) : t < 0.95 ? ((t - 0.75) / 0.2) ** 2 : t < 1.35 ? 1 : A.broke ? 0 : Math.max(0, 1 - (t - 1.35) / 0.9); A.u = u; if (A.broke && !A.off) { A.off = t; hvText('Fist broken', b[1].x, b[1].y - 24, '#b9f6ca'); }
+      if (!a.hit && t >= 0.95 && !A.broke) { a.hit = true; hitAltar(null, G.altar.max * 0.03); G.altar.wardT = 0; sfx('boom', 0.8); G.shake = Math.max(G.shake, 0.4); addFx({ kind: 'blast', x: ALTAR.x - s * 40, y: ALTAR.y, r: 46, color: '#ffb865', dur: 0.3 }); }
+      b.forEach((q, i) => { if (q.dead) return; const tx = q.hx, row = b[0].hx + s * (30 + i * 29), yy = lerp(b[0].hy, HOUSE_CY, 0.25 + i * 0.36) + 5 * Math.sin(t * 8 + i * 1.6), k = A.off ? Math.max(0, 1 - (t - A.off) / 0.6) * (q.k || 0) : u; if (!A.off) q.k = u; q.x = lerp(tx, row, k) + (t < 0.75 ? Math.sin(t * 70 + i) * 1.8 : 0); q.y = lerp(q.hy, yy, clamp(k * 1.1, -0.2, 1)); q.rot = 0.14 * Math.sin(t * 5 + i * 2) * Math.max(0, k); q.big = i === 2 ? 1 + 0.18 * Math.max(0, k) : 1; hvMove(q.e, q.x, q.y); }); },
+    draw(c, a) { if (a.t < 0.95 && !A.broke) ring(c, ALTAR.x, ALTAR.y, ALTAR.r + 8 + 20 * (0.95 - a.t), `rgba(255,82,82,${0.4 + 0.4 * Math.sin(a.t * 24)})`, 3); }, end() { for (const q of b) { q.arm = null; q.rot = 0; q.big = 1; if (!q.dead) hvMove(q.e, q.hx, q.hy); } HVB.arms = HVB.arms.filter(q => q !== A); } });
+}
+const HS_L = [[8, 10], [8, 11], [8, 12]], HS_R = [[17, 9], [17, 8], [17, 7]];
+VW_SPEC.house = [
+  { n: 'Fist', horde: 1, dur: 10, z: 0.9, d: () => `It pulls three blocks out of a hall wall and punches the altar with them: 3% of the altar's health a punch, about every 2.5s. Break any one of the three while they're out and the fist falls apart before it lands. The hole in the wall stays while it's out.`,
+    setup() { hsStage(20, 105); V.focus({ x: HOUSE_CX, y: HOUSE_CY - 105 }); }, step(t) { if (vwEvery(t, 2.5, 0.4)) hsFist((HVB.n = (HVB.n || 0) + 1) % 2 ? HS_L : HS_R, HVB.n % 2 ? 1 : -1); const A = (HVB.arms || [])[0]; if (t > 5) { V.shoot(!!A); if (A && !A.pre) { A.pre = true; for (const b of HVB.W) if (!b.dead) b.e.untouchable = !A.b.includes(b); for (const b of A.b) b.e.hbK = 3; } const L = HVB.n % 2; V.to(HOUSE_CX + (L ? -45 : 55), HOUSE_CY + (L ? 105 : -95) * (L ? 1 : 1), 8); } else V.to(HOUSE_CX + 60 * Math.sin(t * 1.3), HOUSE_CY + 105, 4); } },
+  { n: 'Eyes', horde: 1, dur: 9, z: 0.86, d: () => `Some of its blocks have eyes. One goes red, stares for 0.8s and spits a stone: ${hvD(10)}. Two in three are at you, the rest at the altar. Those blocks are also its weak spots: they take double damage, and a broken eye can't see.`,
+    setup() { hsStage(30, 120); V.focus({ x: HOUSE_CX, y: HOUSE_CY }); for (const [x, y] of [[8, 7], [17, 8], [17, 10], [8, 10], [9, 0], [16, 19]]) { const b = hsAt(x, y); if (b) { b.eye = true; b.e.hbK = 2; } } HVB.E = HVB.W.filter(b => b.eye && !b.dead && b.w.x >= 8 && b.w.x <= 17 && b.w.y >= 5 && b.w.y <= 17); for (const b of HVB.W) if (!b.dead) b.e.untouchable = !b.eye; },
+    step(t) { const p = G.me; for (const b of HVB.E) { b.tx = p.x; b.ty = p.y; } if (t > 4) V.shoot(true); if (vwEvery(t, 0.55, 0.5)) { const L = HVB.E.filter(b => !b.dead && !b.red); if (L.length) { const b = pick(L), alt = (HVB.n = (HVB.n || 0) + 1) % 3 === 0; b.red = 1; hvAct({ lay: 1, dur: 0.8, tick() { if (alt) { b.tx = ALTAR.x; b.ty = ALTAR.y; } }, draw(c, q) { if (b.dead) return; const x = alt ? ALTAR.x : p.x, y = alt ? ALTAR.y : p.y; c.setLineDash([5, 6]); line(c, b.x, b.y, x, y, `rgba(255,82,82,${0.25 + 0.35 * q.t})`, 1.5); c.setLineDash([]); hbGlow(c, b.x, b.y, 18 + 16 * q.t, '#ff3d00', 0.7); }, end() { b.red = 0; if (b.dead) return; const a = Math.atan2((alt ? ALTAR.y : p.y) - b.y, (alt ? ALTAR.x : p.x) - b.x); sfx('thud', 0.4); hvShot({ x: b.x + Math.cos(a) * 22, y: b.y + Math.sin(a) * 22, a, sp: 225, r: 8, dmg: 10, dur: 2.2, walls: true, altar: 0.004, draw(c, s) { c.rotate(s.t * 8); hbGlow(c, 0, 0, 15, '#ff8f3c', 0.5); rrect(c, -8, -7, 16, 14, 3); c.fillStyle = '#1d1512'; c.fill(); rrect(c, -6.4, -5.4, 12.8, 10.8, 2.4); c.fillStyle = '#a98672'; c.fill(); c.fillStyle = 'rgba(255,226,196,0.4)'; c.fillRect(-5, -4.6, 10, 2); }, onEnd(s) { burst(s.x, s.y, 6, '#a98672', 120, 0.35, 2.4); } }); } }); } } const a = t * 0.75 + 1.3; V.to(ALTAR.x + Math.cos(a) * 92, ALTAR.y + Math.sin(a) * 100, 3); } },
+  { n: 'Jaws', horde: 1, dur: 8.6, z: 1, d: () => `Every doorway is a mouth. They hang open, shiver for a moment, then snap shut: ${hvD(22)} and a 0.5s stun to anyone in the way, enemies too. Go through right after they open. Shoot out a wall block and you can make your own way instead.`,
+    setup() { hsStage(-62, 144); for (const q of HVB.D) q.fix = 9; HVB.J = HVB.D.find(q => q.x === 8 && q.y === 13); V.focus({ x: HOUSE_X0 + 8.5 * TILE, y: HOUSE_CY + 144 }); hvAct({ lay: -1, dur: 99, draw(c, q) { if (HVB.J.sh) { c.fillStyle = `rgba(255,82,82,${0.25 + 0.2 * Math.sin(q.t * 30)})`; c.fillRect(HOUSE_X0 + 8 * TILE - 14, HOUSE_Y0 + 13 * TILE, TILE + 28, TILE * 3); } } }); },
+    step(t) { const J = HVB.J, u = t % 2.15, p = G.me; for (const q of HVB.D) { const k = q === J ? u : (t + q.i * 0.6) % 2.15; q.sh = k > 1.2 && k < 1.65 ? 1.4 : 0; q.red = k > 1.2 && k < 1.95; q.fix = k < 0.25 ? lerp(0.8, 10.5, k / 0.25) : k < 1.65 ? 10.5 : k < 1.72 ? lerp(10.5, 0.8, (k - 1.65) / 0.07) : 0.8; }
+      if (vwEvery(t, 2.15, 1.7)) { sfx('clank', 0.8); G.shake = Math.max(G.shake, 0.2); if (Math.abs(p.x - (HOUSE_X0 + 8.5 * TILE)) < 26 && Math.abs(p.y - (HOUSE_CY + 144)) < 48) { hvHurt(22, p.x, p.y); p.stunT = 0.5; hvText('Bitten', p.x, p.y - 26, '#ff8a80'); burst(p.x, p.y, 12, '#e53935', 170, 0.4, 2.6); } }
+      if (t < 1.18) V.stop(); else if (t < 4.36) V.to(HOUSE_CX - 235, HOUSE_CY + 144); else V.to(HOUSE_CX - 50, HOUSE_CY + 144); } },
+  { n: 'Falling roof', horde: 1, dur: 8, z: 0.86, d: () => `It shakes its own roof down on you. A shadow grows for a second, then a slab lands there: ${hvD(14)}. One in three is aimed right at you. Where a slab has fallen the roof is open, so rain and thunder get in for the rest of the round.`,
+    setup() { hsStage(0, 120); }, step(t) { if (t > 0.4 && t < 6.8) for (const b of HVB.W) b.sh = 0.9; else for (const b of HVB.W) b.sh = 0; if (t > 0.4 && t < 6.6 && vwEvery(t, 0.28)) { const p = G.me, me = (HVB.n = (HVB.n || 0) + 1) % 3 === 0, x = me ? p.x : HOUSE_CX + rand(-105, 105), y = me ? p.y : p.y + rand(-170, 130), s = rand(-0.5, 0.5); if (dist(x, y, ALTAR.x, ALTAR.y) < 50) return; hvMark(x, y, 30, 1, () => { const i = roofIdx(x, y); if (i >= 0) G.house.roof[i] = 0; burst(x, y, 12, '#93402d', 190, 0.5, 3.2); burst(x, y, 6, '#6d4c41', 130, 0.6, 3.6); sfx('thud', 0.5); G.shake = Math.max(G.shake, 0.14); if (hvNear(x, y, 28)) hvHurt(14, x, y); hvAct({ lay: -1, dur: 2.2, draw(c, q) { c.globalAlpha = Math.min(1, (2.2 - q.t) / 0.6); c.translate(x, y); c.rotate(s); for (const [a, b, w, h, r] of [[-16, -9, 20, 12, 0.2], [3, -12, 15, 13, -0.3], [-7, 5, 22, 11, 0.1]]) { c.save(); c.rotate(r); c.fillStyle = '#3a1610'; c.fillRect(a, b, w, h); c.fillStyle = '#93402d'; c.fillRect(a + 1.4, b + 1.4, w - 2.8, h - 2.8); c.fillStyle = 'rgba(255,220,190,0.2)'; c.fillRect(a + 1.4, b + 1.4, w - 2.8, 2); c.restore(); } } }); });
+        hvAct({ lay: 2, dur: 1, draw(c, q) { if (q.t < 0.6) return; const u = (q.t - 0.6) / 0.4; c.globalAlpha = Math.min(1, u * 3); c.translate(x, y - 190 * (1 - u * u)); c.rotate(s + (1 - u) * 1.4); c.scale(1.5 - 0.5 * u, 1.5 - 0.5 * u); c.fillStyle = '#3a1610'; c.fillRect(-22, -15, 44, 30); for (let r = 0; r < 3; r++) for (let j = 0; j < 2; j++) { c.fillStyle = mix('#93402d', '#b3654f', htRnd(r * 3 + j)); c.fillRect(-20 + j * 20.5, -13 + r * 9, 19.5, 8); } } }); } V.strafe(t, 1.1); } },
+  { n: 'Block by block', horde: 1, dur: 11, z: 0.72, d: () => `It has no body: its health is all its wall blocks added up, and it dies once half of them are gone. Here it's almost there. Then its eyes shut and it's just your house again, with every hole you made still in it until the round ends.`,
+    setup() { hsStage(30, 125, { gone: w => htRnd(w.x * 3 + w.y * 17 + 1) < 0.5 && !(w.x === 8 && w.y > 5 && w.y < 13) && !(w.x === 17 && w.y > 5 && w.y < 13) }); const L = HVB.W.filter(b => !b.dead), need = HVB.W.length * 0.5 + 5; while (L.length > need) { const b = L.splice(Math.floor(htRnd(L.length) * L.length), 1)[0]; if (Math.abs(b.w.x - 12.5) < 5 && b.w.y > 5 && b.w.y < 13) continue; b.dead = true; b.e.dead = true; } for (const b of HVB.W) if (!b.dead) b.e.hbK = 0.9; const p = V.mech('ward', 'cannon', 'assault'); p.bonus.damage += 6; refreshStats(p); const bar = HVB.bar, b0 = Math.max(0.01, bar()); HVB.bar = () => bar() * 0.3 / b0; V.shoot(true); },
+    step(t) { if (!HVB.over && HVB.bar() <= 0.001) { HVB.over = t; V.shoot(false); sfx('roar', 0.9); G.shake = 0.6; for (const b of HVB.W) if (!b.dead) { b.e.untouchable = true; if (inView(b.x, b.y, 0)) burst(b.x, b.y, 3, '#ff8f3c', 120, 0.5, 2.4); } hvIn(1.4, () => banner('The House is still', null, 2)); } if (HVB.over) { HVB.life = Math.max(0, HVB.life - DT / 1.6); if (HVB.life > 0.3) G.shake = Math.max(G.shake, 0.12); V.stop(); } else V.to(ALTAR.x + Math.cos(t * 0.5 + 1.2) * 78, ALTAR.y + Math.sin(t * 0.5 + 1.2) * 118, 4); } },
+];
 // ---------- the viewer itself ----------
 function showAbility(k, idx) {
   WK.scroll = (document.querySelector('.wkbody') || {}).scrollTop || 0;
@@ -14223,7 +14480,7 @@ function showAbility(k, idx) {
 function vwPaint() {
   const v = UI.viewer, ab = v.list[v.idx], { top, bot } = v.ui; top.innerHTML = ''; bot.innerHTML = '';
   const hd = el('div', 'vhead'); hd.appendChild(iconCanvas('b_' + v.boss, 34));
-  hd.appendChild(el('div', 'vname', `${BOSS[v.boss].name} · ${ab.n}<small>${modeName(ab.hard)} · round ${ab.round || WK.round}</small>`));
+  hd.appendChild(el('div', 'vname', `${BOSS[v.boss] ? BOSS[v.boss].name : HB.find(b => b[0] === v.boss)[1]} · ${ab.n}<small>${ab.horde ? 'An idea, not in the game' : modeName(ab.hard)} · round ${ab.round || WK.round}</small>`));
   hd.appendChild(tap(el('button', 'tgear vx', svgI('close')), vwClose)); top.appendChild(hd);
   top.appendChild(el('div', 'vdesc', ab.d()));
   if (ab.spells) {   // (the spell changer)
@@ -14240,25 +14497,25 @@ function vwPaint() {
 }
 function vwStart() {   // (re)stage the current ability from scratch
   const v = UI.viewer, ab = v.list[v.idx];
-  newRun(ab.weapon || 'gun', true, undefined, false, !!ab.hard);
+  HVB = v.hb = null; if (ab.horde) newCoopRun('gun', [], false, ['none']); else newRun(ab.weapon || 'gun', true, undefined, false, !!ab.hard);   // (horde: the boss ideas, in the house and its yard)
   Object.assign(SET, { spawning: false, noScore: true, noXp: true, noGear: true, noAttack: true });
   G.mode = 'viewer'; G.enemies = []; G.intro = 0; G.banners = []; G.round = ab.round || WK.round; G.spawnNo = ab.spawn || ab.round || 1;
   v.t = 0; v.input = null; v.focus = undefined; v.zoom = ab.z || 0.85; v.done = false;
-  ab.setup(); if (v.focus === undefined) v.focus = G.bosses[0] || null;
+  if (ab.horde) G.bushGone = 99; ab.setup(); if (v.focus === undefined) v.focus = G.bosses[0] || null;
   vwCam(true); vwPaint();
 }
 function vwTick() {   // after every game tick in the viewer
   const v = UI.viewer, ab = v.list[v.idx], p = G.player; v.t += DT;
-  if (ab.step) ab.step(v.t);
+  if (ab.step) ab.step(v.t); if (ab.horde) hvTick();
   p.hp = Math.max(p.hp, p.maxHp * 0.5); if (v.t > 0.3) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DT);   // can't die (damage still shows)
-  if (G.bosses.length === 0 && v.t > 1 || v.t >= ab.dur) vwStart();
+  if (G.bosses.length === 0 && v.t > 1 && !ab.horde || v.t >= ab.dur) vwStart();
 }
 function vwCam(snap) {   // frames you and the boss it's about, inside the space between the panels
   const v = UI.viewer, p = G.player, f = v.focus && !v.focus.dead ? v.focus : null, z = v.zoom;
   const tx = f ? (p.x + f.x) / 2 : p.x, ty = (f ? (p.y + f.y) / 2 : p.y) - ((v.topH || 170) - (v.botH || 120)) / 2 / z;
   const k = snap ? 1 : 0.08; CAM.x += (tx - CAM.x) * k; CAM.y += (ty - CAM.y) * k; CAM.zoom += (z - CAM.zoom) * (snap ? 1 : 0.1);
 }
-function vwClose() { UI.viewer = null; G = null; Object.assign(SET, SET_DEFAULT); showWiki(true); }
+function vwClose() { UI.viewer = null; HVB = null; G = null; Object.assign(SET, SET_DEFAULT); showWiki(true); }
 
 })();
 </script>
