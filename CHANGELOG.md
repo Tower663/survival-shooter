@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.95.0
+
+### House (creative Horde only)
+- Team-ups: its walls no longer sink out of reach. A block in a boss's way, or in the way of its shots or the Robot's beam, slides aside to the nearest free spot, and goes home once the way is clear. It stays solid and can be hit the whole time. Doorways hold their jaws open while a boss is in them.
+- Flooring never touches the roof now. Roof tiles that fall stay on the floor, and Flooring throws up the ones lying where it hits.
+- Flooring is part of the floor: its own boards, with a faint wave running through them all the time. The attack is that wave gathering under you, with no red square. Then it goes up and rolls off across the room.
+- Crates can't go further than 5 tiles, and only go for you when you're about that close.
+- Crates are drawn from above: the lid slides back off the front, with teeth round the gap and eyes inside.
+- The face on the roof is gone.
+
+### Wiki
+- Bosses: House's "The end of it" shows the end again. It never got there before the video was over. Flooring, Crates, With the Robot and the facts are up to date.
+
 ## 1.94.0
 
 ### Skip to boss
