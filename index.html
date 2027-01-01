@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.99.0">
+<meta name="application-version" content="1.100.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -285,6 +285,31 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.100.0
+
+### Elder (creative Horde only)
+- The Elder is a real boss now, just called Elder. Spawn it from the lab.
+- Its grove: the 24 trees nearest it glow. Each one standing makes its leaves hit harder and heals it. The Mech's Chainsaw cuts them down, and some grow back.
+- Leaf Storm goes ahead of it now, not all round. Badly aimed, slow to turn, and it walks sideways as it blows.
+- Green Breath is a green beam tied to another boss. For 6s the healing of its grove goes to that boss instead of itself, then it has to wait 12s.
+- No more numbers over it, and nothing flies from its trees to it.
+
+### The Bush
+- Twice the health: 180 in round 1 and 30 more each round. It was 90 and 15.
+- Fixed: in a Mech's headlights its clump of leaves stayed dark while the rest lit up.
+
+### Fixed
+- Horde could freeze if something your own shot set off killed you.
+
+### Music room
+- Ocean's theme is now Riptide, the old Test A, with only its strings: no horn, drums or surf.
+- Two more tests for House: Pipes (C) and Gramophone (D).
+- Elder's theme is Old Wood. Deep Forest is still there as its Test B.
+
+### Wiki
+- Bosses: Elder, with four videos.
+- Testing: two more sprites for Elder.
 
 ## 1.99.0
 
@@ -2002,7 +2027,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.99.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.100.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -2186,12 +2211,13 @@ const BOSS = {
   ghost:   { name: 'Ghost', r: 30, hp: 900, dmg: 24, spd: 60, steer: 300, foot: 1, color: '#e8ecf8', ring: '#9fa8da', banner: 'The Ghost and its clones', about: 'Dashing clones' },
   shade:   { name: 'You', r: 12, hp: 1, dmg: 0, spd: 0, steer: 150, foot: 1, color: '#1b1029', ring: '#7c4dff', banner: 'Your shadow breaks away', about: 'Your shadow' },
   ocean:   { name: 'Ocean', r: 0, hp: 1, dmg: 0, spd: 0, steer: 0, foot: 0, color: '#0a3550', ring: '#4dd0e1', banner: 'The sea is rising', about: 'Creative Horde only' },   // (nothing hurts it)
+  elder:   { name: 'Elder', r: 42, hp: 2600, dmg: 20, spd: 42, steer: 75, foot: 0.7, color: '#1d4526', ring: '#8bc34a', banner: 'Elder takes root', about: 'Creative Horde only' },
   house:   { name: 'House', r: 0, hp: 10000, dmg: 0, spd: 0, steer: 0, foot: 0, color: '#6d4c41', ring: '#ffb865', banner: 'The house wakes up', about: 'Creative Horde only' },   // (hp: what it takes to beat it, which is half of it)
 };
 const HS = { share: 0.5, more: 0.5, eyeK: 2, reach: 270, armMax: 8, link: 29, windup: 0.85, fistV: 620, fistBack: 230, altarP: 0.35, altarHit: 0.015, eyeR: 430, stare: 0.8, stoneV: 225, shiver: 0.45, shutT: 0.5, bite: 0.5, tileR: 24, stun: 0.2, slow: 0.5, fall: 1, floorR: 46, rattle: 0.7, hop: 0.8, crateR: 150, crateMax: 160, fling: [2, 5], blk: { fist: 0.35, floor: 0.2, crates: 0.3, roof: 0.1 }, blkP: 0.25, slide: 340, rubMax: 40, crateW: 0.55, crateV: 560, crush: 0.4,   // (House: see its section. share: how much of it has to go)
   dmg: { fist: 18, eyes: 10, jaws: 20, roof: 12, floor: 8, crates: 20 }, every: { fist: [2.5, 5], eyes: [0.7, 1.5], jaws: [2.5, 6], roof: [1.2, 2.8], floor: [4, 7.5], crates: [2.5, 5] } };   // (every: s between two of the same; oftener in Hard)
 const BOSS_ORDER = ['titan', 'monster', 'robot', 'storm', 'ghost', 'shade'];
-const LAB_HORDE = ['house', 'ocean'], BOSS_ALL = BOSS_ORDER.concat(LAB_HORDE);   // (House and Ocean: only from the lab, in Horde)
+const LAB_HORDE = ['house', 'ocean', 'elder'], BOSS_ALL = BOSS_ORDER.concat(LAB_HORDE);   // (only from the lab, in Horde)
 // The run's boss order is shuffled once. Each new boss fights alone twice, then everyone met so far teams up:
 // A, A, B, B, A+B, C, C, A+B+C, D, D, A+B+C+D ... and once every boss is in, every fight is the full team
 function bossFight(seq, round) {
@@ -2962,6 +2988,18 @@ const MUS_THEME = {
     if (pos % 4 === 0) mNote(d, pos ? 88 : 93, t, 0.03, 'triangle', 0.07);
     if (bar % 2 === 1 && (pos === 3 || pos === 5 || pos === 7)) mWood(d, t, pos === 7 ? 0.4 : 0.3, ch[2] - 12);
   },
+  // Elder, "Old Wood": a marimba walking slowly round the low notes of each chord, a hollow log for its other foot, a creak every four bars
+  elder(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], lo = ch.map(m => m - 12), m = [lo[0], null, lo[2], lo[0] + 12, null, lo[2], lo[1], null][pos];
+    if (m !== null) mMarimba(d, m, t + mHum(), (pos === 0 ? 0.25 : 0.18) * mVel()); if (pos === 0) mMarimba(d, lo[0] - 12, t, 0.2);
+    if (pos === 4) mWood(d, t + mHum(), 0.24, 58); if (pos === 7) mWood(d, t + mHum(), 0.13, 65);
+    if (pos === 4 && bar % 4 === 3) mNote(d, lo[0] - 12, t, MUS_STEP * 4, 'sawtooth', 0.1, { glide: lo[0] - 9, lp: 700, atk: 0.2, vib: [13, 40] });
+  },
+  // Ocean, "Riptide": low strings, and nothing else, rolling twice to every step and getting brighter to the end of each bar
+  ocean(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), r = M8_ROOT[bar], h = MUS_STEP / 2, N = [r, r + 12, r + 7, r + 12][pos % 4];
+    for (let j = 0; j < 2; j++) mNote(d, j ? r + 12 : N, t + j * h, 0.1, 'sawtooth', (j ? 0.18 : 0.28) * mVel(), { lp: 500 + 170 * pos, q: 2 });
+  },
   // Titan: the 3-3-2 timpani march, brass on every downbeat, a fanfare call halfway and a bigger one into the loop
   titan(d, st, t) {
     const pos = st % 8, bar = m8bar(st), r = M8_ROOT[bar], ch = M8_CHORD[bar];
@@ -3017,7 +3055,7 @@ const MUS_THEME = {
 const MUS_MAIN = { base: m8Base, themes: MUS_THEME };
 // ---- test themes, for the boss ideas in the wiki's Testing tab: only the music room plays them. Same grid, same chords, one instrument each ----
 const MUS_TEST = {
-  // ---- two more tries each for House and Ocean ----
+  // ---- more tries for House and Ocean ----
   // House A, "Upstairs": somebody heavy walking about overhead, a board that creaks, and an old piano gone out of tune
   houseA(d, st, t) {
     const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], r = M8_ROOT[bar], T = [ch[2], null, ch[1], ch[0], null, null, bar % 2 ? ch[0] - 1 : ch[1], ch[0]][pos];
@@ -3029,23 +3067,22 @@ const MUS_TEST = {
     const pos = st % 8, bar = m8bar(st), r = M8_ROOT[bar], ch = M8_CHORD[bar]; if (pos === 0) { tChoir(d, r + 12, t, MUS_STEP * 8.3, 0.05); tChoir(d, ch[2] - 12, t, MUS_STEP * 8.3, 0.036); } if (pos === 0 || pos === 5) mSwell(d, t, MUS_STEP * (pos ? 2.6 : 4), 0.3, pos ? 420 : 260);
     if (pos === 0 || pos === 3 || pos === 6) mBrass(d, pos === 3 ? r + 7 : r, t, MUS_STEP * 1.5, 0.17); if (pos === 2 || pos === 7) { mWood(d, t, 0.3, 52); mNoise(d, t, 0.05, 0.13, 'bandpass', 800, 2); } if (pos === 4) tAnvil(d, t, bar % 2 ? 0.05 : 0.034);
   },
-  // Ocean A, "Riptide": low strings rolling twice to every step and getting brighter to the end of each bar, drums like surf, a horn over it
-  oceanA(d, st, t) {
-    const pos = st % 8, bar = m8bar(st), r = M8_ROOT[bar], h = MUS_STEP / 2, N = [r, r + 12, r + 7, r + 12][pos % 4], n = [[0, 2, 5], null, [0, 1, 5], null, [0, 2, 5], null, [0, 0, 3], [4, 1, 4]][bar];
-    for (let j = 0; j < 2; j++) mNote(d, j ? r + 12 : N, t + j * h, 0.1, 'sawtooth', (j ? 0.1 : 0.16) * mVel(), { lp: 500 + 170 * pos, q: 2 }); if (pos === 0) mDrum(d, t, 0.42, 110, 46, 0.3); if (pos >= 5) mDrum(d, t, 0.14 + 0.05 * (pos - 5), 150 - 12 * (pos - 5), 80, 0.14);
-    if (pos === 4 && bar % 2 === 1) mSwell(d, t, MUS_STEP * 5, 0.22, 2400); if (n && n[0] === pos) mTrumpet(d, M8_CHORD[bar][n[1]], t, MUS_STEP * n[2], 0.12);
+  // House C, "Pipes": the plumbing. Somebody knocks a tune on the water pipes, the boiler hums under it, and steam gets out at the end of a line
+  houseC(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), r = M8_ROOT[bar], ch = M8_CHORD[bar], m = [ch[0], null, null, ch[2], null, null, bar % 2 ? ch[1] : ch[0] + 12, bar % 4 === 3 ? ch[2] : null][pos];
+    if (m !== null) tPipe(d, m, t + mHum(), (pos === 0 ? 0.17 : 0.125) * mVel()); if (pos === 4 && bar % 2 === 0) { tPipe(d, ch[1] + 12, t, 0.05); tPipe(d, ch[1] + 12, t + MUS_STEP * 0.5, 0.035); }
+    if (pos === 0) { mNote(d, r, t, MUS_STEP * 8, 'sawtooth', 0.1, { lp: 380, q: 3, atk: 0.1, vib: [7, 9] }); mNote(d, r + 12, t, MUS_STEP * 8, 'triangle', 0.045, { atk: 0.1, vib: [7, 9] }); } if (bar % 4 === 3 && pos === 5) mNoise(d, t, MUS_STEP * 3, 0.13, 'highpass', 3600);
+  },
+  // House D, "Gramophone": an old record still going round in an empty room. A thin, wobbling tune through its horn, a plucked bass, and its crackle
+  houseD(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], n = M8_GRAMO[bar].find(q => q[0] === pos); if (n) for (const [dm, k] of [[0, 1], [-12, 0.35]]) mNote(d, n[1] + dm, t, MUS_STEP * n[2] * 0.95, 'sawtooth', 0.085 * k, { lp: 1500, q: 4, atk: 0.03, vib: [3.1, 32] });
+    if (pos === 0 || pos === 3 || pos === 6) mPluck(d, pos ? ch[pos === 3 ? 1 : 2] - 12 : ch[0] - 12, t, pos ? 0.13 : 0.22); if (pos === 3 || pos === 6) mPluck(d, ch[0], t, 0.06);
+    for (let i = 0; i < 2; i++) if (Math.random() < 0.55) mNoise(d, t + Math.random() * MUS_STEP, 0.012, rand(0.05, 0.16), 'bandpass', rand(1800, 4200), 2); if (pos === 0) mNoise(d, t, MUS_STEP * 7.5, 0.012, 'bandpass', 2600, 0.8);
   },
   // Ocean B, "Shanty": a squeezebox, boots on the deck, and a crew that sings the end of every line
   oceanB(d, st, t) {
     const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], n = M8_SHANTY[bar].find(q => q[0] === pos); if (n) tOrgan(d, n[1] + 12, t + mHum(), MUS_STEP * n[2] * 0.95, 0.125); if (pos === 0 || pos === 4) { mNote(d, pos ? M8_ROOT[bar] + 7 : M8_ROOT[bar], t, MUS_STEP * 1.6, 'triangle', 0.24); mDrum(d, t, pos ? 0.24 : 0.36, 100, 50, 0.16); }
     if (pos === 2 || pos === 6) { for (const m of ch) tOrgan(d, m, t, MUS_STEP * 0.8, 0.026); mNoise(d, t, 0.06, 0.16, 'bandpass', 1500, 1.2); } if (bar % 2 === 1 && pos === 4) for (const m of [ch[0] - 12, ch[2] - 12]) tChoir(d, m, t, MUS_STEP * 3.4, 0.055);
-  },
-  // The Elder, "Old Wood": a marimba walking slowly round the low notes of each chord, a hollow log for its other foot, a creak every four bars
-  elder(d, st, t) {
-    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], lo = ch.map(m => m - 12), m = [lo[0], null, lo[2], lo[0] + 12, null, lo[2], lo[1], null][pos];
-    if (m !== null) mMarimba(d, m, t + mHum(), (pos === 0 ? 0.25 : 0.18) * mVel()); if (pos === 0) mMarimba(d, lo[0] - 12, t, 0.2);
-    if (pos === 4) mWood(d, t + mHum(), 0.24, 58); if (pos === 7) mWood(d, t + mHum(), 0.13, 65);
-    if (pos === 4 && bar % 4 === 3) mNote(d, lo[0] - 12, t, MUS_STEP * 4, 'sawtooth', 0.1, { glide: lo[0] - 9, lp: 700, atk: 0.2, vib: [13, 40] });
   },
   // The Eclipse, "Totality": a great bell on every bar, a small one answering it, and a glow under them that never quite stops
   eclipse(d, st, t) {
@@ -3100,24 +3137,12 @@ const MUS_TEST = {
     const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], n = M8_SLY[bar].find(q => q[0] === pos); if (n) mNote(d, n[1] - 0.6, t, MUS_STEP * n[2] * 0.92, 'square', 0.1, { lp: 1900, atk: 0.02, glide: n[1] });
     if (pos === 0 || pos === 4) mPluck(d, pos ? ch[2] - 24 : ch[0] - 12, t, 0.22); if (pos === 2 || pos === 6) for (const m of [ch[1], ch[2]]) mPluck(d, m, t, 0.07); if (pos === 3 || pos === 7 && bar % 2) mWood(d, t, 0.16, pos === 3 ? 74 : 79);
   },
-  // Ocean, "Surf": only the sea, in time. A wave builds for a bar and breaks on the next downbeat, its foam runs back hissing on every step, small ones lap in between, and the whole of it hums each chord
-  ocean(d, st, t) {
-    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], U = MUS_STEP, big = bar % 4 === 3;
-    if (pos === 0 && bar % 2 === 0) { tWash(d, t, U * 8, U * 3, 0.3, 240, 1500, 500, 0.8); tWash(d, t, U * 8, U * 2, 0.12, 900, 4200, 2000, 0.6); }   // (coming in)
-    if (pos === 0 && bar % 2 === 1) { mNoise(d, t, 0.34, big ? 0.3 : 0.23, 'highpass', 1500); mDrum(d, t, big ? 0.46 : 0.34, 92, 38, 0.4); tWash(d, t, 0.02, U * 7.5, big ? 0.34 : 0.27, 2600, 2200, 380, 0.5); }   // (it breaks)
-    if (bar % 2 === 1 && pos > 0) mNoise(d, t, pos % 2 ? 0.05 : 0.09, (pos % 2 ? 0.045 : 0.085) * (1.15 - pos / 8), 'highpass', 5200 - 300 * pos);   // (its foam, back over the sand)
-    if (bar % 2 === 0 && (pos === 1 || pos === 5)) tWash(d, t, U, U * 1.6, 0.13, 500, 1300 + 250 * (pos >> 2), 600, 0.9); if (bar % 2 === 1 && pos === 3) tWash(d, t, U, U * 2, 0.11, 450, 1100, 500, 0.9);   // (small ones, breaking on the beats between)
-    if (pos === 0) for (const [m, v] of [[ch[0], 1], [ch[2], 0.8], [ch[1] + 12, 0.5]]) tWash(d, t, U * 4, U * 4.4, 1.5 * v, mtof(m), mtof(m), mtof(m), 45);
-  },
 };
 const M8_PUPPET = [[[0, 88], [2, 84], [3, 86], [4, 81]], [[0, 84], [4, 88]], [[0, 91], [2, 88], [3, 89], [4, 84]], [[0, 83], [4, 86]], [[0, 81], [2, 77], [3, 79], [4, 72]], [[0, 81], [4, 84]], [[0, 83], [2, 80], [3, 81], [4, 76]], [[0, 80], [2, 83], [4, 86], [6, 88]]];
 const M8_FLUTE = [[[0, 76, 3], [3, 74, 1], [4, 76, 3.5]], [[0, 69, 4], [5, 72, 1], [6, 74, 2]], [[0, 76, 3], [3, 74, 1], [4, 72, 3.5]], [[0, 74, 6]], [[0, 77, 3], [3, 76, 1], [4, 72, 3.5]], [[0, 69, 4], [5, 69, 1], [6, 72, 2]], [[0, 71, 3], [3, 74, 1], [4, 71, 3.5]], [[0, 68, 4], [4, 71, 3.5]]];
 const M8_SHANTY = [[[0, 69, 1], [1, 69, 1], [2, 72, 1], [3, 76, 1.8], [5, 74, 1], [6, 72, 1.8]], [[0, 71, 1], [1, 72, 1], [2, 71, 1], [3, 69, 3]], [[0, 76, 1], [1, 76, 1], [2, 79, 1], [3, 76, 1.8], [5, 74, 1], [6, 72, 1.8]], [[0, 74, 1], [1, 76, 1], [2, 74, 1], [3, 71, 3]], [[0, 77, 1], [1, 77, 1], [2, 76, 1], [3, 72, 1.8], [5, 72, 1], [6, 69, 1.8]], [[0, 72, 1], [1, 74, 1], [2, 72, 1], [3, 69, 3]], [[0, 71, 1.8], [2, 74, 1], [3, 76, 1.8], [5, 74, 1], [6, 71, 1.8]], [[0, 68, 1.8], [2, 71, 1.8], [4, 76, 3.5]]];
+const M8_GRAMO = [[[0, 76, 3], [3, 72, 1], [4, 69, 2], [6, 71, 1], [7, 72, 1]], [[0, 76, 5], [6, 74, 2]], [[0, 72, 3], [3, 76, 1], [4, 79, 4]], [[0, 74, 5], [6, 71, 2]], [[0, 72, 3], [3, 69, 1], [4, 65, 2], [6, 67, 1], [7, 69, 1]], [[0, 72, 5], [6, 69, 2]], [[0, 71, 3], [3, 74, 1], [4, 76, 4]], [[0, 68, 4], [4, 71, 2], [6, 74, 2]]];
 const M8_SLY = [[[0, 76, 1.5], [2, 75, 1], [3, 76, 2], [6, 72, 1.5]], [[0, 69, 1.5], [2, 71, 1], [3, 72, 3.5]], [[0, 79, 1.5], [2, 78, 1], [3, 79, 2], [6, 76, 1.5]], [[0, 74, 1.5], [2, 71, 1], [3, 74, 3.5]], [[0, 77, 1.5], [2, 76, 1], [3, 77, 2], [6, 72, 1.5]], [[0, 69, 1.5], [2, 72, 1], [3, 77, 3.5]], [[0, 76, 1.5], [2, 75, 1], [3, 76, 2], [6, 71, 1.5]], [[0, 68, 1.5], [2, 71, 1.5], [4, 76, 1.5], [6, 80, 2]]];
-function tWash(d, t, up, down, vol, f0, f1, f2, q) {   // (a wave of noise: it swells to its loudest and brightest at t + up, then runs out)
-  const ctx = AU.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = AU.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + up); f.frequency.exponentialRampToValueAtTime(f2, t + up + down);
-  g.gain.setValueAtTime(vol * 0.03, t); g.gain.exponentialRampToValueAtTime(vol, t + up); g.gain.exponentialRampToValueAtTime(vol * 0.006, t + up + down); s.connect(f); f.connect(g); g.connect(d); s.start(t, Math.random() * 0.8); s.stop(t + up + down + 0.02);
-}
 function tFlute(d, m, t, dur, vol) {   // (breath first, then the note settling in)
   const ctx = AU.ctx; for (const [type, dm, k] of [['sine', 0, 1], ['triangle', 0, 0.35], ['sine', 12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(mtof(m + dm - 0.5), t); o.frequency.exponentialRampToValueAtTime(mtof(m + dm), t + 0.07); l.frequency.value = 5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(18, t + Math.min(0.4, dur)); l.connect(lg); lg.connect(o.detune); tEnv(g, t, dur + 0.05, vol * k, 0.05, 0.12); o.connect(g); g.connect(d); o.start(t); l.start(t); o.stop(t + dur + 0.1); l.stop(t + dur + 0.1); }
   mNoise(d, t, 0.11, vol * 0.5, 'bandpass', mtof(m) * 2, 3); mNoise(d, t, dur * 0.9, vol * 0.1, 'bandpass', mtof(m) * 2, 5);
@@ -3126,9 +3151,10 @@ function tChoir(d, m, t, dur, vol) {   // ("aah": three voices a note, through t
   const ctx = AU.ctx, g = ctx.createGain(); tEnv(g, t, dur, vol, 0.35, 0.45); g.connect(d); const F = [[720, 5, 1.6], [1150, 7, 1], [2700, 8, 0.3]].map(([f, q, k]) => { const b = ctx.createBiquadFilter(), v = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; v.gain.value = k * 1.9; b.connect(v); v.connect(g); return b; }), lo = ctx.createBiquadFilter(), lv = ctx.createGain(); lo.type = 'lowpass'; lo.frequency.value = 600; lv.gain.value = 0.35; lo.connect(lv); lv.connect(g); F.push(lo);
   for (const [dt, r] of [[-9, 4.7], [2, 5.3], [10, 5]]) { const o = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = dt; l.frequency.value = r; lg.gain.value = 9; l.connect(lg); lg.connect(o.detune); for (const f of F) o.connect(f); o.start(t); l.start(t); o.stop(t + dur + 0.05); l.stop(t + dur + 0.05); }
 }
-const MUS_TESTS = ['elder', 'elderB', 'eclipse', 'eclipseB', 'jugg', 'juggB', 'hive', 'hiveB', 'puppet', 'puppetB', 'houseA', 'houseB', 'oceanA', 'oceanB'], MUS_LAYERS = BOSS_ALL.concat(MUS_TESTS);
+const MUS_TESTS = ['elderB', 'eclipse', 'eclipseB', 'jugg', 'juggB', 'hive', 'hiveB', 'puppet', 'puppetB', 'houseA', 'houseB', 'houseC', 'houseD', 'oceanB'], MUS_LAYERS = BOSS_ALL.concat(MUS_TESTS);
 function tToll(d, m, t, vol) { for (const [dm, k, dur] of [[-12, 0.6, 2.6], [0, 1, 2.2], [7, 0.3, 1.4], [12, 0.5, 1.2], [19, 0.22, 0.7], [28.3, 0.12, 0.25]]) mNote(d, m + dm, t, dur, 'sine', vol * k); }   // (a big bell, without the minor third of a church bell's: it has to go with every chord)
 function tOrgan(d, m, t, dur, vol) { for (const [dm, k, det] of [[0, 1, -7], [0, 0.8, 8], [12, 0.5, 0], [19, 0.22, 4]]) mNote(d, m + dm, t, dur, 'square', vol * k * 0.5, { lp: 1900, atk: 0.03, detune: det }); }   // (reeds, two of them a little out with each other)
+function tPipe(d, m, t, vol) { for (const [dm, k, dur] of [[0, 1, 0.5], [11.8, 0.6, 0.28], [19.4, 0.4, 0.16], [28.2, 0.22, 0.07]]) mNote(d, m + dm, t, dur, dm ? 'sine' : 'triangle', vol * k); mNoise(d, t, 0.03, vol * 0.8, 'bandpass', mtof(m) * 3, 4); }   // (a knock on a length of pipe)
 function tAnvil(d, t, vol) { for (const [m, k, dur] of [[95.4, 1, 0.32], [101.7, 0.7, 0.2], [107.2, 0.45, 0.12]]) mNote(d, m, t, dur, 'triangle', vol * k); mNoise(d, t, 0.05, vol * 1.2, 'highpass', 4200); }
 // ---- instruments for the boss themes ----
 function tEnv(g, t, dur, vol, atk, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.setValueAtTime(vol, t + Math.max(atk, dur - rel)); g.gain.linearRampToValueAtTime(0.0001, t + dur); }
@@ -4477,6 +4503,7 @@ function puppetStill(e) {   // (whatever it was in the middle of, dropped)
   const bs = e.bs; if (e.gs) { e.gs.mode = 'orbit'; e.gdash = false; }
   if (e.boss === 'titan') { titanRelease(e); Object.assign(bs, { state: 'walk', dashing: false, rush: false, snapT: 0, landT: 0, guardLeap: false }); e.z = 0; bs.trampleCd = Math.max(1.5, bs.trampleCd || 0); }
   else if (e.boss === 'robot') Object.assign(bs, { state: 'walk', boltT: 1 / ROBOT_BOLT_RATE });
+  else if (e.boss === 'elder') { elLetGo(e); bs.state = 'walk'; bs.want = 0.3; }
   else if (e.boss === 'shade') Object.assign(bs, { charge: 0, swing: null, dodgeT: 0, invT: 0, cd: Math.max(0.5, bs.cd) });
 }
 // after a held boss has moved by itself this tick (from ox, oy): only its free share of that counts, and the strings drag it along with whoever holds it
@@ -4496,6 +4523,7 @@ function puppetAct(e, targ) {
   else if (e.boss === 'monster') updateMonster(e, targ);
   else if (e.boss === 'robot') { bs.eyeA = turnTo(bs.eyeA, e.look, 6 * DT); robotStrafe(e); robotBolt(e, f); }
   else if (e.boss === 'shade') updateShade(e, targ);
+  else if (e.boss === 'elder') bossChase(e, e.spd);
 }
 // the Ghost on strings: no dashing. It makes for the nearest thing it could put between itself and whoever holds it (an enemy, a clone, a wall or a crate)
 function ghostSlip(m) {
@@ -6290,16 +6318,17 @@ function updateEnemyBullets(frozen) {
     if (G.coop) { let q = null, qd = Infinity; for (const o of G.players) { if (o.dead) continue; const d = d2(o.x, o.y, b.x, b.y); if (d < qd) { qd = d; q = o; } }   // (the nearest of you)
       if (q && q !== p) { useP(q); p = q; targ = playerTargetable(); mg = gear('mirror'); } }
     if (b.homeP && targ) { const sp = Math.hypot(b.vx, b.vy), a = turnTo(Math.atan2(b.vy, b.vx), Math.atan2(p.y - b.y, p.x - b.x), b.homeP * DT); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; }   // You's shadow missiles
+    if (b.leaf && !b.refl) elLeafFly(b);
     const obx = b.x, oby = b.y; b.x += b.vx * DT; b.y += b.vy * DT; b.life -= DT;
     let dead;
-    if (b.shade || b.refl) dead = b.life <= 0 || b.x < -50 || b.y < -50 || b.x > MAP + 50 || b.y > MAP + 50;   // You's shots (and reflected ones) end after their travel
+    if (b.shade || b.refl || b.leaf) dead = b.life <= 0 || b.x < -50 || b.y < -50 || b.x > MAP + 50 || b.y > MAP + 50;   // You's shots (and reflected ones) end after their travel
     else {   // every other enemy shot flies on until it's left your screen (one that started off it: once it's been on it, or if it's flying away)
       const hw = VW / 2 / camZoom() + 40, hh = VH / 2 / camZoom() + 40, rx = b.x - p.x, ry = b.y - p.y, on = Math.abs(rx) < hw && Math.abs(ry) < hh;
       if (on) b.seen = true;
       if (G.coop) dead = ebGone(b);   // (Horde: only once it's off the map)
       else dead = !on && (b.seen || rx * b.vx + ry * b.vy > 0) || b.t > 30;
     }
-    if (!dead && G.blocks.length) { const t = ebBlockT(b, obx, oby); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (b.blast && !b.refl) shadeFireBlast(b, null); if (G.coop) damageBlock(_lbHit, b.dmg * (b.refl ? 1 : b.storm ? STORM_BLOCK : SHOT_BLOCK)); /* (Horde: every enemy's and boss's shot hits a block SHOT_BLOCK times as hard; not one your Mirror Plate sent back) */ if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
+    if (!dead && G.blocks.length) { const t = ebBlockT(b, obx, oby); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (b.blast && !b.refl) shadeFireBlast(b, null); if (G.coop) damageBlock(_lbHit, b.dmg * (b.refl ? 1 : b.storm ? STORM_BLOCK : b.leaf ? EL.block : SHOT_BLOCK)); /* (Horde: every enemy's and boss's shot hits a block SHOT_BLOCK times as hard; not one your Mirror Plate sent back) */ if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
     if (!dead && !b.refl && G.domes && G.domes.length) { const D = domeStopsShot(b, obx, oby); if (D) { const t = domeRayT(D, obx, oby, b.x, b.y); b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); domeHit(D, b.dmg, b.x, b.y); if (b.blast) shadeFireBlast(b, null); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } }   // (a Barrier: nothing from outside gets in)
     if (!dead && !b.refl && altarUp() && d2(b.x, b.y, ALTAR.x, ALTAR.y) < (ALTAR.r + b.r) ** 2) { hitAltar(null, b.dmg * (b.storm || b.robot || b.shade ? BOSS_SHOT_BLOCK : 1)); burst(b.x, b.y, 3, '#b388ff', 80, 0.25, 2); if (b.blast) shadeFireBlast(b, null); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; }   // (Horde: every enemy shot breaks on the altar and hurts it: bosses' for 3× their damage)
     if (!dead && !b.refl && G.undead.length) { const m = G.undead.find(m => m.hp > 0 && !(b.hitU && b.hitU.has(m)) && d2(b.x, b.y, m.x, m.y) < (b.r + m.r) ** 2);   // (an undead in its way takes it; You's flames burn on through)
@@ -6370,7 +6399,7 @@ function spawnBoss(type, x, y) {
     bs.copy = shadeCopy(p); bs.nextSpell = pick(bs.copy.spells).id;
   }
   if (type === 'ghost') { Object.assign(bs, { state: 'summon', t: 0.8, members: [], last: null, gapT: 1.5 }); e.ghost = true; e.noPierce = true; e.pierce = 0; e.noThrow = true; e.gs = { mode: 'orbit', ang: 0 }; }
-  if (type === 'house') hsStart(e); if (type === 'ocean') ocStart(e);
+  if (type === 'house') hsStart(e); if (type === 'ocean') ocStart(e); if (type === 'elder') elStart(e);
   G.enemies.push(e);
   refreshBosses(); if (type === 'house') return e; if (type === 'ocean') { banner(BOSS.ocean.banner, 'ocean', 2.2); sfx('whoosh', 0.9); return e; }
   if (type !== 'storm') addFx({ kind: 'ring', x: e.x, y: e.y, r: d.r + 50, color: d.ring, dur: 0.6 });
@@ -6418,6 +6447,7 @@ const hitOnce = (o, k) => o[k] || (o[k] = new Set());   // (per blow: who it's a
 function updateBoss(e, targ) {
   const p = G.player; e.t += DT; const bs = e.bs; const ox = e.x, oy = e.y;
   const held = e.puppet && e.boss !== 'ghost' ? puppetN(e) : 0, free = held ? clamp(1 - held / CTL_N, 0, 1) : 1;   // (on All Control's strings: see puppetAct and puppetPull. The Ghost: see updateGhost)
+  if (e.boss === 'elder') elBody(e);
   if (e.stun > 0) { e.stun -= DT; e.vx = e.vy = 0; if (held) puppetPull(e, ox, oy); return; }
   if (e.atkCd > 0) e.atkCd -= DT;
   e.lookWant = Math.atan2(p.y - e.y, p.x - e.x);   // (each boss can point its body elsewhere)
@@ -6429,12 +6459,13 @@ function updateBoss(e, targ) {
     case 'titan': updateTitan(e, targ); break;
     case 'monster': updateMonster(e, targ); break;
     case 'robot': updateRobot(e, targ); break;
+    case 'elder': updateElder(e, targ); break;
     case 'ghost': updateGhost(e, targ); break;
     case 'shade': updateShade(e, targ); break;
   } }
   if (G.coop && e.navT === G.tick && !(e.boss === 'robot' && e.bs.state !== 'walk')) e.lookWant = e.heading;
   if (G.coop && G.blocks.length && !e.ghost && !e.air && !leapingTitan(e) && e.boss !== 'storm' && free > 0) bossContactBlocks(e);   // (Horde, finding its way round the walls: it faces the way it's going)
-  if (e.boss !== 'ghost' && e.boss !== 'shade') e.look = turnTo(e.look, e.lookWant, e.steer * DT * free * (e.boss === 'titan' && bs.state === 'trample' ? trampleTurn(e) : 1));   // Steering turns its body (faster mid-trample)
+  if (e.boss !== 'ghost' && e.boss !== 'shade') e.look = turnTo(e.look, e.lookWant, e.steer * DT * free * (e.boss === 'titan' && bs.state === 'trample' ? trampleTurn(e) : e.boss === 'elder' ? elTurnK(e) : 1));   // Steering turns its body (faster mid-trample)
   if (e.boss === 'titan') {   // its shield follows the body round, slower, but is dragged along once 35° behind
     if (e.shieldA === undefined) e.shieldA = e.look;
     e.shieldA = turnTo(e.shieldA, e.look, TITAN_SHIELD_TURN * DT);
@@ -6881,7 +6912,7 @@ function hsEnd() {   // (it's a house again: what's left of it stands, hurt as i
   if (S.rub.length) G.hsRub = { L: S.rub, t: 8 }; G.hs = null; G.blkVer++;
 }
 function hsAfter() {   // (each tick, House or not: who's up in the air, whose slow starts after their stun; and a House wiped out in the lab is a house again)
-  for (const q of G.players) { if (q.hopT > 0) q.hopT -= DT; if (q.hsSlow && G.time >= q.hsSlow) { q.hsSlow = 0; q.slowAmt = HS.slow; q.slowT = q.slowDur = 1; } } if (G.hs && G.hs.e.dead) hsEnd(); if (G.hsRub && (G.hsRub.t -= DT) <= 0) G.hsRub = null; if (G.flung) hsFlungTick();
+  for (const q of G.players) { if (q.hopT > 0) q.hopT -= DT; if (q.hsSlow && G.time >= q.hsSlow) { q.hsSlow = 0; q.slowAmt = HS.slow; q.slowT = q.slowDur = 1; } } if (G.hs && G.hs.e.dead) hsEnd(); if (G.hsRub && (G.hsRub.t -= DT) <= 0) G.hsRub = null; if (G.flung) hsFlungTick(); if (G.growing) elGrowTick();
 }
 function updateHouseBoss(e, frozen) {
   const S = G.hs, bs = e.bs; e.t += DT; e.vx = e.vy = 0; if (!S || S.e !== e) { e.dead = true; return; } bs.t += DT; const keep = G.player;
@@ -6905,7 +6936,7 @@ function hsHeat(x1, y1, x2, y2, w, till) {   // (every tile that comes within w 
   const S = G.hs, a = hsTX(Math.min(x1, x2) - w), b = hsTX(Math.max(x1, x2) + w), c = hsTY(Math.min(y1, y2) - w), d = hsTY(Math.max(y1, y2) + w); if (b < -3 || a > HOUSE_COLS + 2 || d < -3 || c > HOUSE_ROWS + 2) return;
   for (let tx = Math.max(-3, a); tx <= Math.min(HOUSE_COLS + 2, b); tx++) for (let ty = Math.max(-3, c); ty <= Math.min(HOUSE_ROWS + 2, d); ty++) { const x = HOUSE_X0 + tx * TILE + BLOCK_H, y = HOUSE_Y0 + ty * TILE + BLOCK_H; if (segDist2(x1, y1, x2, y2, x, y).d2 < (w + 15) ** 2) { const k = hsKey(tx, ty); if (!(S.hot.get(k) > till)) S.hot.set(k, till); } }
 }
-const BOSS_SHOT = { dbolt: 1, rlaser: 1, sshot: 1, sflame: 1, swater: 1 }, hsFriend = b => !b.refl && (b.storm || b.robot || b.shade || BOSS_SHOT[b.kind]), hsWalks = b => !b.dead && b.boss !== 'house' && !b.ghost && !b.air && b.boss !== 'storm' && !leapingTitan(b);
+const BOSS_SHOT = { dbolt: 1, rlaser: 1, sshot: 1, sflame: 1, swater: 1, eleaf: 1 }, hsFriend = b => !b.refl && (b.storm || b.robot || b.shade || BOSS_SHOT[b.kind]), hsWalks = b => !b.dead && b.boss !== 'house' && !b.ghost && !b.air && b.boss !== 'storm' && !leapingTitan(b);
 function hsSpot(B) {   // (the nearest tile nobody's on, wants or lives on)
   const S = G.hs, x0 = B.hx, y0 = B.hy, tx0 = hsTX(x0), ty0 = hsTY(y0); let best = null, bd = Infinity; if (S.occV !== G.blkVer) { S.occV = G.blkVer; S.occ = new Set(); for (const o of G.blocks) if (!o.hs || o.alive) S.occ.add(hsKey(hsTX(o.x), hsTY(o.y))); }
   for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) { const tx = tx0 + dx, ty = ty0 + dy, k = hsKey(tx, ty), d = Math.hypot(dx, dy); if (!d || d >= bd || S.at.has(k) || S.occ.has(k) || S.spots.has(k) || S.hot.get(k) > S.e.t) continue; const x = HOUSE_X0 + tx * TILE + BLOCK_H, y = HOUSE_Y0 + ty * TILE + BLOCK_H;
@@ -7224,6 +7255,71 @@ function ocEyePair(c, k, b) {
 // ---- for the AI: how bad a spot is, and a dry spot instead of a wet one
 function ocBad(x, y) { const S = G.oc; if (!S || S.going) return 0; const d = ocDepth(x, y); let b = d > -26 ? 5 + Math.min(14, Math.max(0, d) / 18) : d > -60 ? (d + 60) / 34 * 2.5 : 0; if (S.waves.length) { const c = ocCell(x, y); for (const w of S.waves) { const near = Math.hypot(x - w.x - w.ux * 60, y - w.y - w.uy * 60); if (w.st < 1 && near < 230 && d < 0) b += 3.4 * (1 - near / 230); if (w.D && c >= 0) { const e = w.reach - w.T[c]; if (w.T[c] < 1e8 && e > (w.st ? 0 : -50)) b += 4 + clamp(e / 45, 0, 5); } } } return b; }
 function ocDryGoal(a) { const S = G.oc; if (!S || S.going) return a; const d = ocDepth(a.x, a.y); if (d < -40) return a; const mx = Math.max(30, S.hx - 46), my = Math.max(30, S.hy - 46); return Object.assign({}, a, { x: clamp(a.x, HOUSE_CX - mx, HOUSE_CX + mx), y: clamp(a.y, HOUSE_CY - my, HOUSE_CY + my) }); }
+
+// ---------- Elder ----------
+// The Bush, grown old (creative Horde only). Its grove is the EL.n trees nearest where it turns up: they glow, and do nothing else. Each one standing makes its
+// leaves hit EL.dmg harder and gives it EL.heal of its health back a second. Only the Mech's Chainsaw cuts trees, and bs.left times a fight a stump grows back.
+// It walks at you, then opens its mouth and blows a Leaf Storm ahead of it, badly aimed, slow to turn, walking sideways. With a boss it can help (EL.mates),
+// it ties itself to it with a green beam: for EL.beamT s what the grove gives goes to that one instead
+const EL = { n: 24, dmg: 0.02, heal: 0.0003, leaves: 18, perLeaf: 1.5, leaf: 4, leafV: [150, 300], leafT: [1.5, 2.7], block: 1, spread: 38, turn: 32, gape: 0.6, storm: 3, cd: [3.5, 6], stand: 250, strafe: 66, every: 4, cap: r => 4 + r, beamT: 6, beamCd: 12, reach: 420, snap: 620, back: 34, run: 1.7, mates: ['titan', 'monster', 'robot', 'shade'] };
+const elUp = e => { let n = 0; for (const q of e.bs.grove) if (!q.stump) n++; return n; }, elOften = e => isImp() ? 1.5 : e.hard ? 1.25 : 1;
+function elStart(e) {
+  const taken = new Set(); for (const b of G.bosses || []) if (b.boss === 'elder' && !b.dead) for (const q of b.bs.grove) taken.add(q);
+  const L = (G.trees || []).filter(q => !q.stump && !taken.has(q)).sort((a, b) => d2(a.x, a.y, e.x, e.y) - d2(b.x, b.y, e.x, e.y)).slice(0, EL.n);
+  Object.assign(e.bs, { state: 'walk', t: 0, cd: rand(1.5, 3), beamCd: rand(2, 4), grove: L, o: L.length ? 1 : 0, open: 0.3, want: 0.3, regT: EL.every, left: EL.cap(G.round), str: 1, strT: 0, k: 0, mate: null, acc: 0, accT: 0 });
+}
+function elLetGo(e) { const bs = e.bs; if (bs.state === 'tether') { bs.state = 'walk'; bs.want = 0.3; } bs.mate = null; bs.beamCd = EL.beamCd / elOften(e); }
+// what goes on whatever else it's doing: its grove's healing (its own, or through the beam), and a stump growing back
+function elBody(e) {
+  const bs = e.bs, n = elUp(e), m = bs.mate; bs.o = lerp(bs.o, bs.grove.length ? n / bs.grove.length : 0, 1 - Math.exp(-DT * 3)); bs.open = lerp(bs.open, bs.want, 1 - Math.exp(-DT * 9));
+  if (e.stun > 0) { if (m) elLetGo(e); return; }   // (stunned: it lets go)
+  if (bs.cd > 0) bs.cd -= DT; if (bs.beamCd > 0) bs.beamCd -= DT;
+  if (bs.left > 0 && (bs.regT -= DT) <= 0) { const L = bs.grove.filter(q => q.stump && G.time - q.fellAt > 1.5); if (L.length) { elRegrow(pick(L)); bs.left--; } bs.regT = EL.every; }
+  if (m) { if (m.dead || !n || dist(m.x, m.y, e.x, e.y) > EL.snap) { elLetGo(e); return; }
+    if (bs.t > 0.4) { const h = Math.min(m.maxHp - m.hp, m.maxHp * EL.heal * n * DT); m.hp += h; bs.acc += h; } if ((bs.accT += DT) >= 1) { bs.accT = 0; if (bs.acc >= 0.5) addText(m.x + rand(-8, 8), m.y - m.r - 8, '+' + Math.round(bs.acc), '#b2ff59', 11, 0.9); bs.acc = 0; } }
+  else if (n) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * EL.heal * n * DT);
+}
+function elMate(e) {   // (who it would help: the most hurt one it can)
+  let best = null, bk = 0.985; for (const b of G.bosses || []) { if (b === e || b.dead || !EL.mates.includes(b.boss)) continue; const k = b.hp / b.maxHp; if (k < bk) { bk = k; best = b; } } return best;
+}
+function updateElder(e, targ) {
+  const bs = e.bs, p = G.player, d = dist(e.x, e.y, p.x, p.y);
+  if (bs.state === 'tether') {   // (behind the one it's helping, seen from you)
+    const m = bs.mate; bs.t += DT; if (!m || bs.t >= EL.beamT) { elLetGo(e); return; }
+    const a = Math.atan2(m.y - p.y, m.x - p.x), R = m.r + e.r + EL.back, g = inMap(m.x + Math.cos(a) * R, m.y + Math.sin(a) * R, e.r + 10); bossGoTo(e, g.x, g.y, e.spd * EL.run); e.lookWant = Math.atan2(m.y - e.y, m.x - e.x); e.navT = -1; return;
+  }
+  if (bs.state === 'storm') { elStorm(e, p, targ, d); return; }
+  if (bs.beamCd <= 0 && elUp(e)) { const m = elMate(e); if (m) { if (dist(m.x, m.y, e.x, e.y) < EL.reach) { Object.assign(bs, { state: 'tether', t: 0, mate: m, want: 0.8, acc: 0, accT: 0 }); sfx('heal', 0.5); return; } if (!(targ && bs.cd <= 0 && d < EL.stand)) { bossGoTo(e, m.x, m.y, e.spd * EL.run); e.lookWant = e.heading; return; } } }
+  if (!targ) { bossWander(e, 0.5); e.lookWant = e.heading; return; }
+  if (bs.cd <= 0 && d < EL.stand && (!G.blocks.length || blockSight(e.x, e.y, p.x, p.y))) { Object.assign(bs, { state: 'storm', t: 0, k: 0, want: 1, str: Math.random() < 0.5 ? -1 : 1, strT: 0.4, N: Math.round(EL.leaves + EL.perLeaf * elUp(e)) }); sfx('roar', 0.5); return; }
+  bossChase(e, e.spd);
+}
+function elStorm(e, p, targ, d) {   // (its mouth opens; then leaves, ahead of it, as it walks sideways)
+  const bs = e.bs, u = (bs.t += DT) - EL.gape; if (targ) e.lookWant = Math.atan2(p.y - e.y, p.x - e.x); e.navT = -1; if (u < 0) return;
+  if ((bs.strT -= DT) <= 0) { const a = e.look + bs.str * Math.PI / 2, x = e.x + Math.cos(a) * (e.r + 26), y = e.y + Math.sin(a) * (e.r + 26); if (x < EDGE_PAD || y < EDGE_PAD || x > MAP - EDGE_PAD || y > MAP - EDGE_PAD || G.blocks.length && lineBlockT(e.x, e.y, x, y, e.r * 0.5) >= 0) bs.str = -bs.str; bs.strT = 0.5; }
+  const s = e.look + bs.str * Math.PI / 2, f = clamp((d - 190) / 150, -0.5, 0.5); bossMove(e, Math.atan2(Math.sin(s) + Math.sin(e.look) * f, Math.cos(s) + Math.cos(e.look) * f), EL.strafe, undefined, undefined, 5);
+  const due = Math.min(bs.N, Math.ceil(bs.N * u / EL.storm)), K = 1 + EL.dmg * elUp(e); if (G.time - (bs.snd || -9) > 0.22) { bs.snd = G.time; if (inView(e.x, e.y, 200)) sfx('whoosh', 0.28); }
+  while (bs.k < due) { bs.k++; const a = e.look + rand(-EL.spread, EL.spread) * DEG, v = rand(EL.leafV[0], EL.leafV[1]), q = rand(-10, 10); spawnEB({ kind: 'eleaf', leaf: true, x: e.x + Math.cos(e.look) * e.r * 0.62 - Math.sin(e.look) * q, y: e.y + Math.sin(e.look) * e.r * 0.62 + Math.cos(e.look) * q, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 5, dmg: bdmg(e, EL.leaf) * K, life: rand(EL.leafT[0], EL.leafT[1]), a0: a, v, w: rand(2, 4.5), s: rand(0, 9), z: rand(6, 10), sp: rand(4, 9) * (Math.random() < 0.5 ? 1 : -1), col: pick(EL_COL) }); }
+  if (u >= EL.storm) { bs.state = 'walk'; bs.want = 0.3; bs.cd = rand(EL.cd[0], EL.cd[1]) / elOften(e); }
+}
+const EL_COL = ['#2e7d32', '#558b2f', '#8bc34a', '#c0ca33', '#d4a72c'], elTurnK = e => e.bs.state === 'storm' ? EL.turn * DEG / e.steer : 1;   // (firing, it turns a lot slower)
+function elLeafFly(b) { b.v = Math.max(85, b.v - 95 * DT); const a = b.a0 + 0.5 * Math.sin(b.t * b.w + b.s) - 0.5 * Math.sin(b.s); b.vx = Math.cos(a) * b.v; b.vy = Math.sin(a) * b.v; }   // (no two fly alike)
+function elLeafDraw(c, b) { const a = b.s + b.t * b.sp; c.globalAlpha = clamp(b.life / 0.3, 0, 1); hbLeafAt(c, b.x + 2, b.y + 5, a, b.z * 1.8, b.z * 0.75, 'rgba(0,0,0,0.25)'); hbLeafAt(c, b.x, b.y, a, b.z * 2.1, b.z * 0.95, '#14270f'); hbLeafAt(c, b.x, b.y, a, b.z * 1.7, b.z * 0.68, b.col); c.globalAlpha = 1; }
+// ---- a stump shoots up again. (G.growing: on its own clock, whatever becomes of the Elder)
+function elRegrow(q) {
+  q.stump = false; q.cut = 0; q.fade = 1; q.gr = { t: 0, r: q.r, tr: q.tr }; q.r *= 0.12; q.tr *= 0.3; (G.growing || (G.growing = [])).push(q); G.treesCut = Math.max(0, (G.treesCut || 0) - 1); burst(q.x, q.y, 9, '#8bc34a', 120, 0.5, 2.6); addFx({ kind: 'ring', x: q.x, y: q.y, r: 44, color: '#a5ff6b', dur: 0.5 }); if (inView(q.x, q.y, 0)) sfx('crackle', 0.4);
+}
+function elGrowTick() { for (const q of G.growing) { const g = q.gr; g.t += DT; const u = Math.min(1, g.t / 1.3), k = q.stump ? 1 : 1 - (1 - u) ** 3; q.r = g.r * (0.12 + 0.88 * k); q.tr = g.tr * (0.3 + 0.7 * k); if (k >= 1) { q.r = g.r; q.tr = g.tr; q.gr = null; } } G.growing = G.growing.filter(q => q.gr); if (!G.growing.length) G.growing = null; }
+// ---- drawn
+function elGlow(c, dark) {   // (its grove. dark: again over the forest's fog, fainter, so you can find it out there)
+  for (const e of G.bosses || []) if (e.boss === 'elder' && !e.dead) for (const q of e.bs.grove) { if (q.stump || !inView(q.x, q.y, q.r + 20)) continue; const k = 0.24 + 0.07 * Math.sin(G.time * 1.8 + q.x); hbGlow(c, q.x, q.y, q.r * 1.3, '#a5ff6b', dark ? k * (lightOut() ? 0.6 : 0.6 * clamp((Math.hypot(q.x - HOUSE_CX, q.y - HOUSE_CY) - CLEAR_R * 0.85) / 100, 0, 1)) : k); }
+}
+function elBeams(c) {   // (under both of them, so it runs from one into the other)
+  for (const e of G.bosses || []) { const bs = e.bs, m = !e.dead && e.boss === 'elder' ? bs.mate : null; if (!m || m.dead) continue; const t = G.time, x0 = e.x + Math.cos(e.look) * e.r * 0.5, y0 = e.y + Math.sin(e.look) * e.r * 0.5, D = dist(x0, y0, m.x, m.y) || 1, nx = -(m.y - y0) / D, ny = (m.x - x0) / D, k = Math.min(1, bs.t / 0.4), fade = Math.min(1, (EL.beamT - bs.t) / 0.3), at = u => { const w = Math.sin(u * Math.PI) * (9 * Math.sin(u * 7 - t * 5) + 4 * Math.sin(u * 15 - t * 8)); return [lerp(x0, m.x, u) + nx * w, lerp(y0, m.y, u) + ny * w]; };
+    c.save(); c.globalAlpha = clamp(fade, 0, 1); c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i <= 26; i++) { const [x, y] = at(i / 26 * k); i ? c.lineTo(x, y) : c.moveTo(x, y); } const p = 0.85 + 0.15 * Math.sin(t * 9); for (const [w, col] of [[40, 'rgba(118,255,3,0.13)'], [26, 'rgba(118,255,3,0.22)'], [14, 'rgba(165,255,107,0.75)'], [5.5, '#f4ffe0']]) { c.strokeStyle = col; c.lineWidth = w * p; c.stroke(); }
+    for (let i = 0; i < 7; i++) { const u = (t * 0.55 + i / 7) % 1 * k, [x, y] = at(u), a = Math.atan2(m.y - y0, m.x - x0) + 0.6 * Math.sin(t * 5 + i * 2), s = i % 2 ? 9 : -9; hbLeafAt(c, x + nx * s, y + ny * s, a, 13, 6, '#14270f'); hbLeafAt(c, x + nx * s, y + ny * s, a, 10, 4.2, i % 3 ? '#8bc34a' : '#558b2f'); }
+    if (k >= 1) { hbGlow(c, m.x, m.y, m.r + 34, '#76ff03', 0.4); ring(c, m.x, m.y, m.r + 8 + 3 * Math.sin(t * 6), 'rgba(165,255,107,0.8)', 2.5); } c.restore(); }
+}
 
 // ---------- Ghost ----------
 // No collision and no pierce cost; it and its clones circle you and dash through you one at a time, never the same
@@ -8228,9 +8324,9 @@ function tickCoop() {
   for (const q of G.players) {
     if (q.dead) continue; useP(q);
     if (q.bot && q !== G.ctl && (G.tick + q.idx * 3) % AI_EVERY[aiSkill()] === 0) botThink(q);
-    updatePlayer(q); updateWeapons(q); updatePlayerStatus(q);
+    G.ownQ = q; updatePlayer(q); updateWeapons(q); updatePlayerStatus(q);
     updateBullets(); updateFlames(); updateWater(); updatePatches(); updateBombs(); updateStars(); updateMinions(q); updateRobos(q); updateDecoy(); updateVortex(); updateDets(); updateHexes(); updateZones(); updateChaos(); updateSoulFx(); updateBlades(); setTime(0);
-    updateGearsActive(q); updateSmoke(); updatePlayerBurn(); updateLeaps();
+    updateGearsActive(q); updateSmoke(); updatePlayerBurn(); updateLeaps(); G.ownQ = null; if (q.wipe) wipeOwn(q);
     if (G.over) { useP(me); return; }
   }
   useP(me); updateFields(); updatePuddles(); updateLeviathans(); updateWell();
@@ -8329,7 +8425,7 @@ function render(dtReal) {
   own(() => { for (const b of G.bombs) if (b.z > 1) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(b.x, b.y, 6, 3, 0, 0, TAU); c.fill(); } });
   own(q => drawStinky(c, q || p));
   for (const e of G.enemies) if (!e.dead && !e.isBoss && !e.air && inView(e.x, e.y, e.r + 10)) drawEnemy(c, e);
-  for (const e of G.enemies) if (!e.dead && e.isBoss && !roofHid(e)) drawBoss(c, e);
+  if (G.coop) elBeams(c); for (const e of G.enemies) if (!e.dead && e.isBoss && !roofHid(e)) drawBoss(c, e);
   hvDraw(c, 0);   // (the wiki's boss ideas)
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && (e.wet > 0 || e.freezeT > 0 || e.corrupt > 0 || e.udRot) && inView(e.x, e.y, e.r + 20)) drawStatus(c, e);
   for (const e of G.enemies) if (!e.dead && !e.air && !e.ghost && e.type !== 'dummy' && inView(e.x, e.y, e.r + 20)) drawStatusPips(c, e.x, e.y - (e.z || 0) + e.r + 7, statusList(e));
@@ -8344,14 +8440,14 @@ function render(dtReal) {
   drawEnemyBullets(c);
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss && !roofHid(e)) drawEnemy(c, e);
   own(() => drawLeaps(c)); drawSplashes(c);   // (Overkill: bodies in the air; all the Hose's splashes as one merged shape: once, not once for each of you, or they'd stack up solid)
-  if (G.coop) { if (storm) drawStormSky(c, storm, 'ground'); drawTraits(c); drawNature(c); drawRoof(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
+  if (G.coop) { if (storm) drawStormSky(c, storm, 'ground'); drawTraits(c); drawNature(c); drawRoof(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); elGlow(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
   if (G.hs) hsDrawActs(c, 2); if (G.flung) hsFlungDraw(c); hvDraw(c, 2); for (const f of G.fx) drawFx(c, f);
   drawParticles(c);
   if (storm) drawStormSky(c, storm, G.coop ? 'sky' : undefined);
   if (SET.hitboxes) drawHitboxes(c);
   drawTexts(c);
   c.restore();
-  if (G.coop) drawFog(c); if (G.oc) { c.save(); c.translate(VW / 2 + sx, VH / 2 + sy); c.scale(z, z); c.translate(-CAM.x, -CAM.y); ocEyesDraw(c, true); c.restore(); } if (hvOn()) { c.save(); c.translate(VW / 2 + sx, VH / 2 + sy); c.scale(z, z); c.translate(-CAM.x, -CAM.y); hvDraw(c, 3); c.restore(); }   // (Horde: the forest's fog; you see round each of you and the yard)
+  if (G.coop) drawFog(c); if (G.coop && bossAlive('elder')) { c.save(); c.translate(VW / 2 + sx, VH / 2 + sy); c.scale(z, z); c.translate(-CAM.x, -CAM.y); elGlow(c, true); c.restore(); } if (G.oc) { c.save(); c.translate(VW / 2 + sx, VH / 2 + sy); c.scale(z, z); c.translate(-CAM.x, -CAM.y); ocEyesDraw(c, true); c.restore(); } if (hvOn()) { c.save(); c.translate(VW / 2 + sx, VH / 2 + sy); c.scale(z, z); c.translate(-CAM.x, -CAM.y); hvDraw(c, 3); c.restore(); }   // (Horde: the forest's fog; you see round each of you and the yard)
   if (storm) drawStormScreen(c, storm);
   drawOverlays(c);
   drawHUD(c);
@@ -8643,6 +8739,7 @@ function drawBoss(c, e) {
       const es = r / 46; for (let i = 0; i < 5; i++) { const a = hd + (i - 2) * 0.62, d = r * (0.5 + (i % 2) * 0.18); circle(c, x + Math.cos(a) * d, y + Math.sin(a) * d, (i % 2 ? 4.5 : 6) * es, '#ffeb3b'); }
       break;
     }
+    case 'elder': { const on = bs.state === 'storm' && bs.t > EL.gape, q = on ? 0.8 : 0; hmShade(c, x + 5, y + 9, r * 1.05, r * 0.95, 0.3); drawHordeBoss(c, 'elder', x + Math.sin(t * 71) * q, y + Math.cos(t * 83) * q, r, e.look, t, bs.o, false, { open: bs.open, hot: bs.state === 'walk' ? 1 : 1.4 }); break; }
     case 'robot': {
       circle(c, x, y, r, '#37474f'); ring(c, x, y, r - 2, '#90a4ae', 4); ring(c, x, y, r * 0.72, '#546e7a', 1.5);
       for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + t * 0.4; circle(c, x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85, 1.8, '#cfd8dc'); }
@@ -9066,7 +9163,7 @@ const armKnock = (e, x, y, v) => { if (e.dead || e.isBoss || e.type === 'dummy' 
 const ARM_LV = { L: 15, R: 30 }, ARM_Y = 30, ARM_LEAN = 25, ARM_TURN = 110;   // (ARM_Y: how far out to the side they are; ARM_LEAN: degrees either way, turning at ARM_TURN a second)
 // what the Chainsaw does out in the forest (sawTick, fellTree, hurtBush): a tree's health, its XP, how long it takes to fall, how much faster each makes the Bush; how much
 // of its pace a Hut comes down on top; the Bush's health in a round, and how long it's gone
-const TREE_HP = 45, TREE_XP = 5, TREE_FALL = 0.7, BUSH_TREE = 0.01, BUSH_TREE_HP = 0.02, BUSH_TREE_MAX = 0.5, SAW_FACE = 200, HUT_SAW = 3, BUSH_HP = r => 75 + 15 * r, BUSH_GONE = 10, BUSH_GONE_HARD = 5;
+const TREE_HP = 45, TREE_XP = 5, TREE_FALL = 0.7, BUSH_TREE = 0.01, BUSH_TREE_HP = 0.02, BUSH_TREE_MAX = 0.5, SAW_FACE = 200, HUT_SAW = 3, BUSH_HP = r => 150 + 30 * r, BUSH_GONE = 10, BUSH_GONE_HARD = 5;
 const ARM = { rocket: 0.6, rocketN: 6, rocketR: 36, assault: 0.6, assaultV: 0.25, torch: 1, torchT: 2, torchR: 0.45, ball: 7, ballKb: 950, ballBlast: 2, ballR: 60, saw: 3, sawHz: 10, sawL: 69, plasma: 1.8, plasmaR: 78, jolt: 0.25 };
 const SHOCK_T = 3, SHOCK_SLOW = 0.15, SHOCK_STUN = 0.1, SHOCK_GAP = 0.25, SHOCK_REACH = 260;
 const armCd = id => ARMS[id].cd * rand(0.5, 1), cdTxt = (id, k = 1) => [2, 1].map(n => +(ARMS[id].cd / n / k).toFixed(1)).join(' to ') + 's', armRate = st => st.fireRate / MECH_STATS.fireRate;   // (k: how much faster they run, armRate)
@@ -9485,6 +9582,7 @@ function drawEnemyBullets(c, list = G.eb) {
       case 'ybullet': line(c, b.x, b.y, b.x - ux * 9, b.y - uy * 9, 'rgba(255,245,157,0.45)', 4); circle(c, b.x, b.y, 4, '#fff59d'); break;
       case 'yslug': c.lineCap = 'round'; line(c, b.x, b.y, b.x - ux * 30, b.y - uy * 30, 'rgba(0,229,255,0.4)', 9); line(c, b.x, b.y, b.x - ux * 24, b.y - uy * 24, '#e0f7fa', 3.4); c.lineCap = 'butt'; break;
       case 'mrocket': case 'cannon': case 'plasma': drawArmShot(c, b, ux, uy); break;
+      case 'eleaf': elLeafDraw(c, b); break;   // (Elder's Leaf Storm)
       case 'swater': break;   // (drawn below as one stream)
       case 'sorb': circle(c, b.x, b.y, b.r + 4, 'rgba(124,77,255,0.3)'); circle(c, b.x, b.y, b.r, '#140a23'); ring(c, b.x, b.y, b.r, b.corruptP ? '#ab47bc' : '#b388ff', 1.5); break;
       case 'sice': c.beginPath(); c.moveTo(b.x + ux * 8, b.y + uy * 8); c.lineTo(b.x - ux * 7 - uy * 3, b.y - uy * 7 + ux * 3); c.lineTo(b.x - ux * 7 + uy * 3, b.y - uy * 7 - ux * 3); c.closePath(); c.strokeStyle = 'rgba(124,77,255,0.55)'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#b3c4fc'; c.fill(); line(c, b.x - ux * 5, b.y - uy * 5, b.x + ux * 6, b.y + uy * 6, '#ffffff', 1); break;   // (You's Icicle: yours, in a violet rim)
@@ -9769,7 +9867,7 @@ function drawHUD(c) {
   const ptrs = bl.concat(G.enemies.filter(o => !o.dead && o.type === 'phantom' && o.master && !o.master.dead).map(o => Object.assign(Object.create(o), { boss: 'ghost' })));   // (the Ghost's clones get one each, the same: you can't tell which is real)
   for (const b of ptrs) {   // off-screen boss pointer
     const s = worldToScreen(b.x, b.y);
-    if (b.boss !== 'storm' && !LAB_HORDE.includes(b.boss) && (s.x < -b.r || s.x > VW + b.r || s.y < -b.r || s.y > VH + b.r)) {
+    if (b.boss !== 'storm' && b.boss !== 'house' && b.boss !== 'ocean' && (s.x < -b.r || s.x > VW + b.r || s.y < -b.r || s.y > VH + b.r)) {
       const a = Math.atan2(s.y - VH / 2, s.x - VW / 2); const ex = clamp(VW / 2 + Math.cos(a) * 400, 16, VW - 16), ey = clamp(VH / 2 + Math.sin(a) * 400, HUD.bottom + 10, VH - 70 - PADB);
       c.save(); c.translate(ex, ey); c.rotate(a); c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -7); c.lineTo(-6, 7); c.closePath(); c.fillStyle = BOSS[b.boss].ring; c.fill(); c.restore();
     }
@@ -10404,7 +10502,7 @@ function wikiMechTests(add) {
 // Made like the bosses there are, a round body with a bright rim and one idea each, but richer: an edge that moves, layered colors, eyes with a look in them. Facing +x,
 // on a 50-unit radius. o: 0 as it starts, 1 in its other state (HB says which)
 const HB = [
-  ['elder', 'The Elder', 44, 'The Bush, grown old and huge: the same mouth full of thorns, two eyes, toadstools, and antlers of old wood', 'With its grove cut down, then with all of it standing'],
+  ['elder', 'Elder', 42, 'In creative Horde now, see the Bosses tab. The Bush, grown old and huge: the same mouth full of thorns, two eyes, toadstools, and antlers of old wood', 'With its grove cut down, then with all of it standing'],
   ['eclipse', 'The Eclipse', 40, 'A black sun: a ring of fire, one eye, three little moons', 'In the dark, then in the light: that\'s when it can be hurt'],
   ['jugg', 'The Juggernaut', 44, 'A furnace inside five armor plates, with toothed wheels turning round it. Its ram is its front: no plate there', 'All its plates, then most of them gone'],
   ['hive', 'The Hive', 42, 'A flying wasps\' nest: a comb in layers of paper, its bugs circling it', 'Shut, then open'],
@@ -10557,6 +10655,33 @@ const HB_SCENE = {   // (each with a hint of what it would do)
     if (hall) { c.save(); c.translate(160, 144); hbHouse(c, t, 32, { arms: 1, box: [8, 5, 18, 15] }); c.restore(); const hx = 176, hy = 236, a = Math.atan2(150 - hy, 22 - hx), L = Math.hypot(150 - hy, 22 - hx) - 30; for (let i = 0; i < 3; i++) { const v = (t * 1.6 + i / 3) % 1; circle(c, hx + Math.cos(a) * (18 + v * (L - 18)), hy + Math.sin(a) * (18 + v * (L - 18)), 4, '#ffe082'); } for (let i = 0; i < 5; i++) { const v = (t * 2.4 + i * 0.21) % 1, b = a + Math.PI + (htRnd(i + 3) - 0.5) * 2.4; circle(c, hx + Math.cos(a) * L + Math.cos(b) * v * 24, hy + Math.sin(a) * L + Math.sin(b) * v * 24, 3 * (1 - v), i % 2 ? '#c9a78f' : '#ffe082'); } hmHero(c, hx, hy, a); return; }
     hmGrass(c, 0, 0, 320, 250); c.save(); c.translate(160, 125); hbHouse(c, t, 11.4, { arms: 1, gone: 0.07 }); c.scale(11.4 / 32, 11.4 / 32); hbMech(c, 70, 190, -1.2, { aim: 0 }); for (const [x, y, a] of [[-80, 150, 2.7], [60, -170, -0.5]]) { hmHero(c, x, y, a); for (let i = 0; i < 3; i++) { const v = (t * 2 + i / 3) % 1; circle(c, x + Math.cos(a) * (18 + v * 50), y + Math.sin(a) * (18 + v * 50), 4.5, '#ffe082'); } } c.restore(); },
 };
+// ---- two more tries at the Elder (50 across from the middle, facing +x, like the real one. o: how much of its grove stands)
+const EL_TEST = {
+  A(c, t, o) {   // (Thornwood: the Bush itself, only old. The same dark round body and soft clumps, a wide mouth of long thorns, a crown of bare twigs)
+    const op = 0.34 + 0.2 * Math.sin(t * 2.1), m = 0.14 + op * 0.62, R = 46, rim = mix('#8d8a4a', '#7cb342', o), dark = '#0b1a0e', body = mix('#2b2d18', '#16301c', o), cl = mix('#3a3a20', '#1f4427', o), hi = mix('#57532b', '#2f6a37', o);
+    for (const s of [-1, 1]) for (const [a, l, b] of [[2.02, 30, 0.5], [2.46, 38, -0.45], [2.9, 31, 0.42]]) { const q = a + 0.05 * Math.sin(t * 1.3 + a * 5), x = Math.cos(a) * 40, y = Math.sin(a) * 40, X = Math.cos(q) * (42 + l), Y = Math.sin(q) * (42 + l), mx = Math.cos(q) * (44 + l * 0.42), my = Math.sin(q) * (44 + l * 0.42), fx = mx + Math.cos(q + b) * 19, fy = my + Math.sin(q + b) * 19; hbLimb(c, x, s * y, (x + X) / 2 - 3, s * ((y + Y) / 2 + 3), X, s * Y, 8, 1.8, '#7a5636', '#1b1009'); hbLimb(c, mx, s * my, (mx + fx) / 2, s * (my + fy) / 2, fx, s * fy, 4.6, 1.5, '#7a5636', '#1b1009'); if (o > 0.3) for (const [u, v] of [[X, Y], [fx, fy]]) for (const d of [-0.9, 0.9]) hbLeafAt(c, u, s * v, s * (q + d) + 0.15 * Math.sin(t * 2 + u), 15 * o, 6.5 * o, d > 0 ? hi : rim); }   // (its crown, in leaf while its grove is)
+    circle(c, 3, 0, R * 0.9, '#040904'); hbGlow(c, 8, 0, 36, '#76ff03', 0.12 + 0.3 * o);
+    const shape = q => { c.beginPath(); c.moveTo(-7, 0); for (let i = 0; i <= 60; i++) { const a = m + (TAU - 2 * m) * i / 60, r = q * (1 + 0.035 * Math.sin(a * 9 + t * 1.5)); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); };
+    shape(R + 3.5); c.fillStyle = rim; c.fill(); shape(R + 0.6); c.fillStyle = dark; c.fill(); shape(R - 3.2); c.fillStyle = body; c.fill(); c.save(); shape(R - 3.2); c.clip(); for (const [x, y, r] of [[-22, -20, 17], [-25, 18, 15], [-4, -33, 11], [-3, 33, 12], [-38, -1, 9]]) { const b = 0.8 * Math.sin(t * 1.5 + x); circle(c, x, y + b, r, cl); circle(c, x - r * 0.28, y - r * 0.28 + b, r * 0.52, hi); } c.restore();
+    for (const s of [-1, 1]) for (const f of [0.42, 0.68, 0.94]) { const a = s * m, x = Math.cos(a) * 43 * f, y = Math.sin(a) * 43 * f, q = a - s * Math.PI / 2 + s * 0.4, l = 9 + 9 * f, w = 4.2; for (const [k, col] of [[1.3, dark], [1, '#c79a68']]) hbPoly(c, [[x - Math.cos(a) * w * k, y - Math.sin(a) * w * k], [x + Math.cos(q) * l * k, y + Math.sin(q) * l * k], [x + Math.cos(a) * w * k, y + Math.sin(a) * w * k]], col); }
+    for (const s of [-1, 1]) { const a = s * (m + 0.6), x = Math.cos(a) * 29, y = Math.sin(a) * 29; hbGlow(c, x, y, 15, mix('#ffca28', '#c6ff00', o), 0.75); circle(c, x, y, 6.6, dark); circle(c, x, y, 4.8, mix('#ffca28', '#d4ff5a', o)); circle(c, x + 1.3, y, 2.1, '#1b0f0a'); }
+  },
+  B(c, t, o) {   // (Heartwood: the stump of the first tree they cut. Rings, thick bark, roots for legs, its mouth a split in the wood)
+    const op = 0.3 + 0.18 * Math.sin(t * 2), m = 0.13 + op * 0.5, leaf = mix('#8d7b3a', '#66a83e', o), lit = mix('#ffb300', '#b2ff59', o);
+    for (let i = 0; i < 7; i++) { const a = 0.78 + i * (TAU - 1.56) / 6, w = 0.13 * Math.sin(t * 1.6 + i * 1.9), L = 70 + 7 * htRnd(i * 3 + 2); hbLimb(c, Math.cos(a) * 34, Math.sin(a) * 34, Math.cos(a + w) * 56, Math.sin(a + w) * 56, Math.cos(a + w * 2.4 + (i % 2 ? 0.2 : -0.2)) * L, Math.sin(a + w * 2.4 + (i % 2 ? 0.2 : -0.2)) * L, 15, 3, '#5d3f29', '#1b1009'); }   // (roots, feeling their way)
+    const edge = (q, am) => { const P = [[-9, 0]]; for (let i = 0; i <= 96; i++) { const a = m + (TAU - 2 * m) * i / 96, r = q + am * Math.abs(Math.sin(a * 9)) + 1.1 * Math.sin(a * 4 + 1); P.push([Math.cos(a) * r, Math.sin(a) * r]); } return P; };
+    circle(c, 3, 0, 41, '#0c0603'); hbGlow(c, 6, 0, 36, lit, 0.22 + 0.34 * o); hbPoly(c, edge(46, 4), mix('#a0702f', '#8bc34a', o)); hbPoly(c, edge(43.5, 4), '#1b1009'); hbPoly(c, edge(41, 4), '#5d3f29'); hbPoly(c, edge(36, 0), '#2b180d'); hbPoly(c, edge(34, 0), '#c99a63');
+    c.save(); { const P = edge(34, 0); c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.clip(); } for (const [r, w] of [[29, 1.7], [23.5, 2.6], [18, 1.6], [12.5, 2.2], [7.5, 1.5]]) { c.beginPath(); for (let i = 0; i <= 48; i++) { const a = i * TAU / 48, q = r + 0.9 * Math.sin(a * 3 + r) + 0.5 * Math.sin(a * 7 + r); i ? c.lineTo(-3 + Math.cos(a) * q, Math.sin(a) * q) : c.moveTo(-3 + Math.cos(a) * q, Math.sin(a) * q); } c.strokeStyle = 'rgba(120,76,40,0.75)'; c.lineWidth = w; c.stroke(); } for (const [a, l] of [[2.2, 30], [-2.5, 31], [3.3, 27]]) line(c, -6 + Math.cos(a) * 7, Math.sin(a) * 7, Math.cos(a) * l, Math.sin(a) * l, 'rgba(90,54,28,0.8)', 1.5); c.restore();   // (its rings, and the cracks in them)
+    for (const s of [-1, 1]) for (const [f, l] of [[0.4, 8], [0.6, 11], [0.8, 9], [0.98, 13]]) { const a = s * m, x = Math.cos(a) * 41 * f, y = Math.sin(a) * 41 * f, q = a - s * Math.PI / 2 + s * 0.25; for (const [k, col] of [[1.3, '#1b1009'], [1, '#f0cf9c']]) hbPoly(c, [[x - Math.cos(a) * 3.4 * k, y - Math.sin(a) * 3.4 * k], [x + Math.cos(q) * l * k, y + Math.sin(q) * l * k], [x + Math.cos(a) * 3.4 * k, y + Math.sin(a) * 3.4 * k]], col); }   // (splinters)
+    for (const [a, n, s] of [[1.75, 5, 1], [-2.15, 4, 0.9], [2.9, 3, 0.75]]) { for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * 0.13; circle(c, Math.cos(b) * 41, Math.sin(b) * 41, 6.2 * s, mix('#6d6a35', '#3c7a34', o)); circle(c, Math.cos(b) * 41 - 1.6, Math.sin(b) * 41 - 1.6, 3 * s, leaf); } if (o > 0.25) for (const q of [-1, 0, 1]) hbLeafAt(c, Math.cos(a) * 47, Math.sin(a) * 47, a + q * 0.8 + 0.12 * Math.sin(t * 2 + a), 21 * o * s, 8.5 * o * s, q ? leaf : mix(leaf, '#d4ff8a', 0.35)); }   // (moss, and new shoots while its grove stands)
+    for (const s of [-1, 1]) { const a = s * (m + 0.62), x = Math.cos(a) * 24, y = Math.sin(a) * 24; c.save(); c.translate(x, y); c.rotate(s * 0.5); c.beginPath(); c.ellipse(0, 0, 6.2, 9, 0, 0, TAU); c.fillStyle = '#1b1009'; c.fill(); c.restore(); hbGlow(c, x, y, 15, lit, 0.9); circle(c, x + 0.6, y, 3.8, lit); circle(c, x + 1.4, y, 1.8, '#fbffe8'); }   // (knots for eyes)
+  },
+};
+function wikiElderTests(add) {
+  const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkname', 'Elder sprites')); n.appendChild(el('div', 'sub', 'With its grove up, with it cut down, then as an icon.'));
+  for (const [lab, why] of [['Now', 'the Bush grown old, in full leaf, antlers of old wood and toadstools'], ['A', 'Thornwood: the Bush itself, only bigger and older. Long thorns, a crown of bare twigs'], ['B', 'Heartwood: a living stump. Its rings, roots for legs, a split in the wood for a mouth']]) { const d = lab === 'Now' ? (c, t, o) => HB_DRAW.elder(c, t, o, false, {}) : EL_TEST[lab];
+    n.appendChild(el('div', 'wkscl' + (lab === 'Now' ? ' now' : ''), `${lab} <span>${why}</span>`)); n.appendChild(hmCanvas(320, 150, (c, t) => { hmGrass(c, 0, 0, 320, 150); for (const [x, r, o] of [[78, 42, 1], [202, 42, 0], [290, 11, 1]]) { if (r > 20) hmShade(c, x + 4, 75 + 8, r, r * 0.9, 0.3); c.save(); c.translate(x, 75); c.scale(r / 50, r / 50); c.rotate(r > 20 ? 0.14 * Math.sin(t * 0.8) : -Math.PI / 2); d(c, t + o * 2, o); c.restore(); } }, true)); } add(n);
+}
 // ---- two more tries at House's and Ocean's icons (50 across from the middle, like the rest)
 const BI_TEST = {
   houseA(c, t) {   // (Doorway: a stone arch with its jaws open, and something looking out from inside)
@@ -10586,12 +10711,12 @@ function wikiIconTests(add) {   // (each big, then as small as the game shows it
     for (const [lab, why] of L) { const d = lab === 'Now' ? (c, t) => k === 'house' ? hbHouseIcon(c, t) : HB_DRAW.ocean(c, t) : lab === 'Before' ? hbHouseWall : BI_TEST[k + lab]; n.appendChild(el('div', 'wkscl' + (lab === 'Now' ? ' now' : ''), `${lab} <span>${why}</span>`)); n.appendChild(hmCanvas(320, 120, (c, t) => { c.fillStyle = '#1d1528'; c.fillRect(0, 0, 320, 120); for (const [x, r] of [[78, 50], [178, 24], [232, 16], [272, 10]]) { c.save(); c.translate(x, 60); c.scale(r / 50, r / 50); d(c, t); c.restore(); } }, true)); } add(n); }
 }
 function wikiBossTests(add) {
-  add(el('div', 'wktesth', 'Horde bosses')); add(el('div', 'sub', 'Five ideas for after round 18, and House, once all six bosses have fought together twice. None is in the game. Their themes are in the Music room, under the real ones. Tap an attack to watch it: it plays in Horde, with your aim and damage. Its numbers are a first guess, for the round set above.'));
-  { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'All together <span>the bosses there are, then House and the five ideas.</span>')); n.appendChild(hmCanvas(320, 336, (c, t) => { hmGrass(c, 0, 0, 320, 336); BOSS_ORDER.forEach((k, i) => { const x = 54 + (i % 3) * 106, y = 40 + (i / 3 | 0) * 76; drawBossMini(c, k, x, y, 24); txt(c, BOSS[k].name, x, y + 35, 9, '#cfd8dc', 'center', '700'); }); HB.forEach(([k, name], i) => { const x = 54 + (i % 3) * 106, y = 202 + (i / 3 | 0) * 82; drawHordeBoss(c, k, x, y, k === 'house' ? 23 : 19, -Math.PI / 2, t, +(k === 'elder')); txt(c, name, x, y + 39, 9, '#ffd54f', 'center', '700'); }); }, true)); add(n); }
+  add(el('div', 'wktesth', 'Horde bosses')); add(el('div', 'sub', 'Ideas for after round 18, once all six bosses have fought together twice. Elder, House and Ocean are in creative Horde, the other four aren\'t in the game. Their themes are in the Music room, under the real ones. Tap an attack to watch it: it plays in Horde, with your aim and damage. Its numbers are a first guess, for the round set above.'));
+  { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'All together <span>the bosses there are, then Elder, House and the four ideas.</span>')); n.appendChild(hmCanvas(320, 336, (c, t) => { hmGrass(c, 0, 0, 320, 336); BOSS_ORDER.forEach((k, i) => { const x = 54 + (i % 3) * 106, y = 40 + (i / 3 | 0) * 76; drawBossMini(c, k, x, y, 24); txt(c, BOSS[k].name, x, y + 35, 9, '#cfd8dc', 'center', '700'); }); HB.forEach(([k, name], i) => { const x = 54 + (i % 3) * 106, y = 202 + (i / 3 | 0) * 82; drawHordeBoss(c, k, x, y, k === 'house' ? 23 : 19, -Math.PI / 2, t, +(k === 'elder')); txt(c, name, x, y + 39, 9, '#ffd54f', 'center', '700'); }); }, true)); add(n); }
   const watch = (n, k) => { n.appendChild(el('div', 'wkscl', 'Its attacks <span>tap to watch.</span>')); const row = el('div', 'wkabrow'); VW_SPEC[k].forEach((a, i) => row.appendChild(tap(el('button', 'pill', svgI('play') + ' ' + a.n), () => showAbility(k, i)))); n.appendChild(row); };
-  wikiIconTests(add);
+  wikiElderTests(add); wikiIconTests(add);
   for (const [k, name, , look, two] of HB) { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', `${name} <span>${look}.</span>`)); n.appendChild(hmCanvas(320, k === 'house' ? 250 : 180, (c, t) => HB_SCENE[k](c, t), true)); if (k === 'house') { n.appendChild(el('div', 'wkscl', 'The hall <span>at the size it is in play.</span>')); n.appendChild(hmCanvas(320, 288, (c, t) => HB_SCENE.house(c, t, true), true)); }
-    if (k !== 'house') watch(n, k); n.appendChild(el('div', 'wkscl', `Up close <span>${two}.</span>`)); n.appendChild(hmCanvas(320, 160, (c, t) => { hmGrass(c, 0, 0, 320, 160); if (k === 'eclipse') { c.fillStyle = 'rgba(2,3,6,0.72)'; c.fillRect(0, 0, 158, 160); } c.fillStyle = '#14101c'; c.fillRect(158, 0, 4, 160); for (const i of [0, 1]) { c.save(); c.beginPath(); c.rect(i ? 162 : 0, 0, 158, 160); c.clip(); drawHordeBoss(c, k, (i ? 241 : 79) - (k === 'jugg' ? 8 : k === 'puppet' ? 10 : 0), 80, k === 'puppet' ? 46 : k === 'house' ? 70 : 43, 0.12 * Math.sin(t * 0.8), t + i * 3, i); c.restore(); } }, true)); add(n); }
+    if (k !== 'house' && k !== 'elder') watch(n, k); n.appendChild(el('div', 'wkscl', `Up close <span>${two}.</span>`)); n.appendChild(hmCanvas(320, 160, (c, t) => { hmGrass(c, 0, 0, 320, 160); if (k === 'eclipse') { c.fillStyle = 'rgba(2,3,6,0.72)'; c.fillRect(0, 0, 158, 160); } c.fillStyle = '#14101c'; c.fillRect(158, 0, 4, 160); for (const i of [0, 1]) { c.save(); c.beginPath(); c.rect(i ? 162 : 0, 0, 158, 160); c.clip(); drawHordeBoss(c, k, (i ? 241 : 79) - (k === 'jugg' ? 8 : k === 'puppet' ? 10 : 0), 80, k === 'puppet' ? 46 : k === 'house' ? 70 : 43, 0.12 * Math.sin(t * 0.8), t + i * 3, i); c.restore(); } }, true)); add(n); }
   const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'How big <span>next to the Mech and you, at the size they would have. House isn\'t here: it\'s 26 blocks by 20, as your house is.</span>')); n.appendChild(hmCanvas(320, 256, (c, t) => { hmGrass(c, 0, 0, 320, 256); c.scale(0.78, 0.78); [[76, 76], [205, 76], [334, 76], [76, 232], [205, 232]].forEach(([x, y], i) => { drawHordeBoss(c, HB[i][0], x, y, HB[i][2], -Math.PI / 2, t + i, +(HB[i][0] === 'elder')); txt(c, HB[i][1], x, y + Math.max(78, HB[i][2] + 20), 12, '#ffffff', 'center', '800'); }); hbMech(c, 318, 234, -Math.PI / 2); hmHero(c, 384, 242); txt(c, 'Mech', 318, 310, 12, '#ffffff', 'center', '800'); txt(c, 'You', 384, 310, 12, '#ffffff', 'center', '800'); }, true)); add(n);
 }
 function wikiAppIcons(add) {
@@ -11548,7 +11673,7 @@ const altarTarget = () => altarUp() && !(G.altar.wardT > 0);   // (the enemies c
 const lightOut = () => !!(G && G.coop && G.altar && G.altar.dead);
 const ENEMY_ALTAR_CD = 1;   // (an enemy at the altar hits it for its contact damage once a second)
 const canSee = (e, q) => dist(e.x, e.y, q.x, q.y) < BOSS_SIGHT && (!G.blocks.length || lineBlockT(e.x, e.y, q.x, q.y, 0) < 0);
-const knowsAll = e => e.ghost || LAB_HORDE.includes(e.boss) || e.boss === 'storm' || e.boss === 'shade' || e.type === 'phantom';   // (the Ghost, its clones, the Storm and You always know where you are)
+const knowsAll = e => e.ghost || e.boss === 'house' || e.boss === 'ocean' || e.boss === 'storm' || e.boss === 'shade' || e.type === 'phantom';   // (the Ghost, its clones, the Storm and You always know where you are)
 // what an enemy is after (Horde, the altar standing): sets e.goAltar, or e.tp to the one of you it's after
 // Horde: which of the ones it knows of an enemy goes for: it keeps the one it's after if that one's still about as near
 // as the nearest; otherwise any of those about as near (FAIR_BAND, more for a boss), at random: you no more than a bot
@@ -11593,7 +11718,7 @@ function altarNav(e) {
 }
 // can this boss drop what it's doing to go for the altar (not mid-leap, mid-throw or mid-beam)?
 const altarSeeker = e => (e.boss === 'titan' && e.bs.state === 'walk') ||   // (a trample run it's started, it finishes)
-  e.boss === 'monster' || (e.boss === 'robot' && e.bs.state === 'walk');
+  e.boss === 'monster' || ((e.boss === 'robot' || e.boss === 'elder') && e.bs.state === 'walk');
 const ROBOT_ALTAR_R = 280;   // (the Robot stops this far off the altar, with a clear line to it, and shoots it)
 function bossSeekAltar(e) {
   const A = ALTAR, bs = e.bs, d = dist(e.x, e.y, A.x, A.y), reach = e.r + A.r + 4;
@@ -12275,12 +12400,13 @@ function breakRoof(x, y, r) {
 // ---- the altar: in the middle of the hall, unbreakable. Fall in a round and you're there, out of the fight, till the
 // round ends (a boss fight won): then you all rise again with FALL_BACK of your health. All three fallen: the run's over
 const altarSpot = q => { const a = -Math.PI / 2 + G.players.indexOf(q) * TAU / 3; return { x: ALTAR.x + Math.cos(a) * 22, y: ALTAR.y + Math.sin(a) * 22 }; };
+const wipeOwn = p => { p.wipe = false; const keep = G.player; useP(p); for (const k of OWN_KEYS) { const v = G[k]; if (Array.isArray(v)) v.length = 0; } G.decoy = null; G.pendingSuper = false; useP(keep); };   // (its shots and effects go with it)
 function goFall(p) {
   if (p.mech) mechReset(p);
   p.hp = 0; p.dead = true; p.pain = []; p.burn = null; p.heat = 0; p.stunT = 0; p.chillT = 0; p.detK = 0; p.recT = 0; p.healAcc = p.healT = 0; p.outT = 0; p.endure = p.enh = p.superRegen = null; p.super = null; p.ctlDmg = undefined;
   const up = ownRise(p), rv = gear0(p, 'revive'), when = up ? 'Rising at the altar' : rv ? 'Back From The Dead in ' + Math.ceil(p.reviveCd) + 's' : null;
   sfx('hurt', 0.8);
-  const keep = G.player; useP(p); for (const k of OWN_KEYS) { const v = G[k]; if (Array.isArray(v)) v.length = 0; } G.decoy = null; G.pendingSuper = false; useP(keep);
+  if (G.ownQ === p) p.wipe = true; else wipeOwn(p);   // (in the middle of its own shots: once they're done)
   const s = altarSpot(p); (G.spirits || (G.spirits = [])).push({ q: p, x: p.x, y: p.y, y0: p.y, t: 0, st: 'rise', trail: [] }); p.x = s.x; p.y = s.y; p.vx = p.vy = 0;
   for (const e of G.enemies) if (e.tp === p) e.tp = null;
   p.fellT = G.time; if (G.mode === 'creative') { if (G.ctl === p) { G.ctl = G.me; G.view = G.me; } banner((p === G.me ? 'You' : p.name) + ' fell (creative: back in 2s)', null, 1.4); return; }
@@ -12841,8 +12967,8 @@ function drawNature(c) {
   const edge = a => R * (1 + 0.04 * Math.sin(a * 7 + t * 2));   // (a gently lumpy outline)
   const body = () => { c.beginPath(); c.moveTo(-R * 0.12, 0); for (let i = 0; i <= 36; i++) { const a = m + (TAU - 2 * m) * i / 36, rr = edge(a); c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); };
   c.fillStyle = '#040904'; c.beginPath(); c.moveTo(-R * 0.12, 0); c.arc(0, 0, R * 0.92, -m, m); c.closePath(); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1;   // (the dark of its mouth)
-  const lit = N.lit || 0; body(); c.fillStyle = N.hurt > 0 ? '#66bb6a' : '#16301c'; c.fill(); if (lit > 0.02) { c.fillStyle = `rgba(255,236,170,${0.2 * lit})`; c.fill(); } c.strokeStyle = '#0b1a0e'; c.lineWidth = 3.5; c.stroke();   // (dark forest green, a thick darker rim, like a boss's)
-  circle(c, -R * 0.35, -R * 0.35, R * 0.35, '#1b3a22');   // (one soft clump of leaves)
+  const lit = N.lit || 0; body(); c.fillStyle = N.hurt > 0 ? '#66bb6a' : mix('#16301c', '#ffecaa', 0.2 * lit); c.fill(); c.strokeStyle = '#0b1a0e'; c.lineWidth = 3.5; c.stroke();   // (dark forest green, a thick darker rim, like a boss's)
+  circle(c, -R * 0.35, -R * 0.35, R * 0.35, mix('#1b3a22', '#ffecaa', 0.27 * lit));   // (one soft clump of leaves: in a Mech's light it catches it too, a little more than the rest)
   // two big thorns for teeth on each lip, pointing into its mouth
   c.fillStyle = '#2a1a10';
   for (const sg of [-1, 1]) for (const f of [0.45, 0.8]) { const a = sg * m, px = Math.cos(a) * R * f, py = Math.sin(a) * R * f, ta = a - sg * Math.PI / 2 + sg * 0.4, w = 3;
@@ -13532,9 +13658,10 @@ const THEME_INFO = {
   puppetB: 'Curtain Up: a sly clarinet on tiptoe over plucked strings, two wooden feet',
   houseA: 'Upstairs: heavy steps overhead, a creaking board, an old piano out of tune',
   houseB: 'Foundations: stone grinding on stone, a hammer, low humming',
-  oceanA: 'Riptide: low strings rolling fast, drums like surf, a horn over it',
+  houseC: 'Pipes: a tune knocked on the water pipes, a boiler humming, steam getting out',
+  houseD: 'Gramophone: an old record in an empty room, its tune wobbling, a plucked bass, crackle',
   oceanB: 'Shanty: a squeezebox, boots on the deck, a crew singing along',
-  ocean: 'Surf: only the sea, in time. Waves build for a bar and break on the beat, foam hissing back',
+  ocean: 'Riptide: low strings rolling fast, brighter toward the end of each bar',
 };
 function showMusicRoom() {
   audioInit(); hudButtons();
@@ -13543,11 +13670,11 @@ function showMusicRoom() {
   s.appendChild(el('div', 'h2', 'Music room'));
   s.appendChild(el('div', 'sub', 'A marching snare holds the beat; every boss adds its own instrument on top, the same way they stack in a team-up fight. Tap a theme to add or remove it.'));
   const list = el('div', 'col'); list.style.maxWidth = '340px';
-  const cards = {}, base = k => MUS_TESTS.includes(k) ? k.replace(/[AB]$/, '') : k, called = k => (HB.find(b => b[0] === base(k)) || [0, BOSS[base(k)] && BOSS[base(k)].name])[1];
+  const cards = {}, base = k => MUS_TESTS.includes(k) ? k.replace(/[A-D]$/, '') : k, called = k => (HB.find(b => b[0] === base(k)) || [0, BOSS[base(k)] && BOSS[base(k)].name])[1];
   for (const k of MUS_LAYERS) {
-    if (k === MUS_TESTS[0]) { list.appendChild(el('div', 'wktesth', 'Test themes')); list.appendChild(el('div', 'sub', 'Two tries each, A and B, for the five boss ideas in the wiki\'s Testing tab, and for House and Ocean. Not in the game.')); }
+    if (k === MUS_TESTS[0]) { list.appendChild(el('div', 'wktesth', 'Test themes')); list.appendChild(el('div', 'sub', 'For the boss ideas in the wiki\'s Testing tab, and other tries for Elder, House and Ocean. Not in the game.')); }
     const c = el('button', 'mcard'); c.appendChild(iconCanvas('b_' + base(k), 38));
-    const tx = el('div', 'mtxt'), name = el('b', '', MUS_TESTS.includes(k) ? called(k) + (/B$/.test(k) ? ' · Test B' : ' · Test A') : BOSS[k].name + ' theme'); tx.appendChild(name); const info = el('small', '', THEME_INFO[k]); tx.appendChild(info); c.appendChild(tx);
+    const tx = el('div', 'mtxt'), name = el('b', '', MUS_TESTS.includes(k) ? called(k) + ' · Test ' + (/[B-D]$/.test(k) ? k.slice(-1) : 'A') : BOSS[k].name + ' theme'); tx.appendChild(name); const info = el('small', '', THEME_INFO[k]); tx.appendChild(info); c.appendChild(tx);
     const st = el('span', 'mstate', 'OFF'); c.appendChild(st);
     tap(c, () => { const L = AU.jb.layers; if (L.has(k)) L.delete(k); else L.add(k); paint(); });
     cards[k] = { c, st, info, name }; list.appendChild(c);
@@ -14454,6 +14581,14 @@ function wikiBoss(k) {
       `<b>Weapons</b>: its Railgun locks a line on you, shown up to the first wall or crate, and fires down it after ${SHADE_RAIL_T[0]}s. Its Flamethrower leaves shadow fire on the floor. Its Hose slows you.`,
       `<b>Staff</b>: it copies your <b>offensive basic spells and Corruption</b>, upgrades included, as they are when it's summoned. In Horde each You keeps its own copy. It never uses your Super Spell, defensive spells or Foresight. See each one below, under <b>Staff</b>.`,
       hard(`it plays better (also dodges your flames, keeps out of your melee reach, never stands still), its Railgun fires after ${SHADE_RAIL_T[1]}s, and it tracks you closer: ${shadeTrackList(1)}. <b>Switching</b>: every second there's a ${SHADE_SWITCH * 100}% chance its tracking switches for ${SHADE_SWITCH_T[0]} to ${SHADE_SWITCH_T[1]}s, with no sign of it. Either <b>reversed</b>, ahead of you, where you'll be when its attack arrives, or <b>head on</b>, right where you are. There's no lag in either. The Railgun only ever switches to reversed.`)];
+    case 'elder': return [
+      `<b>Only in creative Horde</b>, from the lab. It walks at you at ${d.spd} px/s and hits on contact for <b>${dm(d.dmg)}</b> (once a second). If it can't see any of you, it goes for the altar.`,
+      `<b>Its grove</b>: the ${EL.n} trees nearest where it turns up glow green. Each one standing gives its leaves +${wn(EL.dmg * 100)}% damage and heals it ${wn(EL.heal * 100, 2)}% of its health a second: +${Math.round(EL.dmg * EL.n * 100)}% and ${wn(EL.heal * EL.n * 100, 2)}% with all of them. Only the Mech's Chainsaw cuts trees. As they go, its antlers go bare and it dries out.`,
+      `<b>Regrowth</b>: every ${EL.every}s a stump of its grove grows back, ${EL.cap(rd)} times at most in a fight (4, and 1 more each round).`,
+      `<b>Leaf Storm</b>: within ${EL.stand} of you, in sight, every ${EL.cd.join(' to ')}s. It opens its mouth for ${EL.gape}s, then blows leaves ahead of it for ${EL.storm}s: ${EL.leaves}, and ${EL.perLeaf} more for each tree of its grove. <b>${dm(EL.leaf)}</b> each before its grove, up to ${EL.spread}° off to either side, and no two fly alike. It walks sideways all the while and turns at only ${EL.turn}°/s. Get round behind it. Anything solid stops them, and takes the leaf's own damage.`,
+      `<b>Green Breath</b> (team-ups): a green beam ties it to the most hurt boss within ${EL.reach} for ${EL.beamT}s. Everything its grove would heal it for heals that boss instead, as a share of that boss's health, and it keeps behind it. Then it needs ${EL.beamCd}s. It lets go if it's stunned, if they're over ${EL.snap} apart, or if its grove is gone. It helps the Titan, the Monster, the Robot and You.`,
+      hard(`its Leaf Storm and Green Breath come 25% oftener (Impossible 50%).`),
+    ];
     case 'house': return [
       `<b>Only in creative Horde</b>, from the lab. The house you hold repairs itself fully, then wakes up. It has no body: its walls and doorways are its health, and it's beaten once <b>half</b> of them are broken. What you broke stays broken till the round's over.`,
       `<b>Aim</b>: nothing aims at it for you. You fire at whatever part of it you're facing, if nothing else is in the way; real enemies come first. Blocks with <b>eyes</b> take double damage. A blast or a swing over several blocks does full damage to one and ${HS.more * 100}% to the rest. AI players do find it by themselves.`,
@@ -14489,7 +14624,7 @@ function wikiBossStats(k) {
   if (k === 'ghost') out.push(['Move speed', '230 px/s circling, ' + GHOST_DASH_SP + ' dashing']);
   else if (k === 'titan') out.push(['Move speed', `${d.spd} px/s (${Math.round(d.spd * TRAMPLE_MUL)} trampling)`]);
   else if (k === 'monster') out.push(['Move speed', `${d.spd} px/s (70 refreshed)`]);
-  else if (k === 'robot') out.push(['Move speed', `${d.spd} px/s`]);
+  else if (k === 'robot' || k === 'elder') out.push(['Move speed', `${d.spd} px/s`]);
   if (k !== 'storm' && k !== 'shade') { out.push(['Steering', d.steer + '°/s']); out.push(['Footwork', `${Math.round(d.foot * 100)}% <small>(path bends at ${Math.round(d.steer * d.foot)}°/s)</small>`]); }
   if (k === 'shade') out.push(['Steering', SHADE_STEER + '°/s (its aim)']);
   if (k === 'robot') out.push(['Analysis', robotAnalysisMax({ hard: WK.hard }) + 's']);
@@ -15004,47 +15139,6 @@ const hvMark = (x, y, r, dur, end, col = '#ff5252') => hvAct({ lay: -1, dur, end
 const hvTurn = (to, dps) => { HVB.look = turnTo(HVB.look, to, dps * DEG * DT); }, hvFace = dps => hvTurn(Math.atan2(G.me.y - HVB.y, G.me.x - HVB.x), dps);
 const hvText = (s, x, y, col = '#ffe082') => addText(x, y, s, col, 10, 1);
 
-// ---------- the Elder ----------
-// The Bush's old king. Its grove is the EL.n trees nearest where it stands as the fight starts: everything it does goes by how many of them are up
-const EL = { n: 24, dmg: 0.03, heal: 0.0004, leaves: 14, perLeaf: 4, leaf: 5, every: 4, cap: r => 4 + r, mend: 0.04 };
-const elUp = () => HVB.trees.filter(q => !q.stump).length, elK = (n = elUp()) => 1 + EL.dmg * n;
-function elStage(dx, dy, bx, by, n = EL.n) {
-  V.clear(true); V.put(dx, dy); hvNew('elder', bx - dx, by - dy, 46); HVB.trees = (G.trees || []).filter(q => !q.stump).sort((a, b) => d2(a.x, a.y, HVB.x, HVB.y) - d2(b.x, b.y, HVB.x, HVB.y)).slice(0, n); HVB.all = n; HVB.o = 1; HVB.ex.open = 0.3; HVB.grown = 0; G.treesCut = 1;   // (so there's no banner about the Bush)
-  hvAct({ lay: 2, dur: 99, draw(c, a) { for (const q of HVB.trees) if (!q.stump) hbGlow(c, q.x, q.y, q.r * 1.25, '#a5ff6b', 0.2 + 0.08 * Math.sin(a.t * 2 + q.x)); } });   // (its grove: a green glow on them)
-}
-function elTick(t, regen) {   // (stronger with its grove: o, how lush it is; regen: it heals off it)
-  const n = elUp(); HVB.o = lerp(HVB.o, clamp(n / HVB.all, 0, 1), 0.05); HVB.label = `Grove ${n}/${HVB.all}: +${Math.round(EL.dmg * n * 100)}% damage`; HVB.labelCol = '#b2ff59'; if (!regen) return n;
-  HVB.hp = Math.min(HVB.max, HVB.hp + HVB.max * EL.heal * n * DT); if (n && vwEvery(t, 0.28)) { const q = pick(HVB.trees.filter(q => !q.stump)); if (q) hvAct({ lay: 2, dur: 1, draw(c, a) { const u = a.t, x = lerp(q.x, HVB.x, u), y = lerp(q.y, HVB.y, u) - Math.sin(u * Math.PI) * 24; hbGlow(c, x, y, 11, '#a5ff6b', 0.8); circle(c, x, y, 2.6, '#f4ffe0'); } }); }
-  if (vwEvery(t, 1)) addText(HVB.x + rand(-14, 14), HVB.y - 54, `+${wn(EL.heal * n * 100, 1)}%`, '#b2ff59', 10, 0.8); return n;
-}
-function elRegrow(q) {   // (a stump shoots up again)
-  q.stump = false; q.cut = 0; q.fade = 1; const r = q.r, w = q.tr; HVB.grown++; sfx('crackle', 0.4); burst(q.x, q.y, 9, '#8bc34a', 120, 0.5, 2.6); hvAct({ lay: -1, dur: 1.3, tick(a) { const u = 1 - (1 - a.t / 1.3) ** 3; q.r = r * (0.12 + 0.88 * u); q.tr = w * (0.5 + 0.5 * u); }, end() { q.r = r; q.tr = w; }, draw(c, a) { ring(c, q.x, q.y, 14 + 40 * a.t, `rgba(165,255,107,${0.7 * (1 - a.t / 1.3)})`, 3); } }); hvText('Regrown', q.x, q.y - 24, '#b2ff59');
-}
-function elLeaf(a0) {   // (one leaf, blown out of its mouth: no two fly alike)
-  const a = a0, s = rand(0, 9), L = { x: HVB.x + Math.cos(HVB.look) * 20 + rand(-8, 8), y: HVB.y + Math.sin(HVB.look) * 20 + rand(-8, 8), v: rand(120, 320), z: rand(6, 10.5), col: pick(['#2e7d32', '#558b2f', '#8bc34a', '#c0ca33', '#d4a72c']), w: rand(1.6, 4), sp: rand(4, 9) * (Math.random() < 0.5 ? 1 : -1) };
-  hvAct({ lay: 1, dur: rand(1.7, 3.1), tick(q) { L.v = Math.max(55, L.v - 130 * DT); const g = a + 0.75 * Math.sin(q.t * L.w + s); L.x += Math.cos(g) * L.v * DT; L.y += Math.sin(g) * L.v * DT; if (q.t < q.dur - 0.3 && hvNear(L.x, L.y, 5)) { hvHurt(EL.leaf * elK(), L.x, L.y); burst(L.x, L.y, 4, L.col, 90, 0.3, 2); q.dead = true; } else if (lineBlockT(L.x, L.y, L.x + 1, L.y + 1, 3) >= 0) q.dead = true; },
-    draw(c, q) { c.globalAlpha = Math.min(1, (q.dur - q.t) / 0.35); hbLeafAt(c, L.x + 2, L.y + 5, s + q.t * L.sp, L.z * 1.8, L.z * 0.75, 'rgba(0,0,0,0.25)'); hbLeafAt(c, L.x, L.y, s + q.t * L.sp, L.z * 2.1, L.z * 0.95, '#14270f'); hbLeafAt(c, L.x, L.y, s + q.t * L.sp, L.z * 1.7, L.z * 0.68, L.col); } });
-}
-function elStorm(T = 2.6) {   // (its mouth opens wide and it turns on the spot, blowing)
-  const n = EL.leaves + EL.perLeaf * elUp(); sfx('roar', 0.5); hvAct({ dur: T + 0.5, k: 0, tick(a) { HVB.ex.open = lerp(HVB.ex.open, a.t < T + 0.3 ? 1 : 0.3, 0.16); HVB.ex.hot = 1.3; if (a.t < 0.5) return; HVB.shake = 0.7; HVB.look += 2.5 * DT; const due = Math.min(n, Math.floor(n * (a.t - 0.5) / (T - 0.5))); if (hvEvery(a, 's', 0.2)) sfx('whoosh', 0.3); while (a.k < due) { a.k++; elLeaf(HVB.look + rand(-1, 1) * (Math.random() < 0.3 ? 2.6 : 0.8)); } }, end() { HVB.shake = 0; HVB.ex.open = 0.3; HVB.ex.hot = 1; } }); return n;
-}
-const elCut = (go, d = 62) => { const p = G.me, up = HVB.trees.filter(q => !q.stump).sort((a, b) => d2(a.x, a.y, p.x, p.y) - d2(b.x, b.y, p.x, p.y)); HVB.go = HVB.go && !HVB.go.stump ? HVB.go : up[0]; if (HVB.go) V.drive(HVB.go.x, HVB.go.y, d); else V.stop(); };
-VW_SPEC.elder = [
-  { n: 'Its grove', horde: 1, dur: 10, z: 0.68, d: () => `The ${EL.n} trees nearest it glow green: that's its grove. Each one standing gives it +${EL.dmg * 100}% damage and ${wn(EL.heal * 100, 2)}% of its health back a second, up to +${Math.round(EL.dmg * EL.n * 100)}% and ${wn(EL.heal * EL.n * 100, 1)}%. Cut them down and it dries out. The Mech's Chainsaw is made for this.`,
-    setup() { elStage(-60, 600, 70, 650); HVB.hp = HVB.max * 0.45; V.mech('ward', 'saw', 'saw'); HVB.T.untouchable = true; V.shoot(true); }, step(t) { hvFace(50); elTick(t, true); elCut(); } },
-  { n: 'Regrowth', horde: 1, dur: 11, z: 0.72, d: () => `All through the fight, one of its grove's stumps grows back every ${EL.every}s (sped up here). It can only do that so many times a round: ${EL.cap(1)} in round 1, one more every round after${WK.round > 1 ? `, so ${EL.cap(WK.round)} in round ${WK.round}` : ''}. Once it's used them up, what you cut stays cut.`,
-    setup() { elStage(-60, 600, 70, 650); V.mech('ward', 'saw', 'saw'); HVB.T.untouchable = true; V.shoot(true); HVB.trees.slice().sort((a, b) => d2(a.x, a.y, G.me.x, G.me.y) - d2(b.x, b.y, G.me.x, G.me.y)).slice(1, 7).forEach(q => { q.stump = true; q.fellAt = -9; q.fallA = 0; }); },
-    step(t) { hvFace(50); elTick(t); elCut(); const cap = Math.min(6, EL.cap(WK.round)), left = cap - HVB.grown; if (left > 0 && vwEvery(t, 1.5, 1)) { const q = HVB.trees.find(q => q.stump && q !== HVB.go); if (q) { elRegrow(q); HVB.ex.open = 0.8; hvIn(0.4, () => { HVB.ex.open = 0.3; }); } } HVB.label = left > 0 ? `Regrowths left this round: ${left}` : 'None left this round'; HVB.labelCol = left > 0 ? '#b2ff59' : '#d7b98a'; } },
-  { n: 'Leaf storm', horde: 1, dur: 10.5, z: 0.72, d: () => `It opens its mouth wide and blows leaves everywhere while it turns: ${EL.leaves}, and ${EL.perLeaf} more for each tree of its grove, so ${EL.leaves + EL.perLeaf * EL.n} at most. ${hvD(EL.leaf)} each, more with its grove. No two fly alike. Walls and crates stop them. First with its whole grove, then with 5 trees left.`,
-    setup() { elStage(0, 455, 0, 625); }, step(t) { const u = t % 5.2; if (u > 3.2 || u < 0.3) hvFace(160); elTick(t); if (vwEvery(t, 5.2, 0.3)) elStorm(); if (vwEvery(t, 99, 4.4)) { const L = HVB.trees.slice(5); for (const q of L) { q.stump = true; q.fellAt = G.time; q.fallA = Math.atan2(q.y - HVB.y, q.x - HVB.x); } sfx('crackle', 0.6); } V.strafe(t, 1.5); } },
-  { n: 'Green breath', horde: 1, dur: 11, z: 0.66, d: () => `In a team-up it stays behind another boss and breathes green energy into it: ${EL.mend * 100}% of that boss's health each with its whole grove up, down to ${EL.mend * 50}% with none. It does nothing for the Ghost, the Storm or House. If only those are left, it fights you itself.`,
-    setup() { elStage(0, 400, 0, 720, 24); HVB.noBar = true; const e = spawnBoss('titan', HOUSE_CX, HOUSE_CY + 600); e.hp = e.maxHp * 0.35; G.phaseBosses = [e]; refreshBosses(); G.banners.length = 0; HVB.T.untouchable = true; V.shoot(true); G.me.bonus.health += 400; refreshStats(G.me); G.me.hp = G.me.maxHp; V.focus({ x: HOUSE_CX, y: HOUSE_CY + 560 }); },
-    step(t) { const e = G.bosses.find(b => b.boss === 'titan'), p = G.me; if (!e) return; e.bs.actT = Math.max(e.bs.actT, 1); const a = Math.atan2(e.y - p.y, e.x - p.x), gx = e.x + Math.cos(a) * 108, gy = Math.max(HOUSE_CY + 385, e.y + Math.sin(a) * 108), d = Math.hypot(gx - HVB.x, gy - HVB.y) || 1, v = Math.min(95, d * 3); HVB.x += (gx - HVB.x) / d * v * DT; HVB.y += (gy - HVB.y) / d * v * DT; hvTurn(Math.atan2(e.y - HVB.y, e.x - HVB.x), 160); HVB.label = 'Behind the Titan'; HVB.labelCol = '#b2ff59';
-      if (vwEvery(t, 1.5, 0.8)) { HVB.ex.open = 0.95; HVB.ex.hot = 1.5; hvIn(0.45, () => { HVB.ex.open = 0.3; HVB.ex.hot = 1; }); sfx('whoosh', 0.4); const q = { x: HVB.x + Math.cos(HVB.look) * 40, y: HVB.y + Math.sin(HVB.look) * 40, T: [] }; hvAct({ lay: 1, dur: 3, tick(b) { const g = Math.atan2(e.y - q.y, e.x - q.x); q.T.unshift([q.x, q.y]); q.T.length = Math.min(q.T.length, 12); q.x += Math.cos(g) * 150 * DT; q.y += Math.sin(g) * 150 * DT; if (dist(q.x, q.y, e.x, e.y) < e.r * 0.7) { b.dead = true; const h = e.maxHp * EL.mend * (0.5 + 0.5 * elUp() / EL.n); e.hp = Math.min(e.maxHp, e.hp + h); addText(e.x, e.y - e.r - 16, '+' + Math.round(h), '#b2ff59', 14, 1); addFx({ kind: 'ring', x: e.x, y: e.y, r: e.r + 22, color: '#a5ff6b', dur: 0.5 }); burst(e.x, e.y, 12, '#a5ff6b', 150, 0.5, 3); sfx('heal', 0.5); } },
-        draw(c, b) { q.T.forEach(([x, y], i) => circle(c, x, y, 11 - i * 0.85, `rgba(118,255,3,${0.34 - i * 0.027})`)); hbGlow(c, q.x, q.y, 34, '#76ff03', 0.7); circle(c, q.x, q.y, 11.5, '#a5ff6b'); circle(c, q.x - 2, q.y - 2, 6, '#f4ffe0'); for (let i = 0; i < 3; i++) hbLeafAt(c, q.x + Math.cos(b.t * 6 + i * 2.1) * 17, q.y + Math.sin(b.t * 6 + i * 2.1) * 17, b.t * 6 + i * 2.1 + 1.5, 9, 4, '#558b2f'); } }); }
-      { const g = -1.2 + t * 0.42; V.to(HOUSE_CX + Math.cos(g) * 185, HOUSE_CY + 575 + Math.sin(g) * 165, 4); } } },
-];
-
 // ---------- the Eclipse ----------
 const ecStage = (dy, gap, r = 42) => { V.clear(); V.put(0, dy); V.dark(); hvNew('eclipse', 0, gap, r, { glow: 105 }); };
 VW_SPEC.eclipse = [
@@ -15192,6 +15286,23 @@ VW_SPEC.house = [
     setup() { hzStage(40, 150, 'eyes', 2); hzEnd(); V.mech('ward', 'cannon', 'assault'); V.shoot(true); V.focus({ x: HOUSE_CX, y: HOUSE_CY + 110 }); }, step(t) { const S = G.hs; if (!S || !S.live) { V.stop(); return; } if (t < 0.5) V.walk(1, -0.15); else if (t < 2) V.stop(); else if (t < 2.5) V.walk(-0.2, 1); else V.stop(); if (vwEvery(t, 99, 4)) S.hp = Math.min(S.hp, S.total * (1 - HS.share)); } },
 ];
 let HVD = null;   // (the doorway being shown)
+// ---------- Elder: the real one, as in creative Horde ----------
+function ezStage(dx, dy, bx, by, still = true) {   // (you, and it; from the house's middle. still: it only does what the video makes it do)
+  V.clear(true); V.put(dx, dy); G.treesCut = 1; const e = spawnBoss('elder', HOUSE_CX + bx, HOUSE_CY + by); G.phaseBosses = [e]; refreshBosses(); G.banners.length = 0; G.shake = 0; G.me.bonus.health += 200; refreshStats(G.me); G.me.hp = G.me.maxHp; e.bs.beamCd = e.bs.cd = 99; e.bs.regT = 999; e.look = e.heading = Math.atan2(G.me.y - e.y, G.me.x - e.x); if (still) e.spd = 0; V.focus(null); return e;
+}
+const ezCut = (e, d = 62) => { const p = G.me; if (!HVD || !HVD.r || HVD.stump || !e.bs.grove.includes(HVD)) HVD = e.bs.grove.filter(q => !q.stump).sort((a, b) => d2(a.x, a.y, p.x, p.y) - d2(b.x, b.y, p.x, p.y))[0]; if (HVD) V.drive(HVD.x, HVD.y, d); else V.stop(); };
+VW_SPEC.elder = [
+  { n: 'Its grove', horde: 1, dur: 10, z: 0.68, d: () => `The ${EL.n} trees nearest where it turns up glow green: that's its grove. Each one standing gives it +${wn(EL.dmg * 100)}% damage and ${wn(EL.heal * 100, 2)}% of its health back a second, up to +${Math.round(EL.dmg * EL.n * 100)}% and ${wn(EL.heal * EL.n * 100, 2)}%. Cut them down and it dries out. Only the Mech's Chainsaw can.`,
+    setup() { const e = ezStage(-60, 600, 70, 650); e.hp = e.maxHp * 0.45; e.untouchable = true; V.mech('ward', 'saw', 'saw'); V.shoot(true); V.focus(e); }, step() { const e = vwB('elder'); if (e) ezCut(e); } },
+  { n: 'Regrowth', horde: 1, dur: 11, z: 0.7, d: () => `Every ${EL.every}s one of its grove's stumps grows back (sped up here). It can only do that so many times in a fight: ${EL.cap(1)} in round 1, one more every round after${WK.round > 1 ? `, so ${EL.cap(WK.round)} in round ${WK.round}` : ''}. After that, what you cut stays cut.`,
+    setup() { const e = ezStage(-60, 600, 70, 650); e.untouchable = true; V.mech('ward', 'saw', 'saw'); V.shoot(true); V.focus(e); e.bs.grove.slice().sort((a, b) => d2(a.x, a.y, G.me.x, G.me.y) - d2(b.x, b.y, G.me.x, G.me.y)).slice(1, 7).forEach(q => { q.stump = true; q.fellAt = -9; q.fallA = 0; }); e.bs.left = 5; }, step(t) { const e = vwB('elder'); if (!e) return; if (vwEvery(t, 1.5, 1)) e.bs.regT = 0; ezCut(e); } },
+  { n: 'Leaf Storm', horde: 1, dur: 11, z: 0.74, d: () => `Within ${EL.stand} of you it opens its mouth for ${EL.gape}s, then blows leaves ahead of it for ${EL.storm}s: ${EL.leaves}, and ${EL.perLeaf} more for each tree of its grove, ${Math.round(EL.leaves + EL.perLeaf * EL.n)} at most. ${vwDmg(EL.leaf)} each, more with its grove. They fly up to ${EL.spread}° off to either side. It walks sideways as it blows, and only turns ${EL.turn}°/s, so get round behind it. Walls stop leaves.`,
+    setup() { const e = ezStage(0, 430, 0, 640); V.focus({ x: HOUSE_CX, y: HOUSE_CY + 545 }); e.bs.cd = 0.3; }, step(t) { const e = vwB('elder'); if (!e) return; if (vwEvery(t, 99, 5.2)) e.bs.cd = 0; if (t < 4.6) V.strafe(t, 1.5); else if (t < 5.4) V.stop(); else { const p = G.me, a = Math.atan2(p.y - e.y, p.x - e.x) + 0.5; V.to(e.x + Math.cos(a) * 150, e.y + Math.sin(a) * 150, 4); } } },
+  { n: 'Green Breath', horde: 1, dur: 11, z: 0.66, d: () => `In a team-up it ties itself to another boss with a green beam for ${EL.beamT}s, and keeps behind it. Everything its grove would heal it for heals that boss instead: ${wn(EL.heal * EL.n * 100, 2)}% of its health a second with all ${EL.n} trees. Then it needs ${EL.beamCd}s. Stun it, or get them ${EL.snap} apart, and it lets go. It can't help the Ghost, the Storm, House or Ocean.`,
+    setup() { const e = ezStage(0, 380, 0, 665, false); e.untouchable = true; const m = spawnBoss('titan', HOUSE_CX, HOUSE_CY + 530); m.hp = m.maxHp * 0.35; m.bs.trampleCd = 99; m.spd = 20; G.phaseBosses = [e, m]; refreshBosses(); G.banners.length = 0; e.bs.beamCd = 0.8; V.shoot(true); V.focus({ x: HOUSE_CX, y: HOUSE_CY + 520 }); },
+    step(t) { const m = vwB('titan'); if (!m) return; m.bs.actT = Math.max(m.bs.actT, 1); m.bs.trampleCd = 99; const g = -1.9 + t * 0.3; V.to(HOUSE_CX + Math.cos(g) * 185, HOUSE_CY + 530 + Math.sin(g) * 165, 4); } },
+];
+
 // ---------- Ocean: the real one, as in creative Horde ----------
 function ozStage(dx, dy, tide, o = {}) {
   const p = V.put(dx, dy); G.treesCut = 1; G.blocks = G.blocks.filter(B => !(B.kind === 'crate' && Math.abs(B.x - HOUSE_CX) < 170 && B.y > HOUSE_CY + 40)); G.blkVer = (G.blkVer || 0) + 1; { const b = spawnBoss('titan', HOUSE_CX + (o.bx === undefined ? 1500 : o.bx), HOUSE_CY + (o.by === undefined ? -1500 : o.by)); if (o.bx === undefined) { b.spd = 0; b.bs.actT = 999; } HVB = null; G.ozB = b; }

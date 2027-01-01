@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.100.0
+
+### Elder (creative Horde only)
+- The Elder is a real boss now, just called Elder. Spawn it from the lab.
+- Its grove: the 24 trees nearest it glow. Each one standing makes its leaves hit harder and heals it. The Mech's Chainsaw cuts them down, and some grow back.
+- Leaf Storm goes ahead of it now, not all round. Badly aimed, slow to turn, and it walks sideways as it blows.
+- Green Breath is a green beam tied to another boss. For 6s the healing of its grove goes to that boss instead of itself, then it has to wait 12s.
+- No more numbers over it, and nothing flies from its trees to it.
+
+### The Bush
+- Twice the health: 180 in round 1 and 30 more each round. It was 90 and 15.
+- Fixed: in a Mech's headlights its clump of leaves stayed dark while the rest lit up.
+
+### Fixed
+- Horde could freeze if something your own shot set off killed you.
+
+### Music room
+- Ocean's theme is now Riptide, the old Test A, with only its strings: no horn, drums or surf.
+- Two more tests for House: Pipes (C) and Gramophone (D).
+- Elder's theme is Old Wood. Deep Forest is still there as its Test B.
+
+### Wiki
+- Bosses: Elder, with four videos.
+- Testing: two more sprites for Elder.
+
 ## 1.99.0
 
 ### House (creative Horde only)
