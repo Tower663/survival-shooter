@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.96.1
+
+### Wiki
+- Testing: the Ocean is almost twice as big, over twice the Titan's width.
+- Testing: the Ocean is now one body of flowing water, in the same water and foam as the sea round the island, with no rim. Only its eyes turn.
+  - In the sea or in the flooded yard it has no edge at all: you see its eyes and the dark under them.
+  - It flows out of the sea still joined to it, until the water between them thins out and breaks, and it drags water along behind it.
+  - Big wave starts out of its body, widens as it goes and fades out at the ends. Whirlpool has the same water and a soft edge.
+
+## 1.96.0
+
+### House (creative Horde only)
+- It can hit the Blocks, Sentries, Pylons and Dispensers you place. A Fist, Flooring or a crate takes part of their health and throws them into the air, and they land on a free spot 2 to 5 tiles away. They do nothing while they're up there.
+- A Block still stops a Fist or a crate for whoever's behind it. That's the one that gets thrown.
+- Falling roof tiles hurt them too.
+- House now also goes for them: some Fists and Floorings are aimed at what you've placed.
+
+### Wiki
+- Bosses: House has a new video, Your blocks.
+- Testing: the Juggernaut has no front plate any more, since its ram is there. Five plates, and the ram takes the hits from the front.
+- Testing: the Elder is now an old, giant Bush, with new abilities: its grove (the more trees near it, the stronger), Regrowth, Leaf storm and Green breath, which heals other bosses.
+- Testing: a new boss idea, the Ocean, with five attacks to watch.
+
+### Music room
+- Test themes: a Test B for the Elder, the Eclipse, the Juggernaut, the Hive and the Puppeteer, and the Ocean's theme.
+
 ## 1.95.0
 
 ### House (creative Horde only)
