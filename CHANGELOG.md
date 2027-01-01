@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.97.0
+
+### Ocean (new boss, creative Horde only)
+- In the lab's Spawn tab. It's the sea itself: nothing can hurt it. It only comes with another boss (spawn it alone and a random one comes along), and it leaves once every other boss is gone.
+- The tide comes in from the island's edge all round and reaches the walls of your house in 60 to 80 seconds (30 to 50 on Hard and Impossible). Its boss bar shows how high it is.
+- In the water you take damage all the time and you're 50% slower. Out of it, the slow wears off over 2 seconds.
+- Fish and sharks live in it, as shadows. They go for anyone in the water and can't leave it. A shark turns on you with a red mark before it comes.
+- It has a pair of eyes in the water for every player. They follow that player round the house, and shine through the dark.
+- It sends waves through the house, walls or not. They hit, push you along and flood that part of the house for a few seconds. The floor shines first. On Hard and Impossible two can come at once.
+- Enemies and other bosses walk through the water freely.
+- AI players keep out of the water and step out of the way of waves.
+
+### House
+- New icon: its wall, two eye blocks and a doorway with jaws, as it looks in the fight.
+
+### Wiki
+- Bosses: Ocean has a page and four videos. It has left the Testing tab, along with its old test attacks.
+- Testing: House from outside has no face on its roof any more, as in the game.
+
+### Music room
+- Ocean's theme is with the bosses' now.
+
 ## 1.96.1
 
 ### Wiki
