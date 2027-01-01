@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.93.0">
+<meta name="application-version" content="1.94.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -285,6 +285,30 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.94.0
+
+### Skip to boss
+- New button in the pause menu, Normal and Horde, next to Skip round: the rest of the round's enemies go, you get the XP they and the orbs lying about would have given, and the boss fight starts right away. Two taps, like Skip round, and a run with one can't set a record either.
+
+### House (creative Horde only)
+- The House boss idea is in, and it's now just called House. Spawn it from the lab, in Horde. Your house puts itself fully right, then wakes up.
+- It has no body: its wall blocks and doorways are its health, and it takes about twice as long as a Titan to beat. A hit on several blocks at once does full damage to one and half to the rest. Half of them broken and it's over. The holes stay for the rest of the round.
+- Your aim never picks it by itself. Look at any part of it and you fire. Blocks with eyes take double damage.
+- Enemies can't hurt its blocks any more, and its doors stand open for them.
+- Attacks, each at its own random times, so several can be going at once:
+  - Fist: blocks pulled out of a wall, at one of you or the altar. As many as it takes to reach, as far as that wall has them. The moving blocks are solid, exactly as you see them, and breaking one drops the arm.
+  - Eyes: a stone spat at you or the altar.
+  - Jaws: doorways snap shut. A bite, a 0.5s stun, and no way through for a moment.
+  - Falling roof: a 0.2s stun, then a 50% slow that wears off over 1s.
+  - Flooring, new: the boards under you shoot up and throw you in the air, and the roof tiles above fly up and come down round you.
+  - Crates, Hard and Impossible: crates come alive and slam themselves at you, up, down, left or right, crushing you against a wall if there's one.
+- Team-ups: its walls sink to let bosses in, and for their shots and the Robot's beam. When the Titan or the Storm breaks the roof, the tiles fall there.
+- It has its theme, "Knock Knock".
+
+### Wiki
+- Bosses: House, with 10 things to watch, all played by the real boss. The Testing tab's old House demos are gone.
+- Rules: Skip to boss.
 
 ## 1.93.0
 
@@ -1885,7 +1909,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.93.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.94.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -2068,9 +2092,12 @@ const BOSS = {
   storm:   { name: 'Storm', r: 0, hp: 30, dmg: 0, spike: 7, thunder: 15, spd: 0, steer: 0, foot: 0, color: '#b71c1c', ring: '#ff1744', banner: 'The storm breaks', about: 'Survive it' },
   ghost:   { name: 'Ghost', r: 30, hp: 900, dmg: 24, spd: 60, steer: 300, foot: 1, color: '#e8ecf8', ring: '#9fa8da', banner: 'The Ghost and its clones', about: 'Dashing clones' },
   shade:   { name: 'You', r: 12, hp: 1, dmg: 0, spd: 0, steer: 150, foot: 1, color: '#1b1029', ring: '#7c4dff', banner: 'Your shadow breaks away', about: 'Your shadow' },
+  house:   { name: 'House', r: 0, hp: 10000, dmg: 0, spd: 0, steer: 0, foot: 0, color: '#6d4c41', ring: '#ffb865', banner: 'The house wakes up', about: 'Creative Horde only' },   // (hp: what it takes to beat it, which is half of it)
 };
+const HS = { share: 0.5, more: 0.5, eyeK: 2, reach: 270, armMax: 8, link: 29, windup: 0.85, fistV: 620, fistBack: 230, altarP: 0.35, altarHit: 0.015, eyeR: 430, stare: 0.8, stoneV: 225, shiver: 0.45, shutT: 0.5, bite: 0.5, tileR: 24, stun: 0.2, slow: 0.5, fall: 1, floorR: 46, rattle: 0.7, hop: 0.8, crateR: 420, crateW: 0.55, crateV: 560, crush: 0.4,   // (House: see its section. share: how much of it has to go)
+  dmg: { fist: 18, eyes: 10, jaws: 20, roof: 12, floor: 8, crates: 20 }, every: { fist: [2.5, 5], eyes: [0.7, 1.5], jaws: [2.5, 6], roof: [1.2, 2.8], floor: [4, 7.5], crates: [2.5, 5] } };   // (every: s between two of the same; oftener in Hard)
 const BOSS_ORDER = ['titan', 'monster', 'robot', 'storm', 'ghost', 'shade'];
-const BOSS_ALL = BOSS_ORDER;
+const BOSS_ALL = BOSS_ORDER.concat('house');   // (House: only from the lab, in Horde)
 // The run's boss order is shuffled once. Each new boss fights alone twice, then everyone met so far teams up:
 // A, A, B, B, A+B, C, C, A+B+C, D, D, A+B+C+D ... and once every boss is in, every fight is the full team
 function bossFight(seq, round) {
@@ -2833,6 +2860,14 @@ const M8_GHOST = [[[0, 76, 4], [4, 72, 2], [6, 74, 2]], [[0, 72, 2], [2, 71, 2],
 const M8_TITAN = [null, null, null, [[4, 79], [5, 79], [6, 83], [7, 86]], null, null, [[0, 76], [3, 80], [6, 83]], [[0, 88]]];   // brass calls
 function m8Prev(tune, bar, pos) { const n = tune.flatMap((b, i) => b.map(q => ({ i, p: q[0], m: q[1] }))), k = n.findIndex(q => q.i === bar && q.p === pos); return n[(k - 1 + n.length) % n.length].m; }
 const MUS_THEME = {
+  // House, "Knock Knock": an old house organ wheezing along, low note, chord, low note, chord, a clock ticking, and three knocks at the door every other bar
+  house(d, st, t) {
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar];
+    if (pos === 0 || pos === 4) tOrgan(d, pos ? ch[2] - 24 : ch[0] - 12, t, MUS_STEP * 1.7, 0.135);
+    if (pos === 2 || pos === 6) for (const m of [ch[1] - 12, ch[2] - 12, ch[0]]) tOrgan(d, m, t, MUS_STEP * (pos === 6 && bar % 4 === 3 ? 2 : 1.1), 0.068);
+    if (pos % 4 === 0) mNote(d, pos ? 88 : 93, t, 0.03, 'triangle', 0.07);
+    if (bar % 2 === 1 && (pos === 3 || pos === 5 || pos === 7)) mWood(d, t, pos === 7 ? 0.4 : 0.3, ch[2] - 12);
+  },
   // Titan: the 3-3-2 timpani march, brass on every downbeat, a fanfare call halfway and a bigger one into the loop
   titan(d, st, t) {
     const pos = st % 8, bar = m8bar(st), r = M8_ROOT[bar], ch = M8_CHORD[bar];
@@ -2917,14 +2952,6 @@ const MUS_TEST = {
   puppet(d, st, t) {
     const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], n = M8_PUPPET[bar].find(q => q[0] === pos); if (n) mBox(d, n[1], t, 0.09);
     const p = [ch[0] - 12, null, null, ch[2] - 12, null, null, ch[1] - 12, null][pos]; if (p !== null) mPluck(d, p, t, pos === 0 ? 0.22 : 0.17);
-  },
-  // The House, "Knock Knock": an old house organ wheezing along, low note, chord, low note, chord, a clock ticking, and three knocks at the door every other bar
-  house(d, st, t) {
-    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar];
-    if (pos === 0 || pos === 4) tOrgan(d, pos ? ch[2] - 24 : ch[0] - 12, t, MUS_STEP * 1.7, 0.135);
-    if (pos === 2 || pos === 6) for (const m of [ch[1] - 12, ch[2] - 12, ch[0]]) tOrgan(d, m, t, MUS_STEP * (pos === 6 && bar % 4 === 3 ? 2 : 1.1), 0.068);
-    if (pos % 4 === 0) mNote(d, pos ? 88 : 93, t, 0.03, 'triangle', 0.07);
-    if (bar % 2 === 1 && (pos === 3 || pos === 5 || pos === 7)) mWood(d, t, pos === 7 ? 0.4 : 0.3, ch[2] - 12);
   },
 };
 const M8_PUPPET = [[[0, 88], [2, 84], [3, 86], [4, 81]], [[0, 84], [4, 88]], [[0, 91], [2, 88], [3, 89], [4, 84]], [[0, 83], [4, 86]], [[0, 81], [2, 77], [3, 79], [4, 72]], [[0, 81], [4, 84]], [[0, 83], [2, 80], [3, 81], [4, 76]], [[0, 80], [2, 83], [4, 86], [6, 88]]];
@@ -3138,26 +3165,26 @@ const _q2 = [];
 // further away (35 px per radian), so in a crowd your aim doesn't keep whipping round between near-equal targets
 function aimTarget(p, range) {
   const list = gridQuery(p.x, p.y, range + 70, _q2); let best = null, bs = Infinity;
-  for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.dead || e.air || e.untouchable) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d > range || !blockSight(p.x, p.y, e.x, e.y)) continue;
+  for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.dead || e.air || e.untouchable || e.part) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d > range || !blockSight(p.x, p.y, e.x, e.y)) continue;
     const s = d + 35 * Math.abs(angDiff(p.aim, Math.atan2(e.y - p.y, e.x - p.x))); if (s < bs) { bs = s; best = e; } }
-  return best;
+  return best || (G.hs && (p.bot || G.ai) ? hsNearest(p, range) : null);
 }
 function nearestSeen(p, range) {   // (Aim Assist's pick with blocks about: the nearest one not behind a block)
   let best = null, bd = Infinity;
-  for (const e of gridQuery(p.x, p.y, range + 70, _q2)) { if (e.dead || e.air || e.untouchable) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d <= range && d < bd && blockSight(p.x, p.y, e.x, e.y)) { bd = d; best = e; } }
+  for (const e of gridQuery(p.x, p.y, range + 70, _q2)) { if (e.dead || e.air || e.untouchable || e.part) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d <= range && d < bd && blockSight(p.x, p.y, e.x, e.y)) { bd = d; best = e; } }
   return best;
 }
 function nearestEnemy(x, y, range, exclude) {
   const list = gridQuery(x, y, range + 70, _q2); let best = null, bd = Infinity;
   for (let i = 0; i < list.length; i++) {
-    const e = list[i]; if (e.dead || e.air || e.untouchable || (exclude && exclude.has(e))) continue;
+    const e = list[i]; if (e.dead || e.air || e.untouchable || e.part || (exclude && exclude.has(e))) continue;
     const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d <= range && d < bd) { bd = d; best = e; }
   }
   return best;
 }
 function enemiesNear(x, y, range) {
   const list = gridQuery(x, y, range + 70, []); const out = [];
-  for (const e of list) { if (e.dead || e.air || e.untouchable) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d <= range) out.push({ e, d }); }
+  for (const e of list) { if (e.dead || e.air || e.untouchable || e.part) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d <= range) out.push({ e, d }); }
   out.sort((a, b) => a.d - b.d); return out;
 }
 // enemies intersecting a segment of half-width w, sorted by t
@@ -3250,7 +3277,7 @@ function updateWeapons(p) {
   const range = st.range + (w === 'sword' ? (p.swingIdx === 2 ? (PR + st.range) * (THRUST_REACH - 1) : 0) + PR + 6 : 0);
   const aa = hasGear('aim') && !p.mech;   // (the Mech's is for its arms: armSeek)
   let t = p.target;
-  if (t && (t.dead || t.air || edgeDist(p, t) > range || !blockSight(p.x, p.y, t.x, t.y))) t = null;   // (behind a block: out of sight)
+  if (t && (t.dead || t.air || t.part && !(p.bot || G.ai) || t.untouchable && t.part || edgeDist(p, t) > range || !blockSight(p.x, p.y, t.x, t.y))) t = null;   // (behind a block: out of sight)
   if (aa) {
     if (!t || --p.retarget <= 0) {
       const n = G.blocks.length ? nearestSeen(p, range) : nearestEnemy(p.x, p.y, range);
@@ -3280,7 +3307,8 @@ function updateWeapons(p) {
     else if (Math.abs(p.vx) + Math.abs(p.vy) > 5 && !p.swing) desired = Math.atan2(p.vy, p.vx);
   }
   p.aim = turnTo(p.aim, desired, (p.mech ? mechTurn(st) : st.steering) * DEG * DT * (p.super && p.super.steer ? p.super.steer : 1));   // (Arcane Ray / Shattered Missiles: half steering)
-  const aligned = tol => t && Math.abs(angDiff(p.aim, desired)) <= tol * DEG;
+  const hsT = !t && !sb && G.hs ? hsSeen(p, range) : null; if (hsT) p.target = t = hsT;   // (House: no aim of its own goes to it, but what you're facing counts)
+  const aligned = tol => hsT || t && Math.abs(angDiff(p.aim, desired)) <= tol * DEG;
   let fr = st.fireRate * secondWindK(p) * adrenK(p) * enhK(p, 'fr');   // (Second Wind, Adrenaline Rush, Enhance: the Staff's cast rate too)
   if (w === 'gun' && p.bh.state === 'on') fr += 5 * st.frFactor;
   // a fire rate of 0 (stat editor) means "never attack"; never let the cooldown become infinite
@@ -3507,7 +3535,7 @@ function updateBullets() {
     }
     b.x += b.vx * DT; b.y += b.vy * DT; const step = Math.hypot(b.vx, b.vy) * DT; b.trav += step;
     let dead = b.trav >= b.range || b.x < 0 || b.y < 0 || b.x > MAP || b.y > MAP;
-    const bt = G.blocks.length ? lineBlockT(px, py, b.x, b.y, b.r, true) : -1;   // (a block in its way this tick: it gets that far and stops)
+    const bt = G.blocks.length ? lineBlockT(px, py, b.x, b.y, b.r, true) : -1, bB = bt >= 0 && G.hs && _lbHit && _lbHit.hs && _lbHit.part && !_lbHit.part.dead ? _lbHit.part : null;   // (a block in its way this tick: it gets that far and stops. bB: and it's House)
     if (!dead) {
       const list = gridQuery((px + b.x) / 2, (py + b.y) / 2, step / 2 + 70, _q2); const hits = [];
       for (let j = 0; j < list.length; j++) {
@@ -3523,7 +3551,7 @@ function updateBullets() {
         else if ((e.isBoss && !e.noPierce) || e.stopAll) b.pierce = 0; else b.pierce -= cost;
         if (b.pierce <= 0) { b.x = lerp(px, b.x, h.t); b.y = lerp(py, b.y, h.t); dead = true; break; }
       }
-      if (!dead && bt >= 0) { b.x = lerp(px, b.x, bt); b.y = lerp(py, b.y, bt); if (G.coop && b.onBlock) b.onBlock(b); else blockSpark(b.x, b.y); dead = true; }   // (Horde: a Fireball goes off on what stops it)
+      if (!dead && bt >= 0) { b.x = lerp(px, b.x, bt); b.y = lerp(py, b.y, bt); if (G.coop && b.onBlock) b.onBlock(b); else { if (bB && !b.hit.includes(bB.id)) { b.hit.push(bB.id); if (b.onHit) b.onHit(b, bB, px, py); else hitEnemy(bB, b.dmg, { far: b.main ? 0 : b.trav, fx: px, fy: py, gear: !!GEAR_SHOT[b.kind] }); } blockSpark(b.x, b.y); } dead = true; }   // (Horde: a Fireball goes off on what stops it)
     }
     if (dead && b.onEnd && !b.done) b.onEnd(b);   // (the Mech's bombs go off at the end of their range too)
     if (dead) { if (b.kind === 'corrupt' || b.kind === 'fireball') burst(b.x, b.y, 4, b.kind === 'corrupt' ? '#6a1b9a' : '#ff7043', 60, 0.3, 2); bl[i] = bl[bl.length - 1]; bl.pop(); }
@@ -5445,7 +5473,9 @@ function updateEnemies(frozen) {
   { let lead = null, ld = Infinity; for (const o of G.enemies) { if (o.dead || o.isBoss || o.air || enemyPlan(o) !== 'chase' || o.type === 'shooter' || o.type === 'phantom' || o.type === 'dummy') continue; const d = d2(o.x, o.y, p.x, p.y); if (d < ld) { ld = d; lead = o; } } G.leadChaser = lead; }
   }
   for (let i = 0; i < G.enemies.length; i++) {
-    const e = G.enemies[i]; setTime(0); if (e.dead) continue;
+    const e = G.enemies[i]; setTime(0); _hsThru = false; if (e.dead) continue;
+    if (e.boss === 'house') { useP(G.me); updateHouseBoss(e, frozen); continue; }
+    _hsThru = !!(e.isBoss && G.hs);   // (House: its walls are never in a boss's way)
     if (G.coop) { p = enemyTarget(e); enemyCtx(p); targ = playerTargetable(); }   // (Horde: the one of you it's after)
     e.t += TICK * timeK(e);
     if (e.flash > 0) e.flash -= DT; if (e.alert > 0) e.alert -= DT; if (e.bumpT > 0) e.bumpT -= DT; if (e.speedLines > 0) e.speedLines -= DT;
@@ -5470,7 +5500,7 @@ function updateEnemies(frozen) {
     if (e.type === 'spiker') e.spinA += e.spinDir * SPIKER_SPIN * DT;
     if (SET.noAI && !e.air) { e.vx = e.vy = 0; e.look = Math.atan2(p.y - e.y, p.x - e.x); applyKnock(e); continue; } // AI off: no movement, no attacks
     if (e.air && e.thrown) { updateThrown(e); continue; }   // thrown by the Titan
-    if (e.isBoss) { updateBoss(e, targ); continue; }
+    if (e.isBoss) { updateBoss(e, targ); if (G.hs && e.boss === 'robot') hsBeam(e); continue; }
     if (e.type === 'bomber') { updateBomber(e, p); continue; }
     if (p.invuln > 0 && !e.air) { e.vx = e.vy = 0; if (e.atkCd > 0) e.atkCd -= DT; continue; } // Back From The Dead: enemies freeze
     if (e.held) { e.vx = e.vy = 0; continue; }
@@ -5784,31 +5814,32 @@ let _lbHit = null;   // (the block lineBlockT last found first)
 function lineBlockT(x1, y1, x2, y2, pad = 0, skipDoor = false) {
   let best = -1; const dx = x2 - x1, dy = y2 - y1; _lbHit = null;
   for (const B of blocksNear(x1, y1, x2, y2, pad, _lbq)) {
-    if (skipDoor && PASS_K[B.kind]) continue;
+    if (skipDoor && PASS_K[B.kind] || B.hs && hsSkip(B, x2, y2)) continue;
     const h = BLOCK_H + pad, lx = B.x - h, hx = B.x + h, ly = B.y - h, hy = B.y + h; let t0 = 0, t1 = 1;
     if (Math.abs(dx) < 1e-9) { if (x1 < lx || x1 > hx) continue; } else { let a = (lx - x1) / dx, b = (hx - x1) / dx; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
     if (Math.abs(dy) < 1e-9) { if (y1 < ly || y1 > hy) continue; } else { let a = (ly - y1) / dy, b = (hy - y1) / dy; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
     if (t0 <= t1 && (best < 0 || t0 < best)) { best = t0; _lbHit = B; }
   }
-  return best;
+  return G.hs && G.hs.mv.length && !_hsThru ? hsMoveT(x1, y1, x2, y2, pad, best) : best;
 }
 const blockSight = (x1, y1, x2, y2) => !G.blocks.length || lineBlockT(x1, y1, x2, y2, 0, true) < 0;   // (your aim: doors don't count)   // (nothing solid between)
-const inBlock = (x, y, r = 0, skipDoor) => blocksNear(x, y, x, y, r, _ibq).some(B => !(skipDoor && PASS_K[B.kind]) && Math.abs(x - B.x) < BLOCK_H + r && Math.abs(y - B.y) < BLOCK_H + r);
+const inBlock = (x, y, r = 0, skipDoor) => blocksNear(x, y, x, y, r, _ibq).some(B => !(skipDoor && PASS_K[B.kind]) && !(B.hs && hsSkip(B)) && Math.abs(x - B.x) < BLOCK_H + r && Math.abs(y - B.y) < BLOCK_H + r);
 // push a body (circle) out of every block it's in (pass: doors let it through: you)
 function pushOutBlocks(o, r, pass) {
   for (const B of blocksNear(o.x, o.y, o.x, o.y, r, _pbq)) {
-    if (pass && PASS_K[B.kind]) continue;
+    if (B.hs) { if (B.open || B.out || o.isBoss || B.kind === 'door' && !(pass && B.shut)) continue; } else if (pass && PASS_K[B.kind]) continue;
     const qx = clamp(o.x, B.x - BLOCK_H, B.x + BLOCK_H), qy = clamp(o.y, B.y - BLOCK_H, B.y + BLOCK_H), dx = o.x - qx, dy = o.y - qy, d = Math.hypot(dx, dy);
     if (d >= r) continue;
     if (d > 0.01) { o.x += dx / d * (r - d); o.y += dy / d * (r - d); }
     else { const ox = BLOCK_H + r - Math.abs(o.x - B.x), oy = BLOCK_H + r - Math.abs(o.y - B.y); if (ox < oy) o.x += Math.sign(o.x - B.x || 1) * ox; else o.y += Math.sign(o.y - B.y || 1) * oy; }
   }
+  if (pass && G.hs && G.hs.mv.length) hsPush(o, r);
 }
 // an enemy walking into one goes round it, on the side nearer to where it's going
 function blockSteer(e, dx, dy, gx, gy) {
   const l = Math.hypot(dx, dy); if (l < 1e-6) return [dx, dy]; const ux = dx / l, uy = dy / l;
   for (const B of blocksNear(e.x, e.y, e.x, e.y, e.r + 40 + BLOCK_H, _bsq)) {
-    const bx = B.x - e.x, by = B.y - e.y, bd = Math.hypot(bx, by); if (bd > e.r + BLOCK_H * 1.5 + 40) continue;
+    const bx = B.x - e.x, by = B.y - e.y, bd = Math.hypot(bx, by); if (bd > e.r + BLOCK_H * 1.5 + 40 || B.hs && (B.kind === 'door' || B.open || B.out || e.isBoss)) continue;
     if (lineBlockT(e.x, e.y, e.x + ux * (e.r + 40), e.y + uy * (e.r + 40), e.r) < 0) continue;
     if (e.blkB !== B) { e.blkB = B; e.blkSide = (bx * (gy - e.y) - by * (gx - e.x)) > 0 ? -1 : 1; }   // (it picks a side once, and keeps to it till it's round)
     const side = e.blkSide, tx = -by / bd * side, ty = bx / bd * side;
@@ -6041,7 +6072,8 @@ function drawBlockAt(c, bx, by, h, alpha, edge) {
 }
 function drawBlocks(c) {
   if (G.coop) { for (const T of G.traps || []) if (inView(T.x, T.y, BLOCK_H * 2)) (T.kind === 'glue' ? drawGlue : drawTrap)(c, T); drawDispenserLinks(c); drawSentryShots(c); }
-  for (const B of G.blocks) { if (!inView(B.x, B.y, BLOCK_H * 2)) continue; if (B.kind) { drawHouseBlock(c, B); continue; } /* (the house's walls, doors and crates) */ const k = Math.min(1, B.t / 0.12); drawBlockAt(c, B.x, B.y, BLOCK_H * (1.25 - 0.25 * k), 1); }
+  for (const B of G.blocks) { if (B.hs || !inView(B.x, B.y, BLOCK_H * 2)) continue; if (B.kind) { drawHouseBlock(c, B); continue; } /* (the house's walls, doors and crates) */ const k = Math.min(1, B.t / 0.12); drawBlockAt(c, B.x, B.y, BLOCK_H * (1.25 - 0.25 * k), 1); }
+  if (G.hs) hsDraw(c);
   if (G.coop) drawBushPets(c);   // (Bush's Favor pets: over the doors, Blocks and Sentries they walk through)
   const b = blockPick; if (b && G.coop) for (const o of putBackList(G.player)) { c.save(); c.globalAlpha = 0.5; c.setLineDash([4, 4]); c.strokeStyle = '#ffd54f'; c.lineWidth = 1.5; c.strokeRect(o.x - BLOCK_H + 3, o.y - BLOCK_H + 3, TILE - 6, TILE - 6); c.restore(); }   // (where Put back would set them)
   if (b && b.take) { ring(c, b.x, b.y, BLOCK_H + 4, takeOk(b.take) ? '#ffd54f' : '#ff1744', 2.5); }
@@ -6096,7 +6128,7 @@ function updateEnemyBullets(frozen) {
       if (G.coop) dead = ebGone(b);   // (Horde: only once it's off the map)
       else dead = !on && (b.seen || rx * b.vx + ry * b.vy > 0) || b.t > 30;
     }
-    if (!dead && G.blocks.length) { const t = lineBlockT(obx, oby, b.x, b.y, b.r); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (b.blast && !b.refl) shadeFireBlast(b, null); if (G.coop) damageBlock(_lbHit, b.dmg * (b.refl ? 1 : b.storm ? STORM_BLOCK : SHOT_BLOCK)); /* (Horde: every enemy's and boss's shot hits a block SHOT_BLOCK times as hard; not one your Mirror Plate sent back) */ if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
+    if (!dead && G.blocks.length) { const t = ebBlockT(b, obx, oby); if (t >= 0) { b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); blockSpark(b.x, b.y); if (b.blast && !b.refl) shadeFireBlast(b, null); if (G.coop) damageBlock(_lbHit, b.dmg * (b.refl ? 1 : b.storm ? STORM_BLOCK : SHOT_BLOCK)); /* (Horde: every enemy's and boss's shot hits a block SHOT_BLOCK times as hard; not one your Mirror Plate sent back) */ if (b.kind === 'sflame') dead = true; else { G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } } }   // (a block stops it)
     if (!dead && !b.refl && G.domes && G.domes.length) { const D = domeStopsShot(b, obx, oby); if (D) { const t = domeRayT(D, obx, oby, b.x, b.y); b.x = lerp(obx, b.x, t); b.y = lerp(oby, b.y, t); domeHit(D, b.dmg, b.x, b.y); if (b.blast) shadeFireBlast(b, null); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; } }   // (a Barrier: nothing from outside gets in)
     if (!dead && !b.refl && altarUp() && d2(b.x, b.y, ALTAR.x, ALTAR.y) < (ALTAR.r + b.r) ** 2) { hitAltar(null, b.dmg * (b.storm || b.robot || b.shade ? BOSS_SHOT_BLOCK : 1)); burst(b.x, b.y, 3, '#b388ff', 80, 0.25, 2); if (b.blast) shadeFireBlast(b, null); G.eb[i] = G.eb[G.eb.length - 1]; G.eb.pop(); continue; }   // (Horde: every enemy shot breaks on the altar and hurts it: bosses' for 3× their damage)
     if (!dead && !b.refl && G.undead.length) { const m = G.undead.find(m => m.hp > 0 && !(b.hitU && b.hitU.has(m)) && d2(b.x, b.y, m.x, m.y) < (b.r + m.r) ** 2);   // (an undead in its way takes it; You's flames burn on through)
@@ -6167,8 +6199,9 @@ function spawnBoss(type, x, y) {
     bs.copy = shadeCopy(p); bs.nextSpell = pick(bs.copy.spells).id;
   }
   if (type === 'ghost') { Object.assign(bs, { state: 'summon', t: 0.8, members: [], last: null, gapT: 1.5 }); e.ghost = true; e.noPierce = true; e.pierce = 0; e.noThrow = true; e.gs = { mode: 'orbit', ang: 0 }; }
+  if (type === 'house') hsStart(e);
   G.enemies.push(e);
-  refreshBosses();
+  refreshBosses(); if (type === 'house') return e;
   if (type !== 'storm') addFx({ kind: 'ring', x: e.x, y: e.y, r: d.r + 50, color: d.ring, dur: 0.6 });
   sfx(type === 'storm' ? 'thunder' : 'boss');
   return e;
@@ -6197,7 +6230,7 @@ function bossContactBlocks(e) {
   if ((e.blkCd = (e.blkCd || 0) - DT) > 0) return;
   const face = e.boss === 'shade' ? e.bs.mvA : e.look; let hit = false;
   for (const B of blocksNear(e.x, e.y, e.x, e.y, e.r + 4, _bcq).slice()) {
-    if (B.dead || (B.hp === undefined && !B.grp)) continue;
+    if (B.dead || B.hs || (B.hp === undefined && !B.grp)) continue;
     const qx = clamp(e.x, B.x - BLOCK_H, B.x + BLOCK_H), qy = clamp(e.y, B.y - BLOCK_H, B.y + BLOCK_H); if (Math.hypot(e.x - qx, e.y - qy) > e.r + 4) continue;
     if (Math.abs(angDiff(face || 0, Math.atan2(qy - e.y, qx - e.x))) > 70 * DEG) continue;
     burst(qx, qy, 4, B.kind === 'wall' ? '#8d7b6f' : '#a1887f', 110, 0.3, 2.5); damageBlock(B, 6 * Math.max(5, e.dmg || 0)); hit = true;
@@ -6602,6 +6635,202 @@ function updateStormBoss(e, targ, frozen) {
   for (const z of bs.rain) { z.x += z.vx * DT; z.y += z.vy * DT; if (dist(z.x, z.y, p.x, p.y) > 900) { const a = rand(0, TAU); z.x = p.x + Math.cos(a) * 650; z.y = p.y + Math.sin(a) * 650; } }
   G.rainSlow = !(G.coop && roofCovers(p.x, p.y)) && bs.rain.some(z => dist(z.x, z.y, p.x, p.y) < z.r);   // (Horde: under a whole roof, no rain)
 }
+// ---------- House ----------
+// The house itself, awake (creative Horde only, for now). No body: its walls and doorways are it. First it puts itself right, then it wakes: every wall and
+// door tile gets a target of its own (a part: a Dummy nobody sees) lying in it, and its health is all of them added up. Half of it broken and it's over.
+// G.hs: { e, live, B (its blocks), mv (the ones moving: fists and crates), D (doorways), acts (attacks under way), arms, only (the wiki: just these attacks) }
+// On a block: hs (it's part of House), part, hsT (whose health: its own, or its doorway's), open (sunk into the floor, to let a boss or its shots by),
+// out (moving: where it really is is x, y and rot, and it's solid there, not on its tile), shut (a doorway's teeth together)
+const HS_PLAN = ['fist', 'eyes', 'jaws', 'roof', 'floor', 'crates'];
+const hsLive = () => G && G.hs && G.hs.live ? G.hs : null, hsHardK = e => isImp() ? 1.5 : e.hard ? 1.25 : 1;   // (Hard, Impossible: that much more often)
+let _hsSelf = null, _hsThru = false, _hsDoors = false, _hsRoof = false;   // (on while a boss looks and moves: House's walls aren't in its way; while looking for what you're facing: its doors count)
+const hsSkip = (B, x2, y2) => _hsThru || B.open || B.out || x2 === B.x && y2 === B.y || B.kind === 'door' && !_hsDoors;
+function hsMoveT(x1, y1, x2, y2, pad, best) {   // (lineBlockT's other half: the blocks that are moving, turned or not)
+  for (const B of G.hs.mv) { if (B === _hsSelf || x2 === B.x && y2 === B.y) continue; const c = Math.cos(-B.rot), s = Math.sin(-B.rot), ax = (x1 - B.x) * c - (y1 - B.y) * s, ay = (x1 - B.x) * s + (y1 - B.y) * c, bx = (x2 - B.x) * c - (y2 - B.y) * s, by = (x2 - B.x) * s + (y2 - B.y) * c, h = BLOCK_H + pad; let t0 = 0, t1 = 1, ok = true;
+    for (const [p, d] of [[ax, bx - ax], [ay, by - ay]]) { if (Math.abs(d) < 1e-9) { if (p < -h || p > h) { ok = false; break; } continue; } let a = (-h - p) / d, b = (h - p) / d; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
+    if (ok && t0 <= t1 && (best < 0 || t0 < best)) { best = t0; _lbHit = B; } }
+  return best;
+}
+function hsPush(o, r) {   // (one of you against a moving block: out of it, whichever way it's turned)
+  for (const B of G.hs.mv) { const dx = o.x - B.x, dy = o.y - B.y; if (dx * dx + dy * dy > (BLOCK_H * 1.5 + r) ** 2) continue; const c = Math.cos(B.rot), s = Math.sin(B.rot), lx = dx * c + dy * s, ly = -dx * s + dy * c, qx = clamp(lx, -BLOCK_H, BLOCK_H), qy = clamp(ly, -BLOCK_H, BLOCK_H); let nx = lx - qx, ny = ly - qy; const d = Math.hypot(nx, ny); if (d >= r) continue;
+    if (d > 0.01) { nx *= (r - d) / d; ny *= (r - d) / d; } else { const ox = BLOCK_H + r - Math.abs(lx), oy = BLOCK_H + r - Math.abs(ly); nx = ox < oy ? Math.sign(lx || 1) * ox : 0; ny = ox < oy ? 0 : Math.sign(ly || 1) * oy; }
+    o.x += nx * c - ny * s; o.y += nx * s + ny * c; }
+}
+const hsTouch = (B, q, m = 2) => { const dx = q.x - B.x, dy = q.y - B.y, c = Math.cos(B.rot || 0), s = Math.sin(B.rot || 0), lx = dx * c + dy * s, ly = -dx * s + dy * c; return Math.hypot(lx - clamp(lx, -BLOCK_H, BLOCK_H), ly - clamp(ly, -BLOCK_H, BLOCK_H)) < q.r + m; };
+function hsSeen(p, range) {   // (your line of sight, as far as you reach: the part of House it's on, if that's the first thing in the way)
+  if (!hsLive()) return null; _hsDoors = true; const t = lineBlockT(p.x, p.y, p.x + Math.cos(p.aim) * range, p.y + Math.sin(p.aim) * range); _hsDoors = false; const B = t >= 0 ? _lbHit : null; return B && B.hs && B.part && !B.part.dead && !B.part.untouchable ? B.part : null;
+}
+function hsNearest(p, range) {   // (the AI players': they can't tell what to look at, so theirs is the nearest part they can see)
+  const H = hsLive(); let best = null, bd = range; if (!H) return null; for (const B of H.B) { if (!B.part || B.part.dead || B.part.untouchable) continue; const d = dist(B.x, B.y, p.x, p.y) - BLOCK_H - (B.eye ? 60 : 0); if (d < bd && blockSight(p.x, p.y, B.x, B.y)) { bd = d; best = B.part; } } return best;
+}
+function hsPart(B, k) {
+  const q = spawnEnemy('dummy', B.x, B.y, { dkind: 'stationary', xpless: true }); Object.assign(q, { hb: { part: 1 }, part: B, r: BLOCK_H + 3, ghost: true, noPierce: true, pierce: 0, noThrow: true, infinite: true, hpShow: false, hbLast: 0, x: B.x, y: B.y, homeX: B.x, homeY: B.y, hbK: k }); B.part = q; return q;
+}
+const hsPlace = (B, x, y) => { B.x = x; B.y = y; if (B.part) { B.part.x = B.part.homeX = x; B.part.y = B.part.homeY = y; } };
+const hsIn = (s, fn) => hsAct({ dur: s, end: fn });
+function hsAct(a) { a.t = 0; if (a.lay === undefined) a.lay = 1; G.hs.acts.push(a); return a; }   // (lay: -1 on the floor, 1 over the blocks, 2 over everyone)
+function hsStart(e) {
+  Object.assign(e, { x: HOUSE_CX, y: HOUSE_CY, r: 0, air: true, ghost: true, untouchable: true, noPierce: true, pierce: 0, noThrow: true }); const H = G.house;
+  G.hs = { e, live: false, life: 0, B: [], mv: [], D: [], acts: [], arms: [], only: null, cd: {}, marks: [] }; G.regenOn = G.regenBuild = false; H.pend = [];
+  const have = new Set(G.blocks.map(b => b.spec).filter(Boolean)); Object.assign(e.bs, { state: 'mend', t: 0, miss: shuffle(H.specs.filter(s => !have.has(s))), holes: shuffle(Array.from(H.roof, (v, i) => i).filter(i => roofHole(H, i))) });
+  e.bs.rate = Math.max(1, Math.ceil(e.bs.miss.length / 80)); e.bs.rRate = Math.max(1, Math.ceil(e.bs.holes.length / 80)); for (const B of G.blocks) if (B.spec && !B.grp && B.max) B.hp = B.max; for (const s of H.specs) if (s.grp) { s.grp.max = DOOR_HP(G.round); s.grp.hp = s.grp.max; }
+  banner('The house is putting itself right', null, 2); sfx('crackle', 0.5);
+}
+function hsMend(e) {   // (all of it back first: a few tiles at a time, then the roof, and the smashed crates)
+  const bs = e.bs, H = G.house; if (G.tick % 2 === 0) for (let i = 0; i < bs.rate && bs.miss.length; i++) { const s = bs.miss.pop(); buildSpec(s); burst(s.x, s.y, 4, '#a98672', 90, 0.35, 2.4); if (bs.miss.length % 4 === 0) { sfx('thud', 0.25); shakeAt(s.x, s.y, 0.05); } }
+  if (!bs.miss.length) for (let i = 0; i < bs.rRate && bs.holes.length; i++) H.roof[bs.holes.pop()] = 1;
+  if (bs.miss.length || bs.holes.length || bs.t < 1.2) return;
+  roofFill(H.roof); if (H.cratesLost) { const k = scatterCrates(H.cratesLost); H.cratesLost -= k; } hsWake(e);
+}
+function hsWake(e) {
+  const S = G.hs, bs = e.bs; bs.state = 'wake'; bs.t = 0; S.B = G.blocks.filter(B => B.spec && (B.kind === 'wall' || B.kind === 'door')); const grp = new Map(), per = e.maxHp * 2 / Math.max(1, S.B.length);
+  for (const B of S.B) { const tx = Math.floor((B.x - HOUSE_X0) / TILE), ty = Math.floor((B.y - HOUSE_Y0) / TILE), z = htRnd(tx * 7 + ty * 13 + 5); Object.assign(B, { hs: true, tx, ty, z, hx: B.x, hy: B.y, rot: 0, open: false, openT: 0, openK: 0, out: false, shut: false, eye: B.kind === 'wall' && (z > 0.78 || [[8, 8], [17, 11], [8, 17], [17, 1]].some(q => q[0] === tx && q[1] === ty)), red: 0, fl: 0 });
+    if (B.kind === 'door') { let D = grp.get(B.grp); if (!D) { D = { L: [], hp: 0, max: 0, snap: rand(1, 4), st: 0, op: 7, i: S.D.length }; grp.set(B.grp, D); S.D.push(D); } D.L.push(B); D.hp += per; D.max += per; B.hsT = D; } else B.hsT = { hp: per, max: per, L: [B] }; }
+  for (const D of S.D) { D.v = D.L.length > 1 && D.L[0].x === D.L[1].x; D.x = D.L.reduce((a, b) => a + b.x, 0) / D.L.length; D.y = D.L.reduce((a, b) => a + b.y, 0) / D.L.length; }
+  S.total = per * S.B.length; S.hp = S.total; G.blkVer++; sfx('roar', 0.8); G.shake = Math.max(G.shake, 0.35); bossBanner(e, BOSS.house.banner);
+}
+function hsGo(e) {   // (awake)
+  const S = G.hs; e.bs.state = 'live'; S.live = true; S.life = 1; for (const B of S.B) hsPart(B, B.eye ? HS.eyeK : undefined);
+  if (e.hard) { S.C = G.blocks.filter(B => B.kind === 'crate' && B.max); for (const B of S.C) { Object.assign(B, { hs: true, alive: true, z: Math.random(), rot: 0, open: false, openT: 0, openK: 0, out: false, fl: 0, cdT: rand(1, 4), hsT: { hp: S.total / S.B.length * 1.5, max: S.total / S.B.length * 1.5, L: [B] } }); hsPart(B); } } else S.C = [];
+  for (const k of HS_PLAN) S.cd[k] = rand(0.6, 2.4); G.blkVer++;
+}
+function hsSetTarget(B, on) { if (B.part) B.part.untouchable = !on; }
+function hsBreak(B) {   // (a wall block, a crate, or a whole doorway)
+  for (const b of B.hsT.L) { if (b.part) b.part.dead = true; if (b.arm) b.arm.broke = true; if (b.out) G.hs.mv = G.hs.mv.filter(m => m !== b); b.out = false; burst(b.x, b.y, 8, '#ff8f3c', 150, 0.4, 2.4); breakBlock(b); } G.hs.B = G.hs.B.filter(b => !b.dead); G.hs.C = G.hs.C.filter(b => !b.dead); G.hs.D = G.hs.D.filter(D => D !== B.hsT);
+}
+function hsHits(e) {   // (what its parts have taken since the last tick)
+  const S = G.hs; for (const L of [S.B, S.C]) for (const B of L.slice()) { const q = B.part; if (B.fl > 0) B.fl -= DT; if (!q || q.dead || B.dead) continue; const d = q.dstat.total - q.hbLast; if (!(d > 0)) continue; q.hbLast = q.dstat.total; const T = B.hsT, k = Math.min(d, Math.max(0, T.hp)); T.hp -= d; for (const b of T.L) b.fl = 0.08; if (!B.alive) S.hp -= k; if (T.hp <= 0) hsBreak(B); }
+  e.hp = e.maxHp * clamp((S.hp - S.total * (1 - HS.share)) / (S.total * HS.share), 0, 1); if (e.hp <= 0) { e.hp = 0.001; hsFall(e); }
+}
+function hsFall(e) {   // (half of it gone: its eyes shut)
+  const S = G.hs; e.bs.state = 'die'; e.bs.t = 0; S.live = false; for (const A of S.arms) A.broke = true; for (const L of [S.B, S.C]) for (const B of L) if (B.part) { B.part.dead = true; B.part = null; } sfx('roar', 0.9); G.shake = Math.max(G.shake, 0.6);
+}
+function hsEnd() {   // (it's a house again: what's left of it stands, hurt as it is; what's gone stays gone till the round's over)
+  const S = G.hs; if (!S) return; for (const L of [S.B, S.C || []]) for (const B of L) { if (B.part) B.part.dead = true; if (!B.dead) { if (B.hx !== undefined && !B.alive) { B.x = B.hx; B.y = B.hy; } if (B.hp !== undefined && B.hsT) B.hp = B.max * clamp(B.hsT.hp / B.hsT.max, 0.15, 1); } for (const k of ['hs', 'part', 'hsT', 'open', 'openT', 'openK', 'out', 'shut', 'arm', 'rot', 'eye', 'red', 'alive', 'hx', 'hy', 'fl', 'rock']) delete B[k]; }
+  G.hs = null; G.blkVer++;
+}
+function hsAfter() {   // (each tick, House or not: who's up in the air, whose slow starts after their stun; and a House wiped out in the lab is a house again)
+  for (const q of G.players) { if (q.hopT > 0) q.hopT -= DT; if (q.hsSlow && G.time >= q.hsSlow) { q.hsSlow = 0; q.slowAmt = HS.slow; q.slowT = q.slowDur = 1; } } if (G.hs && G.hs.e.dead) hsEnd();
+}
+function updateHouseBoss(e, frozen) {
+  const S = G.hs, bs = e.bs; e.t += DT; e.vx = e.vy = 0; if (!S || S.e !== e) { e.dead = true; return; } bs.t += DT; const keep = G.player;
+  if (bs.state === 'mend') { hsMend(e); return; }
+  if (bs.state === 'wake') { S.life = clamp(bs.t / 1.4, 0, 1); G.shake = Math.max(G.shake, 0.12 * S.life); if (bs.t >= 1.6) hsGo(e); return; }
+  if (bs.state === 'die') { S.life = clamp(1 - bs.t / 1.5, 0, 1); hsActs(); hsDoorsTick(e, false); for (const B of S.B.concat(S.C)) { B.open = false; B.openK = lerp(B.openK, 0, 0.2); } if (bs.t >= 1.6 && !S.mv.length) { hsEnd(); e.hp = 0; killEnemy(e, true); } return; }
+  hsHits(e); if (G.hs !== S || bs.state !== 'live') { useP(keep); return; }
+  hsMakeWay(e); if (frozen) { useP(keep); return; }
+  hsActs(); const ai = !SET.noAI, on = k => ai && (!S.only || S.only.includes(k)); hsDoorsTick(e, on('jaws'));
+  for (const k of HS_PLAN) { if (k === 'jaws' || !on(k) || (S.cd[k] -= DT * hsHardK(e)) > 0) continue; S.cd[k] = rand(HS.every[k][0], HS.every[k][1]) * (S.rate || 1); if (!HS_DO[k](e)) S.cd[k] = Math.min(S.cd[k], 0.35); }
+  useP(keep);
+}
+function hsActs() { const S = G.hs; for (const a of S.acts.slice()) { a.t += DT; if (a.tick) a.tick(a); if (a.t >= a.dur || a.dead) { a.dead = true; if (a.end) a.end(a); } if (G.hs !== S) return; } S.acts = S.acts.filter(a => !a.dead); S.marks = S.acts.filter(a => a.mark).map(a => ({ x: a.mark.x, y: a.mark.y, r: a.mark.r, dmg: a.mark.dmg, t: Math.max(0.05, a.mark.at - a.t) })).filter(m => m.t > 0.05 || true); }
+const hsUp = () => G.players.filter(q => !q.dead && q.hp > 0), hsInside = q => inHouse(q.x, q.y);
+function hsHit(q, dmg, x, y) { const keep = G.player; useP(q); const ok = playerTargetable() && hurtPlayer(bdmg(G.hs.e, dmg), { kind: 'house', x, y }); useP(keep); return ok; }
+// ---- it lets its friends through: a wall block near a boss, in the way of one's shots or of the Robot's beam, sinks into the floor for a moment
+function hsOpen(B, t) { if (!B.hs || B.out || B.arm || B.kind === 'door') return; if (!B.open) { B.open = true; hsSetTarget(B, false); if (inView(B.x, B.y, 0) && Math.random() < 0.4) sfx('thud', 0.12); } B.openT = Math.max(B.openT, t); }
+function hsMakeWay(e) {
+  const S = G.hs; for (const b of G.bosses) { if (b.dead || b === e || b.ghost || b.air || b.boss === 'storm' || leapingTitan(b)) continue; const lx = b.x + clamp(b.vx * 0.3, -40, 40), ly = b.y + clamp(b.vy * 0.3, -40, 40), R = b.r + BLOCK_H + 14; for (const L of [S.B, S.C]) for (const B of L) if (d2(B.x, B.y, b.x, b.y) < R * R || d2(B.x, B.y, lx, ly) < R * R) hsOpen(B, 0.35); }
+  for (const L of [S.B, S.C]) for (const B of L) { B.openK = lerp(B.openK, B.open ? 1 : 0, 0.25); if (!B.open) continue; if ((B.openT -= DT) <= 0 && !hsUp().some(q => Math.abs(q.x - B.x) < BLOCK_H + q.r && Math.abs(q.y - B.y) < BLOCK_H + q.r)) { B.open = false; hsSetTarget(B, true); } }
+}
+const BOSS_SHOT = { dbolt: 1, rlaser: 1, sshot: 1, sflame: 1, swater: 1 }, hsFriend = b => !b.refl && (b.storm || b.robot || b.shade || BOSS_SHOT[b.kind]);
+function ebBlockT(b, x, y) {   // (an enemy's shot against the blocks: a boss's goes where House has opened up for it)
+  if (!hsLive() || !hsFriend(b)) return lineBlockT(x, y, b.x, b.y, b.r); const k = b.storm ? 0.04 : 0.12, x1 = b.x + b.vx * k, y1 = b.y + b.vy * k; for (const B of blocksNear(b.x, b.y, x1, y1, b.r + 2, _bcq)) if (B.hs && !B.alive && !B.out && (!b.storm || segDist2(x, y, x1, y1, B.x, B.y).d2 < 17 * 17)) hsOpen(B, b.storm ? 0.1 : 0.28); _hsThru = true; const t = lineBlockT(x, y, b.x, b.y, b.r); _hsThru = false; return t;
+}
+function hsBeam(e) { const bs = e.bs; if (!hsLive() || !/^beam/.test(bs.state || '') || bs.beamA === undefined) return; const x = e.x + Math.cos(bs.beamA) * 1000, y = e.y + Math.sin(bs.beamA) * 1000; for (const B of G.hs.B) if (segDist2(e.x, e.y, x, y, B.x, B.y).d2 < 26 * 26) hsOpen(B, 0.3); }
+// ---- its attacks. Each keeps its own clock, so any of them can be going at once
+const hsMark = (x, y, r, dur, dmg, end) => hsAct({ lay: -1, dur, end, mark: { x, y, r, dmg, at: dur }, draw(c, a) { const k = a.t / dur; circle(c, x, y, r, 'rgba(255,82,82,0.12)'); circle(c, x, y, r * k, 'rgba(0,0,0,0.3)'); ring(c, x, y, r, `rgba(255,82,82,${0.55 + 0.35 * Math.sin(a.t * 18)})`, 2); } });
+function hsSlab(c, r, s, k = 1) { c.fillStyle = '#3a1610'; c.fillRect(-r, -r * 0.72, r * 2, r * 1.44); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { c.fillStyle = mix('#7e4032', '#a85a46', htRnd(i * 3 + j + s * 9)); c.fillRect(-r + 1.5 + j * (r - 1), -r * 0.72 + 1.5 + i * r * 0.46, r - 2.5, r * 0.4); } }
+function hsDrop(x, y, wait, from) {   // (one roof tile comes down at x, y. from: where it was flung up from, if it was)
+  const s = Math.random(), R = HS.tileR; hsMark(x, y, R, wait, HS.dmg.roof, () => {
+    burst(x, y, 9, '#93402d', 170, 0.45, 3); sfx('thud', 0.4); shakeAt(x, y, 0.1); for (const q of hsUp()) if (dist(q.x, q.y, x, y) < R + q.r * 0.6 && !(q.hsTileT > G.time)) { q.hsTileT = G.time + 0.4; if (hsHit(q, HS.dmg.roof, x, y)) { q.stunT = Math.max(q.stunT || 0, HS.stun); q.hsSlow = G.time + HS.stun; } }
+    hsAct({ lay: -1, dur: 2, draw(c, a) { c.globalAlpha = Math.min(1, (2 - a.t) / 0.6); c.translate(x, y); c.rotate(s * 6); for (const [p, w, r] of [[-7, 8, 0.3], [6, 7, -0.5], [0, 6, 1.1]]) { c.save(); c.translate(p, p * 0.6 - w / 3); c.rotate(r); c.scale(0.6, 0.6); hsSlab(c, w, s); c.restore(); } } }); });
+  hsAct({ lay: 2, dur: wait, draw(c, a) { const u = a.t / wait; let px = x, py, z; if (from) { px = lerp(from.x, x, u); py = lerp(from.y, y, u); z = 30 + 150 * Math.sin(Math.PI * (0.12 + 0.88 * u)) - 30 * u; } else { if (u < 0.5) return; const v = (u - 0.5) / 0.5; py = y; z = 190 * (1 - v * v); c.globalAlpha = Math.min(1, v * 4); } c.translate(px, py - Math.max(0, z)); c.rotate(s * 6 + (1 - u) * (s < 0.5 ? 5 : -5)); hsSlab(c, 15 * (1 + Math.max(0, z) / 400), s); } });
+}
+const hsRoofAt = (x, y) => { const i = roofIdx(x, y); return i >= 0 && G.house.roof[i] === 1 ? i : -1; }, hsTileMid = i => [HOUSE_X0 + (i % HOUSE_COLS) * TILE + BLOCK_H, HOUSE_Y0 + Math.floor(i / HOUSE_COLS) * TILE + BLOCK_H];
+function hsFreeWall(B) { return !B.dead && !B.out && !B.arm && !B.open && B.part && !B.part.dead; }
+function hsArmFor(T, stop) {   // (who can reach it: a wall block with nothing between it and there, and enough of its neighbors in a row to make an arm that long. Which are nearer are likelier; short of blocks, it's a shorter arm)
+  const S = G.hs, at = new Map(); for (const B of S.B) if (B.kind === 'wall') at.set(B.tx + ',' + B.ty, B); const out = [];
+  for (const B of S.B) { if (B.kind !== 'wall' || !hsFreeWall(B)) continue; const d = dist(B.x, B.y, T.x, T.y); if (d > HS.reach || d < 46) continue; if (lineBlockT(T.x, T.y, B.x, B.y, 11, false) >= 0) continue;
+    let run = [B]; for (const [ux, uy] of [[1, 0], [0, 1]]) { const R = [B]; for (let k = 1, a = true, b = true; k < HS.armMax && R.length < HS.armMax && (a || b); k++) { const P = a && at.get((B.tx + ux * k) + ',' + (B.ty + uy * k)), M = b && at.get((B.tx - ux * k) + ',' + (B.ty - uy * k)); a = !!P && hsFreeWall(P); b = !!M && hsFreeWall(M); if (a) R.push(P); if (b && R.length < HS.armMax) R.push(M); } if (R.length > run.length) run = R; }
+    const need = Math.max(2, Math.ceil((d - stop) / HS.link)); if (run.length < 2 || run.length < need - 1) continue; out.push({ B, run: run.slice(0, Math.min(need, run.length)), d, w: d + rand(0, 160) }); }
+  out.sort((a, b) => a.w - b.w); return out[0] || null;
+}
+function hsFist(e) {
+  const S = G.hs; if (S.arms.length >= (e.hard ? 3 : 2)) return false; const P = hsUp(), altar = altarUp() && Math.random() < HS.altarP ? { x: ALTAR.x, y: ALTAR.y, altar: true } : null, q = P.length ? pick(P) : null, tries = altar ? [altar, q] : [q, altarUp() ? { x: ALTAR.x, y: ALTAR.y, altar: true } : null];
+  for (const T of tries) { if (!T) continue; const F = hsArmFor(T, T.altar ? ALTAR.r + 16 : 4); if (!F) continue; hsPunch(F, T); return true; } return false;
+}
+function hsPunch(F, T) {
+  const S = G.hs, b = F.run, A = { b, broke: false, x: F.B.x, y: F.B.y, a: Math.atan2(T.y - F.B.y, T.x - F.B.x), L: 0, hit: new Set(), T }, W = HS.windup; for (const q of b) { q.arm = A; q.rock = true; } S.arms.push(A); sfx('crackle', 0.35);
+  const aim = () => { A.a = Math.atan2(T.y - A.y, T.x - A.x); const d = Math.hypot(T.x - A.x, T.y - A.y), full = b.length * HS.link; A.L = Math.min(full, T.altar ? d - ALTAR.r - BLOCK_H : d + 14); for (const q of b) q.out = true; const t = lineBlockT(A.x, A.y, A.x + Math.cos(A.a) * (A.L + BLOCK_H), A.y + Math.sin(A.a) * (A.L + BLOCK_H), 6); for (const q of b) q.out = false; if (t >= 0) { A.stop = _lbHit; A.L = Math.max(18, (A.L + BLOCK_H) * t - BLOCK_H); } else A.stop = null; let r = A.a % (Math.PI / 2); if (r > Math.PI / 4) r -= Math.PI / 2; if (r < -Math.PI / 4) r += Math.PI / 2; A.rot = r; }; aim();
+  const go = () => { A.st = 'out'; A.t0 = 0; for (const q of b) { q.out = true; q.rock = false; q.rot = 0; S.mv.push(q); } sfx('whoosh', 0.7); G.blkVer++; }, tOut = () => clamp(A.L / HS.fistV, 0.1, 0.45);
+  const act = hsAct({ lay: -1, dur: 99, mark: null, tick(a) {
+    if (A.broke && !A.off) { A.off = true; if (A.st === 'out' || A.st === 'hold' || A.st === 'back') { addText(A.x, A.y - 24, 'Fist broken', '#b9f6ca', 10, 1); A.st = 'back'; A.fast = 3; } else { for (const q of b) { q.arm = null; q.rock = false; } S.arms = S.arms.filter(o => o !== A); a.dead = true; return; } }
+    if (!A.st) { if (a.t < W - 0.28) aim(); const m = A.L * 0.75; a.mark = { x: A.x + Math.cos(A.a) * m, y: A.y + Math.sin(A.a) * m, r: 34, dmg: HS.dmg.fist, at: W }; if (a.t >= W) { a.mark = null; A.u = 0; go(); } return; }
+    A.t0 += DT; if (A.st === 'out') { A.u = Math.min(1, A.t0 / tOut()); if (A.u >= 1) { A.st = 'hold'; A.t0 = 0; hsLand(A); } } else if (A.st === 'hold') { if (A.t0 > 0.35) { A.st = 'back'; A.t0 = 0; } } else { A.u = Math.max(0, A.u - DT * HS.fistBack * (A.fast || 1) / Math.max(40, A.L)); if (A.u <= 0 && !a.end0) { a.end0 = true; hsArmHome(A); a.dead = true; return; } }
+    const s = A.L * (A.st === 'out' ? A.u * A.u * (3 - 2 * A.u) : A.u); b.forEach((q, k) => { if (q.dead) return; const sk = s - k * HS.link; if (sk >= 0) { q.rot = A.rot * Math.min(1, sk / 24); hsPlace(q, A.x + Math.cos(A.a) * sk, A.y + Math.sin(A.a) * sk); } else { const u = Math.min(1, -sk / (k * HS.link)); q.rot = 0; hsPlace(q, lerp(A.x, q.hx, u), lerp(A.y, q.hy, u)); } });
+    if (A.st === 'out') for (const q of hsUp()) { if (A.hit.has(q) || !b.some(m => !m.dead && dist(m.x, m.y, A.x, A.y) > 20 && hsTouch(m, q, 4))) continue; A.hit.add(q); if (hsHit(q, HS.dmg.fist, A.x, A.y)) { const v = q.mech ? 130 : 330; q.pullT = 0.22; q.pullVx = Math.cos(A.a) * v; q.pullVy = Math.sin(A.a) * v; G.shake = Math.max(G.shake, 0.2); } } },
+    draw(c, a) { if (A.st) return; const k = Math.min(1, a.t / W), lock = a.t >= W - 0.28; c.translate(A.x, A.y); c.rotate(A.a); c.fillStyle = `rgba(255,82,82,${lock ? 0.3 : 0.14 + 0.06 * Math.sin(a.t * 24)})`; c.fillRect(BLOCK_H, -BLOCK_H, A.L, TILE); c.fillStyle = 'rgba(255,82,82,0.22)'; c.fillRect(BLOCK_H, -BLOCK_H, A.L * k, TILE); } });
+}
+function hsLand(A) {   // (at full stretch)
+  const x = A.x + Math.cos(A.a) * (A.L + BLOCK_H), y = A.y + Math.sin(A.a) * (A.L + BLOCK_H); sfx('boom', 0.6); shakeAt(x, y, 0.3); addFx({ kind: 'blast', x, y, r: 40, color: '#ffb865', dur: 0.3 }); burst(x, y, 10, '#c9a78f', 190, 0.4, 3);
+  if (A.T.altar && altarUp() && dist(x, y, ALTAR.x, ALTAR.y) < ALTAR.r + 14) hitAltar(G.hs.e, G.altar.max * HS.altarHit); if (A.stop && !A.stop.dead && !A.stop.hs) damageBlock(A.stop, WALL_HP(G.round) * 0.6);
+}
+function hsArmHome(A) { const S = G.hs; for (const q of A.b) { q.arm = null; q.rock = false; if (q.dead) continue; q.out = false; q.rot = 0; hsPlace(q, q.hx, q.hy); } S.mv = S.mv.filter(m => !A.b.includes(m)); S.arms = S.arms.filter(o => o !== A); }
+function hsEyes(e) {   // (one of its eyes goes red, stares, and spits a stone: at whoever it sees, or the altar)
+  const S = G.hs, P = hsUp(), L = shuffle(S.B.filter(B => B.eye && hsFreeWall(B) && !B.red)); for (const B of L) { const see = P.filter(q => dist(q.x, q.y, B.x, B.y) < HS.eyeR && lineBlockT(q.x, q.y, B.x, B.y, 7) < 0), al = altarUp() && dist(ALTAR.x, ALTAR.y, B.x, B.y) < HS.eyeR && lineBlockT(ALTAR.x, ALTAR.y, B.x, B.y, 7) < 0; if (!see.length && !al) continue;
+    const T = see.length && (!al || Math.random() < 0.7) ? pick(see) : ALTAR; B.red = 1; B.look = T; hsAct({ lay: 1, dur: HS.stare, tick(a) { if (B.dead || B.open || B.arm && B.out) a.dead = true; }, draw(c, a) { c.setLineDash([5, 6]); line(c, B.x, B.y, T.x, T.y, `rgba(255,82,82,${0.2 + 0.35 * a.t / HS.stare})`, 1.5); c.setLineDash([]); hbGlow(c, B.x, B.y, 18 + 16 * a.t, '#ff3d00', 0.7); },
+      end(a) { B.red = 0; B.look = null; if (B.dead || a.t < HS.stare) return; const g = Math.atan2(T.y - B.y, T.x - B.x), v = HS.stoneV; sfx('thud', 0.35); spawnEB({ kind: 'hstone', free: true, tzT: 0, x: B.x + Math.cos(g) * 27, y: B.y + Math.sin(g) * 27, vx: Math.cos(g) * v, vy: Math.sin(g) * v, r: 7, dmg: bdmg(e, HS.dmg.eyes), life: 6, ang: g, sd: Math.random() }); } }); return true; } return false;
+}
+function hsDoorsTick(e, on) {   // (each doorway on its own: open, a shiver, then shut. Never on its friends: for them they just stand open)
+  const S = G.hs; for (const D of S.D) { const near = hsUp().some(q => Math.abs(q.x - D.x) < (D.v ? 60 : D.L.length * 16 + 30) && Math.abs(q.y - D.y) < (D.v ? D.L.length * 16 + 30 : 60)); D.t = (D.t || 0) + DT;
+    if (D.st === 0) { D.op = lerp(D.op, near ? 11 : 7.5 + 3 * Math.sin(e.t * 3 + D.i * 1.7), 0.2); if (on) { D.snap -= DT * hsHardK(e) * (near ? 1.9 : 1) * (S.rate ? 1 / S.rate : 1); if (D.snap <= 0) { D.st = 1; D.t = 0; if (near) sfx('crackle', 0.3); } } }
+    else if (D.st === 1) { D.op = 11; if (D.t >= HS.shiver) { D.st = 2; D.t = 0; if (near) { sfx('clank', 0.7); shakeAt(D.x, D.y, 0.18); } for (const q of hsUp()) { const hw = D.v ? BLOCK_H + q.r - 3 : D.L.length * BLOCK_H + q.r - 4, hh = D.v ? D.L.length * BLOCK_H + q.r - 4 : BLOCK_H + q.r - 3; if (Math.abs(q.x - D.x) < hw && Math.abs(q.y - D.y) < hh && hsHit(q, HS.dmg.jaws, D.x, D.y)) { q.stunT = Math.max(q.stunT || 0, HS.bite); addText(q.x, q.y - 26, 'BITTEN', '#ff8a80', 11, 0.9); burst(q.x, q.y, 10, '#e53935', 170, 0.4, 2.6); } } for (const b of D.L) b.shut = true; } }
+    else { D.op = lerp(D.op, 0.8, 0.5); if (D.t >= HS.shutT) { D.st = 0; D.snap = rand(HS.every.jaws[0], HS.every.jaws[1]); for (const b of D.L) b.shut = false; } } }
+}
+function hsRoof(e) {   // (a tile or two: near one of you, or right on top)
+  const P = hsUp().filter(hsInside); if (!P.length) return false; let n = 0; for (let k = 0; k < 14 && n < (e.hard ? 3 : 2); k++) { const q = pick(P), me = Math.random() < 0.4, x = q.x + (me ? q.vx * 0.3 : rand(-120, 120)), y = q.y + (me ? q.vy * 0.3 : rand(-120, 120)), i = hsRoofAt(x, y); if (i < 0) continue; const [cx, cy] = hsTileMid(i); G.house.roof[i] = 0; burst(cx, cy, 3, '#6d4c41', 90, 0.4, 2); hsDrop(me ? x : cx, me ? y : cy, HS.fall + n * 0.12); n++; } return n > 0;
+}
+function hsFloor(e) {   // (the boards under one of you rattle, then shoot up: you're thrown into the air, and so is the roof over you)
+  const P = hsUp().filter(hsInside); if (!P.length) return false; const q = pick(P), cx = tileSnap(q.x), cy = tileSnap(q.y), R = HS.floorR; if (dist(cx, cy, ALTAR.x, ALTAR.y) < ALTAR.r + 20) return false; sfx('crackle', 0.4);
+  const W = []; for (let i = 0; i < 6; i++) W.push(htRnd(i * 5 + cx + cy)); const plank = (c, y0, k, up) => { for (let i = 0; i < 6; i++) { const y = cy - R + i * R / 3, j = up * (10 + 16 * W[i]); c.fillStyle = '#1d1210'; c.fillRect(cx - R, y, R * 2, R / 3); for (const s of [-1, 1]) { const x = s < 0 ? cx - R : cx + 2, w = R - 2, h = R / 3 - 1.6; c.save(); c.translate(x + w / 2, y + h / 2 - j * (i % 2 ? 1 : 0.7)); c.rotate(s * (i % 2 ? 1 : -1) * up * 0.5 * (0.5 + W[i]) + k * (Math.random() - 0.5) * 0.06); c.fillStyle = mix('#5a4336', '#7d5f4c', W[i]); c.fillRect(-w / 2, -h / 2, w, h); c.fillStyle = 'rgba(255,226,196,0.18)'; c.fillRect(-w / 2, -h / 2, w, 1.5); c.restore(); } } };
+  hsAct({ lay: -1, dur: HS.rattle, mark: { x: cx, y: cy, r: R + 6, dmg: HS.dmg.floor + 20, at: HS.rattle }, draw(c, a) { plank(c, 0, 0.4 + a.t, 0.06 * Math.abs(Math.sin(a.t * 40))); c.strokeStyle = `rgba(255,82,82,${0.5 + 0.4 * Math.sin(a.t * 24)})`; c.lineWidth = 2; c.strokeRect(cx - R, cy - R, R * 2, R * 2); }, end() {
+    sfx('boom', 0.55); shakeAt(cx, cy, 0.3); burst(cx, cy, 16, '#6b5142', 220, 0.6, 3.2); for (const o of hsUp()) if (Math.abs(o.x - cx) < R + o.r * 0.5 && Math.abs(o.y - cy) < R + o.r * 0.5 && hsHit(o, HS.dmg.floor, cx, cy)) { o.hopT = o.hopD = HS.hop; o.stunT = Math.max(o.stunT || 0, HS.hop); addText(o.x, o.y - 30, 'UP!', '#ffe082', 11, 0.7); }
+    for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) { const i = hsRoofAt(cx + dx * TILE, cy + dy * TILE); if (i < 0 || Math.random() < 0.25) continue; const [x, y] = hsTileMid(i); G.house.roof[i] = 0; hsDrop(x + dx * rand(6, 40) + rand(-10, 10), y + dy * rand(6, 40) + rand(-10, 10), rand(0.95, 1.35), { x, y }); }
+    hsAct({ lay: -1, dur: 1.3, draw(c, a) { const u = a.t < 0.12 ? a.t / 0.12 : Math.max(0, 1 - (a.t - 0.12) / 1.1) ** 1.6; plank(c, 0, 0, u); if (a.t < 0.5) for (let i = 0; i < 7; i++) { const x = cx - R + 8 + i * (R * 2 - 16) / 6, y = cy + (i % 2 ? 12 : -8), h = 30 * u * (0.6 + 0.4 * W[i % 6]); hbPoly(c, [[x - 5, y], [x, y - h], [x + 5, y]], '#a98672', '#1d1210', 1.2); } } }); } }); return true;
+}
+function hsCrates(e) {   // (Hard: a crate with one of you straight up, down, left or right of it, and nothing between, throws itself that way)
+  const S = G.hs, L = shuffle(S.C.filter(B => hsFreeWall(B) && B.cdT < e.t)); for (const B of L) for (const q of shuffle(hsUp())) { const dx = q.x - B.x, dy = q.y - B.y, h = Math.abs(dx) > Math.abs(dy), side = h ? dy : dx, far = h ? dx : dy; if (Math.abs(side) > 15 || Math.abs(far) > HS.crateR || Math.abs(far) < 34 || lineBlockT(q.x, q.y, B.x, B.y) >= 0) continue; hsSlam(e, B, h ? Math.sign(dx) : 0, h ? 0 : Math.sign(dy)); return true; } return false;
+}
+function hsSlam(e, B, ux, uy) {
+  const S = G.hs, x0 = B.x, y0 = B.y, hit = new Set(); B.arm = { broke: false }; B.cdT = e.t + rand(3, 5); B.rock = true; B.red = 1; sfx('crackle', 0.35); const wall = (x, y, far) => { _hsSelf = B; const t = lineBlockT(x, y, x + ux * far, y + uy * far, 0); _hsSelf = null; let L = t < 0 ? far : t * far; if (G.altar) { const f = (ALTAR.x - x) * ux + (ALTAR.y - y) * uy, n = Math.abs((ALTAR.x - x) * uy) + Math.abs((ALTAR.y - y) * ux); if (f > 0 && n < ALTAR.r + 4) L = Math.min(L, Math.max(BLOCK_H, f - Math.sqrt((ALTAR.r + 4) ** 2 - n * n))); } return L; };   // (the altar stops it too)
+  hsAct({ lay: -1, dur: 99, mark: { x: x0 + ux * 70, y: y0 + uy * 70, r: 30, dmg: HS.dmg.crates, at: HS.crateW }, tick(a) { if (B.dead) { a.dead = true; return; } if (a.t < HS.crateW) return; if (!a.go) { a.go = true; a.mark = null; B.rock = false; B.out = true; B.rot = 0; S.mv.push(B); G.blkVer++; sfx('whoosh', 0.6); a.v = 120; }
+      a.v = Math.min(HS.crateV, a.v + 1900 * DT); let step = a.v * DT, stop = false; const free = Math.min(wall(B.x + uy * 11, B.y + ux * 11, 420), wall(B.x - uy * 11, B.y - ux * 11, 420), wall(B.x, B.y, 420)) - BLOCK_H; if (free <= step + 0.5) { step = Math.max(0, free - 0.5); stop = true; }
+      hsPlace(B, B.x + ux * step, B.y + uy * step); let pin = null; for (const q of hsUp()) { const f = (q.x - B.x) * ux + (q.y - B.y) * uy, s = Math.abs((q.x - B.x) * uy) + Math.abs((q.y - B.y) * ux); if (f < 0 || s > BLOCK_H + q.r * 0.6 || f > BLOCK_H + q.r + 6) continue; if (!hit.has(q)) { hit.add(q); hsHit(q, HS.dmg.crates * 0.4, B.x, B.y); } q.x += ux * Math.max(0, BLOCK_H + q.r - f); q.y += uy * Math.max(0, BLOCK_H + q.r - f); if (free - step < q.r * 2 + 3) (pin || (pin = [])).push(q); }
+      if (pin) { for (const q of pin) if (hsHit(q, HS.dmg.crates, B.x, B.y)) { q.stunT = Math.max(q.stunT || 0, HS.crush); addText(q.x, q.y - 28, 'CRUSHED', '#ff8a80', 12, 1); burst(q.x, q.y, 14, '#e53935', 190, 0.45, 2.8); } stop = true; }
+      if (stop || Math.hypot(B.x - x0, B.y - y0) > HS.crateR + 60) { a.dead = true; if (stop) { sfx('boom', 0.45); shakeAt(B.x, B.y, 0.25); burst(B.x + ux * 16, B.y + uy * 16, 10, '#bcaaa4', 170, 0.4, 2.8); } } },
+    end() { B.red = 0; B.rock = false; B.arm = null; if (!B.out) return; B.out = false; S.mv = S.mv.filter(m => m !== B); if (!B.dead) { let bx = tileSnap(B.x), by = tileSnap(B.y); if (G.blocks.some(o => o !== B && !o.dead && Math.abs(o.x - bx) < 2 && Math.abs(o.y - by) < 2)) { bx = tileSnap(bx - ux * TILE); by = tileSnap(by - uy * TILE); } hsPlace(B, bx, by); } G.blkVer++; },
+    draw(c, a) { if (a.t >= HS.crateW) return; const far = wall(x0, y0, HS.crateR + 60), x = Math.min(x0, x0 + ux * far), y = Math.min(y0, y0 + uy * far); c.fillStyle = `rgba(255,82,82,${0.14 + 0.08 * Math.sin(a.t * 26)})`; if (ux) c.fillRect(x, y0 - BLOCK_H, far, TILE); else c.fillRect(x0 - BLOCK_H, y, TILE, far); } });
+}
+const HS_DO = { fist: hsFist, eyes: hsEyes, roof: hsRoof, floor: hsFloor, crates: e => e.hard ? hsCrates(e) : true };
+// ---- drawn: under everyone (what's coming, then its blocks), over them (falling tiles), and its face on the roof, from outside
+function hsDrawActs(c, lay) { const S = G.hs; if (S) for (const a of S.acts) if (a.lay === lay && a.draw && !a.dead) { c.save(); a.draw(c, a); c.restore(); } }
+function hsDraw(c) {
+  const S = G.hs; if (!S || !S.B.length) return; const t = S.e.t, k = S.life, L = [], rim = mix('#4a3a33', '#ffb865', k); hsDrawActs(c, -1);
+  for (const A of S.arms) { if (!A.st) continue; c.lineCap = 'round'; for (const [w, col] of [[13, '#7a2e14'], [7, '#ff8f3c'], [3, '#ffe0a3']]) { let px = A.x, py = A.y; for (let i = A.b.length - 1; i >= 0; i--) { const q = A.b[i]; if (q.dead || dist(q.x, q.y, A.x, A.y) < 6) continue; line(c, px, py, q.x, q.y, col, w); px = q.x; py = q.y; } } c.lineCap = 'butt'; }
+  for (const B of S.B) if (B.kind === 'wall' && inView(B.x, B.y, 30)) L.push(B);
+  const at = (B, f) => { c.save(); c.translate(B.x + (B.rock ? Math.sin(t * 70 + B.z * 9) * 1.5 : 0), B.y); if (B.rot) c.rotate(B.rot); if (B.openK > 0.02) { const o = 1 - 0.28 * B.openK; c.scale(o, o); } f(); c.restore(); }, D = S.D.filter(q => inView(q.x, q.y, 90));
+  for (const [e, col] of [[1.4 + 3.1 * k, rim], [1.4, '#1d1512']]) { c.fillStyle = col; for (const B of L) if (!(B.openK > 0.5)) at(B, () => c.fillRect(-16 - e, -16 - e, 32 + e * 2, 32 + e * 2)); for (const q of D) { const w = q.v ? 32 : q.L.length * 32, h = q.v ? q.L.length * 32 : 32; c.fillRect(q.x - w / 2 - e, q.y - h / 2 - e, w + e * 2, h + e * 2); } }
+  for (const B of L.sort((a, b) => (b.openK > 0.5) - (a.openK > 0.5) || !!a.out - !!b.out)) at(B, () => { const T = B.look || (S.near && S.near.q) || ALTAR, d = Math.hypot(T.x - B.x, T.y - B.y) || 1, bl = Math.sin(t * 0.9 + B.z * 40), rx = (T.x - B.x) / d, ry = (T.y - B.y) / d, cs = Math.cos(-(B.rot || 0)), sn = Math.sin(-(B.rot || 0)); hbStone(c, B.z, k > 0.02 ? t : 0, { red: B.red > 0.5 || !!B.arm && B.rock, eye: B.eye ? Math.min(k * 1.2, bl > 0.97 && !B.red ? 0.1 : 0.85 + 0.15 * bl) * (1 - B.openK) : 0, lx: rx * cs - ry * sn, ly: rx * sn + ry * cs }); hsCracks(c, B); if (k < 0.6) { c.fillStyle = `rgba(29,21,18,${0.3 * (1 - k)})`; c.fillRect(-16, -16, 32, 32); } if (B.openK > 0.02) { c.fillStyle = `rgba(15,10,9,${0.62 * B.openK})`; c.fillRect(-16, -16, 32, 32); } });
+  for (const q of D) { c.save(); c.translate(q.x + (q.st === 1 ? Math.sin(t * 70) * 1.5 : 0), q.y); if (q.v) c.rotate(Math.PI / 2); if (q.st === 1) { c.fillStyle = `rgba(255,82,82,${0.28 + 0.2 * Math.sin(t * 30)})`; c.fillRect(-q.L.length * 16, -30, q.L.length * 32, 60); } hbJaw(c, q.L.length, lerp(1, q.op, k), q.st > 0); const r = q.hp / q.max; if (r < 0.66) { c.strokeStyle = '#1d1512'; c.lineWidth = 1.8; for (let i = 0; i < q.L.length; i++) { const x = (i - q.L.length / 2) * 32 + 9; c.beginPath(); c.moveTo(x, -15); c.lineTo(x + 6, -8); c.lineTo(x + 3, -3); if (r < 0.33) { c.moveTo(x + 10, 15); c.lineTo(x + 5, 8); c.lineTo(x + 12, 4); } c.stroke(); } } if (q.L[0].fl > 0) { c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-q.L.length * 16, -16, q.L.length * 32, 32); } c.restore(); }
+  for (const B of S.C || []) if (inView(B.x, B.y, 30)) at(B, () => { c.fillStyle = '#ffb865'; c.fillRect(-17.5, -17.5, 35, 35); drawHouseBlock(c, { kind: 'crate', x: 0, y: 0, hp: 1, max: 1, hitT: 0 }); const T = S.near ? S.near.q : ALTAR, d = Math.hypot(T.x - B.x, T.y - B.y) || 1; for (const s of [-1, 1]) { circle(c, s * 6.4, -1, 5.2, '#1d1512'); circle(c, s * 6.4, -1, 4, B.red ? '#ff5252' : '#ffd54f'); circle(c, s * 6.4 + (T.x - B.x) / d * 1.5, -1 + (T.y - B.y) / d * 1.5, 1.8, '#1d0f0a'); } hbPoly(c, [[-8, 6.5], [-4, 9.5], [0, 6.5], [4, 9.5], [8, 6.5], [6, 12], [-6, 12]], '#1d1512'); hsCracks(c, B); if (B.openK > 0.02) { c.fillStyle = `rgba(15,10,9,${0.62 * B.openK})`; c.fillRect(-16, -16, 32, 32); } });
+  hsDrawActs(c, 1); { let b = null, bd = Infinity; for (const q of hsUp()) { const d = d2(q.x, q.y, CAM.x, CAM.y); if (d < bd) { bd = d; b = q; } } S.near = b ? { q: b } : null; }
+}
+function hsCracks(c, B) { const h = B.hsT ? B.hsT.hp / B.hsT.max : 1; if (h < 0.7) { c.strokeStyle = '#1d1512'; c.lineWidth = 1.9; c.beginPath(); c.moveTo(-9, -15); c.lineTo(-2, -4); c.lineTo(-7, 5); c.lineTo(1, 15); if (h < 0.4) { c.moveTo(15, -6); c.lineTo(5, -1); c.lineTo(9, 9); } c.stroke(); } if (B.fl > 0) { c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(-16, -16, 32, 32); } }
+function hsFace(c) {   // (on the roof, for whoever's outside. 8 to a unit: the whole house is 104 by 80)
+  const S = G.hs, H = G.house; if (!S || !S.B.length || !(H.roofA > 0.01)) return; const t = S.e.t, k = S.life; c.save(); c.globalAlpha = H.roofA * k; c.translate(HOUSE_CX, HOUSE_CY); c.scale(8, 8); const T = S.near ? S.near.q : ALTAR, d = Math.hypot(T.x - HOUSE_CX, T.y - HOUSE_CY) || 1, lx = (T.x - HOUSE_CX) / d * 3.4, ly = (T.y - HOUSE_CY) / d * 2.4;
+  for (const s of [-1, 1]) { const P = [[7, -8], [11, -15], [20, -20], [29, -25], [39, -26], [41, -15], [37, -6], [29, 1], [18, 3], [9, 0]].map(([x, y]) => [s * x, y]); hbPoly(c, P, '#1d0f0a', '#2a1712', 1); c.save(); hbPoly(c, P.map(([x, y]) => [s * 24 + (x - s * 24) * 0.86, -11 + (y + 11) * 0.86]), '#ffb300'); c.clip(); circle(c, s * 24, -11, 14, '#ffd54f'); circle(c, s * 23 + lx, -10 + ly, 9, '#ff6d00'); circle(c, s * 23 + lx, -10 + ly, 6.6, '#ffca28'); c.beginPath(); c.ellipse(s * 23 + lx, -10 + ly, 2.2, 6.2, 0, 0, TAU); c.fillStyle = '#1d0f0a'; c.fill(); circle(c, s * 23 + lx + 2.6, -13.5 + ly, 1.5, '#ffffff'); c.restore(); }
+  const j = 1.4 * Math.sin(t * 2.2), M = [[-30, 13 - j], [-21, 17 - j], [-11, 14 - j], [0, 17 - j], [11, 14 - j], [21, 17 - j], [30, 13 - j], [28, 27], [20, 36], [-20, 36], [-28, 27]]; hbPoly(c, M, '#5d0f16', '#1d0f0a', 1.2); c.save(); hbPoly(c, M); c.clip(); hbGlow(c, 0, 34, 26, '#ff6d00', 0.7); for (let i = 0; i < 7; i++) { const x = -25 + i * 8.4; hbPoly(c, [[x - 4.4, 11 - j], [x + 4.4, 11 - j], [x, 24 - j]], '#fff3e0'); } for (let i = 0; i < 5; i++) { const x = -16 + i * 8; hbPoly(c, [[x - 3.8, 37], [x + 3.8, 37], [x, 28 + j]], '#ffe0b2'); } c.restore(); c.restore();
+}
 // ---------- Ghost ----------
 // No collision and no pierce cost; it and its clones circle you and dash through you one at a time, never the same
 // one twice running (unless it's the only one left). Mid-dash it takes 25% less damage. +1 clone each time it spawns
@@ -6928,6 +7157,7 @@ function bossDie(e) {
   const fightOver = !(G.phase === 'boss' && G.phaseBosses.includes(e)) || G.phaseBosses.every(b => b.dead);
   if (fightOver) bossDrops(e.x, e.y);
   if (e.boss === 'storm') { G.whiteFlash = 0.25; addFx({ kind: 'ring', x: p.x, y: p.y, r: 300, color: '#ffcdd2', dur: 0.8 }); bossBanner(e, BOSS.storm.banner); }
+  else if (e.boss === 'house') { banner('House is still', null, 2.2); addFx({ kind: 'ring', x: e.x, y: e.y, r: 320, color: '#ffb865', dur: 0.8 }); sfx('boom'); }
   else { burst(e.x, e.y, 40, BOSS[e.boss].ring, 260, 0.9, 4); addFx({ kind: 'ring', x: e.x, y: e.y, r: e.r * 3, color: '#ffd54f', dur: 0.7 }); sfx('boom'); G.shake = 0.4; }
   sfx('bossdie');
   G.bossesKilled++; refreshBosses();
@@ -7196,6 +7426,7 @@ function hitEnemy(e, amt, o = {}) {
   if (G.coop && !o.dot) e.lastHitT = G.time;   // (Horde: hit, it knows where you are)
   if (e.boss === 'shade' && shadeEvade(e, o.fx, o.fy, o.dot)) return 0;   // You: dodged (its shots pass through it anyway)
   const p = G.player; let dmg = amt, crit = false; if (e.hbK !== undefined) dmg *= e.hbK;   // (the wiki's boss ideas: how much gets through)
+  if (e.part && !o.dot) { if (p && p.hsTk === G.tick && p.hsPt !== e) dmg *= HS.more; else if (p) { p.hsTk = G.tick; p.hsPt = e; } }   // (House: one hit on several of its blocks at once: whole on the first, HS.more of it on the others)
   if (G.coop && p && p.trait === 'destroyer' && !o.sentry && !o.venom) dmg *= e.isBoss || e.type === 'phantom' ? 1 + DESTROY_K : 1 - DESTROY_K;
   else if (G.coop && p && p.trait === 'maniac' && !o.sentry && !o.venom) dmg *= e.isBoss || e.type === 'phantom' ? 1 - MANIAC_K : 1 + MANIAC_K;   // (Maniac: the other way round)   // (Horde, Destroyer: bosses (and the Ghost's clones) +30%, everything else −30%)
   if (!o.raw) {
@@ -7475,6 +7706,14 @@ function skipRound() {
   addText(p.x, p.y - 40, `+${Math.round(Q.xp)} XP`, '#4fc3f7', 13, 1.6); addFx({ kind: 'ring', x: p.x, y: p.y, r: 120, color: '#ffd54f', dur: 0.6 }); sfx('bossdie');
   G.banners.length = 0; endBossPhase();
 }
+// Skip to boss (the pause menu, Normal and Horde): what's left of the round's enemies go, for the XP they'd have given, and its boss fight starts
+function skipToBoss() {
+  if (!G || G.over || G.mode === 'creative' || G.mode === 'viewer' || G.phase !== 'normal') return; const Q = skipPlan(), p = G.player;
+  for (const e of G.enemies) { if (e.dead || e.type === 'dummy') continue; if (inView(e.x, e.y, 20)) addFx({ kind: 'puff', x: e.x, y: e.y, dur: 0.35 }); e.dead = true; e.refunded = true; }
+  G.enemies = G.enemies.filter(e => !e.dead); G.eb.length = 0; G.warns.length = 0; G.orbs = G.orbs.filter(o => o.lvl || o.hut || o.well); G.roster.length = 0; if (!SET.noScore) G.totalScore += Q.score; G.skipped = (G.skipped || 0) + 1; G.score = G.target;
+  if (G.coop) { G.breatherT = 0; updateRegen(); coopXp({ v: Q.xp }); } else gainXp(Q.xp);   // (Horde: the breather's over, and the house as whole as it was going to be)
+  addText(p.x, p.y - 40, `+${Math.round(Q.xp)} XP`, '#4fc3f7', 13, 1.6); G.banners.length = 0; startBossPhase();
+}
 // basic enemies: mostly Walkers, some Runners and Tanks, and now and then a rare Shooter or Spiker. The mix hardens
 // over the rounds (from round 1 to round 15, then it holds): fewer Walkers, more Tanks, Shooters and Spikers
 const MIX_FIRST = { walker: 62, runner: 13, tank: 13, shooter: 6, spiker: 6, bomber: 2.5 }, MIX_LAST = { walker: 44, runner: 14, tank: 20, shooter: 11, spiker: 11, bomber: 5 }, MIX_ROUNDS = 15;
@@ -7607,7 +7846,7 @@ function tickCoop() {
   updateEnemyBullets(frozen); setTime(0); updateWarns(frozen);
   updateOrbs(); updateGifts(); updateBlocks(); for (const B of G.blocks) if (B.hitT > 0) B.hitT -= DT;
   updateRound(frozen); updateFX();
-  coopTick(); useP(me); if (G.over) return;
+  _hsThru = false; hsAfter(); coopTick(); useP(me); if (G.over) return;
   if (G.tick % 30 === 0) { refundRoster(); G.enemies = G.enemies.filter(e => !e.dead); }
   if (G.intro > 0) G.intro -= DT;
   const cp = ctlP(); useP(cp);   // (between frames: whoever you control. Horde creative can make that a teammate)
@@ -7711,8 +7950,8 @@ function render(dtReal) {
   drawEnemyBullets(c);
   for (const e of G.enemies) if (!e.dead && e.air && !e.isBoss && !roofHid(e)) drawEnemy(c, e);
   own(() => drawLeaps(c)); drawSplashes(c);   // (Overkill: bodies in the air; all the Hose's splashes as one merged shape: once, not once for each of you, or they'd stack up solid)
-  if (G.coop) { if (storm) drawStormSky(c, storm, 'ground'); drawTraits(c); drawNature(c); drawRoof(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
-  hvDraw(c, 2); for (const f of G.fx) drawFx(c, f);
+  if (G.coop) { if (storm) drawStormSky(c, storm, 'ground'); drawTraits(c); drawNature(c); drawRoof(c); hsFace(c); if (roofOutside()) for (const e of G.enemies) if (!e.dead && roofHid(e)) { if (e.isBoss) drawBoss(c, e); else drawEnemy(c, e); } drawCanopies(c); drawSpirits(c); }   // (Horde: the Bush, the roof seen from outside with anything flying over it, the trees' leaves over it all, the fallen's spirits)
+  if (G.hs) hsDrawActs(c, 2); hvDraw(c, 2); for (const f of G.fx) drawFx(c, f);
   drawParticles(c);
   if (storm) drawStormSky(c, storm, G.coop ? 'sky' : undefined);
   if (SET.hitboxes) drawHitboxes(c);
@@ -7976,7 +8215,7 @@ function drawDummy(c, e) {
 
 function drawHeld(c, e) { const a = timeHeld(e) ? 0.3 : 0.24 * (e.ts || 0) / TZ_SLOW; if (a > 0.01) circle(c, e.x, e.y, e.r, `rgba(255,224,130,${a})`); }   // (held in time, or slowed by a Timezone: gold, the more the slower)
 function drawBoss(c, e) {
-  if (e.boss === 'storm') return;                           // the Storm is the weather itself (drawStormGround / drawStormScreen)
+  if (e.boss === 'storm' || e.boss === 'house') return;     // the Storm is the weather itself (drawStormGround / drawStormScreen)
   if (e.boss === 'ghost') { drawGhostEnt(c, e); drawHeld(c, e); return; }
   if (e.boss === 'shade') { drawShade(c, e); drawHeld(c, e); return; }
   const x = e.x, y = e.y - (e.z || 0), r = e.r, bs = e.bs, t = G.time;
@@ -8856,6 +9095,7 @@ function drawEnemyBullets(c, list = G.eb) {
       case 'sice': c.beginPath(); c.moveTo(b.x + ux * 8, b.y + uy * 8); c.lineTo(b.x - ux * 7 - uy * 3, b.y - uy * 7 + ux * 3); c.lineTo(b.x - ux * 7 + uy * 3, b.y - uy * 7 - ux * 3); c.closePath(); c.strokeStyle = 'rgba(124,77,255,0.55)'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#b3c4fc'; c.fill(); line(c, b.x - ux * 5, b.y - uy * 5, b.x + ux * 6, b.y + uy * 6, '#ffffff', 1); break;   // (You's Icicle: yours, in a violet rim)
       case 'lbolt': line(c, b.x, b.y, b.x - ux * 12, b.y - uy * 12, 'rgba(255,145,0,0.4)', 5); line(c, b.x, b.y, b.x - ux * 9, b.y - uy * 9, '#ffb74d', 2.4); circle(c, b.x, b.y, 2.4, '#fff3e0'); break;   // a Shooter's bullet
       case 'rlaser': c.lineCap = 'round'; line(c, b.x, b.y, b.x - ux * 26, b.y - uy * 26, 'rgba(255,23,68,0.45)', 10); line(c, b.x, b.y, b.x - ux * 22, b.y - uy * 22, '#ff5252', 5); line(c, b.x, b.y, b.x - ux * 18, b.y - uy * 18, '#ffebee', 2); c.lineCap = 'butt'; break;   // the Robot's laser bolt
+      case 'hstone': c.save(); c.translate(b.x, b.y); hbGlow(c, 0, 0, 15, '#ff8f3c', 0.5); c.rotate(b.t * 8 + (b.sd || 0) * 6); rrect(c, -8, -7, 16, 14, 3); c.fillStyle = '#1d1512'; c.fill(); rrect(c, -6.4, -5.4, 12.8, 10.8, 2.4); c.fillStyle = '#a98672'; c.fill(); c.fillStyle = 'rgba(255,226,196,0.4)'; c.fillRect(-5, -4.6, 10, 2); c.restore(); break;   // (House's Eyes)
       case 'dbolt': c.lineCap = 'round'; line(c, b.x, b.y, b.x - ux * 10, b.y - uy * 10, 'rgba(0,229,255,0.45)', 6.5); line(c, b.x, b.y, b.x - ux * 9, b.y - uy * 9, '#e0f7fa', 2.2); c.lineCap = 'butt'; break;
       case 'sshot':
         if (b.hexQ) {   // (its Hex: needles, and a ring closing on whoever they're for)
@@ -9134,7 +9374,7 @@ function drawHUD(c) {
   const ptrs = bl.concat(G.enemies.filter(o => !o.dead && o.type === 'phantom' && o.master && !o.master.dead).map(o => Object.assign(Object.create(o), { boss: 'ghost' })));   // (the Ghost's clones get one each, the same: you can't tell which is real)
   for (const b of ptrs) {   // off-screen boss pointer
     const s = worldToScreen(b.x, b.y);
-    if (b.boss !== 'storm' && (s.x < -b.r || s.x > VW + b.r || s.y < -b.r || s.y > VH + b.r)) {
+    if (b.boss !== 'storm' && b.boss !== 'house' && (s.x < -b.r || s.x > VW + b.r || s.y < -b.r || s.y > VH + b.r)) {
       const a = Math.atan2(s.y - VH / 2, s.x - VW / 2); const ex = clamp(VW / 2 + Math.cos(a) * 400, 16, VW - 16), ey = clamp(VH / 2 + Math.sin(a) * 400, HUD.bottom + 10, VH - 70 - PADB);
       c.save(); c.translate(ex, ey); c.rotate(a); c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -7); c.lineTo(-6, 7); c.closePath(); c.fillStyle = BOSS[b.boss].ring; c.fill(); c.restore();
     }
@@ -9774,7 +10014,7 @@ const HB = [
   ['jugg', 'The Juggernaut', 44, 'A furnace inside six armor plates, with toothed wheels turning round it and a ram up front', 'All its plates, then most of them gone'],
   ['hive', 'The Hive', 42, 'A flying wasps\' nest: a comb in layers of paper, its bugs circling it', 'Shut, then open'],
   ['puppet', 'The Puppeteer', 34, 'A china mask in a swaying cloak, and two gloves that hold somebody\'s strings', 'Waiting, then pulling'],
-  ['house', 'The House', 66, 'The house you hold, awake: eyes in its walls, jaws for doors, and the altar inside it. It pulls blocks out of its walls to punch that. Break its blocks', 'From outside, then from inside with a third of its blocks broken'],
+  ['house', 'House', 66, 'In creative Horde now, see the Bosses tab. The house you hold, awake: eyes in its walls, jaws for doors, and the altar inside it. It pulls blocks out of its walls to punch that. Break its blocks', 'From outside, then from inside with a third of its blocks broken'],
 ];
 const hbPoly = (c, pts, fill, st, w) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (st) { c.lineJoin = 'round'; c.strokeStyle = st; c.lineWidth = w; c.stroke(); } };
 const hbGlow = (c, x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); circle(c, x, y, r, g); };
@@ -9906,12 +10146,12 @@ const HB_SCENE = {   // (each with a hint of what it would do)
     hmGrass(c, 0, 0, 320, 250); c.save(); c.translate(160, 125); hbHouse(c, t, 11.4, { arms: 1, gone: 0.07 }); c.scale(11.4 / 32, 11.4 / 32); hbMech(c, 70, 190, -1.2, { aim: 0 }); for (const [x, y, a] of [[-80, 150, 2.7], [60, -170, -0.5]]) { hmHero(c, x, y, a); for (let i = 0; i < 3; i++) { const v = (t * 2 + i / 3) % 1; circle(c, x + Math.cos(a) * (18 + v * 50), y + Math.sin(a) * (18 + v * 50), 4.5, '#ffe082'); } } c.restore(); },
 };
 function wikiBossTests(add) {
-  add(el('div', 'wktesth', 'Horde bosses')); add(el('div', 'sub', 'Six ideas for after round 18, once all six bosses have fought together twice. None is in the game. Their themes are in the Music room, under the real ones. Tap an attack to watch it: it plays in Horde, with your aim and damage. Its numbers are a first guess, for the round set above.'));
-  { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'All together <span>the bosses there are, then the six ideas.</span>')); n.appendChild(hmCanvas(320, 330, (c, t) => { hmGrass(c, 0, 0, 320, 330); BOSS_ORDER.forEach((k, i) => { const x = 54 + (i % 3) * 106, y = 40 + (i / 3 | 0) * 76; drawBossMini(c, k, x, y, 24); txt(c, BOSS[k].name, x, y + 35, 9, '#cfd8dc', 'center', '700'); }); HB.forEach(([k, name], i) => { const x = 54 + (i % 3) * 106, y = 202 + (i / 3 | 0) * 82; drawHordeBoss(c, k, x, y, k === 'house' ? 23 : 19, -Math.PI / 2, t); txt(c, name, x, y + 39, 9, '#ffd54f', 'center', '700'); }); }, true)); add(n); }
+  add(el('div', 'wktesth', 'Horde bosses')); add(el('div', 'sub', 'Five ideas for after round 18, and House, once all six bosses have fought together twice. None is in the game. Their themes are in the Music room, under the real ones. Tap an attack to watch it: it plays in Horde, with your aim and damage. Its numbers are a first guess, for the round set above.'));
+  { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'All together <span>the bosses there are, then House and the five ideas.</span>')); n.appendChild(hmCanvas(320, 330, (c, t) => { hmGrass(c, 0, 0, 320, 330); BOSS_ORDER.forEach((k, i) => { const x = 54 + (i % 3) * 106, y = 40 + (i / 3 | 0) * 76; drawBossMini(c, k, x, y, 24); txt(c, BOSS[k].name, x, y + 35, 9, '#cfd8dc', 'center', '700'); }); HB.forEach(([k, name], i) => { const x = 54 + (i % 3) * 106, y = 202 + (i / 3 | 0) * 82; drawHordeBoss(c, k, x, y, k === 'house' ? 23 : 19, -Math.PI / 2, t); txt(c, name, x, y + 39, 9, '#ffd54f', 'center', '700'); }); }, true)); add(n); }
   const watch = (n, k) => { n.appendChild(el('div', 'wkscl', 'Its attacks <span>tap to watch.</span>')); const row = el('div', 'wkabrow'); VW_SPEC[k].forEach((a, i) => row.appendChild(tap(el('button', 'pill', svgI('play') + ' ' + a.n), () => showAbility(k, i)))); n.appendChild(row); };
   for (const [k, name, , look, two] of HB) { const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', `${name} <span>${look}.</span>`)); n.appendChild(hmCanvas(320, k === 'house' ? 250 : 180, (c, t) => HB_SCENE[k](c, t), true)); if (k === 'house') { n.appendChild(el('div', 'wkscl', 'The hall <span>at the size it is in play.</span>')); n.appendChild(hmCanvas(320, 288, (c, t) => HB_SCENE.house(c, t, true), true)); }
-    watch(n, k); n.appendChild(el('div', 'wkscl', `Up close <span>${two}.</span>`)); n.appendChild(hmCanvas(320, 160, (c, t) => { hmGrass(c, 0, 0, 320, 160); if (k === 'eclipse') { c.fillStyle = 'rgba(2,3,6,0.72)'; c.fillRect(0, 0, 158, 160); } c.fillStyle = '#14101c'; c.fillRect(158, 0, 4, 160); for (const i of [0, 1]) { c.save(); c.beginPath(); c.rect(i ? 162 : 0, 0, 158, 160); c.clip(); drawHordeBoss(c, k, (i ? 241 : 79) - (k === 'jugg' ? 8 : k === 'puppet' ? 10 : 0), 80, k === 'puppet' ? 46 : k === 'house' ? 70 : 43, 0.12 * Math.sin(t * 0.8), t + i * 3, i); c.restore(); } }, true)); add(n); }
-  const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'How big <span>next to the Mech and you, at the size they would have. The House isn\'t here: it\'s 26 blocks by 20, as your house is.</span>')); n.appendChild(hmCanvas(320, 256, (c, t) => { hmGrass(c, 0, 0, 320, 256); c.scale(0.78, 0.78); [[76, 76], [205, 76], [334, 76], [76, 232], [205, 232]].forEach(([x, y], i) => { drawHordeBoss(c, HB[i][0], x, y, HB[i][2], -Math.PI / 2, t + i); txt(c, HB[i][1], x, y + 78, 12, '#ffffff', 'center', '800'); }); hbMech(c, 318, 234, -Math.PI / 2); hmHero(c, 384, 242); txt(c, 'Mech', 318, 310, 12, '#ffffff', 'center', '800'); txt(c, 'You', 384, 310, 12, '#ffffff', 'center', '800'); }, true)); add(n);
+    if (k !== 'house') watch(n, k); n.appendChild(el('div', 'wkscl', `Up close <span>${two}.</span>`)); n.appendChild(hmCanvas(320, 160, (c, t) => { hmGrass(c, 0, 0, 320, 160); if (k === 'eclipse') { c.fillStyle = 'rgba(2,3,6,0.72)'; c.fillRect(0, 0, 158, 160); } c.fillStyle = '#14101c'; c.fillRect(158, 0, 4, 160); for (const i of [0, 1]) { c.save(); c.beginPath(); c.rect(i ? 162 : 0, 0, 158, 160); c.clip(); drawHordeBoss(c, k, (i ? 241 : 79) - (k === 'jugg' ? 8 : k === 'puppet' ? 10 : 0), 80, k === 'puppet' ? 46 : k === 'house' ? 70 : 43, 0.12 * Math.sin(t * 0.8), t + i * 3, i); c.restore(); } }, true)); add(n); }
+  const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkscl', 'How big <span>next to the Mech and you, at the size they would have. House isn\'t here: it\'s 26 blocks by 20, as your house is.</span>')); n.appendChild(hmCanvas(320, 256, (c, t) => { hmGrass(c, 0, 0, 320, 256); c.scale(0.78, 0.78); [[76, 76], [205, 76], [334, 76], [76, 232], [205, 232]].forEach(([x, y], i) => { drawHordeBoss(c, HB[i][0], x, y, HB[i][2], -Math.PI / 2, t + i); txt(c, HB[i][1], x, y + 78, 12, '#ffffff', 'center', '800'); }); hbMech(c, 318, 234, -Math.PI / 2); hmHero(c, 384, 242); txt(c, 'Mech', 318, 310, 12, '#ffffff', 'center', '800'); txt(c, 'You', 384, 310, 12, '#ffffff', 'center', '800'); }, true)); add(n);
 }
 function wikiAppIcons(add) {
   add(el('div', 'wktesth', 'App icon')); add(el('div', 'sub', 'For the game saved to an iPhone\'s Home Screen. Below: at the size it has there, then up close.'));
@@ -10201,7 +10441,7 @@ const AI_ENS_COOP = 40;
 function aiGather(p) {
   const R = 560, ens = [], haunts = [];
   for (const e of gridQuery(p.x, p.y, R + 70, [])) {
-    if (e.dead || e.type === 'dummy' || e.air) continue;
+    if (e.dead || e.type === 'dummy' || e.air || e.part) continue;
     if (e.haunt) { haunts.push(e); continue; }   // a haunting Ghost: nothing to shoot at, only its dashes to dodge
     const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d < R) { e._aid = d; ens.push(e); }
   }
@@ -10233,6 +10473,7 @@ function aiGather(p) {
   // You's shadow fire on the floor: patches that set you alight, so step around them
   for (const pt of G.patches) if (pt.shade && pt.t > 0.2 && d2(pt.x, pt.y, p.x, p.y) < 260 * 260) lands.push({ x: pt.x, y: pt.y, t: 0.1, r: pt.r, dmg: pt.dps * 3 });
   if (G.coop) for (const q of G.players) if (q !== p && q.detOn && !q.dead && q.hp <= q.detD) lands.push({ x: q.x, y: q.y, t: Math.max(0.05, (1 - q.detK) * 0.75), r: detR(PR), dmg: q.detD * detDmgK(PR) });   // (a teammate about to go up in You's Detonate: stand clear)
+  if (G.hs) for (const m of G.hs.marks) if (d2(m.x, m.y, p.x, p.y) < 300 * 300) lands.push({ x: m.x, y: m.y, t: m.t, r: m.r, dmg: bdmg(G.hs.e, m.dmg) + 15 });   // (House: what's about to come down, up or across)
   for (const w of G.warns) if (w.kind !== 'detonate' || dist(w.x, w.y, p.x, p.y) < w.r + PR + 4) lands.push({ x: w.x, y: w.y, t: w.t / timeK(w), r: w.r, dmg: w.dmg });
   for (const B of G.blades) if (B.foe && !B.gone) { const s = B.swing;   // (You's shadow spellblades: off the line of their pass, else out of their reach)
     if (s) { for (let j = 1; j <= 4; j++) { const kk = Math.min(1, s.t / s.dur + j * 0.18), uu = 1 - (1 - kk) * (1 - kk), q = bladePt(s, uu); lands.push({ x: q.x, y: q.y, t: Math.max(0.05, (kk - s.t / s.dur) * s.dur), r: B.len * 0.35 + 6, dmg: B.dmg * 1.5 }); } }
@@ -10864,7 +11105,7 @@ const altarTarget = () => altarUp() && !(G.altar.wardT > 0);   // (the enemies c
 const lightOut = () => !!(G && G.coop && G.altar && G.altar.dead);
 const ENEMY_ALTAR_CD = 1;   // (an enemy at the altar hits it for its contact damage once a second)
 const canSee = (e, q) => dist(e.x, e.y, q.x, q.y) < BOSS_SIGHT && (!G.blocks.length || lineBlockT(e.x, e.y, q.x, q.y, 0) < 0);
-const knowsAll = e => e.ghost || e.boss === 'storm' || e.boss === 'shade' || e.type === 'phantom';   // (the Ghost, its clones, the Storm and You always know where you are)
+const knowsAll = e => e.ghost || e.boss === 'house' || e.boss === 'storm' || e.boss === 'shade' || e.type === 'phantom';   // (the Ghost, its clones, the Storm and You always know where you are)
 // what an enemy is after (Horde, the altar standing): sets e.goAltar, or e.tp to the one of you it's after
 // Horde: which of the ones it knows of an enemy goes for: it keeps the one it's after if that one's still about as near
 // as the nearest; otherwise any of those about as near (FAIR_BAND, more for a boss), at random: you no more than a bot
@@ -10938,7 +11179,7 @@ const BOMB_R = 64, BOMB_HIT_K = 1.2, BOMB_SPLASH_K = 0.8, BOMB_PLAYER_P = 0.3, B
 function bomberPick(e) {
   e.bT = null; e.bP = false;
   if (Math.random() < BOMB_PLAYER_P || !G.blocks.length) { e.bP = true; return; }
-  const L = []; for (const B of G.blocks) { if (B.dead || !BOMB_KIND_W[B.kind]) continue; const d = dist(B.x, B.y, e.x, e.y); L.push([B, d]); }
+  const L = []; for (const B of G.blocks) { if (B.dead || B.hs || !BOMB_KIND_W[B.kind]) continue; const d = dist(B.x, B.y, e.x, e.y); L.push([B, d]); }
   L.sort((a, b) => a[1] - b[1]); const opts = [];
   for (const [B, d] of L.slice(0, 30)) { const t = lineBlockT(e.x, e.y, B.x, B.y, e.r, true); if (t >= 0) { const hx = lerp(e.x, B.x, t), hy = lerp(e.y, B.y, t); if (Math.abs(hx - B.x) > BLOCK_H + e.r + 4 || Math.abs(hy - B.y) > BLOCK_H + e.r + 4) continue; }   // (a clear run at it)
     opts.push([B, BOMB_KIND_W[B.kind] / (1 + d / 300)]); }
@@ -11391,7 +11632,7 @@ const bigCost = (H, c, j) => COST_BIG[c] < 0 ? -1 : COST_BIG[c] + (H.pen[j] ? 3 
 function houseCells() {
   const H = G.house; if (H.ver === G.blkVer) return H; H.ver = G.blkVer;
   H.cell.fill(0); H.cellB.fill(null); H.pen.fill(0);
-  for (const B of G.blocks) { const i = regIdx(B.x, B.y); if (i < 0 || !CELL_K[B.kind]) continue; H.cell[i] = CELL_K[B.kind]; H.cellB[i] = B; }
+  for (const B of G.blocks) { const i = regIdx(B.x, B.y); if (i < 0 || !CELL_K[B.kind] || B.hs && (B.kind === 'door' || B.out)) continue; H.cell[i] = B.hs ? 5 : CELL_K[B.kind]; H.cellB[i] = B; }   // (House: its doors stand open for them, its walls can't be broken through)
   for (let i = 0; i < REG_N; i++) { if (!H.cell[i]) continue; const x = i % REG_W, y = (i / REG_W) | 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < REG_W && ny < REG_H) H.pen[ny * REG_W + nx] = 1; } }
   H.exits.forEach((x, k) => dijkstra(H, H.exitF[k], [[regIdx(x.ox, x.oy), 0]], c => c ? -1 : 0));   // (walking round the outside to a way out)
@@ -11446,7 +11687,7 @@ function flowStep(F, e) {
 // an enemy at something on its way: it hits it (as it would you) till it breaks. Bosses hit much harder
 const ENEMY_BLOCK_K = 3;   // (an ordinary enemy hits a block for 3× its contact damage; a boss 6×)
 function tryBreak(e, B) {
-  if (!B || B.dead || (B.hp === undefined && !B.grp)) return;
+  if (!B || B.dead || B.hs || (B.hp === undefined && !B.grp)) return;
   const qx = clamp(e.x, B.x - BLOCK_H, B.x + BLOCK_H), qy = clamp(e.y, B.y - BLOCK_H, B.y + BLOCK_H);
   if (Math.hypot(e.x - qx, e.y - qy) > e.r + 5 || e.atkCd > 0) return;
   const dmg = (e.isBoss ? 6 : ENEMY_BLOCK_K) * Math.max(5, e.dmg || 0); e.atkCd = 1 / (e.atk || 1); e.bumpT = 0.18; e.bumpA = Math.atan2(qy - e.y, qx - e.x);   // (it lunges at it)
@@ -11456,7 +11697,7 @@ function tryBreak(e, B) {
 // damage to a house block or a board (a doorway's tiles share one health and break all at once). The Block gear's
 // metal blocks in Play have no health: nothing breaks them
 function damageBlock(B, dmg) {
-  if (!B || B.dead) return; dmg *= fortK(B);   // (the Mech's Fortress)
+  if (!B || B.dead || B.hs || G.hs && B.spec && B.kind !== 'crate') return; dmg *= fortK(B);   // (the Mech's Fortress)
   if (B.grp) { const g = B.grp; g.hp -= dmg; g.lastHitT = G.time; for (const b of G.blocks) if (b.grp === g) b.hitT = 0.15; if (g.hp <= 0) for (const b of G.blocks.filter(b => b.grp === g)) breakBlock(b); return; }
   if (B.hp === undefined) return;
   B.hp -= dmg; B.hitT = 0.15; B.lastHitT = G.time; if (B.hp <= 0) breakBlock(B);
@@ -11471,7 +11712,7 @@ const SIEGE_P = 0.3, SIEGE_T = [3, 18], SIEGE_D = 260, SIEGE_WALK = 40;   // (SI
 const SIEGE_KIND = { wall: 1, door: 1, pblock: 1, sentry: 1, pylon: 1, dispenser: 1 };
 function siegeTarget(e) {   // (where a hole would let the others in: a wall, door or Block in the house's outside, with floor behind it. The nearer, the weaker and the more broken already the likelier, so they work on the same ones; not one with something else in the line of fire)
   const C = houseCells().cell, W = WALL_HP(G.round); let pickB = null, pc = Infinity;
-  for (const B of G.blocks) { if (B.dead || !SIEGE_KIND[B.kind]) continue;
+  for (const B of G.blocks) { if (B.dead || B.hs || !SIEGE_KIND[B.kind]) continue;
     const tx = Math.floor(B.x / TILE) - HOUSE_TX, ty = Math.floor(B.y / TILE) - HOUSE_TY, sx = tx === 0 ? 1 : tx === HOUSE_COLS - 1 ? -1 : 0, sy = ty === 0 ? 1 : ty === HOUSE_ROWS - 1 ? -1 : 0;
     if (tx < 0 || ty < 0 || tx >= HOUSE_COLS || ty >= HOUSE_ROWS || !sx === !sy) continue;   // (the outside only, and not its corners)
     const c = C[regIdx(B.x + sx * TILE, B.y + sy * TILE)]; if (c === CELL_K.wall || c === CELL_K.crate || c === CELL_K.purple) continue;
@@ -11479,7 +11720,7 @@ function siegeTarget(e) {   // (where a hole would let the others in: a wall, do
     if (lineBlockT(lerp(B.x, e.x, k), lerp(B.y, e.y, k), B.x, B.y, 4) >= 0 && _lbHit !== B && !(B.grp && _lbHit.grp === B.grp)) cost += 400;
     if (cost < pc) { pc = cost; pickB = B; } }
   if (pickB) return pickB;
-  let best = null, bd = Infinity; for (const B of G.blocks) { if (B.dead || !SIEGE_KIND[B.kind]) continue; const d = d2(B.x, B.y, e.x, e.y); if (d < bd) { bd = d; best = B; } } return best;
+  let best = null, bd = Infinity; for (const B of G.blocks) { if (B.dead || B.hs || !SIEGE_KIND[B.kind]) continue; const d = d2(B.x, B.y, e.x, e.y); if (d < bd) { bd = d; best = B; } } return best;
 }
 function coopNav(e, p) {
   const H = G.house; if (!H) return null;
@@ -11584,7 +11825,7 @@ function breakRoof(x, y, r) {
   const H = G.house; if (!H) return 0; let n = 0;
   for (let ty = 0; ty < HOUSE_ROWS; ty++) for (let tx = 0; tx < HOUSE_COLS; tx++) { const i = ty * HOUSE_COLS + tx; if (!H.roof[i]) continue;
     const cx = HOUSE_X0 + tx * TILE + BLOCK_H, cy = HOUSE_Y0 + ty * TILE + BLOCK_H; if (Math.hypot(cx - x, cy - y) > r + BLOCK_H) continue;
-    H.roof[i] = 0; n++; if (n < 8) burst(cx, cy, 4, '#6d4c41', 140, 0.5, 2.5); }
+    H.roof[i] = 0; n++; if (hsLive()) hsDrop(cx + rand(-8, 8), cy + rand(-8, 8), rand(0.35, 0.8)); if (n < 8) burst(cx, cy, 4, '#6d4c41', 140, 0.5, 2.5); }
   if (n) { sfx('boom', 0.3); if (inView(x, y, 40)) addText(x, y - 30, 'Roof broken!', '#ffcc80', 9, 0.9); }
   return n;
 }
@@ -12137,7 +12378,7 @@ const _bushq = [];
 function bushSmash(N) {
   if ((N.blkCd = (N.blkCd || 0) - DT) > 0) return; let hit = false;
   for (const B of blocksNear(N.x, N.y, N.x, N.y, BUSH_R + 4, _bushq).slice()) {
-    if (B.dead || (B.hp === undefined && !B.grp)) continue;
+    if (B.dead || B.hs || (B.hp === undefined && !B.grp)) continue;
     const qx = clamp(N.x, B.x - BLOCK_H, B.x + BLOCK_H), qy = clamp(N.y, B.y - BLOCK_H, B.y + BLOCK_H); if (Math.hypot(N.x - qx, N.y - qy) > BUSH_R + 4) continue;
     if (Math.abs(angDiff(N.face, Math.atan2(qy - N.y, qx - N.x))) > 80 * DEG) continue;
     burst(qx, qy, 5, '#2e7d32', 120, 0.35, 2.5); damageBlock(B, WALL_HP(G.round) * BUSH_BLOCK_K); hit = true;
@@ -12463,7 +12704,7 @@ function drawTag(c, q) {   // a bot's name and health over it (you have the HUD)
 function eachP(fn) { const keep = G.player; for (const q of G.players) { if (q.dead) continue; useP(q); fn(q); } useP(keep); }
 function drawCoopPlayers(c) {
   const keep = G.player;
-  for (const m of [false, true]) for (const q of G.players) { if (q.dead || !!q.mech !== m) continue; useP(q); drawPlayer(c, q); if (q.bot) drawTag(c, q); }   // (the Mech over the rest of you)
+  for (const m of [false, true]) for (const q of G.players) { if (q.dead || !!q.mech !== m) continue; useP(q); const z = q.hopT > 0 ? 46 * Math.sin(Math.PI * (1 - q.hopT / q.hopD)) : 0; if (z) { hmShade(c, q.x, q.y + 4, q.r * (1 - z / 120), q.r * 0.6 * (1 - z / 120), 0.4); c.save(); c.translate(0, -z); } drawPlayer(c, q); if (q.bot) drawTag(c, q); if (z) c.restore(); }   // (the Mech over the rest of you)
   useP(keep);
 }
 // ---- the run
@@ -12507,6 +12748,7 @@ function updateTraits() {
   const keep = G.player;
   for (const q of G.players) {
     if (q.dead) continue;
+    if (G.hs) continue;   // (nobody mends House)
     if (q.trait === 'carpenter') rebuildDoors(q, new Set());   // (two Carpenters at one door: twice as fast)
     if (q.trait === 'carpenter' && G.blocks.length) { const seen = new Set();
       for (const B of blocksNear(q.x, q.y, q.x, q.y, CARP_R, [])) { if (B.dead || Math.abs(B.x - q.x) > CARP_R || Math.abs(B.y - q.y) > CARP_R) continue;
@@ -12572,6 +12814,9 @@ function togglePause() {
     const b = tap(el('button', 'btn skip', `Skip round<small>${get}</small>`), () => {
       if (!armed) { armed = true; b.classList.add('armed'); b.innerHTML = `Skip round ${G.round}?<small>Tap again. ${G.ai ? '' : 'A run with skips can\'t set a record.'}</small>`; return; }
       G.modal = null; clearScreen(); skipRound(); });
+    if (G.phase === 'normal') { let on = false; const bb = tap(el('button', 'btn skip', `Skip to boss<small>+${Math.round(Q.xp)} XP${Q.levels ? ` and ${Q.levels === 1 ? 'a level-up' : Q.levels + ' level-ups'}` : ''}, then ${bossFight(G.seq, G.round).map(k => BOSS[k].name).join(' + ')}</small>`), () => {
+      if (!on) { on = true; bb.classList.add('armed'); bb.innerHTML = `Skip to the boss?<small>Tap again. ${G.ai ? '' : 'A run with skips can\'t set a record.'}</small>`; return; }
+      G.modal = null; clearScreen(); skipToBoss(); }); col.appendChild(bb); }
     col.appendChild(b);
   }
   col.appendChild(soundToggles());
@@ -12846,7 +13091,7 @@ function showMusicRoom() {
   const list = el('div', 'col'); list.style.maxWidth = '340px';
   const cards = {}, test = k => HB.find(b => b[0] === k);
   for (const k of MUS_LAYERS) {
-    if (k === MUS_TESTS[0]) { list.appendChild(el('div', 'wktesth', 'Test themes')); list.appendChild(el('div', 'sub', 'For six boss ideas (see the wiki\'s Testing tab). Not in the game.')); }
+    if (k === MUS_TESTS[0]) { list.appendChild(el('div', 'wktesth', 'Test themes')); list.appendChild(el('div', 'sub', 'For five boss ideas (see the wiki\'s Testing tab). Not in the game.')); }
     const c = el('button', 'mcard'); c.appendChild(iconCanvas('b_' + k, 38));
     const tx = el('div', 'mtxt'), name = el('b', '', (test(k) ? test(k)[1] : BOSS[k].name) + ' theme'); tx.appendChild(name); const info = el('small', '', THEME_INFO[k]); tx.appendChild(info); c.appendChild(tx);
     const st = el('span', 'mstate', 'OFF'); c.appendChild(st);
@@ -13390,7 +13635,7 @@ function labSpawn(b) {
   lbtn(r, 'Runner pack', () => mkPack()); lbtn(r, 'Runner Cutters', () => mkPack('cutter')); lbtn(r, 'Runner Corners', () => mkPack('corner'));
   lbtn(r, 'Tank', () => mk('tank', 'chase')); lbtn(r, 'Tank Cutter', () => mk('tank', 'cutter')); lbtn(r, 'Tank Corner', () => mk('tank', 'corner')); lbtn(r, 'Tank (mix)', () => mk('tank')); lbtn(r, 'Shooter', () => mk('shooter')); if (G.coop) lbtn(r, 'Bomber', () => mk('bomber')); lbtn(r, 'Spiker', () => mk('spiker'));
   lsec(b, 'Bosses (as Hard if the Round tab says so)'); const rb = lrow(b, '');
-  for (const k of BOSS_ALL) lbtn(rb, BOSS[k].name, () => { const sp = spawnPointAround(p.x, p.y, 320); const e = spawnBoss(k, sp.x, sp.y); banner(BOSS[k].name + (e.hard ? ' · HARD' : ''), k); renderLab(); });
+  for (const k of BOSS_ALL) if (k !== 'house' || G.coop) lbtn(rb, BOSS[k].name, () => { if (k === 'house') { if (!G.hs) spawnBoss(k, HOUSE_CX, HOUSE_CY); renderLab(); return; } const sp = spawnPointAround(p.x, p.y, 320); const e = spawnBoss(k, sp.x, sp.y); banner(BOSS[k].name + (e.hard ? ' · HARD' : ''), k); renderLab(); });
   lsec(b, 'Erase (dummies stay)'); const re = lrow(b, '');
   const erase = (bossToo, nonBoss) => {
     for (const e of G.enemies) { if (e.dead || e.type === 'dummy') continue; if (e.isBoss ? bossToo : nonBoss) { e.dead = true; if (e.boss === 'ghost') ghostEnd(e); } }
@@ -13755,6 +14000,16 @@ function wikiBoss(k) {
       `<b>Weapons</b>: its Railgun locks a line on you, shown up to the first wall or crate, and fires down it after ${SHADE_RAIL_T[0]}s. Its Flamethrower leaves shadow fire on the floor. Its Hose slows you.`,
       `<b>Staff</b>: it copies your <b>offensive basic spells and Corruption</b>, upgrades included, as they are when it's summoned. In Horde each You keeps its own copy. It never uses your Super Spell, defensive spells or Foresight. See each one below, under <b>Staff</b>.`,
       hard(`it plays better (also dodges your flames, keeps out of your melee reach, never stands still), its Railgun fires after ${SHADE_RAIL_T[1]}s, and it tracks you closer: ${shadeTrackList(1)}. <b>Switching</b>: every second there's a ${SHADE_SWITCH * 100}% chance its tracking switches for ${SHADE_SWITCH_T[0]} to ${SHADE_SWITCH_T[1]}s, with no sign of it. Either <b>reversed</b>, ahead of you, where you'll be when its attack arrives, or <b>head on</b>, right where you are. There's no lag in either. The Railgun only ever switches to reversed.`)];
+    case 'house': return [
+      `<b>Only in creative Horde</b>, from the lab. The house you hold repairs itself fully, then wakes up. It has no body: its walls and doorways are its health, and it's beaten once <b>half</b> of them are broken. What you broke stays broken till the round's over.`,
+      `<b>Aim</b>: nothing aims at it for you. You fire at whatever part of it you're facing, if nothing else is in the way; real enemies come first. Blocks with <b>eyes</b> take double damage. A blast or a swing over several blocks does full damage to one and ${HS.more * 100}% to the rest. AI players do find it by themselves.`,
+      `<b>Enemies</b> are on its side: they can't hurt its blocks, and its doors stand open for them, never its walls. The Mech's Fortress, Mend and Carpenters do nothing for it.`,
+      `Every attack keeps its own random clock, so they can all be going at once. <b>Fist</b>: a row of blocks out of a wall, red strip first, for <b>${dm(HS.dmg.fist)}</b> and a shove, or ${wn(HS.altarHit * 100, 1)}% of the altar's health. 2 to ${HS.armMax} blocks, as many as it takes to reach ${HS.reach} at most, and as many as that wall has left. They're solid, and breaking one drops the arm.`,
+      `<b>Eyes</b>: a ${HS.stare}s stare, then a stone for <b>${dm(HS.dmg.eyes)}</b>. <b>Jaws</b>: a doorway shivers ${HS.shiver}s and snaps: <b>${dm(HS.dmg.jaws)}</b>, a ${HS.bite}s stun, and shut for ${HS.shutT}s.`,
+      `<b>Falling roof</b>: ${HS.fall}s of shadow, then <b>${dm(HS.dmg.roof)}</b>, a ${HS.stun}s stun and a ${HS.slow * 100}% slow wearing off over 1s. <b>Flooring</b>: the boards under you rattle ${HS.rattle}s, then throw you up for ${HS.hop}s: <b>${dm(HS.dmg.floor)}</b>. The roof tiles over them fly up and land round you.`,
+      `<b>Team-ups</b>: its walls sink into the floor for bosses walking in, for their shots and for the Robot's beam. Where the Titan or the Storm breaks the roof, its tiles fall.`,
+      hard(`its attacks come 25% oftener (Impossible 50%), and its <b>crates</b> are alive: level with you, one shakes ${HS.crateW}s, then slams up, down, left or right, pushing you for <b>${dm(HS.dmg.crates * 0.4)}</b>. Pinned against a wall, you're crushed for <b>${dm(HS.dmg.crates)}</b> more and stunned ${HS.crush}s.`),
+    ];
   }
   return [];
 }
@@ -13763,6 +14018,7 @@ function wikiBossStats(k) {
   const d = BOSS[k], out = [];
   if (k === 'shade') out.push(['Health', '100% of your max health']);
   else if (k === 'storm') out.push(['Lasts', `${(WK.hard ? STORM_T_HARD : STORM_T) * (WK.imp ? STORM_IMP_K : 1)}s` + ' <small>(−10s once its fight\'s XP-less enemies are all dead)</small>']);
+  else if (k === 'house') { out.push(['Health', `${wn(d.hp * whp(), 0)} <small>(half of all its blocks\' health: that half gone, it\'s beaten)</small>`]); out.push(['Parts', 'Every wall block and doorway']); out.push(['Damage scale', '×' + wn(wsc()) + ' this round']); return out; }
   else out.push(['Health', `${wn(d.hp * whp(), 0)}  <small>(${d.hp} × ${wn(whp())})</small>`]);
   if (k !== 'storm') out.push(['Size (radius)', d.r]);
   if (k === 'ghost') out.push(['Move speed', '230 px/s circling, ' + GHOST_DASH_SP + ' dashing']);
@@ -13969,7 +14225,7 @@ const WIKI_RULES = () => [
     `<b>The Mech</b>: with all six AI players on the team, each with their favourite (starred) weapon, you can pick the Mech: more health, a tank's size, weight and slow turning, 1 of 3 passives (Ward, Tank or Fortress) you pick at the start, and a weapon on each arm later in the run. See Weapons.`,
     `<b>Your team</b>: on the Horde screen tap any AI player's name to add them (none: you play alone), up to six, each with a favourite weapon and trait: <b>Rex</b> (Low AI, the Sword, Huntsman), <b>Nova</b> (Best AI, the Railgun, Destroyer), <b>Gus</b> (Average AI, the Gun, Wheelsman), <b>Ash</b> (Low AI, the Flamethrower, Maniac), <b>Brook</b> (Average AI, the Hose, Carpenter) and <b>Sage</b> (Best AI, the Staff, Medic). Rex and Ash lean to hunting, Nova and Brook to guarding the altar, Gus sticks with you, Sage stays with the team. <b>Creative</b>: the Creative tile asks Normal or Horde; Horde's lab has no rounds (nothing comes unless you spawn it, though the Bush still wakes), and its <b>Team</b> tab lets you take over any teammate: the joystick and every lab change go to them while you stand still, till you switch back. It can add or remove AI players too, and the fallen are back at the altar in 2s. The game grows with the team: for each of you past the first, score targets +25%, enemies out at once +25% (up to twice as many), and bosses +60% health (You doesn't: there's one for every two of you standing instead). For three: score targets ×1.5, 1.5× as many enemies out at once, bosses ×2.2 health. Choice screens show your teammates' weapons, levels, gears and last picks; in play, each bot just has its name and health over it. Inspect (in the pause menu) shows any of you.`]],
   ['The block bag', ['<b>One button</b> (B on a keyboard) holds everything you can put down in Horde: Blocks, Sentries, Pylons, Dispensers, Traps and Glue. Its number is how many you have in hand.', `Tap it and the game stops. Pick a kind from the tray, tap a tile, then tap it again or press Place. It stays open so you can put down a whole set: you get ${BLOCK_PICK_T}s for each.`, '<b>Put back</b> sets everything you\'ve lost where it stood (dashed gold tiles): last round\'s Glue, and anything that was broken or worn out.', '<b>Tap one of yours</b> to take it back into your hand and move it. Between rounds that\'s any of them; during a round, only one that isn\'t damaged or worn.']],
-  ['Rounds', ['<b>Skip round</b> (pause menu, Normal and Horde): ends the round as if you\'d won it, boss and all. You get the XP of every enemy still left in it and of the orbs lying about, the rest of its score, and the boss\'s drops: a level-up, a gear, a spell book for the Staff, and half your missing health. In Horde every one of you gets it, and the fallen are back. No gifts. Its bosses count as met, so the next Robot or Ghost comes with more drones or clones. A run with skipped rounds can\'t set a record.', `Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
+  ['Rounds', ['<b>Skip to boss</b> (pause menu, Normal and Horde): what\'s left of the round\'s enemies go and its boss fight starts at once. You get the XP of every enemy still out or still to come and of the orbs lying about, and the rest of its score. Nothing else, as you still have the boss to beat. A run with one can\'t set a record.', '<b>Skip round</b> (pause menu, Normal and Horde): ends the round as if you\'d won it, boss and all. You get the XP of every enemy still left in it and of the orbs lying about, the rest of its score, and the boss\'s drops: a level-up, a gear, a spell book for the Staff, and half your missing health. In Horde every one of you gets it, and the fallen are back. No gifts. Its bosses count as met, so the next Robot or Ghost comes with more drones or clones. A run with skipped rounds can\'t set a record.', `Each round has a score target: ${scoreTarget(1)} in round 1, +1250 per round (${scoreTarget(WK.round)} in round ${WK.round}). Kills score; every enemy of a round is decided up front, with just enough score to reach the target.`,
     'Every enemy shot (bullets, bolts, spikes) flies on until it has left your screen (Horde: until it leaves the map, so AI players far from you are in just as much danger); only You\'s shots stop at the end of their range, in a puff of shadow.',
     `Up to ${roundAlive(WK.round, false)} of the round's enemies are out at once this round (16 + 6 per round, at most 70). <b>Hard</b> keeps adding 3 a round after round 9, up to ${HARD_ALIVE_MAX} (${roundAlive(WK.round, true)} this round); if your device starts to lag, it eases those extra ones back until it runs smoothly.`,
     (() => { const w = mixFor(WK.round, null); return `The mix hardens from round 1 to round ${MIX_ROUNDS}: this round ${BASIC_TYPES.filter(t => w[t] > 0).map(t => Math.round(w[t]) + '% ' + ENEMY[t].name + 's').join(', ')} (round 1: ${BASIC_TYPES.map(t => MIX_FIRST[t] + '%').join(' / ')}).`; })(),
@@ -14428,48 +14684,34 @@ VW_SPEC.puppet = [
       const at = i => HOUSE_CX + (i - 1.5) * 88 + 14 * Math.sin(t * 1.6 + i * 2); if (HVB.slot !== undefined) { HVB.x = at(HVB.slot); HVB.y = HVB.cy + 10 * Math.cos(t * 2); } for (const f of HVB.C) { f.x = at(f.i); f.y = HVB.cy + 10 * Math.cos(t * 2 + f.i * 1.7); if (!f.e.dead) hvMove(f.e, f.x, f.y); } V.shoot(HVB.slot !== undefined && !HVB.shut && u > 2.1); V.to(HOUSE_CX + (t < 5.5 ? (u > 4 ? 45 : -120) : (u > 4 ? -130 : 60)), HOUSE_CY + 430); } },
 ];
 
-// ---------- the House: its walls and doors are taken out of the house's own blocks and put back as things you can shoot ----------
-function hsStage(dx, dy, o = {}) {
-  V.put(dx, dy); G.altar.hp = G.altar.max * 0.7; G.altar.bar = 1; HVB = null; hvNew('house', 0, 0, 40, { noBody: true, hide: true, max: 1, hp: 1 }); HVB.x = HOUSE_CX; HVB.y = HOUSE_CY; HVB.W = []; HVB.D = []; HVB.life = 1; const P = hbPlan();
-  G.blocks = G.blocks.filter(B => !(inHouse(B.x, B.y) && (B.kind === 'wall' || B.kind === 'door'))); G.blkVer = (G.blkVer || 0) + 1;
-  for (const w of P.W) { if (o.gone && o.gone(w)) { HVB.W.push({ w, dead: true, max: 60 }); continue; } const hx = HOUSE_X0 + w.x * TILE + BLOCK_H, hy = HOUSE_Y0 + w.y * TILE + BLOCK_H, b = { w, hx, hy, x: hx, y: hy, eye: w.eye, max: 60, look: 1, red: 0 }; b.e = hvT(hx, hy, 15.5, { hp: 60, onDie() { b.dead = true; burst(b.x, b.y, 14, '#a98672', 190, 0.6, 3.4); burst(b.x, b.y, 6, '#ff8f3c', 150, 0.4, 2.6); sfx('boom', 0.35); shakeAt(b.x, b.y, 0.14); if (b.arm) b.arm.broke = true; } }); b.e.hbK = w.eye ? 2 : 1; HVB.W.push(b); }
-  for (const q of P.D) HVB.D.push(Object.assign({ open: 7, i: HVB.D.length }, q)); const tot = HVB.W.length * 60, sum = () => HVB.W.reduce((a, b) => a + (b.dead ? 0 : Math.max(0, b.e.hb.hp)), 0); HVB.bar = () => clamp((sum() / tot - 0.5) / 0.5, 0, 1); HVB.draw = hsDraw; V.focus(null);
+// ---------- House: the real one, as in creative Horde, kept to one attack at a time ----------
+function hzStage(dx, dy, only, rate = 0.5) {
+  const p = V.put(dx, dy); G.altar.hp = G.altar.max * 0.7; G.altar.bar = 1; const e = spawnBoss('house', HOUSE_CX, HOUSE_CY), S = G.hs; e.bs.miss.length = 0; G.banners.length = 0; hsWake(e); hsGo(e); S.only = only ? [].concat(only) : null; S.rate = rate; for (const k of HS_PLAN) S.cd[k] = 0.5; for (const D of S.D) D.snap = 0.8; G.phaseBosses = [e]; G.banners.length = 0; G.shake = 0; G.house.roofA = 0; V.focus(null); return p;
 }
-const hsAt = (x, y) => HVB.W.find(b => b.w.x === x && b.w.y === y && !b.dead);
-function hsDraw(c) {
-  const t = HVB.t, L = []; for (const b of HVB.W) { if (b.dead) { const x = HOUSE_X0 + b.w.x * TILE + BLOCK_H, y = HOUSE_Y0 + b.w.y * TILE + BLOCK_H; if (inView(x, y, 30)) for (let i = 0; i < 5; i++) { const a = htRnd(i + b.w.z * 50) * TAU, q = 3 + 9 * htRnd(i * 3 + b.w.z * 70), r = 2.6 + 3 * htRnd(i * 5 + b.w.z * 30); c.save(); c.translate(x + Math.cos(a) * q, y + Math.sin(a) * q); c.rotate(a); c.fillStyle = i % 2 ? '#8b6c5c' : '#6a5247'; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); } continue; }
-    if (!b.arm) { const dx = HOUSE_CX - b.hx, dy = HOUSE_CY - b.hy, d = Math.hypot(dx, dy) || 1, v = 2 * Math.sin(t * 2.4 - d * 0.012) * HVB.life + (b.sh || 0) * Math.sin(t * 60 + b.w.z * 9); b.x = b.hx + dx / d * v; b.y = b.hy + dy / d * v; } if (inView(b.x, b.y, 30)) L.push(b); }
-  for (const A of HVB.arms || []) { c.lineCap = 'round'; for (const [w, col] of [[13, '#7a2e14'], [7, '#ff8f3c'], [3, '#ffe0a3']]) { let px = A.b[0].hx, py = A.b[0].hy; for (const b of A.b) { if (b.dead) break; line(c, px, py, b.x, b.y, col, w); px = b.x; py = b.y; } } c.lineCap = 'butt'; }
-  const D = HVB.D.filter(q => inView(HOUSE_X0 + q.x * TILE, HOUSE_Y0 + q.y * TILE, 160)), k = HVB.life, rim = mix('#4a3a33', '#ffb865', k); for (const [e, col] of [[4.5 * (0.4 + 0.6 * k), rim], [1.8, '#1d1512']]) { c.fillStyle = col; for (const b of L) c.fillRect(b.x - 16 - e, b.y - 16 - e, 32 + e * 2, 32 + e * 2); for (const q of D) c.fillRect(HOUSE_X0 + q.x * TILE - e, HOUSE_Y0 + q.y * TILE - e, (q.v ? 1 : q.n) * TILE + e * 2, (q.v ? q.n : 1) * TILE + e * 2); }
-  for (const b of L.sort((a, q) => !!a.arm - !!q.arm)) { c.save(); c.translate(b.x, b.y); if (b.rot) c.rotate(b.rot); if (b.big) c.scale(b.big, b.big); const bl = Math.sin(t * 0.9 + b.w.z * 40), tx = b.tx === undefined ? HOUSE_CX : b.tx, ty = b.ty === undefined ? HOUSE_CY : b.ty, d = Math.hypot(tx - b.x, ty - b.y) || 1; hbStone(c, b.w.z, k > 0.02 ? t : 0, { red: b.red > 0.5, eye: b.eye ? Math.min(k * 1.2, bl > 0.97 && !b.red ? 0.1 : 0.85 + 0.15 * bl) : 0, lx: (tx - b.x) / d, ly: (ty - b.y) / d }); const h = b.e.hb.hp / b.max; if (k < 0.5) { c.fillStyle = `rgba(29,21,18,${0.35 * (1 - k)})`; c.fillRect(-16, -16, 32, 32); } if (h < 0.7) { c.strokeStyle = '#1d1512'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-9, -15); c.lineTo(-2, -4); c.lineTo(-7, 5); c.lineTo(1, 15); if (h < 0.4) { c.moveTo(15, -6); c.lineTo(5, -1); c.lineTo(9, 9); } c.stroke(); } if (b.e.hb.flash > 0) { c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(-16, -16, 32, 32); } c.restore(); }
-  for (const q of D) { c.save(); c.translate(HOUSE_X0 + (q.x + (q.v ? 0.5 : q.n / 2)) * TILE, HOUSE_Y0 + (q.y + (q.v ? q.n / 2 : 0.5)) * TILE); if (q.v) c.rotate(Math.PI / 2); if (q.sh) c.translate(Math.sin(t * 70) * q.sh, 0); hbJaw(c, q.n, q.fix !== undefined ? q.fix : (7.5 + 3.5 * Math.sin(t * 3 + q.i * 1.7)) * k + 1, q.red); c.restore(); }
-}
-function hsFist(cells, side) {   // (three blocks out of a hall wall: they shake, fly out in a row, hit the altar and go home. Break any one of them and it falls apart)
-  const b = cells.map(q => hsAt(...q)); if (b.some(q => !q)) return; const A = { b, broke: false }; HVB.arms = (HVB.arms || []).concat(A); for (const q of b) q.arm = A; const s = side; sfx('roar', 0.4);
-  hvAct({ lay: -1, dur: 2.7, tick(a) { const t = a.t, u = t < 0.75 ? -0.1 * Math.sin(t / 0.75 * Math.PI) : t < 0.95 ? ((t - 0.75) / 0.2) ** 2 : t < 1.35 ? 1 : A.broke ? 0 : Math.max(0, 1 - (t - 1.35) / 0.9); A.u = u; if (A.broke && !A.off) { A.off = t; hvText('Fist broken', b[1].x, b[1].y - 24, '#b9f6ca'); }
-      if (!a.hit && t >= 0.95 && !A.broke) { a.hit = true; hitAltar(null, G.altar.max * 0.03); G.altar.wardT = 0; sfx('boom', 0.8); G.shake = Math.max(G.shake, 0.4); addFx({ kind: 'blast', x: ALTAR.x - s * 40, y: ALTAR.y, r: 46, color: '#ffb865', dur: 0.3 }); }
-      b.forEach((q, i) => { if (q.dead) return; const tx = q.hx, row = b[0].hx + s * (30 + i * 29), yy = lerp(b[0].hy, HOUSE_CY, 0.25 + i * 0.36) + 5 * Math.sin(t * 8 + i * 1.6), k = A.off ? Math.max(0, 1 - (t - A.off) / 0.6) * (q.k || 0) : u; if (!A.off) q.k = u; q.x = lerp(tx, row, k) + (t < 0.75 ? Math.sin(t * 70 + i) * 1.8 : 0); q.y = lerp(q.hy, yy, clamp(k * 1.1, -0.2, 1)); q.rot = 0.14 * Math.sin(t * 5 + i * 2) * Math.max(0, k); q.big = i === 2 ? 1 + 0.18 * Math.max(0, k) : 1; hvMove(q.e, q.x, q.y); }); },
-    draw(c, a) { if (a.t < 0.95 && !A.broke) ring(c, ALTAR.x, ALTAR.y, ALTAR.r + 8 + 20 * (0.95 - a.t), `rgba(255,82,82,${0.4 + 0.4 * Math.sin(a.t * 24)})`, 3); }, end() { for (const q of b) { q.arm = null; q.rot = 0; q.big = 1; if (!q.dead) hvMove(q.e, q.hx, q.hy); } HVB.arms = HVB.arms.filter(q => q !== A); } });
-}
-const HS_L = [[8, 10], [8, 11], [8, 12]], HS_R = [[17, 9], [17, 8], [17, 7]];
+const hzEnd = () => { const S = G.hs; if (!S) return; let n = 0; for (const B of S.B.slice()) { if (S.hp < S.total * (1 - HS.share) + S.total * 0.03) break; if (B.kind !== 'wall' || Math.abs(B.tx - 12.5) < 5.2 && B.ty > 5 && B.ty < 13 || htRnd(B.tx * 3 + B.ty * 17 + 1) > 0.6) continue; S.hp -= B.hsT.hp; hsBreak(B); if (++n > 90) break; } G.parts.length = 0; G.fx.length = 0; G.texts.length = 0; G.shake = 0; };
 VW_SPEC.house = [
-  { n: 'Fist', horde: 1, dur: 10, z: 0.9, d: () => `It pulls three blocks out of a hall wall and punches the altar with them: 3% of the altar's health a punch, about every 2.5s. Break any one of the three while they're out and the fist falls apart before it lands. The hole in the wall stays while it's out.`,
-    setup() { hsStage(20, 105); V.focus({ x: HOUSE_CX, y: HOUSE_CY - 105 }); }, step(t) { if (vwEvery(t, 2.5, 0.4)) hsFist((HVB.n = (HVB.n || 0) + 1) % 2 ? HS_L : HS_R, HVB.n % 2 ? 1 : -1); const A = (HVB.arms || [])[0]; if (t > 5) { V.shoot(!!A); if (A && !A.pre) { A.pre = true; for (const b of HVB.W) if (!b.dead) b.e.untouchable = !A.b.includes(b); for (const b of A.b) b.e.hbK = 3; } const L = HVB.n % 2; V.to(HOUSE_CX + (L ? -45 : 55), HOUSE_CY + (L ? 105 : -95) * (L ? 1 : 1), 8); } else V.to(HOUSE_CX + 60 * Math.sin(t * 1.3), HOUSE_CY + 105, 4); } },
-  { n: 'Eyes', horde: 1, dur: 9, z: 0.86, d: () => `Some of its blocks have eyes. One goes red, stares for 0.8s and spits a stone: ${hvD(10)}. Two in three are at you, the rest at the altar. Those blocks are also its weak spots: they take double damage, and a broken eye can't see.`,
-    setup() { hsStage(30, 120); V.focus({ x: HOUSE_CX, y: HOUSE_CY }); for (const [x, y] of [[8, 7], [17, 8], [17, 10], [8, 10], [9, 0], [16, 19]]) { const b = hsAt(x, y); if (b) { b.eye = true; b.e.hbK = 2; } } HVB.E = HVB.W.filter(b => b.eye && !b.dead && b.w.x >= 8 && b.w.x <= 17 && b.w.y >= 5 && b.w.y <= 17); for (const b of HVB.W) if (!b.dead) b.e.untouchable = !b.eye; },
-    step(t) { const p = G.me; for (const b of HVB.E) { b.tx = p.x; b.ty = p.y; } if (t > 4) V.shoot(true); if (vwEvery(t, 0.55, 0.5)) { const L = HVB.E.filter(b => !b.dead && !b.red); if (L.length) { const b = pick(L), alt = (HVB.n = (HVB.n || 0) + 1) % 3 === 0; b.red = 1; hvAct({ lay: 1, dur: 0.8, tick() { if (alt) { b.tx = ALTAR.x; b.ty = ALTAR.y; } }, draw(c, q) { if (b.dead) return; const x = alt ? ALTAR.x : p.x, y = alt ? ALTAR.y : p.y; c.setLineDash([5, 6]); line(c, b.x, b.y, x, y, `rgba(255,82,82,${0.25 + 0.35 * q.t})`, 1.5); c.setLineDash([]); hbGlow(c, b.x, b.y, 18 + 16 * q.t, '#ff3d00', 0.7); }, end() { b.red = 0; if (b.dead) return; const a = Math.atan2((alt ? ALTAR.y : p.y) - b.y, (alt ? ALTAR.x : p.x) - b.x); sfx('thud', 0.4); hvShot({ x: b.x + Math.cos(a) * 22, y: b.y + Math.sin(a) * 22, a, sp: 225, r: 8, dmg: 10, dur: 2.2, walls: true, altar: 0.004, draw(c, s) { c.rotate(s.t * 8); hbGlow(c, 0, 0, 15, '#ff8f3c', 0.5); rrect(c, -8, -7, 16, 14, 3); c.fillStyle = '#1d1512'; c.fill(); rrect(c, -6.4, -5.4, 12.8, 10.8, 2.4); c.fillStyle = '#a98672'; c.fill(); c.fillStyle = 'rgba(255,226,196,0.4)'; c.fillRect(-5, -4.6, 10, 2); }, onEnd(s) { burst(s.x, s.y, 6, '#a98672', 120, 0.35, 2.4); } }); } }); } } const a = t * 0.75 + 1.3; V.to(ALTAR.x + Math.cos(a) * 92, ALTAR.y + Math.sin(a) * 100, 3); } },
-  { n: 'Jaws', horde: 1, dur: 8.6, z: 1, d: () => `Every doorway is a mouth. They hang open, shiver for a moment, then snap shut: ${hvD(22)} and a 0.5s stun to anyone in the way, enemies too. Go through right after they open. Shoot out a wall block and you can make your own way instead.`,
-    setup() { hsStage(-62, 144); for (const q of HVB.D) q.fix = 9; HVB.J = HVB.D.find(q => q.x === 8 && q.y === 13); V.focus({ x: HOUSE_X0 + 8.5 * TILE, y: HOUSE_CY + 144 }); hvAct({ lay: -1, dur: 99, draw(c, q) { if (HVB.J.sh) { c.fillStyle = `rgba(255,82,82,${0.25 + 0.2 * Math.sin(q.t * 30)})`; c.fillRect(HOUSE_X0 + 8 * TILE - 14, HOUSE_Y0 + 13 * TILE, TILE + 28, TILE * 3); } } }); },
-    step(t) { const J = HVB.J, u = t % 2.15, p = G.me; for (const q of HVB.D) { const k = q === J ? u : (t + q.i * 0.6) % 2.15; q.sh = k > 1.2 && k < 1.65 ? 1.4 : 0; q.red = k > 1.2 && k < 1.95; q.fix = k < 0.25 ? lerp(0.8, 10.5, k / 0.25) : k < 1.65 ? 10.5 : k < 1.72 ? lerp(10.5, 0.8, (k - 1.65) / 0.07) : 0.8; }
-      if (vwEvery(t, 2.15, 1.7)) { sfx('clank', 0.8); G.shake = Math.max(G.shake, 0.2); if (Math.abs(p.x - (HOUSE_X0 + 8.5 * TILE)) < 26 && Math.abs(p.y - (HOUSE_CY + 144)) < 48) { hvHurt(22, p.x, p.y); p.stunT = 0.5; hvText('Bitten', p.x, p.y - 26, '#ff8a80'); burst(p.x, p.y, 12, '#e53935', 170, 0.4, 2.6); } }
-      if (t < 1.18) V.stop(); else if (t < 4.36) V.to(HOUSE_CX - 235, HOUSE_CY + 144); else V.to(HOUSE_CX - 50, HOUSE_CY + 144); } },
-  { n: 'Falling roof', horde: 1, dur: 8, z: 0.86, d: () => `It shakes its own roof down on you. A shadow grows for a second, then a slab lands there: ${hvD(14)}. One in three is aimed right at you. Where a slab has fallen the roof is open, so rain and thunder get in for the rest of the round.`,
-    setup() { hsStage(0, 120); }, step(t) { if (t > 0.4 && t < 6.8) for (const b of HVB.W) b.sh = 0.9; else for (const b of HVB.W) b.sh = 0; if (t > 0.4 && t < 6.6 && vwEvery(t, 0.28)) { const p = G.me, me = (HVB.n = (HVB.n || 0) + 1) % 3 === 0, x = me ? p.x : HOUSE_CX + rand(-105, 105), y = me ? p.y : p.y + rand(-170, 130), s = rand(-0.5, 0.5); if (dist(x, y, ALTAR.x, ALTAR.y) < 50) return; hvMark(x, y, 30, 1, () => { const i = roofIdx(x, y); if (i >= 0) G.house.roof[i] = 0; burst(x, y, 12, '#93402d', 190, 0.5, 3.2); burst(x, y, 6, '#6d4c41', 130, 0.6, 3.6); sfx('thud', 0.5); G.shake = Math.max(G.shake, 0.14); if (hvNear(x, y, 28)) hvHurt(14, x, y); hvAct({ lay: -1, dur: 2.2, draw(c, q) { c.globalAlpha = Math.min(1, (2.2 - q.t) / 0.6); c.translate(x, y); c.rotate(s); for (const [a, b, w, h, r] of [[-16, -9, 20, 12, 0.2], [3, -12, 15, 13, -0.3], [-7, 5, 22, 11, 0.1]]) { c.save(); c.rotate(r); c.fillStyle = '#3a1610'; c.fillRect(a, b, w, h); c.fillStyle = '#93402d'; c.fillRect(a + 1.4, b + 1.4, w - 2.8, h - 2.8); c.fillStyle = 'rgba(255,220,190,0.2)'; c.fillRect(a + 1.4, b + 1.4, w - 2.8, 2); c.restore(); } } }); });
-        hvAct({ lay: 2, dur: 1, draw(c, q) { if (q.t < 0.6) return; const u = (q.t - 0.6) / 0.4; c.globalAlpha = Math.min(1, u * 3); c.translate(x, y - 190 * (1 - u * u)); c.rotate(s + (1 - u) * 1.4); c.scale(1.5 - 0.5 * u, 1.5 - 0.5 * u); c.fillStyle = '#3a1610'; c.fillRect(-22, -15, 44, 30); for (let r = 0; r < 3; r++) for (let j = 0; j < 2; j++) { c.fillStyle = mix('#93402d', '#b3654f', htRnd(r * 3 + j)); c.fillRect(-20 + j * 20.5, -13 + r * 9, 19.5, 8); } } }); } V.strafe(t, 1.1); } },
-  { n: 'Block by block', horde: 1, dur: 11, z: 0.72, d: () => `It has no body: its health is all its wall blocks added up, and it dies once half of them are gone. Here it's almost there. Then its eyes shut and it's just your house again, with every hole you made still in it until the round ends.`,
-    setup() { hsStage(30, 125, { gone: w => htRnd(w.x * 3 + w.y * 17 + 1) < 0.5 && !(w.x === 8 && w.y > 5 && w.y < 13) && !(w.x === 17 && w.y > 5 && w.y < 13) }); const L = HVB.W.filter(b => !b.dead), need = HVB.W.length * 0.5 + 5; while (L.length > need) { const b = L.splice(Math.floor(htRnd(L.length) * L.length), 1)[0]; if (Math.abs(b.w.x - 12.5) < 5 && b.w.y > 5 && b.w.y < 13) continue; b.dead = true; b.e.dead = true; } for (const b of HVB.W) if (!b.dead) b.e.hbK = 0.9; const p = V.mech('ward', 'cannon', 'assault'); p.bonus.damage += 6; refreshStats(p); const bar = HVB.bar, b0 = Math.max(0.01, bar()); HVB.bar = () => bar() * 0.3 / b0; V.shoot(true); },
-    step(t) { if (!HVB.over && HVB.bar() <= 0.001) { HVB.over = t; V.shoot(false); sfx('roar', 0.9); G.shake = 0.6; for (const b of HVB.W) if (!b.dead) { b.e.untouchable = true; if (inView(b.x, b.y, 0)) burst(b.x, b.y, 3, '#ff8f3c', 120, 0.5, 2.4); } hvIn(1.4, () => banner('The House is still', null, 2)); } if (HVB.over) { HVB.life = Math.max(0, HVB.life - DT / 1.6); if (HVB.life > 0.3) G.shake = Math.max(G.shake, 0.12); V.stop(); } else V.to(ALTAR.x + Math.cos(t * 0.5 + 1.2) * 78, ALTAR.y + Math.sin(t * 0.5 + 1.2) * 118, 4); } },
+  { n: 'Shooting it', horde: 1, dur: 9, z: 0.9, d: () => `Your aim never picks House by itself. Look at any part of it, with nothing in between, and you fire: you face the way you last walked. Every block has its own health, and blocks with eyes take double damage. Half of them gone and it's over.`,
+    setup() { hzStage(20, 120, 'none'); V.shoot(true); }, step(t) { const u = t % 9; if (u < 0.35) V.walk(-1, -0.25); else if (u < 3) V.stop(); else if (u < 3.5) V.walk(1, -0.5); else if (u < 6) V.stop(); else if (u < 6.3) V.walk(0.3, 1); else V.stop(); } },
+  { n: 'Fist', horde: 1, dur: 10, z: 0.84, d: () => `It pulls blocks out of a wall and punches with them, at one of you or at the altar: ${vwDmg(HS.dmg.fist)} and a shove, or ${wn(HS.altarHit * 100, 1)}% of the altar's health. The red strip shows where. It takes 2 to ${HS.armMax} blocks, as many as it needs to reach you and that wall has left. They're solid. Break any one and the arm falls back.`,
+    setup() { hzStage(40, 110, 'fist', 0.35); V.focus({ x: HOUSE_CX, y: HOUSE_CY + 40 }); }, step(t) { V.to(HOUSE_CX + 70 * Math.sin(t * 0.9), HOUSE_CY + 120 + 60 * Math.sin(t * 0.6), 4); if (t > 6) V.shoot(true); } },
+  { n: 'Eyes', horde: 1, dur: 9, z: 0.84, d: () => `A block with an eye goes red, stares for ${HS.stare}s and spits a stone at whoever it sees, or at the altar: ${vwDmg(HS.dmg.eyes)}. The outside walls have eyes too.`,
+    setup() { hzStage(30, 120, 'eyes', 0.5); V.focus({ x: HOUSE_CX, y: HOUSE_CY }); }, step(t) { const a = t * 0.75 + 1.3; V.to(ALTAR.x + Math.cos(a) * 92, ALTAR.y + Math.sin(a) * 100, 3); } },
+  { n: 'Jaws', horde: 1, dur: 9, z: 1, d: () => `Each doorway shivers red for ${HS.shiver}s, then snaps shut: ${vwDmg(HS.dmg.jaws)} and a ${HS.bite}s stun if you're in it, and you can't get through till it opens again. It never bites its friends: for them the doors stand open.`,
+    setup() { hzStage(-62, 144, 'jaws'); HVD = G.hs.D.find(D => D.L[0].tx === 8 && D.L[0].ty === 13); for (const D of G.hs.D) D.snap = 99; V.focus({ x: HVD.x, y: HVD.y }); }, step(t) { const D = HVD; for (const o of G.hs.D) o.snap = 99; if (vwEvery(t, 3.6, 1)) { D.st = 1; D.t = 0; } if (t < 0.75) V.stop(); else if (t < 2.5) V.to(D.x, D.y, 5); else if (t < 4.2) V.to(HOUSE_CX - 215, D.y); else if (t > 6.1) V.to(HOUSE_CX - 50, D.y); else V.stop(); } },
+  { n: 'Falling roof', horde: 1, dur: 8, z: 0.86, d: () => `Roof tiles shake loose over you. A shadow fills for about ${HS.fall}s, then one lands: ${vwDmg(HS.dmg.roof)}, a ${HS.stun}s stun, then a ${HS.slow * 100}% slow that wears off over 1s. Only whole roof can fall, so the more it drops, the less it has.`,
+    setup() { hzStage(0, 120, 'roof', 0.35); }, step(t) { V.strafe(t, 1.3); } },
+  { n: 'Flooring', horde: 1, dur: 8.4, z: 0.9, d: () => `The boards under you rattle for ${HS.rattle}s, then shoot up: ${vwDmg(HS.dmg.floor)}, and you're in the air for ${HS.hop}s, unable to do anything. The roof tiles right above are knocked up too, and come down around you a second later, as hard as Falling roof.`,
+    setup() { hzStage(10, 130, 'floor', 0.45); }, step(t) { const u = (t + 0.2) % 2.7; if (t > 4) V.strafe(t, 1); else V.walk(Math.sin(t * 2) * 0.35, 0); } },
+  { n: 'Crates', hard: true, horde: 1, dur: 10, z: 0.86, d: () => `Hard and Impossible: the crates are alive. One that's level with you, straight up, down, left or right, shakes for ${HS.crateW}s, then throws itself that way and pushes you along: ${vwDmg(HS.dmg.crates * 0.4)}. Pinned between it and a wall, you're crushed for ${vwDmg(HS.dmg.crates)} more and stunned ${HS.crush}s. They can be broken, but don't count toward its health.`,
+    setup() { hzStage(0, 130, 'crates', 0.4); const L = G.hs.C.slice(0, 4), at = [[-96, 144], [80, 208], [-48, 240], [96, 112]]; L.forEach((B, i) => { hsPlace(B, tileSnap(HOUSE_CX + at[i][0]), tileSnap(HOUSE_CY + at[i][1])); B.cdT = 0; }); G.blkVer++; }, step(t) { V.to(HOUSE_CX + 46 * Math.sin(t * 1.1), HOUSE_CY + 176 + 44 * Math.sin(t * 0.7 + 1), 3); } },
+  { n: 'With the Robot', horde: 1, dur: 10, z: 0.66, d: () => `In a team-up it's on their side. Its walls sink into the floor to let a boss walk in, and for every boss's shots and the Robot's beam, then rise again. No hiding behind a wall from them.`,
+    setup() { hzStage(0, 110, 'none'); const e = spawnBoss('robot', HOUSE_CX + 420, HOUSE_CY + 60); G.phaseBosses.push(e); refreshBosses(); V.focus({ x: HOUSE_CX + 130, y: HOUSE_CY + 80 }); }, step(t) { const r = G.bosses.find(b => b.boss === 'robot'); if (r && vwEvery(t, 99, 4)) { r.bs.analysis = 1e9; } V.strafe(t, 1.4); } },
+  { n: 'With the Titan', horde: 1, dur: 9, z: 0.66, d: () => `Whatever breaks the roof while it's awake, the Titan leaping through or the Storm's thunder (Hard), makes the tiles fall right there: ${vwDmg(HS.dmg.roof)} each, with the same stun and slow.`,
+    setup() { hzStage(0, 120, 'none'); const e = spawnBoss('titan', HOUSE_CX + 20, HOUSE_CY + 470); G.phaseBosses.push(e); refreshBosses(); e.bs.actT = 0.5; V.focus({ x: HOUSE_CX, y: HOUSE_CY + 200 }); }, step(t) { const e = G.bosses.find(b => b.boss === 'titan'); if (e && e.bs.state === 'walk' && e.bs.actT > 1.2) e.bs.actT = 1.2; if (e && e.bs.state === 'trample') { e.bs.state = 'walk'; e.bs.actT = 0.2; } V.strafe(t, 1.6); } },
+  { n: 'The end of it', horde: 1, dur: 9.5, z: 0.72, d: () => `Once half of its blocks are broken its eyes shut, and it's only your house again. The holes you made stay, and the walls that are left are as hurt as you left them, until the round is over.`,
+    setup() { hzStage(30, 125, 'eyes', 2); hzEnd(); const p = V.mech('ward', 'cannon', 'assault'); p.bonus.damage += 60; refreshStats(p); V.shoot(true); }, step(t) { if (G.hs && G.hs.live) { const a = t * 0.9; V.walk(Math.cos(a), Math.sin(a) * 0.6); } else V.stop(); } },
 ];
+let HVD = null;   // (the doorway being shown)
 // ---------- the viewer itself ----------
 function showAbility(k, idx) {
   WK.scroll = (document.querySelector('.wkbody') || {}).scrollTop || 0;
@@ -14480,7 +14722,7 @@ function showAbility(k, idx) {
 function vwPaint() {
   const v = UI.viewer, ab = v.list[v.idx], { top, bot } = v.ui; top.innerHTML = ''; bot.innerHTML = '';
   const hd = el('div', 'vhead'); hd.appendChild(iconCanvas('b_' + v.boss, 34));
-  hd.appendChild(el('div', 'vname', `${BOSS[v.boss] ? BOSS[v.boss].name : HB.find(b => b[0] === v.boss)[1]} · ${ab.n}<small>${ab.horde ? 'An idea, not in the game' : modeName(ab.hard)} · round ${ab.round || WK.round}</small>`));
+  hd.appendChild(el('div', 'vname', `${BOSS[v.boss] ? BOSS[v.boss].name : HB.find(b => b[0] === v.boss)[1]} · ${ab.n}<small>${v.boss === 'house' ? 'Creative Horde only' + (ab.hard ? ' · Hard' : '') : ab.horde ? 'An idea, not in the game' : modeName(ab.hard)} · round ${ab.round || WK.round}</small>`));
   hd.appendChild(tap(el('button', 'tgear vx', svgI('close')), vwClose)); top.appendChild(hd);
   top.appendChild(el('div', 'vdesc', ab.d()));
   if (ab.spells) {   // (the spell changer)
@@ -14497,7 +14739,7 @@ function vwPaint() {
 }
 function vwStart() {   // (re)stage the current ability from scratch
   const v = UI.viewer, ab = v.list[v.idx];
-  HVB = v.hb = null; if (ab.horde) newCoopRun('gun', [], false, ['none']); else newRun(ab.weapon || 'gun', true, undefined, false, !!ab.hard);   // (horde: the boss ideas, in the house and its yard)
+  HVB = v.hb = null; if (ab.horde) newCoopRun('gun', [], !!ab.hard, ['none']); else newRun(ab.weapon || 'gun', true, undefined, false, !!ab.hard);   // (horde: the boss ideas, in the house and its yard)
   Object.assign(SET, { spawning: false, noScore: true, noXp: true, noGear: true, noAttack: true });
   G.mode = 'viewer'; G.enemies = []; G.intro = 0; G.banners = []; G.round = ab.round || WK.round; G.spawnNo = ab.spawn || ab.round || 1;
   v.t = 0; v.input = null; v.focus = undefined; v.zoom = ab.z || 0.85; v.done = false;

@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.94.0
+
+### Skip to boss
+- New button in the pause menu, Normal and Horde, next to Skip round: the rest of the round's enemies go, you get the XP they and the orbs lying about would have given, and the boss fight starts right away. Two taps, like Skip round, and a run with one can't set a record either.
+
+### House (creative Horde only)
+- The House boss idea is in, and it's now just called House. Spawn it from the lab, in Horde. Your house puts itself fully right, then wakes up.
+- It has no body: its wall blocks and doorways are its health, and it takes about twice as long as a Titan to beat. A hit on several blocks at once does full damage to one and half to the rest. Half of them broken and it's over. The holes stay for the rest of the round.
+- Your aim never picks it by itself. Look at any part of it and you fire. Blocks with eyes take double damage.
+- Enemies can't hurt its blocks any more, and its doors stand open for them.
+- Attacks, each at its own random times, so several can be going at once:
+  - Fist: blocks pulled out of a wall, at one of you or the altar. As many as it takes to reach, as far as that wall has them. The moving blocks are solid, exactly as you see them, and breaking one drops the arm.
+  - Eyes: a stone spat at you or the altar.
+  - Jaws: doorways snap shut. A bite, a 0.5s stun, and no way through for a moment.
+  - Falling roof: a 0.2s stun, then a 50% slow that wears off over 1s.
+  - Flooring, new: the boards under you shoot up and throw you in the air, and the roof tiles above fly up and come down round you.
+  - Crates, Hard and Impossible: crates come alive and slam themselves at you, up, down, left or right, crushing you against a wall if there's one.
+- Team-ups: its walls sink to let bosses in, and for their shots and the Robot's beam. When the Titan or the Storm breaks the roof, the tiles fall there.
+- It has its theme, "Knock Knock".
+
+### Wiki
+- Bosses: House, with 10 things to watch, all played by the real boss. The Testing tab's old House demos are gone.
+- Rules: Skip to boss.
+
 ## 1.93.0
 
 ### Wiki
