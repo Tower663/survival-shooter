@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.98.0
+
+### Ocean (creative Horde only)
+- Spawned on its own, it leaves at once. It no longer brings another boss along: spawn that one first.
+- It only sends waves at high tide, when the water is at the walls.
+- Waves don't go through walls any more. A wave runs at a doorway near one of you and leans on the door till it breaks (about a second for a door with full health), or pours in through a broken door or a hole in the wall. Then it spreads from room to room, round the walls, carrying you along, till it's spent.
+  - Walls and the blocks you place hold it. Mending walls and doors helps.
+- Sharks are only shadows now: no fin out of the water, no wake and no red eyes. The red mark before one charges is still there.
+- AI players keep away from the door a wave is heading for.
+
+### Wiki
+- Testing: two test icons each for House and Ocean, next to the ones in the game.
+- Bosses: Ocean's Waves video shows a door breaking, and the next wave coming through the gap.
+
+### Music room
+- Two test themes each for House and Ocean.
+
 ## 1.97.0
 
 ### Ocean (new boss, creative Horde only)
