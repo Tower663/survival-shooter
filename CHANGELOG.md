@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.99.0
+
+### House (creative Horde only)
+- New icon: its roof from above, with an eye looking out of a hole in it. (Test B, without the walls.)
+- Team-up with Ocean: House moves three blocks of its own wall aside where a wave is coming, so the water can get in anywhere, not only through doors and gaps. Then it shuts the wall behind it and keeps the water in twice as long.
+
+### Ocean (creative Horde only)
+- One pair of eyes, bigger. They keep to whichever player is nearest the water, and its waves mostly come in near them.
+- Waves only nudge you along now. They used to carry you.
+- The Mech is 20% slower in the water, not 50%, and waves don't move it.
+- New theme, Surf: the sea itself, in time with the music. A wave builds for a bar and breaks on the next beat, and its foam hisses back.
+
+### Wiki
+- Bosses: House has a new video, With Ocean.
+
 ## 1.98.0
 
 ### Ocean (creative Horde only)

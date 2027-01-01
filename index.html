@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.98.0">
+<meta name="application-version" content="1.99.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -285,6 +285,21 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.99.0
+
+### House (creative Horde only)
+- New icon: its roof from above, with an eye looking out of a hole in it. (Test B, without the walls.)
+- Team-up with Ocean: House moves three blocks of its own wall aside where a wave is coming, so the water can get in anywhere, not only through doors and gaps. Then it shuts the wall behind it and keeps the water in twice as long.
+
+### Ocean (creative Horde only)
+- One pair of eyes, bigger. They keep to whichever player is nearest the water, and its waves mostly come in near them.
+- Waves only nudge you along now. They used to carry you.
+- The Mech is 20% slower in the water, not 50%, and waves don't move it.
+- New theme, Surf: the sea itself, in time with the music. A wave builds for a bar and breaks on the next beat, and its foam hisses back.
+
+### Wiki
+- Bosses: House has a new video, With Ocean.
 
 ## 1.98.0
 
@@ -1987,7 +2002,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.98.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.99.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -3085,17 +3100,24 @@ const MUS_TEST = {
     const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], n = M8_SLY[bar].find(q => q[0] === pos); if (n) mNote(d, n[1] - 0.6, t, MUS_STEP * n[2] * 0.92, 'square', 0.1, { lp: 1900, atk: 0.02, glide: n[1] });
     if (pos === 0 || pos === 4) mPluck(d, pos ? ch[2] - 24 : ch[0] - 12, t, 0.22); if (pos === 2 || pos === 6) for (const m of [ch[1], ch[2]]) mPluck(d, m, t, 0.07); if (pos === 3 || pos === 7 && bar % 2) mWood(d, t, 0.16, pos === 3 ? 74 : 79);
   },
-  // The Ocean, "Undertow": a harp rolling up each chord and back down like a swell, the sea breathing in and out over two bars, a foghorn, and something singing a long way down
+  // Ocean, "Surf": only the sea, in time. A wave builds for a bar and breaks on the next downbeat, its foam runs back hissing on every step, small ones lap in between, and the whole of it hums each chord
   ocean(d, st, t) {
-    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], m = [ch[0] - 12, ch[2] - 12, ch[0], ch[1], ch[2], ch[1], ch[0], ch[2] - 12][pos]; mNote(d, m, t, 0.5, 'triangle', (pos === 0 ? 0.15 : 0.095) * mVel()); mNote(d, m + 12, t, 0.3, 'sine', 0.05);
-    if (pos === 0 && bar % 2 === 0) mSwell(d, t, MUS_STEP * 15, 0.17, 700); if (pos === 0 && bar % 4 === 0) { mNote(d, M8_ROOT[bar], t, MUS_STEP * 11, 'sawtooth', 0.14, { lp: 520, atk: 0.35 }); mNote(d, M8_ROOT[bar] + 7, t, MUS_STEP * 11, 'sawtooth', 0.09, { lp: 620, atk: 0.4 }); }
-    if (pos === 2 && bar % 4 === 2) mNote(d, ch[2], t, MUS_STEP * 9, 'sine', 0.05, { glide: ch[2] + 5, atk: 0.3, vib: [4.5, 22] }); if (pos === 2 && bar % 4 === 3) mNote(d, ch[2] + 5, t, MUS_STEP * 6, 'sine', 0.042, { glide: ch[2], atk: 0.25, vib: [4, 25] });
+    const pos = st % 8, bar = m8bar(st), ch = M8_CHORD[bar], U = MUS_STEP, big = bar % 4 === 3;
+    if (pos === 0 && bar % 2 === 0) { tWash(d, t, U * 8, U * 3, 0.3, 240, 1500, 500, 0.8); tWash(d, t, U * 8, U * 2, 0.12, 900, 4200, 2000, 0.6); }   // (coming in)
+    if (pos === 0 && bar % 2 === 1) { mNoise(d, t, 0.34, big ? 0.3 : 0.23, 'highpass', 1500); mDrum(d, t, big ? 0.46 : 0.34, 92, 38, 0.4); tWash(d, t, 0.02, U * 7.5, big ? 0.34 : 0.27, 2600, 2200, 380, 0.5); }   // (it breaks)
+    if (bar % 2 === 1 && pos > 0) mNoise(d, t, pos % 2 ? 0.05 : 0.09, (pos % 2 ? 0.045 : 0.085) * (1.15 - pos / 8), 'highpass', 5200 - 300 * pos);   // (its foam, back over the sand)
+    if (bar % 2 === 0 && (pos === 1 || pos === 5)) tWash(d, t, U, U * 1.6, 0.13, 500, 1300 + 250 * (pos >> 2), 600, 0.9); if (bar % 2 === 1 && pos === 3) tWash(d, t, U, U * 2, 0.11, 450, 1100, 500, 0.9);   // (small ones, breaking on the beats between)
+    if (pos === 0) for (const [m, v] of [[ch[0], 1], [ch[2], 0.8], [ch[1] + 12, 0.5]]) tWash(d, t, U * 4, U * 4.4, 1.5 * v, mtof(m), mtof(m), mtof(m), 45);
   },
 };
 const M8_PUPPET = [[[0, 88], [2, 84], [3, 86], [4, 81]], [[0, 84], [4, 88]], [[0, 91], [2, 88], [3, 89], [4, 84]], [[0, 83], [4, 86]], [[0, 81], [2, 77], [3, 79], [4, 72]], [[0, 81], [4, 84]], [[0, 83], [2, 80], [3, 81], [4, 76]], [[0, 80], [2, 83], [4, 86], [6, 88]]];
 const M8_FLUTE = [[[0, 76, 3], [3, 74, 1], [4, 76, 3.5]], [[0, 69, 4], [5, 72, 1], [6, 74, 2]], [[0, 76, 3], [3, 74, 1], [4, 72, 3.5]], [[0, 74, 6]], [[0, 77, 3], [3, 76, 1], [4, 72, 3.5]], [[0, 69, 4], [5, 69, 1], [6, 72, 2]], [[0, 71, 3], [3, 74, 1], [4, 71, 3.5]], [[0, 68, 4], [4, 71, 3.5]]];
 const M8_SHANTY = [[[0, 69, 1], [1, 69, 1], [2, 72, 1], [3, 76, 1.8], [5, 74, 1], [6, 72, 1.8]], [[0, 71, 1], [1, 72, 1], [2, 71, 1], [3, 69, 3]], [[0, 76, 1], [1, 76, 1], [2, 79, 1], [3, 76, 1.8], [5, 74, 1], [6, 72, 1.8]], [[0, 74, 1], [1, 76, 1], [2, 74, 1], [3, 71, 3]], [[0, 77, 1], [1, 77, 1], [2, 76, 1], [3, 72, 1.8], [5, 72, 1], [6, 69, 1.8]], [[0, 72, 1], [1, 74, 1], [2, 72, 1], [3, 69, 3]], [[0, 71, 1.8], [2, 74, 1], [3, 76, 1.8], [5, 74, 1], [6, 71, 1.8]], [[0, 68, 1.8], [2, 71, 1.8], [4, 76, 3.5]]];
 const M8_SLY = [[[0, 76, 1.5], [2, 75, 1], [3, 76, 2], [6, 72, 1.5]], [[0, 69, 1.5], [2, 71, 1], [3, 72, 3.5]], [[0, 79, 1.5], [2, 78, 1], [3, 79, 2], [6, 76, 1.5]], [[0, 74, 1.5], [2, 71, 1], [3, 74, 3.5]], [[0, 77, 1.5], [2, 76, 1], [3, 77, 2], [6, 72, 1.5]], [[0, 69, 1.5], [2, 72, 1], [3, 77, 3.5]], [[0, 76, 1.5], [2, 75, 1], [3, 76, 2], [6, 71, 1.5]], [[0, 68, 1.5], [2, 71, 1.5], [4, 76, 1.5], [6, 80, 2]]];
+function tWash(d, t, up, down, vol, f0, f1, f2, q) {   // (a wave of noise: it swells to its loudest and brightest at t + up, then runs out)
+  const ctx = AU.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = AU.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + up); f.frequency.exponentialRampToValueAtTime(f2, t + up + down);
+  g.gain.setValueAtTime(vol * 0.03, t); g.gain.exponentialRampToValueAtTime(vol, t + up); g.gain.exponentialRampToValueAtTime(vol * 0.006, t + up + down); s.connect(f); f.connect(g); g.connect(d); s.start(t, Math.random() * 0.8); s.stop(t + up + down + 0.02);
+}
 function tFlute(d, m, t, dur, vol) {   // (breath first, then the note settling in)
   const ctx = AU.ctx; for (const [type, dm, k] of [['sine', 0, 1], ['triangle', 0, 0.35], ['sine', 12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(mtof(m + dm - 0.5), t); o.frequency.exponentialRampToValueAtTime(mtof(m + dm), t + 0.07); l.frequency.value = 5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(18, t + Math.min(0.4, dur)); l.connect(lg); lg.connect(o.detune); tEnv(g, t, dur + 0.05, vol * k, 0.05, 0.12); o.connect(g); g.connect(d); o.start(t); l.start(t); o.stop(t + dur + 0.1); l.stop(t + dur + 0.1); }
   mNoise(d, t, 0.11, vol * 0.5, 'bandpass', mtof(m) * 2, 3); mNoise(d, t, dur * 0.9, vol * 0.1, 'bandpass', mtof(m) * 2, 5);
@@ -7033,13 +7055,13 @@ function hsCrate(c, B) {   // (from above: a crate with its lid slid back off th
 }
 // ---------- Ocean ----------
 // The sea itself (creative Horde only, for now). No body and nothing hurts it: it only goes once every other boss has. Its tide comes in from the island's
-// edge to just outside the house, and everyone of you in the water is slowed, hurt and hunted. At high tide it sends waves in, through doors and gaps. It looks at each
-// of you with a pair of eyes of their own. It's on the bosses' side: enemies wade through it freely
-const OCN = { rise: [60, 80], riseH: [30, 50], gap: 14, dps: 7, slow: 0.5, dry: 2, out: 4.5, eye: 62, fish: [9, 13], shark: [2, 4], nip: 3, bite: 16, fishV: 185, sharkV: 130, lungeV: 430, lungeT: 0.55, aimT: 0.5, waveDmg: 10, waveV: 250, run: 330, pour: 215, cells: [330, 480], door: 0.9, hold: [2, 3], every: [9, 14], everyH: [6, 10], twin: [0, 0.3, 0.5] };
+// edge to just outside the house, and everyone of you in the water is slowed, hurt and hunted. At high tide it sends waves in, through doors and gaps. Its eyes
+// keep to whoever's nearest the water, and that's where its waves mostly come. It's on the bosses' side: enemies wade through it freely
+const OCN = { rise: [60, 80], riseH: [30, 50], gap: 14, dps: 7, slow: 0.5, mech: 0.2, nudge: 0.28, keep: 2, gate: 0.6, dry: 2, out: 4.5, eye: 62, fish: [9, 13], shark: [2, 4], nip: 3, bite: 16, fishV: 185, sharkV: 130, lungeV: 430, lungeT: 0.55, aimT: 0.5, waveDmg: 10, waveV: 250, run: 330, pour: 215, cells: [330, 480], door: 0.9, hold: [2, 3], every: [9, 14], everyH: [6, 10], twin: [0, 0.3, 0.5] };
 const ocLive = () => !!(G.oc && !G.oc.going), ocHalf = S => { const k = S.tide, a = MAP / 2; S.hx = lerp(a, HOUSE_COLS * BLOCK_H + OCN.gap, k); S.hy = lerp(a, HOUSE_ROWS * BLOCK_H + OCN.gap, k); S.rc = 14 + Math.min(420, (a - S.hx) * 0.8) * (1 - k); };
 function ocStart(e) {
   const T = G.hard ? OCN.riseH : OCN.rise; e.r = 0; e.x = HOUSE_CX; e.y = HOUSE_CY; e.air = e.ghost = e.untouchable = e.noPierce = e.noThrow = true; e.pierce = 0; e.hpShow = false; e.hp = e.maxHp = 1;
-  G.oc = { e, t: 0, tide: 0, T: rand(T[0], T[1]), k: 0, eyes: new Map(), fish: [], waves: [], cd: rand(1.5, 3), rate: 1, going: 0 }; ocHalf(G.oc);
+  G.oc = { e, t: 0, tide: 0, T: rand(T[0], T[1]), k: 0, eye: null, fish: [], waves: [], cd: rand(1.5, 3), rate: 1, going: 0 }; ocHalf(G.oc);
 }
 // how deep the tide is at a spot, in px from the water's edge (minus: that far from it, on dry land), and which way is out to sea
 function ocDepth(x, y) { const S = G.oc, qx = Math.abs(x - HOUSE_CX) - S.hx + S.rc, qy = Math.abs(y - HOUSE_CY) - S.hy + S.rc; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - S.rc; }
@@ -7060,15 +7082,15 @@ function ocAfter() {
 }
 function ocSoak(S) {   // (everyone in it: hurt all the time, slowed, and that only wears off once they're out)
   for (const q of G.players) { if (q.dead || q.hp <= 0) continue; const wet = !(q.hopT > 0) && ocWetAt(q.x, q.y); if (wet && !q.seaT) ocDrops(q.x, q.y, 7); q.seaT = wet ? (q.seaT || 0) + DT : 0; if (!wet || playerPhased(q)) continue;
-    if (!(q.slowT > 0) || q.slowAmt * q.slowT / q.slowDur <= OCN.slow) { q.slowAmt = OCN.slow; q.slowT = q.slowDur = OCN.dry; } const keep = G.player; useP(q); if (playerTargetable()) hurtPlayerDot(bdmg(S.e, OCN.dps) * DT, { kind: 'ocean' }); useP(keep); if (G.oc !== S) return; }
+    const sl = q.mech ? OCN.mech : OCN.slow; if (!(q.slowT > 0) || q.slowAmt * q.slowT / q.slowDur <= sl) { q.slowAmt = sl; q.slowT = q.slowDur = OCN.dry; } const keep = G.player; useP(q); if (playerTargetable()) hurtPlayerDot(bdmg(S.e, OCN.dps) * DT, { kind: 'ocean' }); useP(keep); if (G.oc !== S) return; }
 }
-// ---- its eyes: a pair for each of you, in the water as near to you as it comes, going round the house with you
+// ---- its eyes: one pair, in the water as near as it comes to whoever of you is nearest the water, going round the house with them
 function ocEyes(S) {
-  const L = []; for (const q of G.players) { let E = S.eyes.get(q); const d = ocDepth(q.x, q.y), n = ocOut(q.x, q.y); let gx, gy; if (q.dead) { if (E) E.a = lerp(E.a, 0, 0.05); continue; }
-    if (d < 40) { gx = q.x + n[0] * (OCN.eye - d); gy = q.y + n[1] * (OCN.eye - d); } else { const a = E ? Math.atan2(E.y - q.y, E.x - q.x) : Math.atan2(n[1], n[0]); gx = q.x + Math.cos(a) * 130; gy = q.y + Math.sin(a) * 130; }
-    if (!E) S.eyes.set(q, E = { x: gx, y: gy, a: 0, look: Math.atan2(q.y - gy, q.x - gx), z: Math.random() * 9 }); E.a = lerp(E.a, S.going ? 0 : 1, 0.04); const k = Math.min(1, 480 * DT / (Math.hypot(gx - E.x, gy - E.y) || 1), 4 * DT); E.x += (gx - E.x) * k; E.y += (gy - E.y) * k;
-    for (const o of L) { const dx = E.x - o.x, dy = E.y - o.y, m = Math.hypot(dx, dy) || 1; if (m < 92) { E.x += dx / m * (92 - m) * 0.25; E.y += dy / m * (92 - m) * 0.25; } }   // (never two pairs in one place)
-    const D = ocDepth(E.x, E.y), o = ocOut(E.x, E.y); if (D < 46) { E.x += o[0] * (46 - D); E.y += o[1] * (46 - D); } E.look += angDiff(E.look, Math.atan2(q.y - E.y, q.x - E.x)) * 0.16; L.push(E); }
+  const P = G.players.filter(q => !q.dead && q.hp > 0), far = q => Math.max(0, -ocDepth(q.x, q.y)) + (S.eye ? 0.3 * Math.hypot(q.x - S.eye.x, q.y - S.eye.y) : 0); let E = S.eye; if (!P.length) { if (E) E.a = lerp(E.a, 0, 0.05); return; }
+  let q = E && P.includes(E.q) ? E.q : null, b = q ? far(q) - 45 : Infinity; for (const o of P) { const d = far(o); if (o !== q && d < b) { b = d; q = o; } }   // (it doesn't change its mind for a step or two)
+  const d = ocDepth(q.x, q.y), n = ocOut(q.x, q.y); let gx, gy; if (d < 40) { gx = q.x + n[0] * (OCN.eye - d); gy = q.y + n[1] * (OCN.eye - d); } else { const a = E ? Math.atan2(E.y - q.y, E.x - q.x) : Math.atan2(n[1], n[0]); gx = q.x + Math.cos(a) * 130; gy = q.y + Math.sin(a) * 130; }
+  if (!E) E = S.eye = { x: gx, y: gy, a: 0, look: Math.atan2(q.y - gy, q.x - gx), z: Math.random() * 9 }; E.q = q; E.a = lerp(E.a, S.going ? 0 : 1, 0.04); const k = Math.min(1, 480 * DT / (Math.hypot(gx - E.x, gy - E.y) || 1), 4 * DT); E.x += (gx - E.x) * k; E.y += (gy - E.y) * k;
+  const D = ocDepth(E.x, E.y), o = ocOut(E.x, E.y); if (D < 54) { E.x += o[0] * (54 - D); E.y += o[1] * (54 - D); } E.look += angDiff(E.look, Math.atan2(q.y - E.y, q.x - E.x)) * 0.16;
 }
 // ---- what lives in it: shadows. They keep near one of you, and go for anyone in the water. Only the water holds them: out of it you're safe from them
 function ocFish(S) {
@@ -7082,7 +7104,7 @@ function ocFish(S) {
       else if (f.st === 0) { v = OCN.sharkV; if (td < 190) g += Math.PI * 0.44 * (f.z > 4.5 ? 1 : -1) * (td < 110 ? 1.35 : 1); if (f.cd <= 0 && td < 210) { f.st = 1; f.sT = OCN.aimT; } }   // (round you)
       else if (f.st === 1) { v = 30; turn = 9; f.sT -= DT; if (f.sT <= 0) { f.st = 2; f.sT = OCN.lungeT; f.hit = false; sfx('whoosh', 0.35); } }   // (it's turned to you)
       else { v = OCN.lungeV; turn = 0.9; f.sT -= DT; if (!f.hit && td < T.r + 17 * f.s) { f.hit = true; ocHit(T, OCN.bite, f.x, f.y); if (G.oc !== S) return; ocDrops(T.x, T.y, 14); sfx('wsplash', 0.6); } if (f.sT <= 0) { f.st = 0; f.cd = rand(1.8, 3.2); } } }
-    else { f.st = 0; if (!f.w || f.w.t < G.time || Math.hypot(f.w.x - f.x, f.w.y - f.y) < 30) { const E = S.eyes.get(f.q) || f, a = rand(0, TAU), d = rand(30, 190); f.w = { x: E.x + Math.cos(a) * d, y: E.y + Math.sin(a) * d, t: G.time + rand(1.5, 4) }; } g = Math.atan2(f.w.y - f.y, f.w.x - f.x); }
+    else { f.st = 0; if (!f.w || f.w.t < G.time || Math.hypot(f.w.x - f.x, f.w.y - f.y) < 30) { const E = S.eye || f, a = rand(0, TAU), d = rand(30, 190); f.w = { x: E.x + Math.cos(a) * d, y: E.y + Math.sin(a) * d, t: G.time + rand(1.5, 4) }; } g = Math.atan2(f.w.y - f.y, f.w.x - f.x); }
     const ahead = d => ocWetAt(f.x + Math.cos(f.a) * d, f.y + Math.sin(f.a) * d), inH = ocDepth(f.x, f.y) < 0;
     if (!T && inH) { const c = ocCell(f.x, f.y), w = S.waves.find(w => w.D && w.D[c] <= w.reach); if (w && w.P[c] >= 0) { const n = ocFlow(w, c); g = Math.atan2(-n[1], -n[0]); } }   // (nobody to go for in here: back the way the water came)
     else if (T && lineBlockT(f.x, f.y, T.x, T.y, 4, true) >= 0) { const w = S.waves.find(w => w.D && ocFlood(T.x, T.y)); if (f.st !== 2) f.st = 0; if (w && !inH) { const x = w.x + w.ux * 20, y = w.y + w.uy * 20; g = Math.atan2(y - f.y, x - f.x); } }   // (a wall in between: in by the way the wave came)
@@ -7090,7 +7112,7 @@ function ocFish(S) {
     f.a += clamp(angDiff(f.a, g), -turn * DT, turn * DT); f.v = lerp(f.v || v, v, 0.12); const nx = f.x + Math.cos(f.a) * f.v * DT, ny = f.y + Math.sin(f.a) * f.v * DT; if (ocWetAt(nx, ny) || !ocWetAt(f.x, f.y)) { f.x = nx; f.y = ny; } else f.a += (f.z > 4.5 ? 1 : -1) * 8 * DT; }
   S.fish = S.fish.filter(f => !f.gone);
 }
-function ocPut(f) { for (let i = 0; i < 12; i++) { const E = G.oc.eyes.get(f.q) || f.q, a = rand(0, TAU), d = rand(60, 260), x = E.x + Math.cos(a) * d, y = E.y + Math.sin(a) * d; if (ocDepth(x, y) > 24) { f.x = x; f.y = y; f.w = null; return true; } } return false; }
+function ocPut(f) { for (let i = 0; i < 12; i++) { const E = f.z < 3 && G.oc.eye || f.q, a = rand(0, TAU), d = rand(60, 260), n = ocOut(E.x, E.y), m = Math.max(0, 70 - ocDepth(E.x, E.y)), x = E.x + n[0] * m + Math.cos(a) * d, y = E.y + n[1] * m + Math.sin(a) * d; if (ocDepth(x, y) > 24) { f.x = x; f.y = y; f.w = null; return true; } } return false; }
 // ---- its waves, only at high tide. A swell runs up to the house where there's a way in: a door, which it leans on till it breaks, or a gap. Then it pours
 // through and spreads from there, round walls and through rooms, leaning on the next door it meets, till it's spent. It lies a moment, then runs back out
 // (on a grid of half tiles. D: how far the water came to get to a cell; it's wet while that's less than w.reach. T: the same, guessed a cell ahead, to draw by)
@@ -7104,41 +7126,46 @@ const ocWetAt = (x, y, m = 0) => !!G.oc && (ocDepth(x, y) > 4 + m || ocFlood(x, 
 function ocWays(S) {   // (the ways into the house: every run of door or gap in its outside walls)
   const A = ocSolid(S), L = []; for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = ux ? HOUSE_ROWS : HOUSE_COLS; let a = -1; for (let i = 0; i <= n; i++) { let open = false; if (i < n) { const tx = ux ? ux > 0 ? 0 : HOUSE_COLS - 1 : i, ty = uy ? uy > 0 ? 0 : HOUSE_ROWS - 1 : i; open = A[(ty * 2 + OCM) * OCW + tx * 2 + OCM] !== 1; } if (open && a < 0) a = i; if (!open && a >= 0) { const m = (a + i) / 2 * TILE, x = ux ? ux > 0 ? HOUSE_X0 : HOUSE_X0 + HOUSE_COLS * TILE : HOUSE_X0 + m, y = uy ? uy > 0 ? HOUSE_Y0 : HOUSE_Y0 + HOUSE_ROWS * TILE : HOUSE_Y0 + m; L.push({ x, y, ux, uy, h: (i - a) * BLOCK_H }); a = -1; } } } return L;
 }
-function ocWave(S, q, way) {
-  const L = ocWays(S); let o = way; if (!o && L.length) { const k = L.map(a => q ? 1 / (Math.hypot(a.x - q.x, a.y - q.y) + 90) ** 2 : 1); let r = Math.random() * k.reduce((a, b) => a + b, 0); o = L[L.length - 1]; for (let i = 0; i < L.length; i++) if ((r -= k[i]) <= 0) { o = L[i]; break; } }
+function ocGate(ux, uy, x, y) {   // (House, awake, makes a way in of its own: three blocks of its outside wall, by a spot)
+  const r = (v, a, n) => a + (clamp(Math.floor((v - a) / TILE), 2, n - 3) + 0.5) * TILE; return { ux, uy, h: 48, gate: true, x: ux ? ux > 0 ? HOUSE_X0 : HOUSE_X0 + HOUSE_COLS * TILE : r(x, HOUSE_X0, HOUSE_COLS), y: uy ? uy > 0 ? HOUSE_Y0 : HOUSE_Y0 + HOUSE_ROWS * TILE : r(y, HOUSE_Y0, HOUSE_ROWS) };
+}
+function ocWave(S, q, way) {   // (q: near this spot, mostly)
+  const L = ocWays(S); let o = way; if (!o && q && hsLive() && Math.random() < OCN.gate) { const n = ocOut(q.x, q.y), v = Math.abs(n[0]) > Math.abs(n[1]); o = ocGate(v ? -Math.sign(n[0]) : 0, v ? 0 : -Math.sign(n[1]), q.x, q.y); } if (!o && L.length) { const k = L.map(a => q ? 1 / (Math.hypot(a.x - q.x, a.y - q.y) + 70) ** 2 : 1); let r = Math.random() * k.reduce((a, b) => a + b, 0); o = L[L.length - 1]; for (let i = 0; i < L.length; i++) if ((r -= k[i]) <= 0) { o = L[i]; break; } }
   if (!o) { const [ux, uy] = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); o = { ux, uy, h: 20, x: HOUSE_CX - ux * HOUSE_COLS * BLOCK_H + (ux ? 0 : rand(-200, 200)), y: HOUSE_CY - uy * HOUSE_ROWS * BLOCK_H + (uy ? 0 : rand(-150, 150)) }; }   // (all walled up: it breaks on the wall)
-  const H = o.ux ? HOUSE_COLS * BLOCK_H : HOUSE_ROWS * BLOCK_H, w = { ux: o.ux, uy: o.uy, x: o.x, y: o.y, l: -(o.x - HOUSE_CX) * o.uy + (o.y - HOUSE_CY) * o.ux, w: clamp(o.h + rand(34, 60), 70, 150), H, f: -H - OCN.run, st: -1, t: 0, reach: 0, hit: new Set(), z: Math.random() * 9, n: 0, max: rand(OCN.cells[0], OCN.cells[1]) * (G.hard ? 1.25 : 1), push: G.hard ? 3.4 : 2.6 };
+  const H = o.ux ? HOUSE_COLS * BLOCK_H : HOUSE_ROWS * BLOCK_H, w = { ux: o.ux, uy: o.uy, x: o.x, y: o.y, l: -(o.x - HOUSE_CX) * o.uy + (o.y - HOUSE_CY) * o.ux, w: clamp(o.h + rand(34, 60), 70, 150), H, f: -H - OCN.run, st: -1, t: 0, reach: 0, hit: new Set(), z: Math.random() * 9, n: 0, gate: !!o.gate, max: rand(OCN.cells[0], OCN.cells[1]) * (G.hard ? 1.25 : 1), push: G.hard ? 3.4 : 2.6 };
   S.waves.push(w); sfx('whoosh', 0.4); return w;
 }
 const ocAlong = (w, x, y) => [(x - HOUSE_CX) * w.ux + (y - HOUSE_CY) * w.uy, -(x - HOUSE_CX) * w.uy + (y - HOUSE_CY) * w.ux - w.l], ocTip = (w, l) => w.f - 46 * Math.pow(Math.min(1, Math.abs(l) / w.w), 2) * clamp((-w.H - w.f) / 110, 0, 1);
 function ocPutCell(w, i, d, par) { if (d >= w.T[i]) return; w.T[i] = d; w.P[i] = par; const Q = w.Q; let k = Q.length; Q.push(i); while (k) { const p = (k - 1) >> 1; if (w.T[Q[p]] <= d) break; Q[k] = Q[p]; k = p; } Q[k] = i; }
 function ocTopCell(w) { const Q = w.Q, r = Q[0], e = Q.pop(); if (Q.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= Q.length) break; if (c + 1 < Q.length && w.T[Q[c + 1]] < w.T[Q[c]]) c++; if (w.T[Q[c]] >= w.T[e]) break; Q[k] = Q[c]; k = c; } Q[k] = e; } return r; }
 function ocLand(S, w) {   // (it's at the wall: the water's there, all along its width)
-  const N = OCW * OCH; w.D = new Float32Array(N).fill(1e9); w.T = new Float32Array(N).fill(1e9); w.P = new Int32Array(N).fill(-1); w.Q = []; w.shut = []; w.st = 0; w.lt = 0;
+  const N = OCW * OCH; w.D = new Float32Array(N).fill(1e9); w.T = new Float32Array(N).fill(1e9); w.P = new Int32Array(N).fill(-1); w.Q = []; w.shut = []; w.skip = []; w.st = 0; w.lt = 0;
   for (let i = 0; i < N; i++) { const [s, l] = ocAlong(w, ocCX(i), ocCY(i)); if (s < -w.H && Math.abs(l) < w.w) { if (s > -w.H - OCG) ocPutCell(w, i, 0, -1); else { w.D[i] = w.T[i] = -40; } } }
   sfx('boom', 0.35); sfx('wsplash', 0.7); shakeAt(w.x, w.y, 0.2); for (let i = -2; i <= 2; i++) ocDrops(w.x - w.uy * i * w.w * 0.4, w.y + w.ux * i * w.w * 0.4, 8);
 }
 function ocPour(S, w) {   // (one tick of it running on)
   const A = ocSolid(S); w.lt += DT; let moved = false, held = false;
-  for (const b of w.shut) { if (A[b.i] === 2) { held = true; continue; } b.ok = true; if (A[b.i] === 0) { w.T[b.i] = 1e9; ocPutCell(w, b.i, w.reach, b.par); } } w.shut = w.shut.filter(b => !b.ok);
+  const gate = w.gate && hsLive() && w.lt < 1.7; if (gate) moved = true; for (const b of w.shut) { if (A[b.i] === 1 && gate) continue; if (A[b.i] === 2) { held = true; continue; } b.ok = true; if (A[b.i] === 0) { w.T[b.i] = 1e9; ocPutCell(w, b.i, w.reach, b.par); } } w.shut = w.shut.filter(b => !b.ok);
   if (w.Q.length && w.n < w.max) { moved = true; w.reach = Math.min(w.reach + OCN.pour * (1 - 0.55 * w.n / w.max) * DT, w.T[w.Q[0]] + 24); }
-  while (w.Q.length && w.T[w.Q[0]] <= w.reach && w.n < w.max) { const i = ocTopCell(w); if (w.D[i] < 1e8) continue; const d = w.T[i]; if (A[i] === 1) continue; if (A[i] === 2) { w.shut.push({ i, par: w.P[i] }); continue; }
+  while (w.Q.length && w.T[w.Q[0]] <= w.reach && w.n < w.max) { const i = ocTopCell(w); if (w.D[i] < 1e8) continue; const d = w.T[i]; if (A[i] === 1) { if (gate) w.shut.push({ i, par: w.P[i] }); w.skip.push(i); continue; } if (A[i] === 2) { w.shut.push({ i, par: w.P[i] }); continue; }
     w.D[i] = d; const x = i % OCW, y = i / OCW | 0, [s, l] = ocAlong(w, ocCX(i), ocCY(i)), In = x >= OCM && x < OCW - OCM && y >= OCM && y < OCH - OCM; if (In) w.n++; else if (Math.abs(l) > w.w + 20) continue;
     for (const [dx, dy, c] of OC8) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= OCW || Y >= OCH) continue; const j = Y * OCW + X; if (w.D[j] < 1e8 || dx && dy && (A[y * OCW + X] || A[Y * OCW + x])) continue; if (!In && (X < OCM || X >= OCW - OCM || Y < OCM || Y >= OCH - OCM) && s < -w.H - OCG) continue; ocPutCell(w, j, d + c, i); } }
   if (held && w.push > 0) { w.push -= DT; const hit = new Set(); for (const b of w.shut) { const B = S.door.get(b.i), g = B && (B.grp || B); if (!B || hit.has(g)) continue; hit.add(g); damageBlock(B, DOOR_HP(G.round) / OCN.door * DT); if (G.tick % 10 === 0) { ocDrops(B.x + rand(-14, 14), B.y + rand(-14, 14), 4); sfx('thud', 0.3); } } moved = true; }
   return moved;
 }
 function ocFlow(w, i) { let j = i; for (let k = 0; k < 4 && w.P[j] >= 0; k++) j = w.P[j]; if (j === i) return [w.ux, w.uy]; const dx = ocCX(i) - ocCX(j), dy = ocCY(i) - ocCY(j), m = Math.hypot(dx, dy) || 1; return [dx / m, dy / m]; }   // (which way the water runs there)
-function ocShove(S, w, q, dx, dy, v) {   // (hit once, and carried along as far as the next wall)
-  if (!w.hit.has(q)) { w.hit.add(q); ocHit(q, OCN.waveDmg, q.x - dx * 20, q.y - dy * 20); if (G.oc !== S) return; ocDrops(q.x, q.y, 14); sfx('wsplash', 0.5); } const d = v * DT; for (const [mx, my] of [[dx * d, 0], [0, dy * d]]) { const sx = Math.sign(mx), sy = Math.sign(my); if ((mx || my) && lineBlockT(q.x, q.y, q.x + mx + sx * q.r, q.y + my + sy * q.r, 1, true) < 0) { q.x = clamp(q.x + mx, PR, MAP - PR); q.y = clamp(q.y + my, PR, MAP - PR); } }
+function ocShove(S, w, q, dx, dy, v) {   // (hit once, and nudged along. The Mech's too heavy for that)
+  if (!w.hit.has(q)) { w.hit.add(q); ocHit(q, OCN.waveDmg, q.x - dx * 20, q.y - dy * 20); if (G.oc !== S) return; ocDrops(q.x, q.y, 14); sfx('wsplash', 0.5); } if (q.mech) return; const d = v * DT; for (const [mx, my] of [[dx * d, 0], [0, dy * d]]) { const sx = Math.sign(mx), sy = Math.sign(my); if ((mx || my) && lineBlockT(q.x, q.y, q.x + mx + sx * q.r, q.y + my + sy * q.r, 1, true) < 0) { q.x = clamp(q.x + mx, PR, MAP - PR); q.y = clamp(q.y + my, PR, MAP - PR); } }
 }
 function ocWaves(S) {
-  if (!S.going && !SET.noAI && S.tide >= 1) { S.cd -= DT * S.rate; if (S.cd <= 0) { const E = G.hard ? OCN.everyH : OCN.every, P = hsUp(); S.cd = rand(E[0], E[1]); ocWave(S, P.length ? pick(P) : null); if (Math.random() < OCN.twin[G.imp ? 2 : G.hard ? 1 : 0]) { const a = S.waves[S.waves.length - 1], L = ocWays(S).filter(o => o.ux !== a.ux || o.uy !== a.uy); if (L.length) ocWave(S, null, pick(L)); } } }
-  for (const w of S.waves) { w.t += DT;
-    if (w.st === -1) { if (S.going) { w.gone = true; continue; } const v = OCN.waveV; w.f += v * DT; if (w.f >= -w.H) { w.f = -w.H; ocLand(S, w); continue; } for (const q of hsUp()) { const [s, l] = ocAlong(w, q.x, q.y), tip = ocTip(w, l); if (Math.abs(l) > w.w || s > tip + 10 + q.r || s < tip - 56 || q.hopT > 0 || playerPhased(q)) continue; ocShove(S, w, q, w.ux, w.uy, v); if (G.oc !== S) return; } }
-    else if (w.st === 0) { if (!ocPour(S, w) || w.lt > 7 || S.going) { w.st = 1; w.hold = S.going ? 0 : rand(OCN.hold[0], OCN.hold[1]); }
-      for (const q of hsUp()) { const c = ocCell(q.x, q.y); if (c < 0 || q.hopT > 0 || playerPhased(q) || w.T[c] > w.reach + 12 || w.P[c] < 0) continue; const e = w.reach - w.T[c], [dx, dy] = ocFlow(w, c); ocShove(S, w, q, dx, dy, OCN.pour * (e < 70 ? 0.9 : 0.3)); if (G.oc !== S) return; } }
-    else if (w.st === 1) { w.hold -= DT; if (w.hold <= 0) w.st = 2; }
+  if (!S.going && !SET.noAI && S.tide >= 1) { S.cd -= DT * S.rate; if (S.cd <= 0) { const E = G.hard ? OCN.everyH : OCN.every, P = S.eye; S.cd = rand(E[0], E[1]); ocWave(S, P); if (Math.random() < OCN.twin[G.imp ? 2 : G.hard ? 1 : 0]) { const a = S.waves[S.waves.length - 1], L = ocWays(S).filter(o => o.ux !== a.ux || o.uy !== a.uy); if (L.length) ocWave(S, null, pick(L)); } } }
+  for (const w of S.waves) { w.t += DT; if (w.gate && hsLive() && (w.st === -1 && -w.H - w.f < OCN.waveV * 0.7 || w.st === 0 && w.lt < 1.7)) { hsHeat(w.x - w.ux * 50, w.y - w.uy * 50, w.x + w.ux * 150, w.y + w.uy * 150, 20, G.hs.e.t + 0.3); }   // (House moves its blocks out of the way, then home again behind it)
+    if (w.st === -1) { if (S.going) { w.gone = true; continue; } const v = OCN.waveV; w.f += v * DT; if (w.f >= -w.H) { w.f = -w.H; ocLand(S, w); continue; } for (const q of hsUp()) { const [s, l] = ocAlong(w, q.x, q.y), tip = ocTip(w, l); if (Math.abs(l) > w.w || s > tip + 10 + q.r || s < tip - 56 || q.hopT > 0 || playerPhased(q)) continue; ocShove(S, w, q, w.ux, w.uy, v * OCN.nudge); if (G.oc !== S) return; } }
+    else if (w.st === 0) { if (!ocPour(S, w) || w.lt > 7 || S.going) { w.st = 1; w.hold = S.going ? 0 : rand(OCN.hold[0], OCN.hold[1]) * (hsLive() ? OCN.keep : 1);   // (House keeps it in)
+      }
+      for (const q of hsUp()) { const c = ocCell(q.x, q.y); if (c < 0 || q.hopT > 0 || playerPhased(q) || w.T[c] > w.reach + 12 || w.P[c] < 0) continue; const e = w.reach - w.T[c], [dx, dy] = ocFlow(w, c); ocShove(S, w, q, dx, dy, OCN.pour * OCN.nudge * (e < 70 ? 1 : 0.4)); if (G.oc !== S) return; } }
+    else if (w.st === 1) { if (G.tick % 6 === 0) { const A = ocSolid(S); w.skip = w.skip.filter(i => { if (A[i]) return true; if (w.D[i] > 1e8) w.D[i] = Math.min(w.T[i], w.reach); return false; }); }   // (water fills in where something solid has moved off or broken)
+      w.hold -= DT; if (w.hold <= 0) w.st = 2; }
     else { w.reach -= OCN.pour * (S.going ? 1.8 : 0.9) * DT; if (w.reach < -20) w.gone = true; } }
   S.waves = S.waves.filter(w => !w.gone);
 }
@@ -7189,7 +7216,7 @@ function ocFishDraw(c, f, t) {
   c.beginPath(); c.moveTo(30, 0); c.quadraticCurveTo(20, -8.5, 6, -8.6); c.lineTo(-4, -20); c.lineTo(-6, -7); c.quadraticCurveTo(-18, -4.5, -26, -1.5 + w * 2); c.lineTo(-38, -11 + w * 6); c.lineTo(-33, w * 5); c.lineTo(-38, 11 + w * 6); c.lineTo(-26, 1.5 + w * 2); c.quadraticCurveTo(-18, 4.5, -6, 7); c.lineTo(-4, 20); c.lineTo(6, 8.6); c.quadraticCurveTo(20, 8.5, 30, 0); c.fill();
 }
 function ocEyesDraw(c, dark) {   // (dark: again, over the forest's fog, as far as they're out in it: they shine in the dark)
-  const S = G.oc; for (const E of S.eyes.values()) { const A = E.a * Math.min(1, S.k) * (dark ? lightOut() ? 1 : clamp((Math.hypot(E.x - HOUSE_CX, E.y - HOUSE_CY) - CLEAR_R * 0.8) / 110, 0, 1) : 1); if (A < 0.02 || !inView(E.x, E.y, 90)) continue; const b = Math.sin(S.t * 0.8 + E.z) > 0.986 ? 0.12 : 1, bob = 2 * Math.sin(S.t * 1.7 + E.z); c.save(); c.globalAlpha = A; c.translate(E.x, E.y + bob); c.rotate(E.look); ocEyePair(c, 1.5, b); c.restore(); }
+  const S = G.oc; for (const E of S.eye ? [S.eye] : []) { const A = E.a * Math.min(1, S.k) * (dark ? lightOut() ? 1 : clamp((Math.hypot(E.x - HOUSE_CX, E.y - HOUSE_CY) - CLEAR_R * 0.8) / 110, 0, 1) : 1); if (A < 0.02 || !inView(E.x, E.y, 90)) continue; const b = Math.sin(S.t * 0.8 + E.z) > 0.986 ? 0.12 : 1, bob = 2 * Math.sin(S.t * 1.7 + E.z); c.save(); c.globalAlpha = A; c.translate(E.x, E.y + bob); c.rotate(E.look); ocEyePair(c, 2, b); c.restore(); }
 }
 function ocEyePair(c, k, b) {
   c.scale(k, k); for (const s of [-1, 1]) { const y = s * 12; { const g = c.createRadialGradient(0, y, 3, 0, y, 19); g.addColorStop(0, 'rgba(1,12,24,0.92)'); g.addColorStop(0.5, 'rgba(1,12,24,0.6)'); g.addColorStop(1, 'rgba(1,12,24,0)'); circle(c, 0, y, 19, g); } hbGlow(c, 0, y, 15, '#4dd0e1', 0.5); c.save(); c.translate(0, y); c.rotate(s * 0.55); c.scale(1, b); hbPoly(c, [[-7.6, s * 1.7], [-1.7, -s * 3.9], [8.9, -s * 0.8], [2.5, s * 3.9]], '#b8fbff'); hbPoly(c, [[-3.8, s * 0.8], [-0.8, -s * 1.9], [5.1, -s * 0.5], [1.7, s * 1.9]], '#ffffff'); c.restore(); }
@@ -10500,7 +10527,12 @@ function hbHouseOut(c, t) {   // (from the yard: 104 by 80 units, 4 a tile. The 
   for (const [i, j] of [[4, 0], [21, 0], [0, 6], [25, 9], [0, 17], [25, 16], [7, 19], [18, 19]]) { const x = -50 + i * 4 + (i === 0 ? -br : i === 25 ? br : 0), y = -38 + j * 4 + (j === 0 ? -br : j === 19 ? br : 0), b = Math.sin(t * 0.9 + i * 3 + j) > 0.97 ? 0.15 : 1; hbGlow(c, x, y, 5, '#ffb300', 0.7); c.beginPath(); c.ellipse(x, y, 1.7, 1.15 * b, 0, 0, TAU); c.fillStyle = '#ffd54f'; c.fill(); c.fillStyle = '#1d0f0a'; c.fillRect(x - 0.3, y - 0.9 * b, 0.6, 1.8 * b); }   // (eyes in its walls)
   const j = 0.5 + 0.4 * Math.sin(t * 2.6); c.fillStyle = '#5d0f16'; c.fillRect(-8, 36.4 + br, 16, 3.2); for (let i = 0; i < 5; i++) { const x = -6.4 + i * 3.2; hbPoly(c, [[x - 1.3, 36.4 + br], [x + 1.3, 36.4 + br], [x, 38.6 + br - j]], '#fff3e0'); hbPoly(c, [[x - 1.3, 39.6 + br], [x + 1.3, 39.6 + br], [x, 37.4 + br + j]], '#fff3e0'); }   // (and jaws for a front door)
 }
-function hbHouseIcon(c, t) {   // (small: a bit of its wall, with what the fight's full of)
+function hbHouseIcon(c, t) {   // (small: its roof from above, and an eye looking out of a hole in it)
+  c.fillStyle = '#ffb865'; rrect(c, -51, -51, 102, 102, 10); c.fill(); c.fillStyle = '#1d1512'; rrect(c, -47.5, -47.5, 95, 95, 7); c.fill(); c.save(); rrect(c, -44.5, -44.5, 89, 89, 5); c.clip(); c.fillStyle = '#4a1f17'; c.fillRect(-50, -50, 100, 100);
+  for (let j = 0; j < 8; j++) for (let i = -1; i < 6; i++) { const x = -48 + i * 17 + (j % 2) * 8.5, y = -48 + j * 13; c.fillStyle = mix('#8a3b2c', '#bb583f', htRnd(i * 5 + j * 11)); c.beginPath(); c.moveTo(x + 0.9, y); c.lineTo(x + 16.1, y); c.lineTo(x + 16.1, y + 8); c.quadraticCurveTo(x + 8.5, y + 15.5, x + 0.9, y + 8); c.closePath(); c.fill(); }
+  hbPoly(c, [[-35, -12], [-18, -29], [4, -24], [25, -31], [36, -9], [30, 15], [12, 27], [-12, 23], [-34, 15]], '#1d0f0a', '#5b2117', 4.5); hbGlow(c, 0, -1, 38, '#ff8f00', 0.55); c.beginPath(); c.moveTo(-27, -1); c.quadraticCurveTo(0, -29, 27, -1); c.quadraticCurveTo(0, 27, -27, -1); c.fillStyle = '#fff3d6'; c.fill(); circle(c, 0, -1, 13, '#ff8f00'); circle(c, 0, -1, 10, '#ffca28'); c.beginPath(); c.ellipse(0, -1, 3.7, 10, 0, 0, TAU); c.fillStyle = '#1d0f0a'; c.fill(); circle(c, -4.6, -6, 2.6, '#ffffff'); c.restore();
+}
+function hbHouseWall(c, t) {   // (small: a bit of its wall, with what the fight's full of)
   c.fillStyle = '#ffb865'; rrect(c, -51, -51, 102, 102, 9); c.fill(); c.fillStyle = '#1d1512'; rrect(c, -48, -48, 96, 96, 6); c.fill(); c.save(); rrect(c, -48, -48, 96, 96, 6); c.clip();
   for (const [i, j] of [[1, 0], [0, 1], [1, 1], [2, 1], [0, 0], [2, 0]]) { const eye = j === 0 && i !== 1; c.save(); c.translate(-32 + i * 32, -32 + j * 32); if (eye) { c.translate(i ? -5 : 5, 6); c.scale(1.34, 1.34); } hbStone(c, 0.13 + i * 0.29 + j * 0.17, t, { eye: eye ? 1 : 0, lx: 0, ly: 0.5 }); c.restore(); }
   c.save(); c.translate(0, 29); c.scale(1, 1.25); hbJaw(c, 3, 11, 1); c.restore(); c.restore();
@@ -10534,11 +10566,6 @@ const BI_TEST = {
     arch(0); c.fillStyle = '#160708'; c.fill(); c.save(); arch(0); c.clip(); hbGlow(c, 0, -4, 34, '#ff8f00', 0.5); c.beginPath(); c.moveTo(-21, -4); c.quadraticCurveTo(0, -27, 21, -4); c.quadraticCurveTo(0, 17, -21, -4); c.fillStyle = '#fff3d6'; c.fill(); circle(c, 0, -5, 10, '#ff8f00'); circle(c, 0, -5, 7.5, '#ffca28'); c.beginPath(); c.ellipse(0, -5, 2.8, 7.6, 0, 0, TAU); c.fillStyle = '#1d0f0a'; c.fill(); circle(c, -3.5, -9, 2, '#ffffff');
     for (let i = 0; i < 4; i++) { const x = -20.5 + i * 13.7; hbPoly(c, [[x - 6.8, 48], [x + 6.8, 48], [x, 22 + 2 * Math.sin(t * 2 + i)]], '#fff3e0'); } c.restore(); c.restore();
   },
-  houseB(c, t) {   // (Fists: the whole house from above, a hole in its roof with an eye in it, and two arms of wall)
-    const sw = 2 * Math.sin(t * 2); for (const s of [-1, 1]) { const B = [[s * 37, -2], [s * 42, 14 + sw * 0.4], [s * 40, 30 + sw]]; B.forEach(([x, y], i) => { const r = i === 2 ? 13 : 9.5; c.fillStyle = '#ffb865'; rrect(c, x - r - 2, y - r - 2, r * 2 + 4, r * 2 + 4, 4); c.fill(); }); B.forEach(([x, y], i) => { const r = i === 2 ? 13 : 9.5; c.fillStyle = '#1d1512'; rrect(c, x - r, y - r, r * 2, r * 2, 3); c.fill(); c.fillStyle = '#8b6c5c'; rrect(c, x - r + 1.6, y - r + 1.6, r * 2 - 3.2, r * 2 - 3.2, 2); c.fill(); c.fillStyle = 'rgba(255,226,196,0.3)'; c.fillRect(x - r + 3, y - r + 2.6, r * 2 - 6, 2); line(c, x - r + 2, y, x + r - 2, y, '#4a342b', 2); line(c, x + (i % 2 ? 2 : -2), y - r + 2, x + (i % 2 ? 2 : -2), y, '#4a342b', 2); }); }
-    c.fillStyle = '#ffb865'; rrect(c, -33, -46, 66, 74, 6); c.fill(); c.fillStyle = '#1d1512'; rrect(c, -30.5, -43.5, 61, 69, 4); c.fill(); c.save(); rrect(c, -28.5, -41.5, 57, 65, 3); c.clip(); c.fillStyle = '#4a1f17'; c.fillRect(-30, -44, 60, 72); for (let j = 0; j < 8; j++) for (let i = -1; i < 6; i++) { const x = -30 + i * 11 + (j % 2) * 5.5, y = -43 + j * 8.6; c.fillStyle = mix('#8a3b2c', '#b5533c', htRnd(i * 5 + j * 11)); c.beginPath(); c.moveTo(x + 0.6, y); c.lineTo(x + 10.4, y); c.lineTo(x + 10.4, y + 5); c.quadraticCurveTo(x + 5.5, y + 10, x + 0.6, y + 5); c.closePath(); c.fill(); }
-    hbPoly(c, [[-20, -14], [-9, -25], [3, -22], [16, -26], [22, -11], [18, 3], [7, 10], [-8, 7], [-21, 4]], '#1d0f0a', '#5b2117', 3); hbGlow(c, 0, -8, 24, '#ff8f00', 0.55); c.beginPath(); c.moveTo(-15, -8); c.quadraticCurveTo(0, -23, 15, -8); c.quadraticCurveTo(0, 7, -15, -8); c.fillStyle = '#fff3d6'; c.fill(); circle(c, 0, -8, 6.8, '#ffb300'); c.beginPath(); c.ellipse(0, -8, 2, 5.6, 0, 0, TAU); c.fillStyle = '#1d0f0a'; c.fill(); circle(c, -2.4, -10.6, 1.4, '#ffffff'); c.restore();
-  },
   oceanA(c, t) {   // (Breaker: a wave curling over, and its eyes in the dark under it)
     circle(c, 0, 0, 50, '#e3f8fb'); c.save(); c.beginPath(); c.arc(0, 0, 46, 0, TAU); c.clip(); const g = c.createLinearGradient(0, -46, 0, 46); g.addColorStop(0, '#274a63'); g.addColorStop(1, '#10283a'); c.fillStyle = g; c.fillRect(-50, -50, 100, 100); const b = 1.5 * Math.sin(t * 1.8);
     const wave = (k, col) => { c.beginPath(); c.moveTo(-52, 52); c.lineTo(-52, 8 + k); c.bezierCurveTo(-44, -22 + k, -22, -42 + k + b, 8, -38 + k + b); c.bezierCurveTo(32, -35 + k * 0.6 + b, 41 - k * 0.3, -17 + b, 34 - k * 0.5, -1 + b); c.bezierCurveTo(31 - k * 0.4, -13 + k * 0.3, 20, -21 + k * 0.8, 6, -18 + k * 0.7); c.bezierCurveTo(-12, -14 + k * 0.6, -16, 12, 2, 24); c.bezierCurveTo(16, 32, 34, 28, 52, 22); c.lineTo(52, 52); c.closePath(); c.fillStyle = col; c.fill(); };
@@ -10554,9 +10581,9 @@ const BI_TEST = {
 };
 function side44(c, t) { c.beginPath(); c.moveTo(-52, 52); for (let x = -52; x <= 52; x += 4) c.lineTo(x, 36 + 2.5 * Math.sin(x * 0.14 + t * 2)); c.lineTo(52, 52); c.closePath(); c.fillStyle = '#4fc3d9'; c.fill(); c.beginPath(); c.moveTo(-52, 52); for (let x = -52; x <= 52; x += 4) c.lineTo(x, 41 + 2 * Math.sin(x * 0.12 - t * 1.6)); c.lineTo(52, 52); c.closePath(); c.fillStyle = '#0d4f70'; c.fill(); }
 function wikiIconTests(add) {   // (each big, then as small as the game shows it)
-  for (const [k, name, L] of [['house', 'House', [['Now', 'a bit of its wall: two eye blocks and a doorway with jaws'], ['A', 'Doorway: a stone arch with teeth, and one eye looking out of the dark inside'], ['B', 'Fists: the whole house from above, an eye in the hole in its roof, two arms of wall']]], ['ocean', 'Ocean', [['Now', 'the shore from above, its eyes just off it'], ['A', 'Breaker: a wave curling over, its eyes in the dark under it'], ['B', 'Maelstrom: the sea going round, two sharks in it, its eyes in the middle']]]]) {
+  for (const [k, name, L] of [['house', 'House', [['Now', 'its roof from above, an eye looking out of a hole in it. (It was B: picked, without the walls)'], ['Before', 'a bit of its wall: two eye blocks and a doorway with jaws'], ['A', 'Doorway: a stone arch with teeth, and one eye looking out of the dark inside'],]], ['ocean', 'Ocean', [['Now', 'the shore from above, its eyes just off it'], ['A', 'Breaker: a wave curling over, its eyes in the dark under it'], ['B', 'Maelstrom: the sea going round, two sharks in it, its eyes in the middle']]]]) {
     const n = el('div', 'wkcard'); n.appendChild(el('div', 'wkname', name + ' icon')); n.appendChild(el('div', 'sub', 'Big, then at the sizes the game uses.'));
-    for (const [lab, why] of L) { const d = lab === 'Now' ? (c, t) => k === 'house' ? hbHouseIcon(c, t) : HB_DRAW.ocean(c, t) : BI_TEST[k + lab]; n.appendChild(el('div', 'wkscl' + (lab === 'Now' ? ' now' : ''), `${lab} <span>${why}</span>`)); n.appendChild(hmCanvas(320, 120, (c, t) => { c.fillStyle = '#1d1528'; c.fillRect(0, 0, 320, 120); for (const [x, r] of [[78, 50], [178, 24], [232, 16], [272, 10]]) { c.save(); c.translate(x, 60); c.scale(r / 50, r / 50); d(c, t); c.restore(); } }, true)); } add(n); }
+    for (const [lab, why] of L) { const d = lab === 'Now' ? (c, t) => k === 'house' ? hbHouseIcon(c, t) : HB_DRAW.ocean(c, t) : lab === 'Before' ? hbHouseWall : BI_TEST[k + lab]; n.appendChild(el('div', 'wkscl' + (lab === 'Now' ? ' now' : ''), `${lab} <span>${why}</span>`)); n.appendChild(hmCanvas(320, 120, (c, t) => { c.fillStyle = '#1d1528'; c.fillRect(0, 0, 320, 120); for (const [x, r] of [[78, 50], [178, 24], [232, 16], [272, 10]]) { c.save(); c.translate(x, 60); c.scale(r / 50, r / 50); d(c, t); c.restore(); } }, true)); } add(n); }
 }
 function wikiBossTests(add) {
   add(el('div', 'wktesth', 'Horde bosses')); add(el('div', 'sub', 'Five ideas for after round 18, and House, once all six bosses have fought together twice. None is in the game. Their themes are in the Music room, under the real ones. Tap an attack to watch it: it plays in Horde, with your aim and damage. Its numbers are a first guess, for the round set above.'));
@@ -13507,7 +13534,7 @@ const THEME_INFO = {
   houseB: 'Foundations: stone grinding on stone, a hammer, low humming',
   oceanA: 'Riptide: low strings rolling fast, drums like surf, a horn over it',
   oceanB: 'Shanty: a squeezebox, boots on the deck, a crew singing along',
-  ocean: 'Undertow: a harp rolling up and back like a swell, the sea breathing, a foghorn',
+  ocean: 'Surf: only the sea, in time. Waves build for a bar and break on the beat, foam hissing back',
 };
 function showMusicRoom() {
   audioInit(); hudButtons();
@@ -14435,17 +14462,17 @@ function wikiBoss(k) {
       `<b>Eyes</b>: a ${HS.stare}s stare, then a stone for <b>${dm(HS.dmg.eyes)}</b>. <b>Jaws</b>: a doorway shivers ${HS.shiver}s and snaps: <b>${dm(HS.dmg.jaws)}</b>, a ${HS.bite}s stun, and shut for ${HS.shutT}s.`,
       `<b>Falling roof</b>: ${HS.fall}s of shadow, then <b>${dm(HS.dmg.roof)}</b>, a ${HS.stun}s stun and a ${HS.slow * 100}% slow wearing off over 1s. Fallen tiles stay on the floor. <b>Flooring</b>: the boards swell under you for ${HS.rattle}s, then throw you up for ${HS.hop}s: <b>${dm(HS.dmg.floor)}</b>. Roof tiles lying there are thrown up too, and hurt again as they land. It does nothing to the roof.`,
       `<b>What you place</b>: a Fist, Flooring or a crate takes ${HS.blk.fist * 100}, ${HS.blk.floor * 100} or ${HS.blk.crates * 100}% of a Block's, Sentry's, Pylon's or Dispenser's health and throws it up. It lands on a free spot ${HS.fling[0]} to ${HS.fling[1]} tiles away, doing nothing till then. A falling tile takes ${HS.blk.roof * 100}%. A Block still stops the Fist or the crate for whoever's behind it. ${HS.blkP * 100}% of its Fists and Floorings go for something you've placed in the house, if there is any.`,
-      `<b>Team-ups</b>: its wall blocks step aside for bosses walking in, for their shots and for the Robot's beam, to the nearest free spot, and go home once the way's clear. You can hit them all the while. Where the Titan or the Storm breaks the roof, its tiles fall.`,
+      `<b>Team-ups</b>: its wall blocks step aside for bosses walking in, for their shots and for the Robot's beam, to the nearest free spot, and go home once the way's clear. You can hit them all the while. Where the Titan or the Storm breaks the roof, its tiles fall. With <b>Ocean</b>, ${OCN.gate * 100}% of the waves come where there's no way in: House moves three blocks of its outside wall aside for one, then shuts it in, and it stays ${OCN.keep === 2 ? 'twice' : OCN.keep + ' times'} as long.`,
       hard(`its attacks come 25% oftener (Impossible 50%), and its <b>crates</b> are alive: level with you, one shakes ${HS.crateW}s, then slams up, down, left or right, ${wn(HS.crateMax / TILE)} tiles at most, pushing you for <b>${dm(HS.dmg.crates * 0.4)}</b>. Pinned against a wall, you're crushed for <b>${dm(HS.dmg.crates)}</b> more and stunned ${HS.crush}s.`),
     ];
   }
   if (k === 'ocean') return [
       `<b>Only in creative Horde</b>, from the lab. It's the sea round the island. <b>Nothing can hurt it</b>, and nothing stops it but an Hourglass. It only stays while there's another boss. Once every other one is gone, or if there never was one, it leaves.`,
       `<b>Tide</b>: from 0%, the water comes in from the island's edge on all sides. At 100%, after ${OCN.rise.join(' to ')}s, it's just outside your house, and stays there. Its boss bar is the tide.`,
-      `<b>In the water</b>: <b>${dm(OCN.dps)}</b> damage a second and ${OCN.slow * 100}% slower. Once you're out, the slow wears off over ${OCN.dry}s. That's for you, AI players and the Mech. Enemies and bosses wade through it freely.`,
+      `<b>In the water</b>: <b>${dm(OCN.dps)}</b> damage a second and ${OCN.slow * 100}% slower (the Mech ${OCN.mech * 100}%). Once you're out, the slow wears off over ${OCN.dry}s. That's for you, AI players and the Mech. Enemies and bosses wade through it freely.`,
       `<b>Fish and sharks</b>: shadows in the water, ${OCN.fish[0]} fish and ${OCN.shark[0]} sharks. They go for anyone in it and can't leave it. A fish nips for ${dm(OCN.nip)}. A shark circles you, turns on you for ${OCN.aimT}s with a red mark, then comes straight on: <b>${dm(OCN.bite)}</b>. You can't hurt them.`,
-      `<b>Waves</b>: only at high tide, one every ${OCN.every.join(' to ')}s. It runs at a doorway or a hole in the wall near one of you. A door with full health holds it for about ${OCN.door}s, then breaks. A gap doesn't hold it at all. Inside it spreads round the walls and from room to room, breaking the doors it meets while it still has push, over ${Math.round(OCN.cells[0] / 4)} to ${Math.round(OCN.cells[1] / 4)} tiles. Its front does <b>${dm(OCN.waveDmg)}</b> and carries you along. What it floods is the sea for ${OCN.hold.join(' to ')}s, sharks and all, then it runs back out. Walls and the blocks you place stop it, and take no harm from it.`,
-      `<b>Eyes</b>: a pair for each of you, in the water as near to you as it comes. They go where you go.`,
+      `<b>Waves</b>: only at high tide, one every ${OCN.every.join(' to ')}s. It runs at a doorway or a hole in the wall, mostly near its eyes. A door with full health holds it for about ${OCN.door}s, then breaks. A gap doesn't hold it at all. Inside it spreads round the walls and from room to room, breaking the doors it meets while it still has push, over ${Math.round(OCN.cells[0] / 4)} to ${Math.round(OCN.cells[1] / 4)} tiles. Its front does <b>${dm(OCN.waveDmg)}</b> and nudges you along (not the Mech). What it floods is the sea for ${OCN.hold.join(' to ')}s, sharks and all, then it runs back out. Walls and the blocks you place stop it, and take no harm from it.`,
+      `<b>Eyes</b>: they keep to whoever's nearest the water, as close as it comes. That's where its waves are likely to come in.`,
       hard(`the tide's in after ${OCN.riseH.join(' to ')}s, a wave comes every ${OCN.everyH.join(' to ')}s, and ${OCN.twin[1] * 100}% of the time (Impossible ${OCN.twin[2] * 100}%) a second one with it from another side. ${OCN.fish[1]} fish and ${OCN.shark[1]} sharks.`),
     ];
   return [];
@@ -15159,6 +15186,8 @@ VW_SPEC.house = [
     setup() { hzStage(0, 110, 'none'); const e = spawnBoss('robot', HOUSE_CX + 420, HOUSE_CY + 60); G.phaseBosses.push(e); refreshBosses(); V.focus({ x: HOUSE_CX + 130, y: HOUSE_CY + 80 }); }, step(t) { const r = G.bosses.find(b => b.boss === 'robot'); if (r) { r.bs.rollT = 99; if (r.bs.state === 'walk' && vwEvery(t, 4, 2.2)) { r.bs.state = 'beamCharge'; r.bs.t = ROBOT_BEAM_CHARGE; r.bs.beamA = r.look; } } V.strafe(t, 1.4); } },
   { n: 'With the Titan', horde: 1, dur: 9, z: 0.66, d: () => `Whatever breaks the roof while it's awake, the Titan leaping through or the Storm's thunder (Hard), makes the tiles fall right there: ${vwDmg(HS.dmg.roof)} each, with the same stun and slow.`,
     setup() { hzStage(0, 120, 'none'); const e = spawnBoss('titan', HOUSE_CX + 20, HOUSE_CY + 470); G.phaseBosses.push(e); refreshBosses(); e.bs.actT = 0.5; V.focus({ x: HOUSE_CX, y: HOUSE_CY + 200 }); }, step(t) { const e = G.bosses.find(b => b.boss === 'titan'); if (e) { e.bs.actT = 99; if (e.bs.state === 'walk' && vwEvery(t, 3.4, 1)) { e.bs.state = 'leapCharge'; e.bs.t = e.bs.tdur = TITAN_LEAP_CHARGE; } } V.strafe(t, 1.6); } },
+  { n: 'With Ocean', horde: 1, dur: 11.5, z: 0.72, d: () => `Ocean's waves need a door or a gap, so House makes one: three blocks of its outside wall step aside as a wave comes, and go home behind it. The water's shut in with you, and stays ${OCN.keep === 2 ? 'twice' : OCN.keep + ' times'} as long. Watch the wall nearest Ocean's eyes.`,
+    setup() { hzStage(-272, 205, 'none'); ozSea(1); G.me.bonus.health += 200; refreshStats(G.me); G.me.hp = G.me.maxHp; V.focus({ x: HOUSE_X0 + 4.5 * TILE, y: HOUSE_CY + 180 }); }, step(t) { const S = G.oc; if (!S) return; if (vwEvery(t, 99, 0.4)) ocWave(S, null, ocGate(0, -1, HOUSE_X0 + 4.5 * TILE, 0)); if (t < 2.6) V.stop(); else V.to(HOUSE_X0 + 4.5 * TILE + 40 * Math.sin(t), HOUSE_CY + (t < 7 ? 60 : 150), 5); } },
   { n: 'The end of it', horde: 1, dur: 9.5, z: 0.72, d: () => `Once half of its blocks are broken its eyes shut, and it's only your house again. The holes you made stay, and the walls that are left are as hurt as you left them, until the round is over.`,
     setup() { hzStage(40, 150, 'eyes', 2); hzEnd(); V.mech('ward', 'cannon', 'assault'); V.shoot(true); V.focus({ x: HOUSE_CX, y: HOUSE_CY + 110 }); }, step(t) { const S = G.hs; if (!S || !S.live) { V.stop(); return; } if (t < 0.5) V.walk(1, -0.15); else if (t < 2) V.stop(); else if (t < 2.5) V.walk(-0.2, 1); else V.stop(); if (vwEvery(t, 99, 4)) S.hp = Math.min(S.hp, S.total * (1 - HS.share)); } },
 ];
@@ -15166,14 +15195,17 @@ let HVD = null;   // (the doorway being shown)
 // ---------- Ocean: the real one, as in creative Horde ----------
 function ozStage(dx, dy, tide, o = {}) {
   const p = V.put(dx, dy); G.treesCut = 1; G.blocks = G.blocks.filter(B => !(B.kind === 'crate' && Math.abs(B.x - HOUSE_CX) < 170 && B.y > HOUSE_CY + 40)); G.blkVer = (G.blkVer || 0) + 1; { const b = spawnBoss('titan', HOUSE_CX + (o.bx === undefined ? 1500 : o.bx), HOUSE_CY + (o.by === undefined ? -1500 : o.by)); if (o.bx === undefined) { b.spd = 0; b.bs.actT = 999; } HVB = null; G.ozB = b; }
-  spawnBoss('ocean', HOUSE_CX, HOUSE_CY); const S = G.oc; S.tide = tide; S.k = 1; S.rate = 0; ocHalf(S); G.banners.length = 0; G.shake = 0; G.house.roofA = 0; for (let i = 0; i < 90; i++) { ocEyes(S); if (o.fish !== false) { const k = G.tick; G.tick = 8 * i; ocFish(S); G.tick = k; } } V.focus(null); return p;
+  ozSea(tide, o); return p;
+}
+function ozSea(tide, o = {}) {
+  spawnBoss('ocean', HOUSE_CX, HOUSE_CY); const S = G.oc; S.tide = tide; S.k = 1; S.rate = 0; ocHalf(S); G.banners.length = 0; G.shake = 0; G.house.roofA = 0; for (let i = 0; i < 90; i++) { ocEyes(S); if (o.fish !== false) { const k = G.tick; G.tick = 8 * i; ocFish(S); G.tick = k; } } V.focus(null);
 }
 VW_SPEC.ocean = [
-  { n: 'The tide', horde: 1, dur: 10, z: 0.62, d: () => `Its body is the sea. The tide comes in from the island's edge, all round, and takes ${OCN.rise.join(' to ')}s to get to the walls of your house (Hard ${OCN.riseH.join(' to ')}s), and there it stays. It has a pair of eyes in the water for each of you, and they go where you go. Sped up here.`,
+  { n: 'The tide', horde: 1, dur: 10, z: 0.62, d: () => `Its body is the sea. The tide comes in from the island's edge, all round, and takes ${OCN.rise.join(' to ')}s to get to the walls of your house (Hard ${OCN.riseH.join(' to ')}s), and there it stays. Its eyes keep to whoever's nearest the water, and its waves mostly come from there. Sped up here.`,
     setup() { ozStage(0, 470, 0.8); V.focus({ x: HOUSE_CX, y: HOUSE_CY + 470 }); }, step(t) { const S = G.oc; if (!S) return; if (t < 5.4) { S.tide = lerp(0.8, 1, t / 5.4); ocHalf(S); } else S.tide = Math.max(S.tide, 0.9999); if (t < 2) V.to(HOUSE_CX - 110 * Math.min(1, t), HOUSE_CY + 450, 5); else if (t < 3.4) V.to(HOUSE_CX, HOUSE_CY + 385, 5); else V.to(HOUSE_CX + 26 * Math.sin(t * 2), HOUSE_CY + 262, 5); } },
-  { n: 'In the water', horde: 1, dur: 11, z: 0.86, d: () => `In the water you take <b>${vwDmg(OCN.dps)}</b> every second and you're <b>${OCN.slow * 100}%</b> slower. Out of it, that wears off over ${OCN.dry}s. And you're not alone in there: fish nip at you for ${vwDmg(OCN.nip)}, and a shark circles, turns on you, then comes straight at you for <b>${vwDmg(OCN.bite)}</b>. They can't leave the water. You can't hurt them.`,
+  { n: 'In the water', horde: 1, dur: 11, z: 0.86, d: () => `In the water you take <b>${vwDmg(OCN.dps)}</b> every second and you're <b>${OCN.slow * 100}%</b> slower (the Mech ${OCN.mech * 100}%). Out of it, that wears off over ${OCN.dry}s. And you're not alone in there: fish nip at you for ${vwDmg(OCN.nip)}, and a shark circles, turns on you, then comes straight at you for <b>${vwDmg(OCN.bite)}</b>. They can't leave the water. You can't hurt them.`,
     setup() { ozStage(0, 300, 0.97); G.me.bonus.health += 200; refreshStats(G.me); G.me.hp = G.me.maxHp; V.focus({ x: HOUSE_CX, y: HOUSE_CY + 440 }); }, step(t) { const S = G.oc; if (!S) return; S.tide = 0.97; ocHalf(S); if (t < 0.5) V.stop(); else if (t < 3) V.to(HOUSE_CX - 20, HOUSE_CY + 480, 6); else if (t < 7.2) V.to(HOUSE_CX + 90 * Math.sin(t), HOUSE_CY + 495 + 20 * Math.cos(t * 1.4), 6); else V.to(HOUSE_CX, HOUSE_CY + 262, 6); } },
-  { n: 'Waves', horde: 1, dur: 13, z: 0.62, d: () => `Only at high tide. Every ${OCN.every.join(' to ')}s (Hard ${OCN.everyH.join(' to ')}s) a wave runs at the house near one of you. A door holds it for about ${OCN.door}s, then breaks. Through a broken door or a hole in the wall it pours straight in. It spreads from room to room, hits for <b>${vwDmg(OCN.waveDmg)}</b> and carries you along, and lies there for ${OCN.hold.join(' to ')}s. Walls stop it, so mend them.`,
+  { n: 'Waves', horde: 1, dur: 13, z: 0.62, d: () => `Only at high tide. Every ${OCN.every.join(' to ')}s (Hard ${OCN.everyH.join(' to ')}s) a wave runs at the house, mostly near its eyes. A door holds it for about ${OCN.door}s, then breaks. Through a broken door or a hole in the wall it pours straight in. It spreads from room to room, hits for <b>${vwDmg(OCN.waveDmg)}</b>, nudges you along, and lies there for ${OCN.hold.join(' to ')}s. Walls stop it, so mend them.`,
     setup() { ozStage(-10, 190, 1); V.focus({ x: HOUSE_CX, y: HOUSE_CY + 210 }); }, step(t) { const S = G.oc; if (!S) return; for (const at of [0.2, 7.2]) if (vwEvery(t, 99, at)) { const o = ocWays(S).filter(o => o.uy < 0).sort((a, b) => Math.abs(a.x - HOUSE_CX) - Math.abs(b.x - HOUSE_CX))[0], w = ocWave(S, null, o); w.max = 420; w.push = 1.7; } if (t < 3.6) V.stop(); else if (t < 6) V.to(HOUSE_CX - 20, HOUSE_CY + 110, 5); else V.to(HOUSE_CX - 10, HOUSE_CY + 120, 5); } },
   { n: 'Letting go', horde: 1, dur: 11, z: 0.6, d: () => `Nothing hurts the sea. It only ever comes with another boss, and it stays until every other boss is gone. Then the tide goes out. So fight from the house, and finish the others.`,
     setup() { ozStage(-10, 262, 1, { bx: 10, by: 560 }); const b = G.ozB; b.hp = b.maxHp * 0.05; b.bs.actT = 99; b.bs.ward = null; V.mech('ward', 'cannon', 'assault'); V.shoot(true); G.me.bonus.health += 400; refreshStats(G.me); G.me.hp = G.me.maxHp; V.focus({ x: HOUSE_CX, y: HOUSE_CY + 440 }); }, step(t) { const b = G.ozB; if (b && !b.dead) { b.bs.actT = Math.max(b.bs.actT, 5); if (vwEvery(t, 99, 4.2)) { b.hp = 0; killEnemy(b, true); } } G.orbs.length = 0; G.pickups.length = 0; if (t < 5) V.stop(); else V.to(HOUSE_CX, HOUSE_CY + 262 + Math.min(120, (t - 5) * 40), 5); } },
