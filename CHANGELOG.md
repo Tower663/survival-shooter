@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.102.0
+
+### Elder (creative Horde only)
+- Heals up to 4% of its health a second with its whole grove (it was 0.7%). A number over it shows how much.
+- It can't heal at all while it burns. Its eyes go orange and it's in flames till the fire's out.
+- Team-ups:
+  - Green Tether heals the other boss for up to 1.3% of its health a second. Set either of them alight and the beam withers and does nothing.
+  - The Titan defends Elder, as it does the Monster and the Robot.
+  - Ocean's water and the Storm's rain put Elder out.
+
+### AI players
+- With Elder about, whoever has fire (the Flamethrower, a Fireball, the Torch) goes and keeps it burning. When it's alight and nothing's near, they burn its grove.
+- The others attack it while it burns or while it's healing another boss. Otherwise they go for anything else first.
+
+### Music room
+- Two more tests for Elder: Long Breath (C) and Antlers (D).
+
+### Wiki
+- Bosses: Elder's Fire video shows its healing stop.
+
+## 1.101.0
+
+### Elder (creative Horde only)
+- Leaf Storm lasts 3 to 9 seconds, picked at random each time.
+- Takes double damage from fire.
+- Its antlers trail behind a little as it turns.
+- Green Breath is called Green Tether now. The beam comes from deep inside its mouth, over the dark and behind its teeth.
+- Its teeth have no outline.
+
+### Fire
+- Fire burns trees down. One that catches falls after 5 seconds, and sets any tree touching it alight on the way. All fire does it but You's Flamethrower.
+- Face a tree with no enemy about and the Flamethrower, a held Fireball or the Mech's Torch goes for it. Nothing aims at trees by itself.
+- A burnt tree leaves no XP. It counts as a cut one, so the Bush gets stronger.
+- Burning trees light up the forest round them.
+
+### Wiki
+- Bosses: a new video for Elder, Fire.
+- Rules: fire and trees.
+
 ## 1.100.0
 
 ### Elder (creative Horde only)
