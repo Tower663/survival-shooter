@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.103.0
+
+### The Bush
+- Every weapon can hurt it now, not only the Mech's Chainsaw. Weapons aim at it like at any enemy, unless you have Bush's Favor.
+- The Flamethrower does it double damage.
+- Whatever slows enemies slows it too, by half at most.
+
+### Elder (creative Horde only)
+- Hard: each Regrowth also brings back a random stump, anywhere in the forest. It goes on doing that after its limit.
+
+### Creative Horde
+- Lab, Team tab: Cut all trees and Regrow all trees.
+
+### Wiki
+- The Bush: its health, and what hurts it.
+
 ## 1.102.0
 
 ### Elder (creative Horde only)

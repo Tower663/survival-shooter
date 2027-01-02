@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#14101c">
-<meta name="application-version" content="1.102.0">
+<meta name="application-version" content="1.103.0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -285,6 +285,22 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 <div id="safe"></div><div id="wrap"><canvas id="cv"></canvas><div id="ui"></div></div>
 <script type="text/plain" id="changelog">
 # Changelog
+
+## 1.103.0
+
+### The Bush
+- Every weapon can hurt it now, not only the Mech's Chainsaw. Weapons aim at it like at any enemy, unless you have Bush's Favor.
+- The Flamethrower does it double damage.
+- Whatever slows enemies slows it too, by half at most.
+
+### Elder (creative Horde only)
+- Hard: each Regrowth also brings back a random stump, anywhere in the forest. It goes on doing that after its limit.
+
+### Creative Horde
+- Lab, Team tab: Cut all trees and Regrow all trees.
+
+### Wiki
+- The Bush: its health, and what hurts it.
 
 ## 1.102.0
 
@@ -2066,7 +2082,7 @@ First versioned release, packaged as an offline web app for the iPhone and iPad 
 (() => {
 'use strict';
 // ===================== CORE: constants, utils, data =====================
-const VERSION = '1.102.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
+const VERSION = '1.103.0';   // (also in manifest.webmanifest, sw.js and the README: change them together)
 const TPS = 60, TICK = 1 / 60; let DT = TICK, _timeS = 0;
 // DT is a tick's length for whatever's being updated: TICK, but less for anything slowed by a Timezone. setTime(e.ts) before updating it (ts: how
 // much of its time is gone, 0 to TZ_SLOW), setTime(0) after, and its moves, attacks and timers all run at that pace
@@ -3415,26 +3431,26 @@ const _q2 = [];
 // further away (35 px per radian), so in a crowd your aim doesn't keep whipping round between near-equal targets
 function aimTarget(p, range) {
   const list = gridQuery(p.x, p.y, range + 70, _q2); let best = null, bs = Infinity;
-  for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.dead || e.air || e.untouchable || e.part) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d > range || !blockSight(p.x, p.y, e.x, e.y)) continue;
+  for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.dead || e.air || e.untouchable || e.part || bushNo(e)) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d > range || !blockSight(p.x, p.y, e.x, e.y)) continue;
     const s = d + 35 * Math.abs(angDiff(p.aim, Math.atan2(e.y - p.y, e.x - p.x))); if (s < bs) { bs = s; best = e; } }
   return best || (G.hs && (p.bot || G.ai) ? hsNearest(p, range) : null);
 }
 function nearestSeen(p, range) {   // (Aim Assist's pick with blocks about: the nearest one not behind a block)
   let best = null, bd = Infinity;
-  for (const e of gridQuery(p.x, p.y, range + 70, _q2)) { if (e.dead || e.air || e.untouchable || e.part) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d <= range && d < bd && blockSight(p.x, p.y, e.x, e.y)) { bd = d; best = e; } }
+  for (const e of gridQuery(p.x, p.y, range + 70, _q2)) { if (e.dead || e.air || e.untouchable || e.part || bushNo(e)) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d <= range && d < bd && blockSight(p.x, p.y, e.x, e.y)) { bd = d; best = e; } }
   return best;
 }
 function nearestEnemy(x, y, range, exclude) {
   const list = gridQuery(x, y, range + 70, _q2); let best = null, bd = Infinity;
   for (let i = 0; i < list.length; i++) {
-    const e = list[i]; if (e.dead || e.air || e.untouchable || e.part || (exclude && exclude.has(e))) continue;
+    const e = list[i]; if (e.dead || e.air || e.untouchable || e.part || bushNo(e) || (exclude && exclude.has(e))) continue;
     const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d <= range && d < bd) { bd = d; best = e; }
   }
   return best;
 }
 function enemiesNear(x, y, range) {
   const list = gridQuery(x, y, range + 70, []); const out = [];
-  for (const e of list) { if (e.dead || e.air || e.untouchable || e.part) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d <= range) out.push({ e, d }); }
+  for (const e of list) { if (e.dead || e.air || e.untouchable || e.part || bushNo(e)) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d <= range) out.push({ e, d }); }
   out.sort((a, b) => a.d - b.d); return out;
 }
 // enemies intersecting a segment of half-width w, sorted by t
@@ -3537,7 +3553,7 @@ function updateWeapons(p) {
   } else if (!t || --p.retarget <= 0) { t = aimTarget(p, range); p.retarget = 4; }
   // (the AI player aims exactly like you: always the nearest enemy, unless Aim Assist picks. It only chooses where to move)
   { const h = ctlHeld(p); if (h) t = h; }   // (All Control: always at the boss its strings are on)
-  const sb = p.mech && sawBush(p, t); if (sb) t = null;   // (a Chainsaw, and the Bush close: the body turns to that, and the gun, no use on it, waits)
+  const sb = p.mech && sawBush(p, t); if (sb) t = G.bushE && !G.bushE.dead && !bushNo(G.bushE) ? G.bushE : null;   // (a Chainsaw, and the Bush close: the body turns to that, and the gun goes for it too)
   p.target = t;
   let desired = p.aim;
   if (sb) { p.aimPt = null; if (dist(sb.x, sb.y, p.x, p.y) > 24) desired = Math.atan2(sb.y - p.y, sb.x - p.x); }   // (right on top of it: no spinning after it)
@@ -3654,17 +3670,17 @@ function updateFlames() {
       const list = gridQuery(f.x, f.y, r + 60, _q2);
       for (let j = 0; j < list.length && f.left > 0; j++) {
         const e = list[j]; if (e.dead || e.air || f.hit.has(e)) continue;
-        if (d2(e.x, e.y, f.x, f.y) <= (e.r + r) ** 2) { f.hit.add(e); if (!e.noPierce) f.left--; let k = 1; if (titanBlocks(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) { e.shieldHit = 0.15; f.left = 0; if (e.hard) continue; k = 1 - TITAN_BLOCK; } if (e.boss === 'shade' && shadeEvade(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) continue; if (!f.arm) e.heatHit = G.time; if (hasGear('hellfire')) e.hell = true; ignite(e, f.dps * k * cttMult(G.player), 3); overloadCharge(e); if (k === 1 && !e.untouchable) { const h = takeHalf(e); if (h) hitEnemy(e, h, { raw: true, gear: true, sentry: true, fx: f.x, fy: f.y }); } }   // (flames hitting the Titan's shield go out: a quarter gets through, none in Hard)
+        if (d2(e.x, e.y, f.x, f.y) <= (e.r + r) ** 2) { f.hit.add(e); if (!e.noPierce) f.left--; let k = 1; if (titanBlocks(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) { e.shieldHit = 0.15; f.left = 0; if (e.hard) continue; k = 1 - TITAN_BLOCK; } if (e.boss === 'shade' && shadeEvade(e, f.x - f.vx * 0.1, f.y - f.vy * 0.1)) continue; if (!f.arm) e.heatHit = G.time; if (hasGear('hellfire')) e.hell = true; ignite(e, f.dps * k * cttMult(G.player), 3); if (e.burn && !f.arm) e.burn.fl = true; overloadCharge(e); if (k === 1 && !e.untouchable) { const h = takeHalf(e); if (h) hitEnemy(e, h, { raw: true, gear: true, sentry: true, fx: f.x, fy: f.y }); } }   // (flames hitting the Titan's shield go out: a quarter gets through, none in Hard)
       }
       if (f.left <= 0) land = true;
     }
-    if (land) { if (!f.noPatch) addPatch(f.x, f.y, f.dps); fl[i] = fl[fl.length - 1]; fl.pop(); }
+    if (land) { if (!f.noPatch) addPatch(f.x, f.y, f.dps, false, !f.arm); fl[i] = fl[fl.length - 1]; fl.pop(); }
   }
 }
-function addPatch(x, y, dps, shade) {   // shade: You's shadow fire, which burns you instead of enemies
+function addPatch(x, y, dps, shade, fl) {   // shade: You's shadow fire, which burns you instead of enemies
   x = clamp(x, 0, MAP); y = clamp(y, 0, MAP); shade = !!shade;
-  for (const pt of G.patches) if (!!pt.shade === shade && d2(pt.x, pt.y, x, y) < 144) { pt.t = pt.max; pt.dps = Math.max(pt.dps, dps); return; }
-  G.patches.push({ x, y, r: 14, t: 2, max: 2, dps, seed: Math.random() * 10, shade });
+  for (const pt of G.patches) if (!!pt.shade === shade && d2(pt.x, pt.y, x, y) < 144) { pt.t = pt.max; pt.dps = Math.max(pt.dps, dps); if (fl) pt.fl = true; return; }
+  G.patches.push({ x, y, r: 14, t: 2, max: 2, dps, seed: Math.random() * 10, shade, fl });
   if (G.patches.length > 90) G.patches.shift();
 }
 function updatePatches() {
@@ -3674,7 +3690,7 @@ function updatePatches() {
     if (!doCheck) continue;
     if (pt.shade) { const p = G.player; if (playerTargetable() && !(p.invuln > 0) && !SET.invincible && d2(p.x, p.y, pt.x, pt.y) <= (p.r + pt.r) ** 2) ignitePlayer(pt.dps, 3); continue; }
     burnTrees(pt.x, pt.y, pt.r); const list = gridQuery(pt.x, pt.y, pt.r + 60, _q2);
-    for (const e of list) if (!e.dead && !e.air && d2(e.x, e.y, pt.x, pt.y) <= (e.r + pt.r) ** 2) ignite(e, pt.dps * cttMult(G.player), 3);
+    for (const e of list) if (!e.dead && !e.air && d2(e.x, e.y, pt.x, pt.y) <= (e.r + pt.r) ** 2) { ignite(e, pt.dps * cttMult(G.player), 3); if (pt.fl && e.burn) e.burn.fl = true; }
   }
 }
 
@@ -5892,7 +5908,7 @@ function applyKnock(e) {
   e.x = clamp(e.x, e.r, MAP - e.r); e.y = clamp(e.y, e.r, MAP - e.r);
 }
 function spreadFire(e) {
-  if (G.coop) burnTrees(e.x, e.y, e.r + 4);
+  if (G.coop && !e.bush) burnTrees(e.x, e.y, e.r + 4);
   const list = gridQuery(e.x, e.y, e.r + 30 + 40, _nb);
   for (const o of list) {
     if (o === e || o.dead || o.air || o.burn) continue;
@@ -7331,7 +7347,8 @@ function elBody(e) {
   bs.o = lerp(bs.o, bs.grove.length ? n / bs.grove.length : 0, 1 - Math.exp(-DT * 3)); bs.open = lerp(bs.open, bs.want, 1 - Math.exp(-DT * 9));
   if (e.stun > 0) { if (m) elLetGo(e); return; }   // (stunned: it lets go)
   if (bs.cd > 0) bs.cd -= DT; if (bs.beamCd > 0) bs.beamCd -= DT;
-  if (bs.left > 0 && (bs.regT -= DT) <= 0) { const L = bs.grove.filter(q => q.stump && G.time - q.fellAt > 1.5); if (L.length) { elRegrow(pick(L)); bs.left--; } bs.regT = EL.every; }
+  if ((bs.left > 0 || e.hard) && (bs.regT -= DT) <= 0) { const cut = q => q.stump && !(G.time - q.fellAt < 1.5), L = bs.left > 0 ? bs.grove.filter(cut) : []; if (L.length) { elRegrow(pick(L)); bs.left--; }
+    if (e.hard) { const R = (G.trees || []).filter(cut); if (R.length) elRegrow(pick(R)); } bs.regT = EL.every; }   // (Hard: any stump in the forest too, its grove's or not, and on after its limit)
   if (e.burn && (ocWetAt(e.x, e.y) || rainAt(e.x, e.y))) { e.burn = null; e.hell = false; burst(e.x, e.y, 10, '#eceff1', 80, 0.7, 4); sfx('wsplash', 0.5); }   // (Ocean's water, or the Storm's rain: out)
   if (m && (m.dead || !n || dist(m.x, m.y, e.x, e.y) > EL.snap)) { elLetGo(e); return; }
   const to = m || e, ok = n && !elDry(e) && (!m || bs.t > 0.4); if (ok) { const h = Math.min(to.maxHp - to.hp, to.maxHp * EL.heal * (m ? EL.tie : 1) * n * DT); to.hp += h; bs.acc += h; }
@@ -7975,7 +7992,7 @@ function hitEnemy(e, amt, o = {}) {
   if (e.dead || e.untouchable) return 0;   // (the Storm has no body to hit)
   if (G.coop && !o.dot) e.lastHitT = G.time;   // (Horde: hit, it knows where you are)
   if (e.boss === 'shade' && shadeEvade(e, o.fx, o.fy, o.dot)) return 0;   // You: dodged (its shots pass through it anyway)
-  const p = G.player; let dmg = amt, crit = false; if (e.boss === 'elder' && (o.burn || o.fire)) dmg *= 1 + EL.fire; if (e.hbK !== undefined) dmg *= e.hbK;   // (the wiki's boss ideas: how much gets through)
+  const p = G.player; let dmg = amt, crit = false; if (e.boss === 'elder' && (o.burn || o.fire)) dmg *= 1 + EL.fire; if (e.bush && o.burn && e.burn && e.burn.fl) dmg *= 1 + BUSH_FLAME; if (e.hbK !== undefined) dmg *= e.hbK;   // (the wiki's boss ideas: how much gets through)
   if (e.part && !o.dot) { if (p && p.hsTk === G.tick && p.hsPt !== e) dmg *= HS.more; else if (p) { p.hsTk = G.tick; p.hsPt = e; } }   // (House: one hit on several of its blocks at once: whole on the first, HS.more of it on the others)
   if (G.coop && p && p.trait === 'destroyer' && !o.sentry && !o.venom) dmg *= e.isBoss || e.type === 'phantom' ? 1 + DESTROY_K : 1 - DESTROY_K;
   else if (G.coop && p && p.trait === 'maniac' && !o.sentry && !o.venom) dmg *= e.isBoss || e.type === 'phantom' ? 1 - MANIAC_K : 1 + MANIAC_K;   // (Maniac: the other way round)   // (Horde, Destroyer: bosses (and the Ghost's clones) +30%, everything else −30%)
@@ -9238,7 +9255,7 @@ const ARMS = {
   cannon: { name: 'Cannonball', cd: 6, ai: 0.9, card: `A heavy ball: ${pc(ARM.ball)} damage, through whatever it kills, and a blast where it hits. 3 to 6s cooldown.`,
     desc: `Fires a heavy cannonball for ${pc(ARM.ball)} of your Damage. It goes through everything it kills, and stops at the first enemy it can't, throwing it far back. Each hit, on an enemy or a wall, sets off a blast for ${pc(ARM.ballBlast)} of your Damage to everything else close. Cooldown: 3 to 6s, at random, shorter with more Fire rate.` },
   saw: { name: 'Chainsaw', cd: 0, ai: 1, card: `Tears through whatever it touches: ${pc(ARM.saw)} damage a second. Cuts down trees, Huts and even the Bush.`,
-    desc: `A chainsaw that never stops. Everything touching it takes ${pc(ARM.saw)} of your Damage a second. It reaches for the closest enemy in front of it. Attack range doesn't change its length. No cooldown. It cuts down trees for a little XP, tears a Hut down ${1 + HUT_SAW} times as fast, and it's the only thing that can hurt the Bush.` },
+    desc: `A chainsaw that never stops. Everything touching it takes ${pc(ARM.saw)} of your Damage a second. It reaches for the closest enemy in front of it. Attack range doesn't change its length. No cooldown. It cuts down trees for a little XP, tears a Hut down ${1 + HUT_SAW} times as fast, and goes for the Bush first.` },
   plasma: { name: 'Plasma', cd: 5, ai: 1, card: 'A bomb that shocks: shocked enemies hurt and stun each other. 2.5 to 5s cooldown.',
     desc: `Shoots a plasma bomb that explodes on impact for ${pc(ARM.plasma)} of your Damage and shocks everything it catches for ${SHOCK_T}s: ${pc(SHOCK_SLOW)} slower, and every ${SHOCK_GAP}s each one passes a jolt on to another shocked enemy, for ${pc(ARM.jolt)} of the bomb's damage. The blast and every jolt stun for ${SHOCK_STUN}s, bosses aside. Cooldown: 2.5 to 5s, at random, shorter with more Fire rate.` },
 };
@@ -9316,7 +9333,7 @@ function sawBush(p, t) {   // (the Bush, if a Mech with a Chainsaw should face i
 function sawTick(p, st, A, rate) {   // (the Chainsaw: leans toward the Bush if it can reach it, else the closest enemy, else a tree or the Hut, and cuts everything along its bar)
   const S = armPt(p, A.s, 3), L = ARM.sawL; let best = null, bd = L + 14;
   const lean = (x, y, r) => { const d = Math.hypot(x - S.x, y - S.y) - r, u = angDiff(p.aim, Math.atan2(y - S.y, x - S.x)), o = u * -A.s; if (d < bd && o < 60 * DEG && o > -80 * DEG && blockSight(S.x, S.y, x, y)) { bd = d; best = u; } };
-  const near = gridQuery(S.x, S.y, L + 80, []).filter(e => !e.dead && !e.air && !e.untouchable && Math.hypot(e.x - S.x, e.y - S.y) - e.r < L + 14);
+  const near = gridQuery(S.x, S.y, L + 80, []).filter(e => !e.dead && !e.air && !e.untouchable && !e.bush && Math.hypot(e.x - S.x, e.y - S.y) - e.r < L + 14);
   const N = bushUp(G.nature) && dist(G.nature.x, G.nature.y, S.x, S.y) - BUSH_R < L + 14 ? G.nature : null, H = G.hut && !G.hut.down && dist(G.hut.x, G.hut.y, S.x, S.y) - HUT_BODY < L + 14 ? G.hut : null, T = treesBy(S.x, S.y, L + 14);
   if (N) lean(N.x, N.y, BUSH_R); if (best === null) for (const e of near) lean(e.x, e.y, e.r); if (best === null) { if (H) lean(H.x, H.y, HUT_BODY); for (const t of T) lean(t.x, t.y, t.tr); }
   A.sa = turnTo(A.sa, best === null ? 0 : best, 420 * DEG * DT); A.on = 0; A.ch = (A.ch || 0) + DT * 45;
@@ -10524,7 +10541,7 @@ const WIKI_ARM = {
   torch: ['It starts once there\'s an enemy on its line, and goes on aiming while it burns. Walls and crates stop it. Fire on the ground lasts 2s. It doesn\'t superheat.', 'With a Torch on each arm, an enemy both have touched burns twice as hard.', '<b>Aim Assist</b>: while it burns it sweeps to and fro across everyone it can lean to.'],
   assault: ['It fires whenever it has a target of its own, whatever the main gun\'s doing.', '<b>Aim Assist</b>: it leads its target.'],
   cannon: ['It waits until there\'s an enemy on its line. Bosses take the damage but aren\'t thrown. Pierce does nothing for it.', `Blast radius ${ARM.ballR}. The one it hits takes the ball, everyone else close the blast. At the end of its range it just stops, with no blast.`, '<b>Aim Assist</b>: it leads its target and waits for the right one, a boss first, then the enemy with the most health it can lean to.'],
-  saw: [`It cuts ${ARM.sawHz} times a second, faster with more Fire rate. Its bar always reaches ${ARM.sawL} from the shoulder: more Attack range doesn't make it longer, and Boxing doesn't make it shorter. It leans in or out to the Bush if it can touch it, then to the closest enemy, then a tree or the Hut. The body turns to the Bush too, when that's within ${SAW_FACE} and closer than any enemy you could shoot.`, `<b>Trees</b>: one falls after ${TREE_HP} damage and drops ${TREE_XP} XP. Its stump stays, and anyone can walk over it. Every tree cut makes the Bush ${BUSH_TREE * 100}% faster (${BUSH_TREE_MAX * 100}% at most) and gives it ${BUSH_TREE_HP * 100}% more health (no limit), for the rest of the match.`, `<b>The Hut</b>: ${1 + HUT_SAW} times as fast as standing by it.`, `<b>The Bush</b>: it takes ${BUSH_HP(1)} damage in round 1, +${BUSH_HP(2) - BUSH_HP(1)} a round, and only the Chainsaw can deal it. Then it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts. It bites back while you're at it.`],
+  saw: [`It cuts ${ARM.sawHz} times a second, faster with more Fire rate. Its bar always reaches ${ARM.sawL} from the shoulder: more Attack range doesn't make it longer, and Boxing doesn't make it shorter. It leans in or out to the Bush if it can touch it, then to the closest enemy, then a tree or the Hut. The body turns to the Bush too, when that's within ${SAW_FACE} and closer than any enemy you could shoot.`, `<b>Trees</b>: one falls after ${TREE_HP} damage and drops ${TREE_XP} XP. Its stump stays, and anyone can walk over it. Every tree cut makes the Bush ${BUSH_TREE * 100}% faster (${BUSH_TREE_MAX * 100}% at most) and gives it ${BUSH_TREE_HP * 100}% more health (no limit), for the rest of the match.`, `<b>The Hut</b>: ${1 + HUT_SAW} times as fast as standing by it.`, `<b>The Bush</b>: it takes ${BUSH_HP(1)} damage in round 1, +${BUSH_HP(2) - BUSH_HP(1)} a round, from any weapon. Then it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts. It bites back while you're at it.`],
   plasma: [`It waits until there's an enemy close to its line. Blast radius ${ARM.plasmaR}. An enemy shocked on its own has nobody to jolt, so it's at its best in a crowd. Each takes one jolt at a time at most, from one within ${SHOCK_REACH}. Soaked enemies take 50% more from the jolts. It goes off at the end of its range and on walls and crates too.`],
 };
 // ---------- three takes on the app's icon, in a 100 × 100 box (safe: how much of it the drawing keeps to, for Android's round masks) ----------
@@ -12055,7 +12072,7 @@ function updateLeviathans() {
     if (Math.hypot(L.x - q.x, L.y - q.y) > LEV_LEASH) { burst(L.x, L.y, 12, '#b388ff', 120, 0.4, 2); levReset(L, q.x - 40, q.y + 30); for (let k = 1; k < 60; k++) L.trail.push({ x: L.x - Math.cos(L.a) * k * 12, y: L.y - Math.sin(L.a) * k * 12 }); L.st = 'cruise'; L.tgt = null; burst(L.x, L.y, 12, '#80d8ff', 120, 0.4, 2); }   // (left far behind: it folds through space back to you)
     // guarding you: the enemy nearest YOU within LEV_RANGE
     if (L.st === 'cruise' && (!levOk(L.tgt) || G.tick % 12 === 0)) { let best = null, bd = LEV_RANGE * LEV_RANGE;
-      for (const e of gridQuery(q.x, q.y, LEV_RANGE, _qLv)) { if (!levOk(e) || e.type === 'dummy' && G.mode !== 'creative') continue; const d = d2(e.x, e.y, q.x, q.y); if (d < bd) { bd = d; best = e; } }
+      for (const e of gridQuery(q.x, q.y, LEV_RANGE, _qLv)) { if (!levOk(e) || e.type === 'dummy' && G.mode !== 'creative' && !e.bush) continue; const d = d2(e.x, e.y, q.x, q.y); if (d < bd) { bd = d; best = e; } }
       for (const b of G.bosses || []) { if (!levOk(b)) continue; const d = Math.max(0, dist(b.x, b.y, q.x, q.y) - b.r) ** 2; if (d < bd) { bd = d; best = b; } }
       L.tgt = best; }
     if (L.st === 'cruise' && L.tgt && dist(L.tgt.x, L.tgt.y, q.x, q.y) > LEV_RANGE + 100) L.tgt = null;
@@ -12113,7 +12130,7 @@ function updateLeviathans() {
 }
 function levTouching(x, y, r) {   // enemies within r of a point (bosses too)
   const out = [];
-  for (const e of gridQuery(x, y, r + 60, _qLv)) if (levOk(e) && (e.type !== 'dummy' || G.mode === 'creative') && d2(e.x, e.y, x, y) < (e.r + r) ** 2) out.push(e);
+  for (const e of gridQuery(x, y, r + 60, _qLv)) if (levOk(e) && (e.type !== 'dummy' || G.mode === 'creative' || e.bush) && d2(e.x, e.y, x, y) < (e.r + r) ** 2) out.push(e);
   for (const b of G.bosses || []) if (levOk(b) && !out.includes(b) && d2(b.x, b.y, x, y) < (b.r + r) ** 2) out.push(b);
   return out;
 }
@@ -12180,7 +12197,7 @@ function updateSentries() {
     if (B.flash > 0) B.flash -= DT; B.cd -= DT;
     const reach = S.range;
     let tgt = null, bd = reach * reach;
-    for (const e of G.enemies) { if (e.dead || e.air || e.untouchable || e.type === 'dummy') continue; const d = d2(e.x, e.y, B.x, B.y); if (d < bd && (!G.blocks.length || lineBlockT(B.x, B.y, e.x, e.y, 0, true) < 0)) { bd = d; tgt = e; } }
+    for (const e of G.enemies) { if (e.dead || e.air || e.untouchable || e.type === 'dummy' && !e.bush) continue; const d = d2(e.x, e.y, B.x, B.y); if (d < bd && (!G.blocks.length || lineBlockT(B.x, B.y, e.x, e.y, 0, true) < 0)) { bd = d; tgt = e; } }
     if (!tgt) continue;
     const a = Math.atan2(tgt.y - B.y, tgt.x - B.x); B.aim = turnTo(B.aim || 0, a, 9 * DT);
     if (B.cd > 0) continue;   // (it never stops firing to turn: its shots go wherever its barrel points as it swings round)
@@ -12193,7 +12210,7 @@ function updateSentries() {
     if (s.home && !s.home.dead) { const sp = Math.hypot(s.vx, s.vy), a = turnTo(Math.atan2(s.vy, s.vx), Math.atan2(s.home.y - s.y, s.home.x - s.x), 4 * DT); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; }
     s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; let dead = s.life <= 0;
     if (!dead && G.blocks.length && lineBlockT(ox, oy, s.x, s.y, s.r, true) >= 0) { dead = true; blockSpark(s.x, s.y); }   // (walls and crates stop it)
-    if (!dead) for (const e of G.enemies) { if (e.dead || e.air || e.type === 'dummy' || s.hit.has(e) || d2(e.x, e.y, s.x, s.y) > (e.r + s.r) ** 2) continue;
+    if (!dead) for (const e of G.enemies) { if (e.dead || e.air || e.type === 'dummy' && !e.bush || s.hit.has(e) || d2(e.x, e.y, s.x, s.y) > (e.r + s.r) ** 2) continue;
       s.hit.add(e); hitEnemy(e, s.dmg, { raw: true, sentry: true, fx: s.x, fy: s.y }); if (s.knock && !e.isBoss) { const k = Math.hypot(s.vx, s.vy) || 1; e.x += s.vx / k * s.knock; e.y += s.vy / k * s.knock; }
       if (--s.pierce <= 0) { dead = true; break; } }
     if (dead) { L[i] = L[L.length - 1]; L.pop(); } }
@@ -12986,10 +13003,22 @@ const bushSkip = q => q.invuln > 0 || q.lvlInv > 0 || q.beltT > 0 || playerPhase
 const bushFriend = q => !!(q && q.gearIds && q.gearIds.has('bushfavor'));
 const BUSH_HARD_K = 1.5, BUSH_WARN = 5, BUSH_WAKE = 9, BUSH_BACK = 3, BUSH_R = 26, BUSH_EASY = 10, BUSH_RAMP = 10, BUSH_LEAVE = 3, BUSH_RISE = 0.8, BUSH_SINK = 0.8;
 const BUSH_OUT_K = 0.75, BUSH_BLOCK_K = 0.3, BUSH_DMG = r => 40 + 6 * r, BUSH_BITE_CD = 0.8, BUSH_EDGE = CLEAR_R + BUSH_R * 0.6;   // (its middle never comes closer to the house than this)
-// the Mech's Chainsaw cuts it down: BUSH_HP damage, and it's gone for BUSH_GONE s (BUSH_GONE_HARD in Hard and Impossible), or till the next round (G.bushGone, restoreWild)
-function hurtBush(N, dmg) {
-  const M = BUSH_HP(G.round || 1) * (1 + BUSH_TREE_HP * (G.treesCut || 0)); if (N.hp === undefined) N.hp = N.maxHp = M; else if (M > N.maxHp) { N.hp += M - N.maxHp; N.maxHp = M; } N.hp -= dmg; N.hurt = 0.12; N.acc = (N.acc || 0) + dmg; if (G.time - (N.accT || 0) > 0.25 || N.hp <= 0) { N.accT = G.time; addText(N.x + rand(-8, 8), N.y - BUSH_R - 4, fmtDmg(N.acc), '#a5d6a7', 9, 0.6); N.acc = 0; }
-  if (N.hp > 0) return; N.st = 'sink'; N.t = BUSH_SINK; N.spd = 0; const T = G.hard ? BUSH_GONE_HARD : BUSH_GONE; G.bushGone = T + BUSH_SINK; for (const q of G.players) q.warned = false; banner('The Bush is cut down', `Gone for ${T}s`, 2.2); sfx('roar', 0.6); G.shake = Math.max(G.shake, 0.35); burst(N.x, N.y, 34, '#2e7d32', 230, 0.8, 3.6); burst(N.x, N.y, 14, '#5d4037', 170, 0.6, 3);
+// so weapons can hit it, it has a body among the enemies (G.bushE: a target that only takes hits, like House's parts). Whatever that takes comes off the Bush. The Flamethrower does BUSH_FLAME more, and
+// whatever slows enemies slows it, BUSH_SLOW at most. Nobody with its favor aims at it
+const BUSH_FLAME = 1, BUSH_SLOW = 0.5, bushNo = e => !!e.bush && bushFriend(G.player);
+function bushBody() {
+  const N = G.nature; let e = G.bushE; if (e && (!N || e.N !== N)) { e.dead = true; e = G.bushE = null; } if (!N) return;
+  if (!e || e.dead || !G.enemies.includes(e)) { e = G.bushE = spawnEnemy('dummy', N.x, N.y, { dkind: 'stationary', xpless: true }); Object.assign(e, { bush: true, N, hb: { bush: 1 }, r: BUSH_R, ghost: true, noThrow: true, infinite: true, hpShow: false, hbLast: 0, pierce: 3 }); }
+  e.x = e.homeX = N.x; e.y = e.homeY = N.y; e.untouchable = !bushUp(N);
+}
+function updateNature() {
+  const e = G.bushE, N = G.nature; if (e && N && e.N === N && !e.dead) { const d = e.dstat.total - e.hbLast; e.hbLast = e.dstat.total; if (d > 0 && bushUp(N)) hurtBush(N, d, true); N.slow = Math.max(1 - BUSH_SLOW, slowK(e)); N.fire = e.burn ? e.burn.t : 0; }
+  natureTick(); bushBody();
+}
+// it can be brought down: BUSH_HP damage, and it's gone for BUSH_GONE s (BUSH_GONE_HARD in Hard and Impossible), or till the next round (G.bushGone, restoreWild)
+function hurtBush(N, dmg, shown) {   // (shown: the hit's number is up already)
+  const M = BUSH_HP(G.round || 1) * (1 + BUSH_TREE_HP * (G.treesCut || 0)); if (N.hp === undefined) N.hp = N.maxHp = M; else if (M > N.maxHp) { N.hp += M - N.maxHp; N.maxHp = M; } N.hp -= dmg; if (G.time - (N.hurtT || -9) > 0.24) { N.hurtT = G.time; N.hurt = 0.14; }   /* (a flash now and then, not one long one) */ if (!shown) N.acc = (N.acc || 0) + dmg; if (!shown && G.time - (N.accT || 0) > 0.25) { N.accT = G.time; addText(N.x + rand(-8, 8), N.y - BUSH_R - 4, fmtDmg(N.acc), '#a5d6a7', 9, 0.6); N.acc = 0; }
+  if (N.hp > 0) return; N.st = 'sink'; N.t = BUSH_SINK; N.spd = 0; const T = G.hard ? BUSH_GONE_HARD : BUSH_GONE; G.bushGone = T + BUSH_SINK; for (const q of G.players) q.warned = false; banner('The Bush is down', `Gone for ${T}s`, 2.2); sfx('roar', 0.6); G.shake = Math.max(G.shake, 0.35); burst(N.x, N.y, 34, '#2e7d32', 230, 0.8, 3.6); burst(N.x, N.y, 14, '#5d4037', 170, 0.6, 3);
 }
 const inForest = (x, y) => lightOut() || Math.hypot(x - HOUSE_CX, y - HOUSE_CY) > CLEAR_R;   // (with the altar broken there's no light: it's all forest)
 function bushClamp(x, y) {   // (back out into the forest, and on the map)
@@ -12998,7 +13027,7 @@ function bushClamp(x, y) {   // (back out into the forest, and on the map)
   return { x: clamp(x, 40, MAP - 40), y: clamp(y, 40, MAP - 40) };
 }
 const bushSpeedK = N => 1 + clamp((N.chase - BUSH_EASY) / BUSH_RAMP, 0, 1);   // (×1 for its first BUSH_EASY s of chasing, then up to ×2)
-function updateNature() {
+function natureTick() {
   if (G.bushGone > 0) G.bushGone -= DT;
   // how long each of you has been out in the forest
   for (const q of G.players) {
@@ -13034,7 +13063,7 @@ function updateNature() {
   N.st = 'hunt'; N.waitT = 0;
   const home = Math.hypot(N.x - HOUSE_CX, N.y - HOUSE_CY) > CLEAR_R;   // (in its element: the forest itself)
   if (home) N.chase += DT;
-  N.spd = tgt.st.moveSpeed * playerSpeedK(tgt) * (home ? bushSpeedK(N) : BUSH_OUT_K) * (1 + Math.min(BUSH_TREE_MAX, BUSH_TREE * (G.treesCut || 0))) * (bushLit(N) ? LIGHT_SLOW : 1);   // (faster for every tree cut, slower in a Mech's headlights. In the forest: exactly theirs, then gaining; out of it: 75%, never gaining)
+  N.spd = tgt.st.moveSpeed * playerSpeedK(tgt) * (home ? bushSpeedK(N) : BUSH_OUT_K) * (1 + Math.min(BUSH_TREE_MAX, BUSH_TREE * (G.treesCut || 0))) * (bushLit(N) ? LIGHT_SLOW : 1) * (N.slow || 1);   // (faster for every tree cut, slower in a Mech's headlights, or slowed by a weapon. In the forest: exactly theirs, then gaining; out of it: 75%, never gaining)
   const dx = tgt.x - N.x, dy = tgt.y - N.y, d = Math.hypot(dx, dy) || 1;
   let mx = dx / d, my = dy / d;
   if (lightOut() && G.house && regIdx(N.x, N.y) >= 0 && lineBlockT(N.x, N.y, tgt.x, tgt.y, BUSH_R * 0.8) >= 0) { const s = flowStep(G.house.F.big, N); if (s) { mx = s.dx; my = s.dy; } }   // (the light out: round the walls, or through them)
@@ -13071,13 +13100,14 @@ function drawNature(c) {
   const edge = a => R * (1 + 0.04 * Math.sin(a * 7 + t * 2));   // (a gently lumpy outline)
   const body = () => { c.beginPath(); c.moveTo(-R * 0.12, 0); for (let i = 0; i <= 36; i++) { const a = m + (TAU - 2 * m) * i / 36, rr = edge(a); c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); };
   c.fillStyle = '#040904'; c.beginPath(); c.moveTo(-R * 0.12, 0); c.arc(0, 0, R * 0.92, -m, m); c.closePath(); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1;   // (the dark of its mouth)
-  const lit = N.lit || 0; body(); c.fillStyle = N.hurt > 0 ? '#66bb6a' : mix('#16301c', '#ffecaa', 0.2 * lit); c.fill(); c.strokeStyle = '#0b1a0e'; c.lineWidth = 3.5; c.stroke();   // (dark forest green, a thick darker rim, like a boss's)
-  circle(c, -R * 0.35, -R * 0.35, R * 0.35, mix('#1b3a22', '#ffecaa', 0.27 * lit));   // (one soft clump of leaves: in a Mech's light it catches it too, a little more than the rest)
+  const lit = N.lit || 0; body(); const hk = 0.55 * clamp((N.hurt || 0) / 0.14, 0, 1); c.fillStyle = mix(mix('#16301c', '#ffecaa', 0.2 * lit), '#7ed082', hk); c.fill(); c.strokeStyle = '#0b1a0e'; c.lineWidth = 3.5; c.stroke();   // (dark forest green, a thick darker rim, like a boss's)
+  circle(c, -R * 0.35, -R * 0.35, R * 0.35, mix(mix('#1f4427', '#ffecaa', 0.27 * lit), '#a0e0a2', hk));   // (one soft clump of leaves: in a Mech's light it catches it too, a little more than the rest)
   // two big thorns for teeth on each lip, pointing into its mouth
   c.fillStyle = '#2a1a10';
   for (const sg of [-1, 1]) for (const f of [0.45, 0.8]) { const a = sg * m, px = Math.cos(a) * R * f, py = Math.sin(a) * R * f, ta = a - sg * Math.PI / 2 + sg * 0.4, w = 3;
     c.beginPath(); c.moveTo(px - Math.cos(a) * w, py - Math.sin(a) * w); c.lineTo(px + Math.cos(ta) * 8, py + Math.sin(ta) * 8); c.lineTo(px + Math.cos(a) * w, py + Math.sin(a) * w); c.closePath(); c.fill(); }
   c.restore();
+  if (N.fire > 0 && bushUp(N)) treeFlames(c, x - Math.cos(N.face) * 9, y - Math.sin(N.face) * 9, R * 0.62, 0.5, 2, Math.min(1, N.fire / 0.5));   // (alight)
   if (N.hp > 0 && N.hp < N.maxHp) { c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x - 20, y - R - 13, 40, 4); c.fillStyle = '#66bb6a'; c.fillRect(x - 20, y - R - 13, 40 * N.hp / N.maxHp, 4); }   // (what's left of it, once it's been cut)
 }
 // ---- spectating: while you're down, follow a bot (prev, next) or roam free (drag the joystick), and zoom
@@ -13471,7 +13501,7 @@ function onCanvasTap(x, y, pid) {
   if (G.mode === 'creative') {
     const w = screenToWorld(x, y);
     if (UI.teleportArm) { G.player.x = clamp(w.x, PR, MAP - PR); G.player.y = clamp(w.y, PR, MAP - PR); UI.teleportArm = false; if (UI.labOpen) renderLab(); return true; }
-    for (const e of G.enemies) if (!e.dead && e.type === 'dummy' && d2(e.x, e.y, w.x, w.y) < (e.r + 10) ** 2) { drag.ent = e; drag.id = pid; try { cv.setPointerCapture(pid); } catch (_) {} UI.dummySel = dummies().indexOf(e); return true; }
+    for (const e of G.enemies) if (!e.dead && e.type === 'dummy' && !e.hb && d2(e.x, e.y, w.x, w.y) < (e.r + 10) ** 2) { drag.ent = e; drag.id = pid; try { cv.setPointerCapture(pid); } catch (_) {} UI.dummySel = dummies().indexOf(e); return true; }
   }
   if (G.ai && !UI.freeCam) return true;   // AI holds the joystick (in camera mode the joystick moves the camera)
   return false;
@@ -14128,7 +14158,7 @@ function toggleLab() {
   labNode.addEventListener('pointerdown', e => e.stopPropagation());
   uiRoot.appendChild(labNode); renderLab();
 }
-const dummies = () => G ? G.enemies.filter(e => !e.dead && e.type === 'dummy') : [];
+const dummies = () => G ? G.enemies.filter(e => !e.dead && e.type === 'dummy' && !e.hb) : [];
 function lrow(parent, label) { const r = el('div', 'lrow'); if (label) r.appendChild(el('span', 'lab', label)); parent.appendChild(r); return r; }
 function lbtn(parent, txt, fn, cls = '') { const b = el('button', 'b ' + cls, txt); b.addEventListener('click', e => { e.stopPropagation(); audioInit(); fn(b); }); parent.appendChild(b); return b; }
 function ltoggle(parent, txt, key, after) { const b = lbtn(parent, txt, () => { SET[key] = !SET[key]; b.classList.toggle('on', SET[key]); if (after) after(); }); b.classList.toggle('on', !!SET[key]); return b; }
@@ -14157,6 +14187,11 @@ function addBot(k) {
   const sp = altarSpot(q); q.x = sp.x; q.y = sp.y; G.players.push(q); applyTrait(q, SAVE.traits[k + 1] || 'none'); G.coopN = G.players.length; return q;
 }
 function removeBot(q) { if (q === G.me) return; if (G.ctl === q) takeOver(G.me); if (G.view === q) G.view = G.me; G.players = G.players.filter(o => o !== q); G.players.forEach((o, i) => o.idx = i); G.coopN = G.players.length; for (const e of G.enemies) if (e.tp === q) e.tp = null; }
+function allTrees(up) {   // (the whole forest down, or back up. No XP for it)
+  for (const q of G.growing || []) if (q.gr) { q.r = q.gr.r; q.tr = q.gr.tr; q.gr = null; } G.growing = null; for (const t of G.fires || []) t.fire = undefined; G.fires = null;
+  for (const t of G.trees || []) { if (up) { if (!t.stump) { t.cut = 0; continue; } if (inView(t.x, t.y, 40)) elRegrow(t); else { t.stump = false; t.cut = 0; t.char = undefined; } } else if (!t.stump) { t.stump = true; t.fellAt = G.time; t.fallA = rand(0, TAU); } }
+  G.treesCut = up ? 0 : (G.trees || []).length; sfx(up ? 'crackle' : 'thud', 0.8); if (!up) G.shake = Math.max(G.shake, 0.3);
+}
 function labTeam(b) {
   const cur = ctlP();
   lsec(b, 'Control'); const r = lrow(b, '');
@@ -14168,7 +14203,9 @@ function labTeam(b) {
   b.appendChild(el('div', 'hint', 'Add or remove an AI player any time (it comes in at the altar with its weapon and trait from the Horde screen). Nothing comes unless you spawn it in the Spawn tab, but the Bush still wakes if you linger in the forest. Anyone who falls is back at the altar 2s later.'));
   lsec(b, "Nature's Favor"); for (const q of G.players) { const r = lrow(b, ''); r.appendChild(el('span', 'hint', `<b style="color:${q.tag || '#d6ecff'}">${q === G.me ? 'You' : q.name}</b>`)); r.appendChild(natBar(q)); lbtn(r, 'Fill', () => { q.natFav = 1; renderLab(); }); lbtn(r, 'Empty', () => { q.natFav = 0; renderLab(); }); }
   lsec(b, 'Map'); const rr = lrow(b, ''); lbtn(rr, 'Repair map', () => { repairHouse(); restoreWild(); for (const t of G.trees || []) { t.stump = t.cut = 0; t.fire = t.char = undefined; } G.fires = null; G.treesCut = 0; renderLab(); }, 'gold');   /* (the house, the Wells and the Hut, and the trees) */
+  lbtn(rr, 'Cut all trees', () => { allTrees(false); renderLab(); }, 'red'); lbtn(rr, 'Regrow all trees', () => { allTrees(true); renderLab(); });
   b.appendChild(el('div', 'hint', 'Puts everything right, as at the start of a round, and the trees back up: walls, doors, roof and altar mended (a tile with someone on it goes up as soon as they step off), the fallen back up at the altar, Blocks, Sentries, Pylons and Dispensers back to full health (and Dispensers full), broken ones, worn Traps and all Glue back in hand.'));
+  b.appendChild(el('div', 'hint', `Cut all trees counts like cutting each one: the Bush gets faster and tougher, till they\'re back. ${(G.trees || []).filter(t => !t.stump).length} of ${(G.trees || []).length} standing.`));
 }
 function labDummy(b) {
   const ds = dummies(); if (UI.dummySel >= ds.length) UI.dummySel = Math.max(0, ds.length - 1);
@@ -14699,7 +14736,7 @@ function wikiBoss(k) {
       `<b>Leaf Storm</b>: within ${EL.stand} of you, in sight, every ${EL.cd.join(' to ')}s. It opens its mouth for ${EL.gape}s, then blows leaves ahead of it for ${EL.storm.join(' to ')}s: ${EL.leaves} a second, and ${EL.perLeaf} more for each tree of its grove. <b>${dm(EL.leaf)}</b> each before its grove, up to ${EL.spread}° off to either side, and no two fly alike. It walks sideways all the while and turns at only ${EL.turn}°/s. Get round behind it. Anything solid stops them, and takes the leaf's own damage.`,
       `<b>Green Tether</b> (team-ups): a green beam ties it to the most hurt boss within ${EL.reach} for ${EL.beamT}s. Its grove heals that boss instead, for up to ${wn(EL.heal * EL.n * EL.tie * 100, 1)}% of that boss's health a second, and it keeps behind it. It doesn't heal itself meanwhile, so that's an opening too. Set <b>either of them</b> alight and the beam withers: no healing till the fire's out. Then it needs ${EL.beamCd}s. It lets go if it's stunned, if they're over ${EL.snap} apart, or if its grove is gone. It helps the Titan, the Monster, the Robot and You. In return the <b>Titan</b> defends Elder, shield toward you.`,
       `<b>AI players</b>: whoever has fire keeps it burning, and burns its grove when there's time. The others go for it while it burns or heals somebody else, and leave it alone otherwise.`,
-      hard(`its Leaf Storm and Green Tether come 25% oftener (Impossible 50%).`),
+      hard(`its Leaf Storm and Green Tether come 25% oftener (Impossible 50%). Regrowth also brings back a <b>random stump</b> each time, anywhere in the forest, and goes on doing that after its limit. If that's one of its grove's, it counts again.`),
     ];
     case 'house': return [
       `<b>Only in creative Horde</b>, from the lab. The house you hold repairs itself fully, then wakes up. It has no body: its walls and doorways are its health, and it's beaten once <b>half</b> of them are broken. What you broke stays broken till the round's over.`,
@@ -14931,7 +14968,7 @@ const WIKI_RULES = () => [
     `<b>Falling</b>: at 0 health you burst in blood, rise out of it as a see-through ball and streak to the altar (as fast as the Staff's Teleport), and you're out of the fight, kneeling there, till the round ends. Then all the fallen rise at the altar with ${FALL_BACK * 100}% of their health. While you're down you spectate: follow any teammate or a free camera (move it with the joystick), zoom in and out (the circle button resets it), and speed the game up or slow it down (0.25x to 4x; back to 1x when you rise). The bots make their own choices; you can still pick your own level-ups. All of you fallen: the run's over.`,
     `<b>Getting up before the round\'s over</b>: with <b>Back From The Dead</b> you rise at the altar as soon as your spirit reaches it, or once its cooldown runs out if it was still going (it ticks on while you\'re down). The run only ends if nobody\'s standing and nobody\'s about to get up.`,
     `<b>Horde\'s own spells</b> (Staff): <b>Enhance</b> boosts a teammate or you, <b>Mend</b> repairs the house (broken doors too, but not broken walls), <b>Barrier</b> raises a dome over your team; and a Super Spell, <b>All Control</b> (a boss on strings). <b>Heal</b> and <b>Endure</b> can go to a teammate, and <b>Super Heal</b> goes to all of you, each by their own max health. See Spells.`,
-    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, and nothing hurts it but the Mech's Chainsaw, which can cut it down: then it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts, and it's back right after that for anyone who stayed in the forest. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light, and it comes anywhere, the house too, biting through walls, crates, doors and boards to get at you, though out of the forest it only manages ${BUSH_OUT_K * 100}% of your speed and never speeds up: run and it can't catch you). Spend ${BUSH_WAKE}s in the forest (${BUSH_WAKE / BUSH_HARD_K}s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. While one of you is untouchable (just after a pick, or just risen or revived) it can\'t find them, and waits or goes for someone else. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush. Every tree the Chainsaw cuts makes it ${BUSH_TREE * 100}% faster (${BUSH_TREE_MAX * 100}% at most) and gives it ${BUSH_TREE_HP * 100}% more health (no limit), for the rest of the match, and in the light of the Mech's headlights it only goes ${LIGHT_SLOW * 100}% as fast.`,
+    `<b>The Bush</b> (<i>The Bushes Are Mad</i>): not a boss and not an enemy, but <b>every weapon</b> can hurt it, and yours aim at it like at any enemy (not with Bush's Favor). It has ${wn(BUSH_HP(WK.round), 0)} health this round, and ${BUSH_TREE_HP * 100}% more for every tree that's down. The <b>Flamethrower</b> does it ${BUSH_FLAME * 100}% more damage. What slows enemies slows it, ${BUSH_SLOW * 100}% at most. Bring it down and it's gone for ${BUSH_GONE}s (${BUSH_GONE_HARD}s in Hard and Impossible), or until the next round starts, and it's back right after that for anyone who stayed in the forest. It lives in the forest and never leaves it: the yard round the house, where the light falls, is safe (unless the altar's been broken: then there's no light, and it comes anywhere, the house too, biting through walls, crates, doors and boards to get at you, though out of the forest it only manages ${BUSH_OUT_K * 100}% of your speed and never speeds up: run and it can't catch you). Spend ${BUSH_WAKE}s in the forest (${BUSH_WAKE / BUSH_HARD_K}s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out there longest: a dark, round bush with thorns for teeth, its mouth chomping open and shut as it comes (hard to see in the dark forest). The bushes rustle first (${BUSH_WARN}s in: a green tint at the screen's edges). It chases at exactly your own speed, so heading straight for the light gets you away; after ${BUSH_EASY}s of chasing it gains, up to twice your speed over the next ${BUSH_RAMP}s. Its bite deals ${BUSH_DMG(WK.round)} and knocks you back. It ignores the enemies. While one of you is untouchable (just after a pick, or just risen or revived) it can\'t find them, and waits or goes for someone else. With nobody left in the forest it waits at the edge of the light ${BUSH_LEAVE}s, then shrinks back into the brush. Every tree the Chainsaw cuts makes it ${BUSH_TREE * 100}% faster (${BUSH_TREE_MAX * 100}% at most) and gives it ${BUSH_TREE_HP * 100}% more health (no limit), for the rest of the match, and in the light of the Mech's headlights it only goes ${LIGHT_SLOW * 100}% as fast.`,
     `<b>The island</b>: the map is an island, beach all round its edge and the sea beyond. Deep in the forest, somewhere different each run, stand <b>three Wells</b>, a third of the way round the house from each other: stand within ${WELL_R} of one and it brings up XP, an orb every ${WELL_GAP}s (anyone of you nearby), till its reserve for the round is out (${WELL_XP} XP, +${WELL_XP_R} a round); every new round it\'s full again. It\'s out where the Bush wakes.`, `Out there too, well away from the Wells, stands one <b>Hut</b>. Stand within ${HUT_R} of it (any of you) and you tear it down: ${HUT_T}s of standing in all (leave and it keeps what\'s done), or ${1 + HUT_SAW} times as fast with the Mech\'s Chainsaw in it. Down, it drops a heap of <b>XP</b> (${HUT_XP}, +${HUT_XP_R} a round), a random <b>Gift</b>, and now and then (${HUT_RARE * 100}%) one rare thing: a <b>spell book</b> (only if one of you has the Staff), a <b>gear</b> or a boss\'s <b>level-up orb</b>, shared by all of you like a boss\'s. There\'s nothing there till it\'s down, and the AI players never go out for its loot. Every new round it stands again.`,
     `<b>Nature\'s Favor</b>: each of you has it, hidden in play (Horde Creative shows it, as bars in the lab\'s Team tab). It grows while you\'re out in the forest, where the Bush wakes: full after <b>${NAT_FAV_T}s</b> out there. Back in the clearing it fades very slowly: full to nothing takes <b>${NAT_FAV_DRAIN / 60} minutes</b>. Each of your gear pulls, it\'s the chance that one of the cards is the <b>Bush\'s Favor</b> gear (a young Bush of your own that bites for you, and the Bush leaves you be), up to <b>${NAT_FAV_MAX * 100}%</b> when it\'s full (full bar, half your pulls). Bush\'s Favor never comes up any other way. So the price of it is time in the forest, with the Bush.`,
     `<b>XP</b>: shared. Whoever picks an orb up, every one of you gets all of its XP, the fallen too. Each of you has your own XP bar and levels, and picks your own cards (the bots pick their AI's best). While your level-up screen is up, the AI players make their picks one at a time, where you can see them in the team panel. An orb flying to one of you (in your reach, or pulled by your Magnet) is yours: it can't be taken by anyone else's reach on the way. Gifts work for whoever picks them up (a Magnet pulls the orbs to you). Nothing dropped ever gets stuck: anything inside a wall or crate, or shut in where you can't walk, moves to the nearest spot you can reach. Boss fights drop one shared set: a level-up orb in the middle, a gear on the right (and the Staff's spell book on the left, if any of you has it). Whoever picks one up, it's for all of you, the fallen too: the orb levels every one of you up, the gear gives each of you a gear pull, and the book a spell book to each Staff. The AI players pick theirs straight away, without stopping the game.`,
@@ -15056,8 +15093,8 @@ function showWiki(fromViewer) {   // fromViewer: back from the ability viewer (s
         add(card(wikiEnemyIcon(k, 40), d.name, k === 'bomber' ? 'Horde only · very rare' : sh || k === 'spiker' ? 'Rare basic enemy' : 'Basic enemy', rows, WIKI_ENEMY[k]));
       }
       add(el('div', 'slab', 'Horde only'));
-      add(card(hordeIcon('bush', 40), 'The Bush', 'Horde only · not an enemy, can\'t be hurt', [['Bite', wn(BUSH_DMG(WK.round), 1) + ' <small>(every ' + BUSH_BITE_CD + 's at most)</small>'], ['Wakes', BUSH_WAKE + 's in the forest'], ['Speed', 'yours, then up to ×2 <small>(after ' + BUSH_EASY + 's, over ' + BUSH_RAMP + 's)</small>'], ['Leaves', BUSH_LEAVE + 's after you\'re all in the light']],
-        ["<i>The Bushes Are Mad.</i> It lives in the forest: spend " + BUSH_WAKE + "s out there (" + BUSH_WAKE / BUSH_HARD_K + "s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out longest. It's a dark, round bush with thorns for teeth, chomping as it comes, and it's hard to see in the dark. It chases at exactly your own speed, so heading straight for the light gets you away; after " + BUSH_EASY + "s of chasing it gains, up to twice your speed. It never comes into the light round the house and never touches the enemies, until the altar is broken: then there's no light, and it comes anywhere, into the house too, biting through walls, crates, doors and boards to get at you; but out of the forest, its element, it only manages " + BUSH_OUT_K * 100 + "% of your speed and never speeds up, so it's only a danger if it corners you."]));
+      add(card(hordeIcon('bush', 40), 'The Bush', 'Horde only · not an enemy', [['Health', wn(BUSH_HP(WK.round), 0) + ' <small>(+' + BUSH_TREE_HP * 100 + '% for each tree down)</small>'], ['Bite', wn(BUSH_DMG(WK.round), 1) + ' <small>(every ' + BUSH_BITE_CD + 's at most)</small>'], ['Wakes', BUSH_WAKE + 's in the forest'], ['Speed', 'yours, then up to ×2 <small>(after ' + BUSH_EASY + 's, over ' + BUSH_RAMP + 's)</small>'], ['Leaves', BUSH_LEAVE + 's after you\'re all in the light']],
+        ["<i>The Bushes Are Mad.</i> It lives in the forest: spend " + BUSH_WAKE + "s out there (" + BUSH_WAKE / BUSH_HARD_K + "s in Hard and Impossible; back in the light it winds down three times as fast) and it bursts out of the undergrowth behind whoever's been out longest. It's a dark, round bush with thorns for teeth, chomping as it comes, and it's hard to see in the dark. It chases at exactly your own speed, so heading straight for the light gets you away; after " + BUSH_EASY + "s of chasing it gains, up to twice your speed. It never comes into the light round the house and never touches the enemies, until the altar is broken: then there's no light, and it comes anywhere, into the house too, biting through walls, crates, doors and boards to get at you; but out of the forest, its element, it only manages " + BUSH_OUT_K * 100 + "% of your speed and never speeds up, so it's only a danger if it corners you.", "<b>Every weapon</b> can hurt it, the Flamethrower for " + BUSH_FLAME * 100 + "% more, and what slows enemies slows it, " + BUSH_SLOW * 100 + "% at most. Brought down, it's gone for " + BUSH_GONE + "s (" + BUSH_GONE_HARD + "s in Hard and Impossible), or until the next round."]));
       add(el('div', 'sub', 'XP tiers: small / medium / large orb chances. Bigger orbs also add score (+0 / +5 / +20).'));
     } else if (WK.tab === 'bosses') {
       add(el('div', 'sub', `True stats in round ${WK.round}, in ${modeName(WK.hard)} mode. Bosses can't be knocked back, and most stop your shots. An Hourglass stops them and a Timezone slows them (not the Storm, which has no body). Each run they come in a shuffled order (see Rules).`));
